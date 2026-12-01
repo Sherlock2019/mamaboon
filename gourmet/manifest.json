@@ -1,0 +1,30 @@
+{
+ "id": "/",
+ "name": "MamaBoon Gourmet",
+ "short_name": "MamaBoon",
+ "description": "Traiteur et mini market asiatique, Antibes et Sophia Antipolis.",
+ "lang": "fr",
+ "start_url": "/index.html",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#032F17",
+ "theme_color": "#032F17",
+ "icons": [
+  {
+   "src": "assets/app-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/app-masque-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

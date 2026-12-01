@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MamaBoon — Ancien Design</title>
+<meta name="description" content="MamaBoon — cuisine vietnamienne authentique, bio et faite maison à Antibes et Sophia Antipolis. Bo bún, phở, bánh mì, cơm. Le Vietnam dans l'âme, la France dans l'assiette.">
+<link rel="icon" href="assets/logo.png">
+<style>
+:root{
+  --forest:#064F35; --deep:#023B29; --mandarin:#F04A0C; --turmeric:#F7C934;
+  --rice:#FFF8E9; --charcoal:#183229; --white:#fff;
+  --serif:"Fraunces","Playfair Display",Georgia,"Times New Roman",serif;
+  --sans:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--rice);color:var(--charcoal);line-height:1.65}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-family:var(--serif);color:var(--deep);line-height:1.12}
+section{padding:72px 6vw}
+.eyebrow{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--mandarin);margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:14px 28px;font-weight:800;font-size:15px;transition:transform .15s,box-shadow .15s;cursor:pointer;border:none}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:var(--mandarin);color:#fff;box-shadow:0 10px 26px rgba(240,74,12,.35)}
+.btn-ghost{background:#fff;color:var(--deep);border:2px solid var(--deep)}
+.btn-sun{background:var(--turmeric);color:var(--deep)}
+
+/* ── nav ── */
+nav{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:26px;padding:12px 5vw;background:rgba(255,248,233,.94);backdrop-filter:blur(10px);border-bottom:1px solid #efe3c8}
+nav .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:22px;color:var(--deep)}
+nav .brand img{width:44px;height:44px;border-radius:12px}
+nav .links{display:flex;gap:20px;margin-left:auto;font-weight:700;font-size:14.5px;flex-wrap:wrap}
+nav .links a{padding:6px 4px;border-bottom:2px solid transparent}
+nav .links a:hover{color:var(--mandarin);border-color:var(--mandarin)}
+nav .order{margin-left:12px}
+.lang-toggle,.tmpl-switch{border:2px solid var(--deep);border-radius:999px;background:#fff;font-weight:800;font-size:12.5px;padding:8px 14px;cursor:pointer;color:var(--deep)}
+@media(max-width:900px){nav .links{display:none}}
+
+/* ── hero ── */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:5vw;align-items:center;padding:64px 6vw;background:
+  radial-gradient(900px 480px at 85% -10%,rgba(247,201,52,.35),transparent 60%),
+  radial-gradient(700px 420px at -10% 110%,rgba(6,79,53,.12),transparent 55%),var(--rice)}
+.hero h1{font-size:clamp(38px,5.3vw,64px);font-weight:900}
+.hero h1 em{font-style:normal;color:var(--mandarin)}
+.hero p.lead{font-size:18px;max-width:560px;margin:20px 0 26px;color:#3c554a}
+.hero-badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.hero-badges span{background:#fff;border:1.5px solid #e9dcbc;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:800;color:var(--deep)}
+.hero-visual{position:relative}
+.hero-visual .bowl{border-radius:50%;aspect-ratio:1;object-fit:cover;width:min(46vw,520px);margin-inline:auto;box-shadow:0 40px 90px -30px rgba(2,59,41,.45);border:10px solid #fff}
+.hero-visual .sticker{position:absolute;background:#fff;border-radius:16px;padding:10px 18px;font-weight:800;box-shadow:0 14px 34px rgba(24,50,41,.18);font-size:14px}
+.st1{top:6%;left:0;color:var(--forest)}
+.st2{bottom:10%;right:2%;color:var(--mandarin)}
+
+/* ── categories strip ── */
+.cats{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding:26px 6vw;background:var(--deep)}
+.cats a{background:rgba(255,255,255,.09);border:1px solid rgba(247,201,52,.35);color:var(--rice);border-radius:999px;padding:10px 22px;font-weight:800;font-size:14.5px}
+.cats a:hover{background:var(--turmeric);color:var(--deep)}
+
+/* ── cards ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:26px;margin-top:38px}
+.card{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 14px 40px -18px rgba(24,50,41,.25);transition:transform .18s,box-shadow .18s;display:flex;flex-direction:column}
+.card:hover{transform:translateY(-6px);box-shadow:0 26px 54px -20px rgba(24,50,41,.4)}
+.card img{aspect-ratio:1/1;object-fit:cover;width:100%}
+.card .body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{font-size:21px}
+.card p{font-size:14px;color:#51685d;flex:1}
+.card .tags{display:flex;gap:6px;flex-wrap:wrap}
+.card .tags i{font-style:normal;font-size:11px;font-weight:800;background:var(--rice);border:1px solid #eadfc0;border-radius:999px;padding:3px 10px;color:var(--forest)}
+.card .btn{align-self:flex-start;padding:10px 20px;font-size:13.5px;margin-top:6px}
+
+/* ── split sections ── */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:5vw;align-items:center}
+.split img{border-radius:26px;box-shadow:0 26px 60px -24px rgba(2,59,41,.4)}
+.split h2{font-size:clamp(30px,3.6vw,44px);margin-bottom:16px}
+.split p{color:#42594e;margin-bottom:14px;font-size:16.5px}
+@media(max-width:860px){.split,.hero{grid-template-columns:1fr}.hero-visual{order:-1}}
+
+/* values */
+.values{background:var(--forest);color:var(--rice)}
+.values h2,.values h3{color:var(--rice)}
+.values .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.vcard{background:rgba(255,255,255,.06);border:1px solid rgba(247,201,52,.3);border-radius:20px;padding:26px}
+.vcard .ico{font-size:34px;margin-bottom:12px}
+.vcard h3{font-size:20px;margin-bottom:8px}
+.vcard p{font-size:14px;color:#cfe3d8}
+
+/* team */
+.team .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.team .card img{aspect-ratio:1/1.05}
+
+/* reviews */
+.reviews{background:#fff}
+.rev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:24px;margin-top:34px}
+.rev{background:var(--rice);border-radius:20px;padding:24px;border:1px solid #eee0c2}
+.rev .stars{color:var(--turmeric);font-size:18px;letter-spacing:2px;margin-bottom:8px}
+.rev p{font-size:14.5px;color:#41584d;font-style:italic}
+.rev b{display:block;margin-top:12px;font-size:13px;color:var(--deep)}
+
+/* restaurants */
+.locs .grid{grid-template-columns:repeat(auto-fit,minmax(310px,1fr))}
+.loc{background:#fff;border-radius:24px;padding:30px;box-shadow:0 16px 44px -20px rgba(24,50,41,.25);border-top:8px solid var(--mandarin)}
+.loc.sophia{border-top-color:var(--turmeric)}
+.loc h3{font-size:26px;margin-bottom:6px}
+.loc ul{list-style:none;margin:14px 0 20px;display:grid;gap:8px;font-size:15px}
+.loc .row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* CTA band */
+.cta-band{background:linear-gradient(115deg,var(--mandarin),#ff7b3d);color:#fff;text-align:center;border-radius:0}
+.cta-band h2{color:#fff;font-size:clamp(28px,4vw,46px);margin-bottom:14px}
+.cta-band .btn{background:#fff;color:var(--mandarin)}
+
+footer{background:var(--deep);color:#bfe0d1;padding:44px 6vw;display:flex;gap:30px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:14px}
+footer .brand{display:flex;align-items:center;gap:10px;color:var(--rice);font-family:var(--serif);font-size:20px;font-weight:800}
+footer .brand img{width:40px;border-radius:10px}
+footer nav2{display:flex;gap:18px;flex-wrap:wrap}
+footer a:hover{color:var(--turmeric)}
+
+/* sticky mobile order */
+.sticky-order{display:none;position:fixed;bottom:14px;left:14px;right:14px;z-index:70}
+.sticky-order a{display:block;text-align:center;background:var(--mandarin);color:#fff;font-weight:900;padding:15px;border-radius:999px;box-shadow:0 14px 34px rgba(240,74,12,.5)}
+@media(max-width:900px){.sticky-order{display:block}body{padding-bottom:70px}}
+.section-head{max-width:640px}
+.section-head.center{margin-inline:auto;text-align:center}
+.section-head h2{font-size:clamp(30px,3.8vw,46px)}
+.section-head p{color:#4a6156;margin-top:10px;font-size:16.5px}
+.badge-old{display:inline-block;background:#eee;color:#7a7a7a;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:4px 10px;margin-left:8px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="brand" href="#top"><img src="assets/logo.png" alt="MamaBoon" onerror="this.style.display='none'">MamaBoon<span class="badge-old">Old Design</span></a>
+  <div class="links">
+    <a href="#menu" data-fr="Menu" data-en="Menu">Menu</a>
+    <a href="#histoire" data-fr="Notre Histoire" data-en="Our Story">Notre Histoire</a>
+    <a href="#valeurs" data-fr="Nos Valeurs" data-en="Our Values">Nos Valeurs</a>
+    <a href="#equipe" data-fr="L'Équipe" data-en="The Team">L'Équipe</a>
+    <a href="#restaurants" data-fr="Restaurants" data-en="Locations">Restaurants</a>
+    <a href="#contact" data-fr="Contact" data-en="Contact">Contact</a>
+  </div>
+  <a class="btn btn-primary order" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order now">Commander</a>
+  <select class="tmpl-switch" onchange="if(this.value)window.location.href=this.value" aria-label="Choisir un design">
+    <option value="" disabled>Template ▾</option>
+    <option value="index.html">Nouveau Design</option>
+    <option value="old-design.html" selected>Ancien Design</option>
+    <option value="darkgreen.html">Design Riz Vert</option>
+    <option value="darkgreen.html">Design Riz Vert</option>
+  </select>
+  <button class="lang-toggle" id="langBtn" onclick="toggleLang()">EN 🇬🇧</button>
+</nav>
+
+<!-- HERO -->
+<header class="hero" id="top">
+  <div>
+    <span class="eyebrow" data-fr="Bistro vietnamien · Antibes & Sophia Antipolis" data-en="Vietnamese bistro · Antibes & Sophia Antipolis">Bistro vietnamien · Antibes & Sophia Antipolis</span>
+    <h1><span data-fr="Le Vietnam dans l'âme." data-en="Vietnam in our soul.">Le Vietnam dans l'âme.</span><br><em data-fr="La France dans l'assiette." data-en="France on the plate.">La France dans l'assiette.</em></h1>
+    <p class="lead" data-fr="Une cuisine vietnamienne bio, fraîche et généreuse — recettes inspirées du Vietnam, produits locaux soigneusement sélectionnés, tout fait maison."
+       data-en="Organic, fresh and generous Vietnamese cooking — recipes inspired by Vietnam, carefully selected local produce, everything homemade.">
+      Une cuisine vietnamienne bio, fraîche et généreuse — recettes inspirées du Vietnam, produits locaux soigneusement sélectionnés, tout fait maison.</p>
+    <div class="row" style="display:flex;gap:14px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="#menu" data-fr="Voir nos menus" data-en="See our menus">Voir nos menus</a>
+      <a class="btn btn-ghost" href="#histoire" data-fr="Découvrir notre histoire" data-en="Discover our story">Découvrir notre histoire</a>
+    </div>
+    <div class="hero-badges">
+      <span data-fr="🌿 Bio & fait maison" data-en="🌿 Organic & homemade">🌿 Bio & fait maison</span>
+      <span data-fr="🥕 Produits locaux" data-en="🥕 Local produce">🥕 Produits locaux</span>
+      <span data-fr="⭐ 700+ avis Google" data-en="⭐ 700+ Google reviews">⭐ 700+ avis Google</span>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <img class="bowl" src="assets/pho-closeup.jpg" alt="Phở MamaBoon — bouillon parfumé, herbes fraîches" onerror="fb(this,'Phở')">
+    <div class="sticker st1" data-fr="Phở signature 🍜" data-en="Signature phở 🍜">Phở signature 🍜</div>
+    <div class="sticker st2" data-fr="Fait maison ❤" data-en="Homemade ❤">Fait maison ❤</div>
+  </div>
+</header>
+
+<!-- CATEGORY STRIP -->
+<div class="cats" id="menu">
+  <a href="#best">Bo Bún</a><a href="#pho">Phở</a><a href="#best">Cơm</a><a href="#best">Nems</a>
+  <a href="#best">Bánh Mì</a><a href="#best">Desserts</a><a href="#best">Bubble Tea</a><a href="#mocktails">Mocktails</a>
+</div>
+
+<!-- BEST SELLERS -->
+<section id="best">
+  <div class="section-head center">
+    <span class="eyebrow" data-fr="Les incontournables" data-en="Best sellers">Les incontournables</span>
+    <h2 data-fr="Des bols qui racontent le Vietnam" data-en="Bowls that tell Vietnam's story">Des bols qui racontent le Vietnam</h2>
+    <p data-fr="Ingrédients bio et labellisés, légumes locaux, herbes fraîches — chaque plat est préparé à la commande."
+       data-en="Organic certified ingredients, local vegetables, fresh herbs — every dish is made to order.">
+       Ingrédients bio et labellisés, légumes locaux, herbes fraîches — chaque plat est préparé à la commande.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><img src="assets/boon-saigon.jpg" alt="Boon Saigon" onerror="fb(this,'Boon Saigon')">
+      <div class="body"><h3>Boon Saigon</h3>
+      <p data-fr="Notre bo bún emblématique : vermicelles, nems croustillants, porc grillé, crudités, herbes et oignons frits." data-en="Our signature bo bún: vermicelli, crispy nems, grilled pork, raw veggies, herbs and fried onions.">Notre bo bún emblématique : vermicelles, nems croustillants, porc grillé, crudités, herbes et oignons frits.</p>
+      <div class="tags"><i>Bo Bún</i><i data-fr="Bio" data-en="Organic">Bio</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+    <div class="card"><img src="assets/com-saigon.jpg" alt="Cơm Saigon" onerror="fb(this,'Cơm Saigon')">
+      <div class="body"><h3>Cơm Saigon</h3>
+      <p data-fr="Bol de riz gourmand, porc caramélisé au sésame, pickles de légumes, sauce maison versée minute." data-en="Comforting rice bowl, sesame caramel pork, pickled vegetables, house sauce poured to order.">Bol de riz gourmand, porc caramélisé au sésame, pickles de légumes, sauce maison versée minute.</p>
+      <div class="tags"><i>Cơm</i><i data-fr="Fait maison" data-en="Homemade">Fait maison</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+    <div class="card"><img src="assets/com-baie-halong.jpg" alt="Cơm Baie Halong" onerror="fb(this,'Cơm Baie Halong')">
+      <div class="body"><h3>Cơm Baie Halong</h3>
+      <p data-fr="Bœuf mijoté façon bò kho, carottes fondantes, riz parfumé, herbes du moment." data-en="Slow-cooked bò kho beef, melting carrots, fragrant rice, fresh herbs.">Bœuf mijoté façon bò kho, carottes fondantes, riz parfumé, herbes du moment.</p>
+      <div class="tags"><i>Cơm</i><i data-fr="Mijoté" data-en="Slow-cooked">Mijoté</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+    <div class="card"><img src="assets/banh-mi.png" alt="Bánh Mì trois porcs" onerror="fb(this,'Bánh Mì')">
+      <div class="body"><h3>Bánh Mì 3 porcs</h3>
+      <p data-fr="Le célèbre sandwich vietnamien : baguette croustillante, trois cuissons de porc, pickles, coriandre." data-en="The famous Vietnamese sandwich: crispy baguette, three styles of pork, pickles, coriander.">Le célèbre sandwich vietnamien : baguette croustillante, trois cuissons de porc, pickles, coriandre.</p>
+      <div class="tags"><i>Bánh Mì</i><i data-fr="Sur le pouce" data-en="To go">Sur le pouce</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+    <div class="card"><img src="assets/mama-riz-coco.jpg" alt="Mama Riz Coco" onerror="fb(this,'Mama Riz Coco')">
+      <div class="body"><h3>Mama Riz Coco</h3>
+      <p data-fr="Riz au lait de coco, caramel de mangue, éclats d'amandes caramélisées — le dessert culte." data-en="Coconut rice pudding, mango caramel, caramelised almond shards — the cult dessert.">Riz au lait de coco, caramel de mangue, éclats d'amandes caramélisées — le dessert culte.</p>
+      <div class="tags"><i data-fr="Dessert" data-en="Dessert">Dessert</i><i>Coco</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+    <div class="card"><img src="assets/bubble-tea.png" alt="Bubble tea maison" onerror="fb(this,'Bubble Tea')">
+      <div class="body"><h3>Bubble Tea</h3>
+      <p data-fr="Thé noir, perles de tapioca moelleuses, touche de lait — la vraie pause sucrée vietnamienne." data-en="Black tea, chewy tapioca pearls, a hint of milk — the true Vietnamese sweet break.">Thé noir, perles de tapioca moelleuses, touche de lait — la vraie pause sucrée vietnamienne.</p>
+      <div class="tags"><i data-fr="Boisson" data-en="Drink">Boisson</i><i>Tapioca</i></div>
+      <a class="btn btn-sun" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a></div></div>
+  </div>
+</section>
+
+<!-- PHO STORY -->
+<section class="split" id="pho" style="background:#fff">
+  <img src="assets/pho-story.jpg" alt="Le feu est dans notre Phở" onerror="fb(this,'Phở')">
+  <div>
+    <span class="eyebrow" data-fr="Le plat des grands jours" data-en="The dish of special days">Le plat des grands jours</span>
+    <h2 data-fr="Froid aujourd'hui ? Le feu est dans notre Phở." data-en="Cold today? The fire is in our Phở.">Froid aujourd'hui ? Le feu est dans notre Phở.</h2>
+    <p data-fr="Bouillon mijoté de longues heures, épices torréfiées, herbes fraîches et bœuf fondant : notre phở est préparé comme au pays, avec la patience qu'il mérite."
+       data-en="Broth simmered for hours, roasted spices, fresh herbs and melting beef: our phở is made the way it is back home, with the patience it deserves.">
+       Bouillon mijoté de longues heures, épices torréfiées, herbes fraîches et bœuf fondant : notre phở est préparé comme au pays, avec la patience qu'il mérite.</p>
+    <a class="btn btn-primary" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Je veux mon phở" data-en="I want my phở">Je veux mon phở</a>
+  </div>
+</section>
+
+<!-- STORY -->
+<section class="split" id="histoire">
+  <div>
+    <span class="eyebrow" data-fr="Notre histoire" data-en="Our story">Notre histoire</span>
+    <h2 data-fr="Né vietnamien, grandi en France." data-en="Born Vietnamese, raised in France.">Né vietnamien, grandi en France.</h2>
+    <p data-fr="MamaBoon est né de l'histoire de Dzien Frédéric Nguyen Tran, vietnamien de naissance et français de cœur. Après une carrière dans le tourisme, il a créé MamaBoon pour partager sa vision de la tradition culinaire vietnamienne : une cuisine authentique, saine et accessible."
+       data-en="MamaBoon was born from the story of Dzien Frédéric Nguyen Tran, Vietnamese by birth and French at heart. After a career in tourism, he created MamaBoon to share his vision of Vietnamese culinary tradition: authentic, healthy, affordable cooking.">
+       MamaBoon est né de l'histoire de Dzien Frédéric Nguyen Tran, vietnamien de naissance et français de cœur. Après une carrière dans le tourisme, il a créé MamaBoon pour partager sa vision de la tradition culinaire vietnamienne : une cuisine authentique, saine et accessible.</p>
+    <p data-fr="Sa cuisine préserve l'âme des recettes familiales vietnamiennes tout en célébrant les produits frais, locaux et de saison de la Côte d'Azur. Chez MamaBoon, chaque client est un ami qui partage le voyage."
+       data-en="His cooking keeps the soul of Vietnamese family recipes while celebrating the fresh, local, seasonal produce of the Côte d'Azur. At MamaBoon, every guest is a friend sharing the journey.">
+       Sa cuisine préserve l'âme des recettes familiales vietnamiennes tout en célébrant les produits frais, locaux et de saison de la Côte d'Azur. Chez MamaBoon, chaque client est un ami qui partage le voyage.</p>
+    <a class="btn btn-ghost" href="#equipe" data-fr="Rencontrer l'équipe" data-en="Meet the team">Rencontrer l'équipe</a>
+  </div>
+  <img src="assets/frederic-nguyen-tran.jpg" alt="Dzien Frédéric Nguyen Tran, fondateur de MamaBoon" onerror="fb(this,'Le fondateur')">
+</section>
+
+<!-- VALUES -->
+<section class="values" id="valeurs">
+  <div class="section-head center">
+    <span class="eyebrow" style="color:var(--turmeric)" data-fr="Nos valeurs" data-en="Our values">Nos valeurs</span>
+    <h2 data-fr="Quatre engagements, zéro compromis" data-en="Four commitments, zero compromise">Quatre engagements, zéro compromis</h2>
+  </div>
+  <div class="grid">
+    <div class="vcard"><div class="ico">🇻🇳</div><h3 data-fr="Authentique" data-en="Authentic">Authentique</h3><p data-fr="Des recettes inspirées de la cuisine familiale vietnamienne." data-en="Recipes inspired by Vietnamese family cooking.">Des recettes inspirées de la cuisine familiale vietnamienne.</p></div>
+    <div class="vcard"><div class="ico">🌿</div><h3 data-fr="Bio & frais" data-en="Organic & fresh">Bio & frais</h3><p data-fr="Des ingrédients bio et naturels chaque fois que possible, tout fait maison." data-en="Organic and natural ingredients wherever possible, all homemade.">Des ingrédients bio et naturels chaque fois que possible, tout fait maison.</p></div>
+    <div class="vcard"><div class="ico">🥕</div><h3 data-fr="Local" data-en="Local">Local</h3><p data-fr="Légumes français et produits de saison de nos producteurs." data-en="French vegetables and seasonal produce from our growers.">Légumes français et produits de saison de nos producteurs.</p></div>
+    <div class="vcard"><div class="ico">🍜</div><h3 data-fr="Généreux" data-en="Generous">Généreux</h3><p data-fr="Une cuisine saine qui ne sacrifie jamais la gourmandise." data-en="Healthy food that never sacrifices flavour or pleasure.">Une cuisine saine qui ne sacrifie jamais la gourmandise.</p></div>
+  </div>
+</section>
+
+<!-- TEAM -->
+<section class="team" id="equipe">
+  <div class="section-head center">
+    <span class="eyebrow" data-fr="Les Booners" data-en="The Booners">Les Booners</span>
+    <h2 data-fr="L'équipe qui cuisine avec cœur" data-en="The team that cooks with heart">L'équipe qui cuisine avec cœur</h2>
+  </div>
+  <div class="grid">
+    <div class="card"><img src="assets/frederic-nguyen-tran.jpg" alt="Dzien, fondateur" onerror="fb(this,'Dzien')">
+      <div class="body"><h3>Dzien</h3><p data-fr="Fondateur — chef d'orchestre des Booners, il incarne les valeurs de MamaBoon : une cuisine vietnamienne authentique, saine et accessible." data-en="Founder — conductor of the Booners, he embodies MamaBoon's values: authentic, healthy, affordable Vietnamese food.">Fondateur — chef d'orchestre des Booners, il incarne les valeurs de MamaBoon : une cuisine vietnamienne authentique, saine et accessible.</p></div></div>
+    <div class="card"><img src="assets/yann.jpg" alt="Yann, associé & directeur R&D" onerror="fb(this,'Yann')">
+      <div class="body"><h3>Yann</h3><p data-fr="Associé, directeur R&D & logistique — passé par Phở 24, la plus grande enseigne de phở du Vietnam." data-en="Partner, R&D & logistics director — formerly with Phở 24, Vietnam's largest phở franchise.">Associé, directeur R&D & logistique — passé par Phở 24, la plus grande enseigne de phở du Vietnam.</p></div></div>
+    <div class="card"><img src="assets/isabelle.jpg" alt="Isabelle, directrice artistique" onerror="fb(this,'Isabelle')">
+      <div class="body"><h3>Isabelle</h3><p data-fr="Directrice artistique — créatrice de l'identité visuelle et du logo à la douceur d'enfance." data-en="Artistic director — creator of MamaBoon's visual identity and its childhood-sweet logo.">Directrice artistique — créatrice de l'identité visuelle et du logo à la douceur d'enfance.</p></div></div>
+  </div>
+</section>
+
+<!-- MOCKTAILS -->
+<section class="split" id="mocktails" style="background:#fff">
+  <img src="assets/mocktails.jpg" alt="Mocktails d'été MamaBoon" onerror="fb(this,'Mocktails')">
+  <div>
+    <span class="eyebrow" data-fr="C'est l'été chez MamaBoon" data-en="Summer at MamaBoon">C'est l'été chez MamaBoon</span>
+    <h2 data-fr="Mocktails fraîcheur" data-en="Fresh mocktails">Mocktails fraîcheur</h2>
+    <p><b>Virgin Mojito — 6,50 €</b><br><span data-fr="Menthe fraîche, citron vert, pétillant." data-en="Fresh mint, lime, sparkle.">Menthe fraîche, citron vert, pétillant.</span></p>
+    <p><b>Virgin Sunrise — 5,00 €</b><br><span data-fr="Orange pressée, grenadine, glace pilée." data-en="Fresh orange, grenadine, crushed ice.">Orange pressée, grenadine, glace pilée.</span></p>
+    <a class="btn btn-primary" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Je me rafraîchis" data-en="Cool me down">Je me rafraîchis</a>
+  </div>
+</section>
+
+<!-- REVIEWS -->
+<section class="reviews">
+  <div class="section-head center">
+    <span class="eyebrow" data-fr="Ils nous aiment" data-en="They love us">Ils nous aiment</span>
+    <h2 data-fr="700+ avis, une même histoire" data-en="700+ reviews, one same story">700+ avis, une même histoire</h2>
+  </div>
+  <div class="rev-grid">
+    <div class="rev"><div class="stars">★★★★★</div>
+      <p data-fr="« Les meilleurs nems que je n'ai jamais mangés… on est proche d'un grand restaurant gastronomique. Bravo et merci au chef. »" data-en="“The best nems I've ever eaten… close to fine-dining level. Bravo and thanks to the chef.”">« Les meilleurs nems que je n'ai jamais mangés… on est proche d'un grand restaurant gastronomique. Bravo et merci au chef. »</p><b>Julien</b></div>
+    <div class="rev"><div class="stars">★★★★★</div>
+      <p data-fr="« Le Boon Saïgon ? Une pure merveille ! Un équilibre parfait entre fraîcheur et saveurs, avec des produits locaux et bio. »" data-en="“The Boon Saigon? Pure wonder! A perfect balance of freshness and flavour, with local organic produce.”">« Le Boon Saïgon ? Une pure merveille ! Un équilibre parfait entre fraîcheur et saveurs, avec des produits locaux et bio. »</p><b>Jarod</b></div>
+    <div class="rev"><div class="stars">★★★★★</div>
+      <p data-fr="« Pas toujours facile de trouver des options véganes — le Boon Dalat végane était absolument superbe, et tout est bio. »" data-en="“Not always easy to find vegan options — the vegan Boon Dalat was absolutely gorgeous, and everything is organic.”">« Pas toujours facile de trouver des options véganes — le Boon Dalat végane était absolument superbe, et tout est bio. »</p><b>J. W.</b></div>
+  </div>
+</section>
+
+<!-- RESTAURANTS -->
+<section class="locs" id="restaurants">
+  <div class="section-head center">
+    <span class="eyebrow" data-fr="Où nous trouver" data-en="Find us">Où nous trouver</span>
+    <h2 data-fr="Deux adresses sur la Côte d'Azur" data-en="Two homes on the Côte d'Azur">Deux adresses sur la Côte d'Azur</h2>
+  </div>
+  <div class="grid">
+    <div class="loc">
+      <h3>Antibes</h3>
+      <span class="eyebrow" style="margin:0" data-fr="Le restaurant historique" data-en="The original restaurant">Le restaurant historique</span>
+      <ul>
+        <li>📍 35 rue des Revennes, 06600 Antibes</li>
+        <li data-fr="🕐 Du mardi au samedi · 12h – 20h30 (21h ven. & sam.)" data-en="🕐 Tuesday–Saturday · 12:00 – 20:30 (21:00 Fri & Sat)">🕐 Du mardi au samedi · 12h – 20h30 (21h ven. & sam.)</li>
+        <li data-fr="🚗 Entre Cannes et Nice, cœur du vieil Antibes" data-en="🚗 Between Cannes and Nice, heart of old Antibes">🚗 Entre Cannes et Nice, cœur du vieil Antibes</li>
+      </ul>
+      <div class="row">
+        <a class="btn btn-primary" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a>
+        <a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=MamaBoon+35+rue+des+Revennes+06600+Antibes" target="_blank" rel="noopener" data-fr="Itinéraire" data-en="Directions">Itinéraire</a>
+      </div>
+    </div>
+    <div class="loc sophia">
+      <h3>Sophia Antipolis</h3>
+      <span class="eyebrow" style="margin:0" data-fr="Le bistro de la technopole" data-en="The technology-park bistro">Le bistro de la technopole</span>
+      <ul>
+        <li data-fr="📍 Sophia Antipolis · Valbonne" data-en="📍 Sophia Antipolis · Valbonne">📍 Sophia Antipolis · Valbonne</li>
+        <li data-fr="🕐 Service du midi en semaine" data-en="🕐 Weekday lunch service">🕐 Service du midi en semaine</li>
+        <li data-fr="🥗 Mocktails d'été & formules déjeuner" data-en="🥗 Summer mocktails & lunch menus">🥗 Mocktails d'été & formules déjeuner</li>
+      </ul>
+      <div class="row">
+        <a class="btn btn-primary" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander" data-en="Order">Commander</a>
+        <a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=MamaBoon+Sophia+Antipolis" target="_blank" rel="noopener" data-fr="Itinéraire" data-en="Directions">Itinéraire</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRAITEUR + CONTACT -->
+<section class="split" id="contact" style="background:#fff">
+  <div>
+    <span class="eyebrow" data-fr="Traiteur & événements" data-en="Catering & events">Traiteur & événements</span>
+    <h2 data-fr="Le Vietnam chez vous" data-en="Vietnam at your place">Le Vietnam chez vous</h2>
+    <p data-fr="Déjeuners d'entreprise, anniversaires, dîners de famille, plateaux à partager, demandes végétariennes ou véganes : parlez-nous de votre événement, on cuisine le reste."
+       data-en="Corporate lunches, birthdays, family dinners, sharing platters, vegetarian or vegan requests: tell us about your event, we cook the rest.">
+       Déjeuners d'entreprise, anniversaires, dîners de famille, plateaux à partager, demandes végétariennes ou véganes : parlez-nous de votre événement, on cuisine le reste.</p>
+    <p data-fr="Le plus simple : passez nous voir à Antibes, ou commandez directement en ligne." data-en="Easiest: drop by in Antibes, or order directly online.">Le plus simple : passez nous voir à Antibes, ou commandez directement en ligne.</p>
+    <div class="row" style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander en ligne" data-en="Order online">Commander en ligne</a>
+      <a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=MamaBoon+Antibes" target="_blank" rel="noopener" data-fr="Nous rendre visite" data-en="Visit us">Nous rendre visite</a>
+    </div>
+  </div>
+  <img src="assets/vietnam-chez-vous.jpg" alt="Le Vietnam chez vous — illustration MamaBoon" onerror="fb(this,'Le Vietnam chez vous')">
+</section>
+
+<!-- FINAL CTA -->
+<section class="cta-band">
+  <h2 data-fr="Goûtez au meilleur des saveurs vietnamiennes et françaises." data-en="Taste the best of Vietnamese and French flavours.">Goûtez au meilleur des saveurs vietnamiennes et françaises.</h2>
+  <a class="btn" href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander maintenant" data-en="Order now">Commander maintenant</a>
+</section>
+
+<footer>
+  <a class="brand" href="#top"><img src="assets/logo.png" alt="" onerror="this.style.display='none'">MamaBoon</a>
+  <div style="display:flex;gap:18px;flex-wrap:wrap">
+    <a href="#menu">Menu</a><a href="#histoire" data-fr="Notre Histoire" data-en="Our Story">Notre Histoire</a>
+    <a href="#restaurants">Restaurants</a><a href="#contact">Contact</a>
+  </div>
+  <span data-fr="© 2026 MamaBoon · Le goût du Vietnam, Antibes" data-en="© 2026 MamaBoon · The taste of Vietnam, Antibes">© 2026 MamaBoon · Le goût du Vietnam, Antibes</span>
+</footer>
+
+<div class="sticky-order"><a href="https://mamaboon.zelty-order.fr/restaurants/5700-3" target="_blank" rel="noopener" data-fr="Commander 🍜" data-en="Order now 🍜">Commander 🍜</a></div>
+
+<script>
+/* image fallback: branded art card until the original photo is dropped into assets/ */
+function fb(img, label){
+  const colors = ['#064F35', '#F04A0C'];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${colors[0]}"/><stop offset="1" stop-color="#023B29"/></linearGradient></defs>
+    <rect width="600" height="600" fill="url(#g)"/>
+    <circle cx="300" cy="250" r="120" fill="none" stroke="#F7C934" stroke-width="10" opacity=".85"/>
+    <path d="M210 250 q90 90 180 0" fill="none" stroke="#F7C934" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+    <line x1="250" y1="140" x2="380" y2="200" stroke="#FFF8E9" stroke-width="9" stroke-linecap="round"/>
+    <line x1="270" y1="120" x2="400" y2="180" stroke="#FFF8E9" stroke-width="9" stroke-linecap="round"/>
+    <text x="300" y="440" text-anchor="middle" font-family="Georgia,serif" font-size="44" font-weight="bold" fill="#FFF8E9">${label}</text>
+    <text x="300" y="490" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#F7C934">by MamaBoon</text>
+  </svg>`;
+  img.onerror = null;
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+/* FR / EN toggle */
+let lang = 'fr';
+function toggleLang(){
+  lang = lang === 'fr' ? 'en' : 'fr';
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-fr]').forEach(el => {
+    el.innerHTML = lang === 'fr' ? el.dataset.fr : el.dataset.en;
+  });
+  document.getElementById('langBtn').textContent = lang === 'fr' ? 'EN 🇬🇧' : 'FR 🇫🇷';
+}
+</script>
+</body>
+</html>

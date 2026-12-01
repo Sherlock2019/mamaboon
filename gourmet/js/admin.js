@@ -1,0 +1,157 @@
+/* MamaBoon Gourmet — admin page */
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const euro = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  const api = async (chemin, corps) => {
+    const r = await fetch('/api/admin/' + chemin, corps === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify(corps) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(b.erreur || 'Erreur'); e.code = r.status; throw e; }
+    return b;
+  };
+  const dire = (t, ok = true) => { const m = $('#msg'); m.textContent = t; m.className = ok ? 'ok' : 'ko'; };
+  const NOMS = { stancer: 'Stancer : carte bancaire (recommandé, frais les plus bas)', mypos: 'myPOS : carte bancaire', square: 'Square : carte bancaire', stripe: 'Stripe : carte bancaire, Visa, Mastercard, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Mollie : carte bancaire et moyens européens', boutique: 'Paiement au retrait, en boutique' };
+  const CHAMPS = { secretKey: 'Clé secrète (sk_live_… ou sk_test_…)', webhookSecret: 'Secret du webhook (whsec_…)', clientId: 'Client ID', clientSecret: 'Secret', apiKey: 'Clé API (live_… ou test_…)', configPack: 'Pack de configuration', accessToken: 'Jeton d’accès (access token)', locationId: 'Identifiant d’établissement (location ID)' };
+  const NOMCHAMP = { 'stancer.secretKey': 'Clé secrète (sprod_… ou stest_…)' };
+  const MODES = { paypal: 'paypalMode', square: 'squareMode', mypos: 'myposMode' };
+  /* indicative fees given by MamaBoon on 29 Nov 2026 */
+  const FRAIS = { stancer: [.21, .23, .25], mypos: [.32, .36, .38], square: [.38, .42, .45], stripe: [.39, .43, .46] };
+  const AIDE = {
+    stancer: ['https://manage.stancer.com/', 'La clé se trouve dans votre espace Stancer, rubrique développeurs.'],
+    mypos: ['https://merchant.mypos.com/', 'Créez une boutique en ligne dans myPOS, puis copiez son pack de configuration. Choisissez « mode réel » pour encaisser.'],
+    square: ['https://developer.squareup.com/apps', 'Événement du webhook : payment.updated. Choisissez « mode réel » pour encaisser.'],
+    stripe: ['https://dashboard.stripe.com/apikeys', 'Événements du webhook : checkout.session.completed et checkout.session.async_payment_succeeded.'],
+    paypal: ['https://developer.paypal.com/dashboard/applications', 'Événement du webhook : CHECKOUT.ORDER.APPROVED. Choisissez « mode réel » pour encaisser.'],
+    mollie: ['https://my.mollie.com/dashboard/developers/api-keys', 'Mollie reçoit l’adresse du webhook automatiquement.']
+  };
+  const STATUTS = { attente: 'Paiement en attente', a_payer: 'À payer en boutique', payee: 'Payée', prete: 'Prête', retiree: 'Retirée', annulee: 'Annulée' };
+  let etat, commandes = [], onglet = 'commandes';
+
+  function connexion(lien) {
+    $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir votre mot de passe' : 'Administration'}</h1>
+      <label>Mot de passe${lien ? ' (12 caractères minimum)' : ''}<input type="password" id="mdp" autocomplete="${lien ? 'new-password' : 'current-password'}" required ${lien ? 'minlength="12"' : ''}></label>
+      ${lien ? '<label>Encore une fois<input type="password" id="mdp2" autocomplete="new-password" required></label>' : ''}<button class="btn vert">${lien ? 'Enregistrer' : 'Se connecter'}</button><p id="msg" role="status"></p><p><a href="index.html">Retour au site</a></p></form>`;
+    $('#mdp').focus();
+    $('#f').onsubmit = async e => {
+      e.preventDefault();
+      if (lien && $('#mdp').value !== $('#mdp2').value) return dire('Les deux mots de passe sont différents.', false);
+      try { await api(lien ? 'setup' : 'login', lien ? { lien, motdepasse: $('#mdp').value } : { motdepasse: $('#mdp').value }); history.replaceState(null, '', 'admin.html'); demarrer(); } catch (x) { dire(x.message, false); }
+    };
+  }
+
+  const cadre = contenu => {
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+      <main><p id="msg" role="status"></p>${contenu}</main>`;
+    $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
+    $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
+  };
+  const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
+
+  const vues = {
+    commandes() {
+      const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));
+      const ligne = o => `<article class="cmd"><div><b>${esc(o.id)}</b> <span class="pastille ${o.statut}">${STATUTS[o.statut]}</span>${o.test ? ' <span class="pastille test">TEST, pas d’argent réel</span>' : ''}${o.statut === 'annulee' && o.payeLe ? ' <span class="pastille test">Payée : à rembourser</span>' : ''}
+        <p>${esc(o.client.nom)}, <a href="tel:${esc(o.client.tel)}">${esc(o.client.tel)}</a>, <a href="mailto:${esc(o.client.email)}">${esc(o.client.email)}</a></p><p>Retrait <b>${esc(o.date)} ${esc(o.heure || '')}</b> à <b>${o.boutique === 'sophia' ? 'Sophia Antipolis' : 'Antibes'}</b>, ${esc(o.methode)}</p>${o.note ? `<p>« ${esc(o.note)} »</p>` : ''}${o.envoi ? `<p class="${o.envoi.etat === 'erreur' ? 'ko' : 'ok'}">${o.envoi.etat === 'ok' ? 'Envoyée à Zelty' : o.envoi.etat === 'non' ? 'Test : non envoyée à Zelty' : 'Pas dans Zelty, à saisir à la main : ' + esc(o.envoi.message)}</p>` : ''}
+        <ul>${o.lignes.map(l => `<li>${l.q} × ${esc(l.nom)} (${esc(l.format)})</li>`).join('')}</ul></div><div class="cote"><b class="somme">${euro(o.total / 100)}</b>
+        ${['payee', 'a_payer', 'prete'].includes(o.statut) && !o.test && o.envoi?.etat !== 'ok' && Object.values(etat.hubrise.boutiques).some(b => b.relie) ? `<button data-z="${o.id}">Envoyer à Zelty</button>` : ''}${o.statut === 'attente' ? `<button data-v="${o.id}">Vérifier le paiement</button>` : ''}${o.statut === 'a_payer' ? `<button data-s="payee" data-id="${o.id}">Marquer payée</button>` : ''}${['payee', 'a_payer'].includes(o.statut) ? `<button data-s="prete" data-id="${o.id}">Prête</button>` : ''}${o.statut === 'prete' ? `<button data-s="retiree" data-id="${o.id}">Retirée</button>` : ''}${!['retiree', 'annulee'].includes(o.statut) ? `<button class="lien" data-s="annulee" data-id="${o.id}">Annuler</button>` : ''}</div></article>`;
+      cadre(`<h1>Commandes</h1>${actives.map(ligne).join('') || '<p>Aucune commande à préparer.</p>'}${reste.length ? `<h2>Autres</h2>${reste.map(ligne).join('')}` : ''}<p class="aide">Annuler une commande payée ne rembourse pas : faites le remboursement dans Stripe, PayPal ou Mollie.</p>`);
+      $$('[data-s]').forEach(b => { b.onclick = action(async () => { if (b.dataset.s === 'annulee' && !confirm('Annuler cette commande ?')) return; await api('orders/' + b.dataset.id, { statut: b.dataset.s }); await charger(); afficher(); }); });
+      $$('[data-z]').forEach(b => { b.onclick = action(async () => { b.disabled = true; const o = await api('hubrise/envoyer', { id: b.dataset.z }); await charger(); afficher(); dire(o.envoi?.etat === 'ok' ? 'Envoyée à Zelty.' : o.envoi?.message || 'Non envoyée.', o.envoi?.etat === 'ok'); }); });
+      $$('[data-v]').forEach(b => { b.onclick = action(async () => { const o = await api('orders/' + b.dataset.v, { verifier: true }); await charger(); afficher(); dire(o.payeLe ? 'Paiement confirmé.' : 'Pas encore payé.'); }); });
+    },
+    paiements() {
+      const pret = etat.produits.filter(p => p.vendable).length;
+      cadre(`<h1>Paiements</h1>
+        ${etat.fort ? '' : '<p class="ko">Mot de passe trop court : choisissez-en un d’au moins 12 caractères (lien créé par lien-admin.sh) avant d’ouvrir la vente.</p>'}${etat.zelty ? '<p class="ko">Toutes les commandes vont sur Zelty. Le paiement sur ce site est fermé, même si les réglages ci-dessous sont activés.</p>' : ''}<section class="carte"><h2>Vente en ligne</h2><label class="bascule"><input type="checkbox" id="vente" ${etat.vente ? 'checked' : ''} ${etat.zelty || (!etat.fort && !etat.vente) ? 'disabled' : ''}> Ouvrir la boutique aux clients</label>
+        <p class="aide">Il faut aussi au moins un moyen de paiement actif (${etat.methodes.filter(m => m.actif && m.configure).length} actuellement) et des produits mis en vente (${pret} actuellement).</p></section>
+        <section class="carte"><h2>Frais comparés</h2><table class="frais"><tr><th>Prestataire</th><th>Commande 9 €</th><th>12 €</th><th>14 €</th></tr>${Object.entries(FRAIS).map(([k, v]) => `<tr><td>${NOMS[k].split(' :')[0]}</td>${v.map(x => `<td>${euro(x)}</td>`).join('')}</tr>`).join('')}</table><p class="aide">Montants indicatifs, à vérifier auprès de chaque prestataire. Un seul prestataire de carte suffit.</p></section>
+        ${etat.methodes.map(m => `<section class="carte"><h2>${NOMS[m.id]}</h2><p><span class="pastille ${m.configure ? (m.actif ? 'payee' : '') : 'annulee'}">${m.configure ? (m.actif ? 'Actif' : 'Prêt, désactivé') : 'Clés à saisir'}</span>${m.test ? ' <span class="pastille test">Mode test : aucun argent encaissé</span>' : ''}</p>
+          <label class="bascule"><input type="checkbox" data-m="${m.id}" ${m.actif ? 'checked' : ''} ${m.configure ? '' : 'disabled'}> Proposer aux clients</label>
+          ${etat.cles[m.id] ? `<form data-cles="${m.id}">${etat.cles[m.id].map(c => `<label>${NOMCHAMP[m.id + '.' + c.champ] || CHAMPS[c.champ]}${c.defini ? ` <small>enregistrée, finit par …${esc(c.fin)}</small>` : ''}<input type="password" autocomplete="off" name="${c.champ}" placeholder="${c.defini ? 'Laisser vide pour garder' : 'Coller ici'}"></label>`).join('')}
+          ${MODES[m.id] ? `<label>Mode <select data-mode="${MODES[m.id]}"><option value="sandbox"${etat[MODES[m.id]] === 'sandbox' ? ' selected' : ''}>Bac à sable (test)</option><option value="live"${etat[MODES[m.id]] === 'live' ? ' selected' : ''}>Mode réel</option></select></label>` : ''}
+          <div class="rang"><button class="btn vert">Enregistrer les clés</button><button type="button" data-test="${m.id}">Tester la connexion</button>${etat.cles[m.id].some(c => c.defini) ? `<button type="button" class="lien" data-eff="${m.id}">Effacer les clés</button>` : ''}<span data-res="${m.id}"></span></div>
+          <p class="aide">${!['mollie', 'mypos'].includes(m.id) ? `Adresse du webhook : <code>${esc(etat.base)}/api/pay/${m.id}/webhook</code><br>` : ''}${AIDE[m.id][1]} <a href="${AIDE[m.id][0]}" target="_blank" rel="noopener">Obtenir les clés</a></p></form>` : '<p class="aide">Le client règle sur place : espèces, carte ou titres-restaurant acceptés par la boutique.</p>'}</section>`).join('')}`);
+      const regler = action(async b => { etat = await api('settings', b); afficher(); dire('Enregistré.'); });
+      $('#vente').onchange = e => regler({ vente: e.target.checked });
+      $$('[data-mode]').forEach(c => { c.onchange = () => regler({ [c.dataset.mode]: c.value }); });
+      $$('[data-m]').forEach(c => { c.onchange = () => regler({ methode: { id: c.dataset.m, actif: c.checked } }); });
+      $$('[data-cles]').forEach(f => { f.onsubmit = action(async e => { e.preventDefault(); etat = await api('keys/' + f.dataset.cles, Object.fromEntries(new FormData(f))); afficher(); dire('Clés enregistrées, chiffrées.'); }); });
+      $$('[data-test]').forEach(b => { b.onclick = action(async () => { const r = $(`[data-res="${b.dataset.test}"]`); r.textContent = 'Test en cours…'; const x = await api('test/' + b.dataset.test, {}); r.textContent = x.message; r.className = x.ok ? 'ok' : 'ko'; }); });
+      $$('[data-eff]').forEach(b => { b.onclick = action(async () => { if (!confirm('Effacer ces clés ?')) return; const f = b.dataset.eff; etat = await api('keys/' + f, Object.fromEntries(etat.cles[f].map(c => [c.champ, null]))); afficher(); dire('Clés effacées.'); }); });
+    },
+    zelty() {
+      const z = etat.hubrise, plats = etat.produits.filter(p => p.vendable || p.rayon === 'trattoria');
+      cadre(`<h1>Envoyer les commandes dans Zelty</h1>${etat.fort ? '' : '<p class="ko">Choisissez d’abord un mot de passe d’au moins 12 caractères (lien créé par lien-admin.sh) : cette page décide où partent les coordonnées de vos clients.</p>'}
+        <section class="carte"><h2>Comment faire</h2><ol class="etapes-z"><li>Créez un compte HubRise et un point de vente par boutique.</li><li>Dans Zelty, MarketPlace, « Hubrise V2 » : touchez Activer et copiez la clé Zelty.</li><li>Dans HubRise, Connexions : ajoutez « Zelty Bridge » et collez-y la clé Zelty (jamais ici).</li><li>Dans HubRise, Paramètres, Developer : créez un client OAuth 2.0 et collez ses deux valeurs ci-dessous.</li><li>Reliez chaque boutique, puis saisissez le code Zelty de chaque plat (le nombre à la fin de l’adresse du produit dans Zelty).</li><li>Faites une vraie petite commande avant d’activer.</li></ol><p class="aide">HubRise est payant : 35 € HT par boutique et par mois d’après son site. Les coordonnées des clients passent par HubRise.</p></section>
+        <section class="carte"><h2>Identifiants HubRise</h2><form id="hk">${etat.cles.hubrise.map(c => `<label>${c.champ === 'clientId' ? 'Client ID' : 'Client secret'}${c.defini ? ` <small>enregistré, finit par …${esc(c.fin)}</small>` : ''}<input type="password" name="${c.champ}" autocomplete="off" placeholder="${c.defini ? 'Laisser vide pour garder' : 'Coller ici'}"></label>`).join('')}<div class="rang"><button class="btn vert">Enregistrer</button></div></form></section>
+        <section class="carte"><h2>Envoi automatique</h2><label class="bascule"><input type="checkbox" id="ha" ${z.actif ? 'checked' : ''}> Envoyer chaque commande payée dans Zelty</label><p class="aide">Une commande dont un article n’a pas de code n’est pas envoyée : elle est signalée dans Commandes.</p></section>
+        ${Object.entries(z.boutiques).map(([id, b]) => `<section class="carte"><h2>${esc(b.nom)}</h2><p><span class="pastille ${b.relie ? 'payee' : 'annulee'}">${b.relie ? 'Reliée : ' + esc(b.lieu) : 'Non reliée'}</span></p><div class="rang"><button data-hc="${id}">${b.relie ? 'Relier de nouveau' : 'Relier à HubRise'}</button>${b.relie ? `<button class="lien" data-hd="${id}">Déconnecter</button>` : ''}</div><details><summary>Codes Zelty <small>${plats.filter(p => b.refs[p.id]).length} sur ${plats.length}</small></summary><form data-hr="${id}"><label>Code du moyen de paiement en ligne (facultatif)<input type="text" name="refPaiement" maxlength="40" value="${esc(b.refPaiement)}"></label><table>${plats.map(p => `<tr><td>${esc(p.nom)}</td><td><input type="text" maxlength="40" data-ref="${esc(p.id)}" value="${esc(b.refs[p.id] || '')}" aria-label="Code ${esc(p.nom)}"></td></tr>`).join('')}</table><button class="btn vert">Enregistrer les codes</button></form></details></section>`).join('')}`);
+      $('#hk').onsubmit = action(async e => { e.preventDefault(); etat = await api('keys/hubrise', Object.fromEntries(new FormData(e.target))); afficher(); dire('Enregistré, chiffré.'); });
+      $('#ha').onchange = action(async e => { const v = e.target.checked; e.target.checked = !v; etat = await api('hubrise/actif', { actif: v }); afficher(); dire('Enregistré.'); });
+      $$('[data-hc]').forEach(b => { b.onclick = action(async () => { location.href = (await api('hubrise/connecter', { boutique: b.dataset.hc })).url; }); });
+      $$('[data-hd]').forEach(b => { b.onclick = action(async () => { if (!confirm('Déconnecter cette boutique ?')) return; etat = await api('hubrise/deconnecter', { boutique: b.dataset.hd }); afficher(); }); });
+      $$('[data-hr]').forEach(f => { f.onsubmit = action(async e => { e.preventDefault(); etat = await api('hubrise/refs', { boutique: f.dataset.hr, refPaiement: f.refPaiement.value, refs: Object.fromEntries([...f.querySelectorAll('[data-ref]')].map(i => [i.dataset.ref, i.value])) }); afficher(); dire('Codes enregistrés.'); }); });
+    },
+    inscrits() {
+      cadre(`<h1>Inscrits</h1><p><b>${etat.inscrits}</b> personne(s) veulent recevoir les dégustations et promotions.</p>${etat.fort ? '<p class="rang"><a class="btn vert" href="/api/admin/abonnes.csv">Télécharger la liste (CSV)</a></p><p class="aide">Le site n’envoie pas d’e-mails : importez la liste dans votre outil d’envoi et mettez dans chaque message le lien de désinscription fourni.</p><div id="liste-ins"></div>' : '<p class="ko">Pour protéger ces adresses, choisissez d’abord un mot de passe d’au moins 12 caractères (lien créé par lien-admin.sh).</p>'}`);
+      if (etat.fort) action(async () => { const l = await api('abonnes'); if (!$('#liste-ins')) return; $('#liste-ins').innerHTML = l.length ? `<table class="frais">${l.map(x => `<tr><td>${esc(x.email)}</td><td>${esc(x.prenom)}</td><td>${esc(x.langue)}</td><td>${esc(x.le.slice(0, 10))}</td><td><button class="lien" data-ret="${esc(x.email)}">Retirer</button></td></tr>`).join('')}</table>` : '<p>Personne pour l’instant.</p>';
+        $$('[data-ret]').forEach(b => { b.onclick = action(async () => { if (!confirm('Retirer cette adresse ?')) return; await api('abonnes/retirer', { email: b.dataset.ret }); await charger(); afficher(); }); }); })();
+    },
+    catalogue() {
+      const nomR = id => (etat.rayons.find(r => r.id === id) || {}).nom || '', f = sansAccent(filtre.q);
+      const l = etat.produits.filter(p => (!filtre.rayon || p.rayon === filtre.rayon) && (!f || sansAccent(p.nom + ' ' + p.vn).includes(f)) && (!filtre.etat || (filtre.etat === 'vente' ? p.vendable : filtre.etat === 'non' ? !p.vendable && !p.masque : p.masque)));
+      cadre(`<div class="tete-cat"><h1>Produits</h1><button class="btn vert" id="ajouter">Ajouter un produit</button></div><p>Modifiez le prix, la photo et les textes, puis mettez en vente. Seuls les produits « En vente » peuvent être achetés.</p>
+        <div class="filtres"><input type="search" id="fq" placeholder="Chercher un produit" aria-label="Chercher un produit" value="${esc(filtre.q)}"><select id="fr" aria-label="Rayon"><option value="">Tous les rayons</option>${etat.rayons.map(r => `<option value="${r.id}"${filtre.rayon === r.id ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select><select id="fe" aria-label="État"><option value="">Tous</option><option value="vente"${filtre.etat === 'vente' ? ' selected' : ''}>En vente</option><option value="non"${filtre.etat === 'non' ? ' selected' : ''}>Pas en vente</option><option value="masque"${filtre.etat === 'masque' ? ' selected' : ''}>Masqués</option></select></div>
+        <div class="rang"><span><b>${l.length}</b> affiché(s), <b>${etat.produits.filter(p => p.vendable).length}</b> en vente</span><button id="tv">Mettre en vente les ${l.length} affichés</button><button id="tr">Retirer de la vente</button></div>
+        <div class="grille-prod">${l.map(p => `<button class="prod${p.masque ? ' off' : ''}" data-p="${esc(p.id)}"><span class="img">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<em>dessin</em>'}</span><b>${esc(p.nom)}</b><span>${euro(p.prix)}, ${esc(p.format)}</span><span class="pastille ${p.masque ? 'annulee' : p.vendable ? 'payee' : ''}">${p.masque ? 'Masqué' : p.vendable ? 'En vente' : 'Pas en vente'}</span></button>`).join('') || '<p>Aucun produit.</p>'}</div>`);
+      $('#fq').oninput = e => { filtre.q = e.target.value; const c = e.target.selectionStart; afficher(); $('#fq').focus(); $('#fq').setSelectionRange(c, c); };
+      $('#fr').onchange = e => { filtre.rayon = e.target.value; afficher(); };
+      $('#fe').onchange = e => { filtre.etat = e.target.value; afficher(); };
+      const lot = v => action(async () => { if (!confirm(`${v ? 'Mettre en vente' : 'Retirer de la vente'} ${l.length} produit(s) ?`)) return; etat = await api('lot', { ids: l.filter(p => !p.masque || !v).map(p => p.id), vendable: v }); afficher(); dire('Enregistré.'); });
+      $('#tv').onclick = lot(true); $('#tr').onclick = lot(false);
+      $('#ajouter').onclick = () => fiche(null);
+      $$('[data-p]').forEach(b => { b.onclick = () => fiche(b.dataset.p); });
+    }
+  };
+  const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const filtre = { q: '', rayon: '', etat: '' };
+  /* resize in the browser, then send */
+  async function envoyerPhoto(fichier) {
+    if (!/^image\/(jpeg|png|webp)$/.test(fichier.type)) throw new Error('Choisissez une image JPG, PNG ou WebP.');
+    const im = await createImageBitmap(fichier), r = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88));
+    const rep = await fetch('/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-mb': '1' }, body: blob }), b = await rep.json();
+    if (!rep.ok) { const e = new Error(b.erreur); e.code = rep.status; throw e; } return b.photo;
+  }
+  function fiche(id) {
+    const p = etat.produits.find(x => x.id === id) || { nom: '', vn: '', desc: '', nomEn: '', descEn: '', format: '', prix: '', rayon: filtre.rayon || etat.rayons[0].id, sous: '', photo: '', base: false };
+    let photo = p.photo;
+    const t = (n, l, m, extra = '') => `<label>${l}<input type="text" name="${n}" maxlength="${m}" value="${esc(p[n])}" ${extra}></label>`;
+    cadre(`<button class="lien" id="retour">Retour aux produits</button><h1>${id ? esc(p.nom) : 'Nouveau produit'}</h1><form id="fp" class="fiche-prod"><div><div class="apercu" id="apercu"></div><label class="depot">Choisir une photo<input type="file" id="ph" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="lien" id="sansph">Retirer la photo</button></div>
+      <div class="champs-prod">${t('nom', 'Nom', 80, 'required')}${t('vn', 'Nom d’origine', 60)}<label>Prix (€)<input type="number" name="prix" step="0.01" min="0.1" max="999" required value="${p.prix}"></label>${t('format', 'Format (ex. 500 ml)', 30, 'required')}
+      <label>Rayon<select name="rayon">${etat.rayons.map(r => `<option value="${r.id}"${r.id === p.rayon ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></label><label>Sous-rayon<select name="sous"></select></label>
+      <label class="large">Description<textarea name="desc" maxlength="400" rows="2">${esc(p.desc)}</textarea></label>${t('nomEn', 'Nom en anglais', 80, 'placeholder="Laisser vide : traduction du site"')}<label class="large">Description en anglais<textarea name="descEn" maxlength="400" rows="2">${esc(p.descEn)}</textarea></label>
+      <div class="large"><label class="bascule"><input type="checkbox" name="vendable" ${p.vendable ? 'checked' : ''}> En vente</label> <label class="bascule"><input type="checkbox" name="vegetal" ${p.vegetal ? 'checked' : ''}> Végétal</label> <label class="bascule"><input type="checkbox" name="masque" ${p.masque ? 'checked' : ''}> Masquer du site</label></div>
+      <div class="large rang"><button class="btn vert">Enregistrer</button>${id && !p.base ? '<button type="button" class="lien" id="suppr">Supprimer</button>' : ''}</div></div></form>`);
+    const f = $('#fp'), ap = () => { $('#apercu').innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : '<em>Sans photo : le dessin est affiché</em>'; $('#sansph').hidden = !photo; };
+    const sous = () => { const r = etat.rayons.find(x => x.id === f.rayon.value); f.sous.innerHTML = Object.entries(r.sous).map(([k, v]) => `<option value="${k}"${k === p.sous ? ' selected' : ''}>${esc(v)}</option>`).join(''); };
+    ap(); sous(); f.rayon.onchange = sous;
+    const retour = () => { afficher(); scrollTo(0, 0); };
+    $('#retour').onclick = retour; $('#sansph').onclick = () => { photo = ''; ap(); };
+    $('#ph').onchange = action(async e => { if (!e.target.files[0]) return; dire('Envoi de la photo…'); photo = await envoyerPhoto(e.target.files[0]); ap(); dire('Photo prête. Enregistrez pour la publier.'); });
+    if ($('#suppr')) $('#suppr').onclick = action(async () => { if (!confirm('Supprimer ce produit ?')) return; etat = await api('produit', { id, supprimer: true }); retour(); dire('Produit supprimé.'); });
+    f.onsubmit = action(async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); etat = await api('produit', { ...d, id: id || undefined, prix: Number(d.prix), photo, vendable: f.vendable.checked, vegetal: f.vegetal.checked, masque: f.masque.checked }); retour(); dire('Produit enregistré. Le site est à jour.'); });
+    scrollTo(0, 0);
+  }
+  const afficher = () => vues[onglet]();
+  const charger = async () => { [etat, commandes] = await Promise.all([api('state'), api('orders')]); };
+  async function demarrer() {
+    const lien = new URLSearchParams(location.hash.slice(1)).get('lien');
+    if (lien) return connexion(lien);
+    const zl = new URLSearchParams(location.hash.slice(1)).get('zelty');
+    try { await charger(); if (zl) { onglet = 'zelty'; history.replaceState(null, '', 'admin.html'); } afficher(); if (zl) dire(zl === 'ok' ? 'Boutique reliée à HubRise.' : 'HubRise n’a pas confirmé la liaison. Recommencez.', zl === 'ok'); } catch (x) { connexion(); if (x.code !== 401) dire('Le serveur ne répond pas.', false); }
+  }
+  setInterval(action(async () => { if (etat && onglet === 'commandes' && !document.hidden && $('main')) { await charger(); afficher(); } }), 30000);
+  demarrer();
+})();

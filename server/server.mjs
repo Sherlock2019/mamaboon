@@ -1,0 +1,558 @@
+// MamaBoon Gourmet order server. Zero dependency (Node 22+).
+// - Prices are always computed here, never taken from the browser.
+// - Cards are entered on the provider's own page (Stripe, PayPal, Mollie); no card number reaches this server.
+// - A payment counts only after this server has asked the provider itself (webhooks merely trigger that check).
+// - Provider keys are stored encrypted (AES-256-GCM); the admin page only ever sees the last 4 characters.
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const env = process.env;
+const PORT = Number(env.PORT || 8993);
+const DATA = env.MB_DATA || './data';
+const BASE = (env.MB_BASE || `http://127.0.0.1:${PORT}`).replace(/\/$/, '');
+const SECRET = env.MB_SECRET;
+if (!SECRET || SECRET.length < 32) { console.error('MB_SECRET missing (32+ characters)'); process.exit(1); }
+const SECURE = BASE.startsWith('https://');
+const COOKIE = SECURE ? '__Host-mb' : 'mb';
+const API = { stripe: env.MB_STRIPE_API || 'https://api.stripe.com', mollie: env.MB_MOLLIE_API || 'https://api.mollie.com', paypal: { live: env.MB_PAYPAL_API || 'https://api-m.paypal.com', sandbox: env.MB_PAYPAL_API || 'https://api-m.sandbox.paypal.com' },
+  stancer: env.MB_STANCER_API || 'https://api.stancer.com', square: { live: env.MB_SQUARE_API || 'https://connect.squareup.com', sandbox: env.MB_SQUARE_API || 'https://connect.squareupsandbox.com' }, mypos: { live: env.MB_MYPOS_API || 'https://www.mypos.com/vmp/checkout', sandbox: env.MB_MYPOS_API || 'https://www.mypos.com/vmp/checkout-test' } };
+fs.mkdirSync(path.join(DATA, 'photos'), { recursive: true, mode: 0o700 });
+fs.mkdirSync(path.join(DATA, 'orders'), { recursive: true, mode: 0o700 });
+
+/* ── catalogue ── */
+const src = fs.readFileSync(env.MB_CATALOGUE || new URL('../gourmet/js/catalogue.js', import.meta.url), 'utf8');
+const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
+// MB_ZELTY=0 exists for the tests only
+const ZELTY = env.MB_ZELTY === undefined ? ZELTY_CATALOGUE !== false : env.MB_ZELTY !== '0';
+/* the add-on is on sale when its base dessert is */
+const venteDe = id => id === AJOUT.id ? AJOUT.base : id;
+const BASE_PRODUITS = [...EPICERIE, ...PLATS];
+const RAYONS = [...RAYONS_EPICERIE, { id: 'trattoria', nom: 'MamaBoon Traiteur', sous: { ...Object.fromEntries(CARTE.map(x => [x.id, x.nom])), traiteur: 'Traiteur Gourmet', menus: 'Menus' } }];
+const HEURES = { antibes: [['11:30', '15:30'], ['17:30', '21:00']], sophia: [['09:00', '17:00']] };
+const JOURS = { antibes: [2, 3, 4, 5, 6], sophia: [1, 2, 3, 4, 5] };
+
+/** The shop's products: the catalogue file overlaid with the admin's changes (s.produits[id]). */
+const PHOTO = /^[0-9a-f]{24}\.(webp|jpg|png)$/;
+function produits(s) {
+  const l = BASE_PRODUITS.map(p => ({ ...p, base: true, ...(s.produits[p.id] || {}), id: p.id }));
+  for (const [id, p] of Object.entries(s.produits)) if (p.nouveau) l.push({ dessin: 'sachet', couleur: '#f7c934', ...p, id });
+  for (const p of l) if (Number.isFinite(s.prix[p.id])) p.prix = s.prix[p.id];
+  return l;
+}
+/* ── storage ── */
+class Err extends Error { constructor(status, message) { super(message); this.status = status; } }
+const ecrire = (f, o) => { const t = `${f}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`; fs.writeFileSync(t, JSON.stringify(o, null, 1), { mode: 0o600 }); fs.renameSync(t, f); };
+const F = path.join(DATA, 'settings.json');
+/* newsletter: one file, private */
+const FA = path.join(DATA, 'abonnes.json');
+const abonnes = () => { try { return JSON.parse(fs.readFileSync(FA, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
+const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
+const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, v: 1 };
+const reglages = () => { try { return { ...structuredClone(DEFAUT), ...JSON.parse(fs.readFileSync(F, 'utf8')) }; } catch (e) { if (e.code === 'ENOENT') return structuredClone(DEFAUT); throw e; } };
+const sauver = fn => { const s = reglages(); fn(s); ecrire(F, s); return s; };
+const ID = /^MB-\d{6}-[A-Z2-9]{6}$/;
+const fichier = id => { if (!ID.test(id || '')) throw new Err(404, 'Commande introuvable'); return path.join(DATA, 'orders', id + '.json'); };
+const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(404, 'Commande introuvable'); } };
+const ecrireCmd = o => ecrire(fichier(o.id), o);
+const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
+
+/* ── secrets ── */
+const cle = crypto.createHash('sha256').update(SECRET + ':mamaboon-keys:v1').digest();
+const chiffrer = t => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', cle, iv), e = Buffer.concat([c.update(t, 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), e]).toString('base64'); };
+const dechiffrer = b => { try { const u = Buffer.from(b, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', cle, u.subarray(0, 12)); d.setAuthTag(u.subarray(12, 28)); return Buffer.concat([d.update(u.subarray(28)), d.final()]).toString('utf8'); } catch { return ''; } };
+const egal = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
+const signer = t => crypto.createHmac('sha256', SECRET + ':session').update(t).digest('base64url');
+const CHAMPS = { hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey', 'webhookSecret'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
+const OBLIG = { hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
+const k = (p, f, s = reglages()) => s.keys[p]?.[f] ? dechiffrer(s.keys[p][f]) : '';
+const configure = (p, s) => p === 'boutique' || OBLIG[p].every(f => k(p, f, s));
+const METHODES = ['stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie', 'boutique'];
+const modeTest = (p, s = reglages()) => p === 'stripe' ? !/^(sk|rk)_live_/.test(k('stripe', 'secretKey', s)) : p === 'paypal' ? s.paypalMode !== 'live' : p === 'stancer' ? !k('stancer', 'secretKey', s).startsWith('sprod_') : p === 'square' ? s.squareMode !== 'live' : p === 'mypos' ? s.myposMode !== 'live' : p === 'mollie' ? !k('mollie', 'apiKey', s).startsWith('live_') : false;
+const methodesActives = s => METHODES.filter(m => s.methodes[m] && configure(m, s));
+const cents = n => Math.round(n * 100);
+const eur = c => (c / 100).toFixed(2);
+
+/* ── providers ── */
+async function appel(url, opt = {}) {
+  let r; try { r = await fetch(url, { ...opt, signal: AbortSignal.timeout(15000), redirect: 'error' }); } catch { throw new Err(502, 'Le service de paiement ne répond pas. Réessayez dans un instant.'); }
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Err(502, 'Le service de paiement a refusé la demande.'); e.detail = b?.error?.message || b?.error_description || b?.detail || b?.message || `HTTP ${r.status}`; throw e; }
+  return b;
+}
+const json = (token, body, extra = {}) => ({ method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+const retour = o => `${BASE}/commande.html?id=${o.id}&k=${o.jeton}`;
+const papi = s => API.paypal[s.paypalMode === 'live' ? 'live' : 'sandbox'];
+async function jetonPaypal(s) {
+  const b = await appel(papi(s) + '/v1/oauth2/token', { method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(`${k('paypal', 'clientId', s)}:${k('paypal', 'clientSecret', s)}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
+  return b.access_token;
+}
+const urlSure = u => { const x = new URL(u); if (x.protocol !== 'https:' && SECURE) throw new Err(502, 'Adresse de paiement invalide'); return x.href; };
+
+/* Stancer: HTTP Basic, the key is the user name */
+const stancer = (s, chemin, corps, extra = {}) => appel(API.stancer + chemin, { method: corps ? 'POST' : 'GET', headers: { authorization: 'Basic ' + Buffer.from(k('stancer', 'secretKey', s) + ':').toString('base64'), 'content-type': 'application/json', ...extra }, body: corps ? JSON.stringify(corps) : undefined });
+/* Square */
+const square = (s, chemin, corps) => appel(API.square[s.squareMode === 'live' ? 'live' : 'sandbox'] + chemin, json(k('square', 'accessToken', s), corps, { 'square-version': '2026-11-18' }));
+/* myPOS: values joined with "-", base64, RSA-SHA256 (as in the official SDK) */
+const pack = t => { try { const o = JSON.parse(Buffer.from(t, 'base64').toString('utf8')); for (const c of ['sid', 'cn', 'pk', 'pc', 'idx']) if (o[c] === undefined || o[c] === '') return null; crypto.createPrivateKey(o.pk); crypto.createPublicKey(o.pc); return o; } catch { return null; } };
+const b64joint = v => Buffer.from(Buffer.from(v.join('-'), 'utf8').toString('base64'));
+const plat = o => Object.values(o).flatMap(v => v && typeof v === 'object' ? plat(v) : [v === null ? '' : v === true ? '1' : v === false ? '' : String(v)]);
+const signerMypos = (l, c) => [...l, ['Signature', crypto.sign('sha256', b64joint(l.map(x => String(x[1]))), c.pk).toString('base64')]];
+const urlMypos = s => API.mypos[s.myposMode === 'live' ? 'live' : 'sandbox'];
+const cfgMypos = s => { const c = pack(k('mypos', 'configPack', s)); if (!c) throw new Err(502, 'Configuration myPOS illisible.'); return c; };
+const teteMypos = (m, c) => [['IPCmethod', m], ['IPCVersion', '1.4'], ['IPCLanguage', 'FR'], ['SID', c.sid], ['WalletNumber', c.cn], ['KeyIndex', c.idx]];
+async function statutMypos(id, s) {
+  const c = cfgMypos(s), l = signerMypos([...teteMypos('IPCGetPaymentStatus', c), ['OrderID', id], ['OutputFormat', 'JSON']], c);
+  const b = await appel(urlMypos(s), { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(l).toString() });
+  const cleSig = Object.keys(b).find(x => x.toLowerCase() === 'signature'), sig = cleSig && b[cleSig]; if (cleSig) delete b[cleSig];
+  const ok = typeof sig === 'string' && crypto.verify('sha256', b64joint(plat(b)), c.pc, Buffer.from(sig, 'base64'));
+  return { ok, b };
+}
+function formulaireMypos(o, s) {
+  const c = cfgMypos(s), val = x => String(x).replace(/[<>]/g, '');
+  const l = signerMypos([...teteMypos('IPCPurchase', c), ['Amount', eur(o.total)], ['Currency', 'EUR'], ['OrderID', o.id], ['URL_OK', retour(o)], ['URL_Cancel', BASE + '/panier.html?annule=1'], ['URL_Notify', BASE + '/api/pay/mypos/webhook'], ['CardTokenRequest', '0'], ['PaymentParametersRequired', '3'], ['PaymentMethod', '1'], ['CartItems', '1'], ['Article_1', val('MamaBoon Gourmet ' + o.id)], ['Quantity_1', '1'], ['Price_1', eur(o.total)], ['Currency_1', 'EUR'], ['Amount_1', eur(o.total)]], c);
+  const e = v => String(v).replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
+  return `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Paiement</title><body><form id="p" method="post" action="${e(urlMypos(s))}">${l.map(([n, v]) => `<input type="hidden" name="${n}" value="${e(v)}">`).join('')}<button>Continuer vers le paiement / Continue to payment</button></form><script src="/js/soumettre.js"></script></body></html>`;
+}
+
+const FOURNISSEURS = {
+  stancer: {
+    async creer(o, s) {
+      const b = await stancer(s, '/v2/payment_intents/', { amount: o.total, currency: 'eur', description: `MamaBoon Gourmet ${o.id}`, order_id: o.id, unique_id: o.id, methods_allowed: ['card'], return_url: retour(o) }, { 'idempotency-key': o.id });
+      return { ref: b.id, url: urlSure(b.url) };
+    },
+    async paye(o, s) {
+      const b = await stancer(s, '/v2/payment_intents/' + encodeURIComponent(o.paiement.ref));
+      if (b.order_id !== o.id || b.amount !== o.total || b.currency !== 'eur') return false;
+      if (b.status === 'captured') return true;
+      const pid = typeof b.payment === 'string' ? b.payment : b.payment?.id; if (!pid) return false;
+      const x = await stancer(s, '/v2/payments/' + encodeURIComponent(pid));
+      return x.amount === o.total && ['to_capture', 'capture_sent', 'captured'].includes(x.status);
+    },
+    async test(s) {
+      const r = await fetch(API.stancer + '/v2/payment_intents/pi_' + 'A'.repeat(24), { headers: { authorization: 'Basic ' + Buffer.from(k('stancer', 'secretKey', s) + ':').toString('base64') }, signal: AbortSignal.timeout(15000) });
+      if (r.status !== 404) throw new Err(502, r.status === 401 || r.status === 403 ? 'Stancer refuse cette clé.' : 'Réponse inattendue de Stancer : ' + r.status);
+      return `Clé acceptée par Stancer (${modeTest('stancer', s) ? 'mode test' : 'mode réel'})`;
+    }
+  },
+  square: {
+    async creer(o, s) {
+      const b = await square(s, '/v2/online-checkout/payment-links', { idempotency_key: o.id, order: { location_id: k('square', 'locationId', s), reference_id: o.id, line_items: o.lignes.map(l => ({ name: `${l.nom} (${l.format})`, quantity: String(l.q), base_price_money: { amount: l.cents, currency: 'EUR' } })) }, checkout_options: { redirect_url: retour(o) }, payment_note: o.id });
+      if (!b.payment_link?.order_id) throw new Err(502, 'Square n’a pas renvoyé de page de paiement.');
+      return { ref: b.payment_link.order_id, url: urlSure(b.payment_link.url) };
+    },
+    async paye(o, s) {
+      const x = (await square(s, '/v2/orders/' + encodeURIComponent(o.paiement.ref))).order;
+      if (!x || x.reference_id !== o.id || x.total_money?.amount !== o.total || x.total_money?.currency !== 'EUR' || !['OPEN', 'COMPLETED'].includes(x.state)) return false;
+      const t = x.tenders || [];
+      return t.length > 0 && x.net_amount_due_money?.amount === 0 && t.reduce((n, y) => n + (y.amount_money?.currency === 'EUR' ? y.amount_money.amount : 0), 0) >= o.total;
+    },
+    async test(s) { const l = (await square(s, '/v2/locations/' + encodeURIComponent(k('square', 'locationId', s)))).location; if (l?.currency !== 'EUR') throw new Err(502, 'Cet établissement Square n’est pas en euros.'); return `Connecté à Square, ${l.name} (${s.squareMode === 'live' ? 'mode réel' : 'bac à sable'})`; }
+  },
+  mypos: {
+    async creer(o, s) { cfgMypos(s); return { ref: o.id, url: `${BASE}/api/pay/mypos/start?id=${o.id}&k=${o.jeton}` }; },
+    async paye(o, s) { const { ok, b } = await statutMypos(o.id, s); return ok && String(b.Status) === '0' && String(b.PaymentStatus) === '1' && b.OrderID === o.id && b.Currency === 'EUR' && cents(Number(b.Amount)) === o.total; },
+    async test(s) { const { ok, b } = await statutMypos('MB-000000-TESTAA', s); if (!ok) throw new Err(502, 'myPOS a répondu, mais sa signature n’a pas été reconnue' + (b.StatusMsg ? ' : ' + b.StatusMsg : '.')); return `Connecté à myPOS (${s.myposMode === 'live' ? 'mode réel' : 'bac à sable'})`; }
+  },
+  stripe: {
+    async creer(o, s) {
+      const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, customer_email: o.client.email, success_url: retour(o), cancel_url: BASE + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `MamaBoon Gourmet ${o.id}` });
+      o.lignes.forEach((l, i) => { const p = `line_items[${i}]`; f.set(`${p}[price_data][currency]`, 'eur'); f.set(`${p}[price_data][unit_amount]`, l.cents); f.set(`${p}[price_data][product_data][name]`, `${l.nom} (${l.format})`); f.set(`${p}[quantity]`, l.q); });
+      const b = await appel(API.stripe + '/v1/checkout/sessions', { method: 'POST', headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s), 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': o.id }, body: f.toString() });
+      return { ref: b.id, url: urlSure(b.url) };
+    },
+    async paye(o, s) {
+      const b = await appel(`${API.stripe}/v1/checkout/sessions/${encodeURIComponent(o.paiement.ref)}`, { headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s) } });
+      return b.payment_status === 'paid' && b.client_reference_id === o.id && b.amount_total === o.total && b.currency === 'eur';
+    },
+    async test(s) { const b = await appel(API.stripe + '/v1/balance', { headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s) } }); return b.livemode ? 'Connecté à Stripe (mode réel)' : 'Connecté à Stripe (mode test)'; }
+  },
+  paypal: {
+    async creer(o, s) {
+      const t = await jetonPaypal(s);
+      const b = await appel(papi(s) + '/v2/checkout/orders', json(t, { intent: 'CAPTURE', purchase_units: [{ reference_id: o.id, custom_id: o.id, description: `MamaBoon Gourmet ${o.id}`, amount: { currency_code: 'EUR', value: eur(o.total) } }], payment_source: { paypal: { experience_context: { brand_name: 'MamaBoon Gourmet', locale: o.langue === 'en' ? 'en-GB' : 'fr-FR', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: retour(o), cancel_url: BASE + '/panier.html?annule=1' } } } }, { 'paypal-request-id': o.id }));
+      const l = (b.links || []).find(x => x.rel === 'payer-action' || x.rel === 'approve'); if (!l) throw new Err(502, 'PayPal n’a pas renvoyé de page de paiement.');
+      return { ref: b.id, url: urlSure(l.href) };
+    },
+    async paye(o, s) {
+      const t = await jetonPaypal(s), u = `${papi(s)}/v2/checkout/orders/${encodeURIComponent(o.paiement.ref)}`;
+      let b = await appel(u, json(t));
+      const pu0 = b.purchase_units?.[0];
+      if (b.status === 'APPROVED' && pu0?.custom_id === o.id && pu0?.amount?.value === eur(o.total) && pu0?.amount?.currency_code === 'EUR') { await appel(u + '/capture', json(t, {}, { 'paypal-request-id': o.id + '-c' })); b = await appel(u, json(t)); }
+      const pu = b.purchase_units?.[0], c = pu?.payments?.captures?.[0];
+      return b.status === 'COMPLETED' && pu?.custom_id === o.id && c?.status === 'COMPLETED' && c.amount?.value === eur(o.total) && c.amount?.currency_code === 'EUR';
+    },
+    async test(s) { await jetonPaypal(s); return `Connecté à PayPal (${s.paypalMode === 'live' ? 'mode réel' : 'bac à sable'})`; }
+  },
+  mollie: {
+    async creer(o, s) {
+      const b = await appel(API.mollie + '/v2/payments', json(k('mollie', 'apiKey', s), { amount: { currency: 'EUR', value: eur(o.total) }, description: `MamaBoon Gourmet ${o.id}`, redirectUrl: retour(o), ...(SECURE ? { webhookUrl: BASE + '/api/pay/mollie/webhook' } : {}), metadata: { commande: o.id }, locale: o.langue === 'en' ? 'en_GB' : 'fr_FR' }, { 'idempotency-key': o.id }));
+      return { ref: b.id, url: urlSure(b._links?.checkout?.href) };
+    },
+    async paye(o, s) { const b = await appel(`${API.mollie}/v2/payments/${encodeURIComponent(o.paiement.ref)}`, json(k('mollie', 'apiKey', s))); return b.status === 'paid' && b.metadata?.commande === o.id && b.amount?.value === eur(o.total) && b.amount?.currency === 'EUR'; },
+    async test(s) { const b = await appel(API.mollie + '/v2/methods', json(k('mollie', 'apiKey', s))); return `Connecté à Mollie (${modeTest('mollie', s) ? 'mode test' : 'mode réel'}), ${b.count ?? 0} moyen(s) de paiement actif(s)`; }
+  }
+};
+
+/* ── HubRise: sends a paid order to the shop's Zelty till (HubRise "Zelty Bridge") ── */
+const HUB = { api: env.MB_HUBRISE_API || 'https://api.hubrise.com/v1', auth: env.MB_HUBRISE_AUTH || 'https://manager.hubrise.com/oauth2/v1' };
+async function hub(jeton, chemin, corps) {
+  let r; try { r = await fetch(HUB.api + chemin, { method: corps ? 'POST' : 'GET', headers: { 'x-access-token': jeton, ...(corps ? { 'content-type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined, signal: AbortSignal.timeout(15000), redirect: 'error' }); }
+  catch { const e = new Err(502, 'HubRise ne répond pas.'); e.reessayer = true; throw e; }
+  const b = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Err(502, 'HubRise : ' + [b?.message || 'erreur ' + r.status, ...(b?.errors || []).map(x => x.field + ' ' + x.message)].join(', ').slice(0, 300)); e.reessayer = r.status === 429 || r.status >= 500; throw e; }
+  return b;
+}
+const basicHub = s => 'Basic ' + Buffer.from(k('hubrise', 'clientId', s) + ':' + k('hubrise', 'clientSecret', s)).toString('base64');
+const jetonHub = (bt, s) => { const c = s.hubrise.boutiques[bt]; return c?.jeton ? dechiffrer(c.jeton) : ''; };
+/** Paris wall time to ISO 8601 with its real offset (summer or winter). */
+function isoParis(date, heure) {
+  for (const d of ['+01:00', '+02:00']) { const t = new Date(`${date}T${heure}:00${d}`); if (t.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) === heure) return `${date}T${heure}:00${d}`; }
+  throw new Err(500, 'Heure invalide');
+}
+const NOMS_PAIE = { stancer: 'Stancer', mypos: 'myPOS', square: 'Square', stripe: 'Stripe', paypal: 'PayPal', mollie: 'Mollie' };
+function corpsHub(o, s) {
+  const c = s.hubrise.boutiques[o.boutique] || {}, refs = c.refs || {}, sans = o.lignes.filter(l => !refs[l.id]).map(l => l.nom);
+  if (sans.length) throw new Err(409, 'Code Zelty manquant : ' + sans.join(', ').slice(0, 250));
+  const m = x => eur(x) + ' EUR';
+  return { status: 'new', service_type: 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note ? { customer_notes: o.note } : {}),
+    items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
+    /* unpaid orders carry no payment: a payment would close the sale in Zelty */
+    ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
+    customer: { last_name: o.client.nom, email: o.client.email, phone: o.client.tel } };
+}
+const envois = new Map();
+const marquer = (id, envoi, texte) => { const o = lireCmd(id); o.envoi = { ...envoi, a: new Date().toISOString() }; journal(o, texte); ecrireCmd(o); return o; };
+/** Never sends twice: one run at a time, and HubRise is asked for our own reference before each try. */
+function envoyerZelty(id) {
+  if (envois.has(id)) return envois.get(id);
+  const p = (async () => {
+    const o = lireCmd(id), s = reglages(), j = jetonHub(o.boutique, s);
+    if (o.envoi?.etat === 'ok') return o;
+    if (o.test) return marquer(id, { etat: 'non' }, 'Paiement de test : non envoyée à Zelty');
+    if (o.statut === 'annulee') return o;
+    if (!j) return marquer(id, { etat: 'erreur', message: 'Boutique non reliée à HubRise' }, 'Zelty : boutique non reliée');
+    let dernier;
+    for (let n = 0; n < 3; n++) {
+      if (n) await new Promise(r => setTimeout(r, Number(env.MB_HUBRISE_ATTENTE || 5000) * n));
+      try {
+        const corps = corpsHub(lireCmd(id), s), vus = await hub(j, '/location/orders?private_ref=' + encodeURIComponent(id));
+        const deja = Array.isArray(vus) && vus.find(x => x.private_ref === id), r = deja || await hub(j, '/location/orders', corps);
+        return marquer(id, { etat: 'ok', hubrise: String(r?.id || '').slice(0, 60) }, 'Envoyée à Zelty par HubRise');
+      } catch (e) { dernier = e; if (!e.reessayer) break; }
+    }
+    console.error(id, 'hubrise', dernier.message);
+    return marquer(id, { etat: 'erreur', message: dernier.message }, 'Zelty : ' + dernier.message);
+  })().finally(() => envois.delete(id));
+  envois.set(id, p); return p;
+}
+const envoiAuto = (o, s) => { if (s.hubrise.actif && o.payeLe && o.statut === 'payee' && !o.envoi) envoyerZelty(o.id).catch(e => console.error(o.id, e.message)); };
+
+/** Ask the provider whether an order is paid. Safe to call many times. */
+const enCours = new Map(), vu = new Map();
+async function verifier(id, force = false) {
+  const o = lireCmd(id);
+  if (o.payeLe || !o.paiement?.ref || !FOURNISSEURS[o.methode]) return o;
+  if (!force && Date.now() - (vu.get(id) || 0) < 3000) return o;
+  if (enCours.has(id)) return enCours.get(id);
+  vu.set(id, Date.now()); if (vu.size > 5000) vu.clear();
+  const p = (async () => {
+    const ok = await FOURNISSEURS[o.methode].paye(o, reglages());
+    const n = lireCmd(id);
+    if (ok && !n.payeLe) { n.payeLe = new Date().toISOString(); journal(n, n.statut === 'annulee' ? 'Payée APRÈS annulation : à rembourser' : 'Paiement confirmé par ' + n.methode); if (n.statut === 'attente') n.statut = 'payee'; ecrireCmd(n); envoiAuto(n, reglages()); }
+    return n;
+  })().finally(() => enCours.delete(id));
+  enCours.set(id, p); return p;
+}
+
+/* ── validation ── */
+const texte = (v, max, nom, oblig = true) => { const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''; if (oblig && !t) throw new Err(400, `${nom} : à remplir`); if (t.length > max) throw new Err(400, `${nom} : trop long`); return t; };
+function nouvelleCommande(b, s) {
+  if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
+  if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
+  if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
+  if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
+  if (!b.items || typeof b.items !== 'object' || Array.isArray(b.items)) throw new Err(400, 'Votre panier est vide.');
+  const entrees = Object.entries(b.items); if (!entrees.length || entrees.length > 60) throw new Err(400, 'Votre panier est vide.');
+  const liste = produits(s);
+  const lignes = entrees.map(([id, q]) => {
+    const p = liste.find(x => x.id === id);
+    if (!p || p.masque || !s.vendables.includes(venteDe(id))) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
+    if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
+    return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix) };
+  });
+  if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
+  const total = lignes.reduce((t, l) => t + l.cents * l.q, 0);
+  if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
+  if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
+  const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail'), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false);
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) throw new Err(400, 'E-mail invalide.');
+  if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) throw new Err(400, 'Choisissez un jour de retrait.');
+  const j = new Date(b.date + 'T12:00:00Z'), auj = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'), ecart = Math.round((j - auj) / 864e5);
+  if (Number.isNaN(+j) || j.toISOString().slice(0, 10) !== b.date || ecart < 1 || ecart > 21) throw new Err(400, 'Choisissez un jour de retrait entre demain et dans trois semaines.');
+  if (!JOURS[b.boutique].includes(j.getUTCDay())) throw new Err(400, 'La boutique est fermée ce jour-là.');
+  if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
+  const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel }, note, lignes, total, journal: [] };
+}
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total });
+const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
+
+/* ── admin session ── */
+const scrypt = (m, sel) => new Promise((ok, ko) => crypto.scrypt(m, sel, 64, { N: 32768, r: 8, p: 1, maxmem: 96 * 1024 * 1024 }, (e, d) => e ? ko(e) : ok(d.toString('base64'))));
+const cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
+const session = s => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + 8 * 36e5, v: s.admin.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer(t)}`, 8 * 3600); };
+function exigerAdmin(req, s) {
+  const c = (req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(COOKIE + '=')), [t, sig] = (c ? c.slice(COOKIE.length + 1) : '').split('.');
+  if (!t || !sig || !egal(sig, signer(t))) throw new Err(401, 'Connectez-vous.');
+  let d; try { d = JSON.parse(Buffer.from(t, 'base64url')); } catch { throw new Err(401, 'Connectez-vous.'); }
+  if (!(d.exp > Date.now()) || d.v !== (s.admin.v || 0) || !s.admin.hash) throw new Err(401, 'Session expirée, reconnectez-vous.');
+}
+const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.fort, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+  cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
+  rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
+  produits: produits(s).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: s.vendables.includes(venteDe(p.id)) })) });
+
+/* ── limits ── */
+const seaux = new Map();
+function limite(cle, max, ms) { const t = Date.now(); if (seaux.size > 20000) seaux.clear(); const b = (seaux.get(cle) || []).filter(x => t - x < ms); if (b.length >= max) throw new Err(429, 'Trop de tentatives. Patientez quelques minutes.'); b.push(t); seaux.set(cle, b); }
+
+async function corps(req, max = 60000) { const b = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) throw new Err(413, 'Demande trop grande'); b.push(c); } return Buffer.concat(b); }
+const lireJson = async req => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); return o; };
+const memeSite = req => { const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
+
+async function route(req, res, u) {
+  const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
+  const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
+  let r;
+  if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits });
+  if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
+    if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
+    let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
+    res.writeHead(200, { 'content-type': { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' }[r[1].split('.')[1]], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }); return res.end(d);
+  }
+  if (m === 'POST' && p === '/api/inscription') {
+    memeSite(req); limite('ins' + ip, 10, 36e5); limite('ins*', 600, 36e5);
+    const b = await lireJson(req);
+    if (b.site) return envoyer({ ok: true }); // trap field: robots fill it, people never see it
+    const email = texte(b.email, 120, 'E-mail').toLowerCase(), prenom = texte(b.prenom, 60, 'Prénom', false);
+    if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
+    if (/[<>]/.test(prenom)) throw new Err(400, 'Prénom invalide.');
+    if (b.accord !== true) throw new Err(400, 'Cochez la case pour recevoir nos e-mails.');
+    const l = abonnes(); if (l.length >= 20000) throw new Err(503, 'Inscriptions complètes pour le moment.');
+    if (!l.some(a => a.email === email)) { l.push({ email, prenom, langue: b.langue === 'en' ? 'en' : 'fr', le: new Date().toISOString(), accord: 'dégustations et promotions, v1', jeton: crypto.randomBytes(18).toString('base64url') }); ecrire(FA, l); }
+    return envoyer({ ok: true }); // same answer for a known address
+  }
+  if (m === 'POST' && p === '/api/desinscription') {
+    memeSite(req); limite('des' + ip, 30, 36e5);
+    const j = texte((await lireJson(req)).jeton, 60, 'Lien'), l = abonnes(), r2 = l.filter(a => !egal(a.jeton, j));
+    if (r2.length !== l.length) ecrire(FA, r2);
+    return envoyer({ ok: true });
+  }
+  if (m === 'POST' && p === '/api/orders') {
+    if (ZELTY) throw new Err(403, 'Les commandes se font sur Zelty.');
+    memeSite(req); limite('cmd' + ip, 20, 6e5);
+    const o = nouvelleCommande(await lireJson(req), s);
+    if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique'); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
+    ecrireCmd(o);
+    try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
+    catch (e) { console.error(o.id, o.methode, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
+  }
+  if (m === 'GET' && (r = p.match(/^\/api\/orders\/([^/]+)$/))) {
+    limite('lire' + ip, 240, 6e5);
+    let o = lireCmd(r[1]); if (!egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+    try { o = await verifier(o.id); } catch (e) { console.error(o.id, e.detail || e.message); }
+    return envoyer(vuePublique(o));
+  }
+  if (m === 'GET' && p === '/api/pay/mypos/start') {
+    const o = lireCmd(u.searchParams.get('id')); if (o.methode !== 'mypos' || !egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+    if (o.payeLe || o.statut === 'annulee') { res.writeHead(302, { location: retour(o) }); return res.end(); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(formulaireMypos(o, s));
+  }
+  if (m === 'POST' && (r = p.match(/^\/api\/pay\/(stancer|square|mypos|stripe|paypal|mollie)\/webhook$/))) {
+    limite('wh' + ip, 600, 6e5);
+    const brut = (await corps(req, 300000)).toString('utf8'), f = r[1]; let id;
+    if (f === 'mollie') { const ref = new URLSearchParams(brut).get('id'); id = ref && toutes().find(o => o.methode === 'mollie' && o.paiement?.ref === ref)?.id; }
+    else if (f === 'mypos') id = new URLSearchParams(brut).get('OrderID');
+    else if (f === 'stancer') { const ref = brut.match(/pi_[A-Za-z0-9]{24}/)?.[0]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
+    else if (f === 'square') { const ref = brut.match(/"order_id"\s*:\s*"([\w-]{6,192})"/)?.[1]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
+    else {
+      if (f === 'stripe') {
+        const sec = k('stripe', 'webhookSecret', s); if (!sec) throw new Err(400, 'Webhook non configuré');
+        const parts = String(req.headers['stripe-signature'] || '').split(',').map(x => x.split('=')), t = parts.find(x => x[0] === 't')?.[1], att = crypto.createHmac('sha256', sec).update(`${t}.${brut}`).digest('hex');
+        if (!t || Math.abs(Date.now() / 1000 - Number(t)) > 300 || !parts.some(x => x[0] === 'v1' && egal(x[1], att))) throw new Err(400, 'Signature invalide');
+      }
+      let e; try { e = JSON.parse(brut); } catch { throw new Err(400, 'Illisible'); }
+      const x = e?.resource || e?.data?.object || {}; id = x.client_reference_id || x.metadata?.commande || x.custom_id || x.purchase_units?.[0]?.custom_id;
+    }
+    if (id && ID.test(id)) { try { await verifier(id, f === 'stripe' || f === 'mollie'); } catch (e) { if (e.status !== 404) throw e; } }
+    if (f === 'mypos') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('OK'); }
+    return envoyer({ ok: true });
+  }
+  if (m === 'GET' && p === '/api/hubrise/retour') {
+    limite('hub' + ip, 20, 6e5);
+    const a = s.hubrise.attente, st = u.searchParams.get('state') || '';
+    if (!a || a.exp < Date.now() || !egal(st, a.etat)) throw new Err(400, 'Demande expirée : recommencez depuis l’administration.');
+    sauver(x => { delete x.hubrise.attente; });
+    let ok = false;
+    if (u.searchParams.get('code')) {
+      try {
+        const r2 = await fetch(HUB.auth + '/token', { method: 'POST', headers: { authorization: basicHub(s), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: u.searchParams.get('code') }).toString(), signal: AbortSignal.timeout(15000), redirect: 'error' });
+        const b = await r2.json().catch(() => ({}));
+        if (r2.ok && typeof b.access_token === 'string' && b.location_id) { sauver(x => { x.hubrise.boutiques[a.boutique] = { ...(x.hubrise.boutiques[a.boutique] || {}), jeton: chiffrer(b.access_token), lieu: String(b.location_name || b.location_id).slice(0, 80) }; }); ok = true; }
+      } catch (e) { console.error('hubrise', e.message); }
+    }
+    res.writeHead(302, { location: BASE + '/admin.html#zelty=' + (ok ? 'ok' : 'echec') }); return res.end();
+  }
+  if (p.startsWith('/api/admin/')) {
+    if (m !== 'GET') memeSite(req);
+    if (m === 'POST' && p === '/api/admin/setup') {
+      limite('setup' + ip, 10, 9e5); const b = await lireJson(req);
+      const ok = s.admin.lien && s.admin.lienExp > Date.now() && egal(crypto.createHash('sha256').update(String(b.lien)).digest('hex'), s.admin.lien);
+      if (!ok) throw new Err(403, 'Ce lien n’est plus valable. Créez-en un nouveau sur le serveur.');
+      if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 12 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 12 caractères minimum.');
+      const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
+      const n = sauver(x => { x.admin = { sel, hash, v: (x.admin.v || 0) + 1, fort: true }; });
+      return envoyer({ ok: true }, 200, { 'set-cookie': session(n) });
+    }
+    if (m === 'POST' && p === '/api/admin/login') {
+      limite('login' + ip, 8, 9e5); limite('login*', 60, 9e5); const b = await lireJson(req);
+      const h = await scrypt(String(b.motdepasse || '').slice(0, 200), s.admin.sel || 'x');
+      if (!s.admin.hash || !egal(h, s.admin.hash)) throw new Err(401, s.admin.hash ? 'Mot de passe incorrect.' : 'Aucun mot de passe : utilisez le lien de création.');
+      return envoyer({ ok: true }, 200, { 'set-cookie': session(s) });
+    }
+    if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
+    exigerAdmin(req, s);
+    // customers' data and money need a password of 12+ characters (set with the one-time link)
+    const exigerFort = () => { if (!s.admin.fort) throw new Err(403, 'Choisissez d’abord un mot de passe d’au moins 12 caractères (lien créé par lien-admin.sh).'); };
+    if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
+    if (m === 'GET' && p === '/api/admin/abonnes.csv') {
+      exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
+      const t = '\ufeff' + [['email', 'prenom', 'langue', 'inscrit_le', 'lien_desinscription'], ...abonnes().map(a => [a.email, a.prenom, a.langue, a.le, BASE + '/inscription.html?d=' + a.jeton])].map(l => l.map(cel).join(';')).join('\r\n');
+      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscrits-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
+    }
+    if (m === 'POST' && p === '/api/admin/abonnes/retirer') { exigerFort(); const e = String((await lireJson(req)).email || ''); ecrire(FA, abonnes().filter(a => a.email !== e)); return envoyer({ ok: true }); }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/hubrise\/(connecter|deconnecter|refs|actif|envoyer)$/))) {
+      exigerFort(); const b = await lireJson(req), bt = b.boutique;
+      if (['connecter', 'deconnecter', 'refs'].includes(r[1]) && !Object.hasOwn(JOURS, bt)) throw new Err(400, 'Boutique inconnue');
+      if (r[1] === 'connecter') {
+        if (!configure('hubrise', s)) throw new Err(400, 'Enregistrez d’abord les identifiants HubRise.');
+        const etat = crypto.randomBytes(24).toString('base64url'); sauver(x => { x.hubrise.attente = { etat, boutique: bt, exp: Date.now() + 6e5 }; });
+        return envoyer({ url: HUB.auth + '/authorize?' + new URLSearchParams({ redirect_uri: BASE + '/api/hubrise/retour', client_id: k('hubrise', 'clientId', s), scope: 'location[orders.write]', state: etat, country: 'FR', name: 'MamaBoon Gourmet ' + BOUTIQUES[bt].nom }) });
+      }
+      if (r[1] === 'deconnecter') {
+        const j = jetonHub(bt, s); if (j) { try { await fetch(HUB.auth + '/revoke', { method: 'POST', headers: { authorization: basicHub(s), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: j }).toString(), signal: AbortSignal.timeout(10000) }); } catch { /* removed here anyway */ } }
+        return envoyer(etatAdmin(sauver(x => { const c = x.hubrise.boutiques[bt]; if (c) { delete c.jeton; delete c.lieu; } if (!Object.values(x.hubrise.boutiques).some(q => q.jeton)) x.hubrise.actif = false; })));
+      }
+      if (r[1] === 'refs') {
+        if (!b.refs || typeof b.refs !== 'object' || Array.isArray(b.refs)) throw new Err(400, 'Liste invalide');
+        const ok = new Set(produits(s).map(q => q.id)), l = {}; for (const [id, v] of Object.entries(b.refs)) { const t = texte(v, 40, 'Code', false); if (!ok.has(id)) continue; if (t && !/^[\w.:-]+$/.test(t)) throw new Err(400, 'Code invalide : ' + t); if (t) l[id] = t; }
+        const rp = texte(b.refPaiement, 40, 'Code paiement', false); if (rp && !/^[\w.:-]+$/.test(rp)) throw new Err(400, 'Code paiement invalide');
+        return envoyer(etatAdmin(sauver(x => { x.hubrise.boutiques[bt] = { ...(x.hubrise.boutiques[bt] || {}), refs: l, refPaiement: rp }; })));
+      }
+      if (r[1] === 'actif') { if (b.actif === true && !Object.values(s.hubrise.boutiques).some(q => q.jeton)) throw new Err(400, 'Reliez d’abord une boutique.'); return envoyer(etatAdmin(sauver(x => { x.hubrise.actif = b.actif === true; }))); }
+      const o = lireCmd(b.id); if (o.methode !== 'boutique' && !o.payeLe) throw new Err(400, 'Cette commande n’est pas payée.');
+      const { jeton, ...x } = await envoyerZelty(o.id); return envoyer(x);
+    }
+    if (m === 'GET' && p === '/api/admin/state') return envoyer(etatAdmin(s));
+    if (m === 'GET' && p === '/api/admin/orders') return envoyer(toutes().slice(0, 300).map(({ jeton, ...o }) => o));
+    if (m === 'POST' && p === '/api/admin/settings') {
+      const b = await lireJson(req);
+      const n = sauver(x => {
+        if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
+        if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;
+        for (const c of ['squareMode', 'myposMode']) if (b[c] === 'live' || b[c] === 'sandbox') x[c] = b[c];
+        if (b.methode && METHODES.includes(b.methode.id) && typeof b.methode.actif === 'boolean') { if (b.methode.actif && !configure(b.methode.id, x)) throw new Err(400, 'Enregistrez d’abord les clés.'); x.methodes[b.methode.id] = b.methode.actif; }
+      });
+      return envoyer(etatAdmin(n));
+    }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie)$/))) {
+      const b = await lireJson(req), f = r[1]; if (f === 'hubrise') exigerFort();
+      const n = sauver(x => { const cl = { ...(x.keys[f] || {}) };
+        for (const c of CHAMPS[f]) { if (b[c] === null) delete cl[c]; else if (typeof b[c] === 'string' && b[c].trim()) { const v = b[c].trim(); if ((c !== 'configPack' && /\s/.test(v)) || v.length > (c === 'configPack' ? 12000 : 400)) throw new Err(400, 'Clé illisible : recopiez-la sans espace.');
+          if (f === 'stancer' && !/^s(prod|test)_/.test(v)) throw new Err(400, 'Une clé secrète Stancer commence par stest_ ou sprod_.');
+          if (c === 'configPack' && !pack(v.replace(/\s/g, ''))) throw new Err(400, 'Pack de configuration myPOS illisible. Recopiez-le en entier.');
+          if (f === 'stripe' && c === 'secretKey' && !/^(sk|rk)_(test|live)_/.test(v)) throw new Err(400, 'Une clé secrète Stripe commence par sk_test_ ou sk_live_.');
+          if (c === 'webhookSecret' && !v.startsWith('whsec_')) throw new Err(400, 'Un secret de webhook commence par whsec_.');
+          if (c === 'apiKey' && !/^(test|live)_/.test(v)) throw new Err(400, 'Une clé Mollie commence par test_ ou live_.');
+          cl[c] = chiffrer(c === 'configPack' ? v.replace(/\s/g, '') : v); } }
+        x.keys[f] = cl; if (!configure(f, x)) x.methodes[f] = false; });
+      return envoyer(etatAdmin(n));
+    }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/test\/(stancer|square|mypos|stripe|paypal|mollie)$/))) {
+      if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
+      try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
+    }
+    if (m === 'POST' && p === '/api/admin/photo') {
+      const d = await corps(req, 3e6);
+      const ext = d.subarray(0, 4).toString('latin1') === 'RIFF' && d.subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff ? 'jpg' : d.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'png' : null;
+      if (!ext) throw new Err(400, 'Image non reconnue : JPG, PNG ou WebP.');
+      const n = crypto.randomBytes(12).toString('hex') + '.' + ext; fs.writeFileSync(path.join(DATA, 'photos', n), d, { mode: 0o600 });
+      return envoyer({ photo: '/api/photos/' + n });
+    }
+    if (m === 'POST' && p === '/api/admin/lot') {
+      const b = await lireJson(req); if (!Array.isArray(b.ids) || b.ids.length > 1000 || typeof b.vendable !== 'boolean') throw new Err(400, 'Liste invalide');
+      return envoyer(etatAdmin(sauver(x => { const ok = new Set(produits(x).map(q => q.id)), v = new Set(x.vendables); for (const id of b.ids) if (ok.has(id)) b.vendable ? v.add(id) : v.delete(id); x.vendables = [...v]; })));
+    }
+    if (m === 'POST' && p === '/api/admin/produit') {
+      const b = await lireJson(req), liste = produits(s), actuel = b.id ? liste.find(q => q.id === b.id) : null;
+      if (b.id && !actuel) throw new Err(404, 'Produit introuvable');
+      if (b.supprimer === true) { if (!actuel || actuel.base) throw new Err(400, 'Ce produit se masque, il ne se supprime pas.'); return envoyer(etatAdmin(sauver(x => { delete x.produits[b.id]; delete x.prix[b.id]; x.vendables = x.vendables.filter(i => i !== b.id); }))); }
+      if (actuel?.plat) { b.rayon = actuel.rayon; b.sous = actuel.sous; } else if (b.rayon === 'trattoria') throw new Err(400, 'Les plats MamaBoon Traiteur ne se créent pas ici : choisissez un rayon d’épicerie.');
+      const ry = RAYONS.find(q => q.id === b.rayon); if (!ry || !Object.hasOwn(ry.sous, b.sous)) throw new Err(400, 'Choisissez un rayon.');
+      if (!Number.isFinite(b.prix) || b.prix < .1 || b.prix > 999) throw new Err(400, 'Prix : entre 0,10 et 999 €.');
+      const photo = typeof b.photo === 'string' ? b.photo : '';
+      /* allowed: no photo, the current one, the catalogue's own one, or an uploaded file */
+      if (photo && photo !== (actuel?.photo || '') && photo !== (BASE_PRODUITS.find(q => q.id === b.id)?.photo || '') && !PHOTO.test(photo.replace('/api/photos/', '')) ) throw new Err(400, 'Photo invalide');
+      const q = { nom: texte(b.nom, 80, 'Nom'), vn: texte(b.vn, 60, 'Nom d’origine', false), desc: texte(b.desc, 400, 'Description', false), nomEn: texte(b.nomEn, 80, 'Nom anglais', false), descEn: texte(b.descEn, 400, 'Description anglaise', false), format: texte(b.format, 30, 'Format'), prix: Math.round(b.prix * 100) / 100, rayon: b.rayon, sous: b.sous, vegetal: b.vegetal === true, masque: b.masque === true, photo };
+      if (/[<>]/.test(Object.values(q).join(''))) throw new Err(400, 'Les caractères < et > ne sont pas acceptés.');
+      let id = b.id;
+      if (!id) { const sl = q.nom.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'produit'; id = 'p-' + sl; let i = 2; while (liste.some(z => z.id === id)) id = 'p-' + sl + '-' + i++; }
+      const n = sauver(x => { x.produits[id] = { ...q, ...(!actuel || !actuel.base ? { nouveau: true } : {}) }; delete x.prix[id]; const v = new Set(x.vendables); b.vendable === true && !q.masque ? v.add(id) : v.delete(id); x.vendables = [...v]; });
+      return envoyer({ ...etatAdmin(n), id });
+    }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/orders\/([^/]+)$/))) {
+      const b = await lireJson(req), o = lireCmd(r[1]);
+      if (b.verifier) { const n = await verifier(o.id, true); const { jeton, ...x } = n; return envoyer(x); }
+      if (!['payee', 'prete', 'retiree', 'annulee'].includes(b.statut)) throw new Err(400, 'Statut inconnu');
+      if (b.statut === 'payee') { if (o.methode !== 'boutique') throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
+      if (b.statut === 'prete' && !o.payeLe && o.methode !== 'boutique') throw new Err(400, 'Cette commande n’est pas payée.');
+      o.statut = b.statut; journal(o, 'Statut : ' + b.statut); ecrireCmd(o); const { jeton, ...x } = o; return envoyer(x);
+    }
+  }
+  throw new Err(404, 'Introuvable');
+}
+
+/* local development only: also serve the site */
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
+function statique(req, res, u) {
+  const racine = path.resolve(env.MB_STATIC), f = path.resolve(racine, '.' + decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  if (!f.startsWith(racine + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('404'); } res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(d); });
+}
+
+const srv = http.createServer(async (req, res) => {
+  try {
+    const u = new URL(req.url, 'http://x');
+    if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
+    await route(req, res, u);
+  } catch (e) {
+    const code = e instanceof Err ? e.status : 500; if (code === 500) console.error(e);
+    if (!res.headersSent) { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify({ erreur: code === 500 ? 'Erreur du serveur. Réessayez.' : e.message })); }
+  }
+});
+srv.requestTimeout = 20000;
+
+if (process.argv[2] === 'lien-admin') {
+  const t = crypto.randomBytes(24).toString('base64url');
+  sauver(x => { x.admin = { ...x.admin, lien: crypto.createHash('sha256').update(t).digest('hex'), lienExp: Date.now() + 24 * 36e5 }; });
+  console.log(`${BASE}/admin.html#lien=${t}`);
+} else {
+  srv.listen(PORT, '127.0.0.1', () => console.log(`MamaBoon API on 127.0.0.1:${PORT}, base ${BASE}`));
+  process.on('SIGTERM', () => { srv.close(() => process.exit(0)); setTimeout(() => process.exit(0), 20000).unref(); });
+}

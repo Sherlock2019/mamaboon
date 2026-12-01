@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# A/B deploy of the site and the order server to EC2. The live copy keeps serving until the new one passes its checks.
+#   bash deploy-gourmet.sh            tests, upload, check the new copy, switch
+#   bash deploy-gourmet.sh rollback   put the previous copy back (site + server)
+# Orders and settings live in /var/lib/mamaboon and are backed up, never touched, by a deploy.
+set -euo pipefail
+SSH="$HOME/sshaws.sh -o BatchMode=yes -o ConnectTimeout=15"
+ICI="$(cd "$(dirname "$0")" && pwd)"
+
+if [ "${1:-}" = rollback ]; then
+  $SSH 'sudo bash -s' <<'EOF'
+set -e
+R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet
+P=$(readlink -f $R/previous); [ -f "$P/index.html" ] || { echo "no previous copy"; exit 1; }
+C=$(readlink -f $R/current); NOW=$(grep -oP 'server 127\.0\.0\.1:\K899[34]' $S | head -1); OLD=$([ "$NOW" = 8993 ] && echo 8994 || echo 8993)
+if curl -fs -m 5 http://127.0.0.1:$OLD/api/health >/dev/null; then sed -i "s/server 127.0.0.1:$NOW;/server 127.0.0.1:$OLD;/" $S; nginx -t 2>/dev/null && systemctl reload nginx; fi
+ln -sfn "$P" $R/current.new; mv -T $R/current.new $R/current; ln -sfn "$C" $R/previous
+echo "live: $P, server port $OLD"
+EOF
+  exit
+fi
+
+node "$ICI/server/test.mjs"
+STAMP=$(date +%Y%m%d-%H%M%S)
+tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/data -cz gourmet server | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
+$SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
+set -e
+R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
+tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
+mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $A/; cp $N/js/catalogue.js $A/; rm -rf $T
+chown -R root:root $N $A; chmod -R a+rX $N $A
+[ -d /var/lib/mamaboon ] && { mkdir -p /root/mamaboon-backups; tar -C /var/lib -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon; ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --; }
+NOW=$(grep -oP 'server 127\.0\.0\.1:\K899[34]' $S | head -1 || true); NEW=$([ "$NOW" = 8993 ] && echo 8994 || echo 8993)
+ln -sfn $A /opt/mamaboon/slot-$NEW; systemctl restart mamaboon@$NEW; systemctl enable -q mamaboon@$NEW
+for i in $(seq 1 40); do curl -fs -m 2 http://127.0.0.1:$NEW/api/health >/dev/null && break; sleep .5; done
+curl -fs -m 3 http://127.0.0.1:$NEW/api/health || { echo "SERVER CHECK FAILED, live copy untouched"; exit 1; }; echo
+ln -sfn $N $R/next
+for f in index.html market.html inscription.html epicerie.html produit.html trattoria.html panier.html boutiques.html culture.html commande.html recettes.html js/recettes.js assets/recettes/banh-xeo.webp credits-photos.html assets/produits/badiane.webp admin.html cgv.html 404.html manifest.json sw.js assets/app-512.png css/site.css css/polices.css js/catalogue.js js/en.js js/site.js js/admin.js assets/logo-fr.webp; do
+  c=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:8991/$f); [ "$c" = 200 ] || { echo "CHECK FAILED $f $c, live copy untouched"; exit 1; }
+done
+if [ -n "$NOW" ]; then sed -i "s/server 127.0.0.1:$NOW;/server 127.0.0.1:$NEW;/" $S; nginx -t 2>/dev/null || { sed -i "s/server 127.0.0.1:$NEW;/server 127.0.0.1:$NOW;/" $S; echo "nginx refused, live copy untouched"; exit 1; }; systemctl reload nginx; fi
+[ -e $R/current ] && ln -sfn "$(readlink -f $R/current)" $R/previous
+ln -sfn $N $R/current.new; mv -T $R/current.new $R/current
+echo "live: $N, server port $NEW (previous copy still running for rollback)"
+EOF

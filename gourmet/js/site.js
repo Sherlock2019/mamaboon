@@ -1,0 +1,767 @@
+/* MamaBoon Gourmet — shared header/footer, basket and page rendering. No dependency, no build step. */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const LANGUE = (() => { let l = new URLSearchParams(location.search).get('lang'); try { if (l === 'en' || l === 'fr') localStorage.setItem('mbg-langue', l); else l = localStorage.getItem('mbg-langue'); } catch { /* keep */ } return l === 'en' ? 'en' : 'fr'; })();
+  if (LANGUE === 'en') EN.donnees();
+  const CONFIG = { zelty: COMMANDES_ZELTY, vente: false, methodes: [], prix: {}, vendables: [], produits: {} };
+  const enVente = id => !CONFIG.vente || CONFIG.vendables.includes(id === AJOUT.id ? AJOUT.base : id);
+  const vendable = id => enVente(id) || !!platVente(id);
+  const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
+  const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
+  const params = new URLSearchParams(location.search);
+  const platVente = id => PLATS_VENTE().find(p => p.id === id);
+  const produit = id => PRODUITS.find(p => p.id === id) || platVente(id);
+  const lienProduit = p => p.plat ? 'index.html#' + (CARTE_VUE.hors.includes(p.id) ? 'composer' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
+  const rayon = id => RAYONS.find(r => r.id === id);
+
+  /* ── storage (falls back to memory if the browser blocks it) ── */
+  const mem = {};
+  const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('mbg-' + k)) ?? d; } catch { return mem[k] ?? d; } };
+  const ecrire = (k, v) => { mem[k] = v; try { localStorage.setItem('mbg-' + k, JSON.stringify(v)); } catch { /* memory only */ } };
+
+  let boutique = lire('boutique', 'antibes');
+  if (!Object.hasOwn(BOUTIQUES, boutique)) boutique = 'antibes';
+  const shop = () => BOUTIQUES[boutique];
+
+  /* ── basket ── */
+  let panier = {};
+  /* the dessert at the formula price: one per formula in the basket */
+  const plafonner = () => { const n = NB_FORMULES(panier); if (!((panier[AJOUT.id] || 0) > n)) return false; if (n) panier[AJOUT.id] = n; else delete panier[AJOUT.id]; return true; };
+  const chargerPanier = () => { Object.entries(lire('panier', {}) || {}).forEach(([id, q]) => { if (produit(id) && Number.isInteger(q) && q > 0) panier[id] = Math.min(q, 99); }); plafonner(); };
+  const nbArticles = () => Object.values(panier).reduce((a, b) => a + b, 0);
+  const total = () => Object.entries(panier).reduce((t, [id, q]) => t + produit(id).prix * q, 0);
+  const fixer = (id, q) => {
+    if (!produit(id)) return;
+    if (q > 0) panier[id] = Math.min(q, 99); else delete panier[id];
+    if (plafonner()) toast(`Un Mama Mango Coco à ${euro(AJOUT.prix)} par formule.`);
+    ecrire('panier', panier); majCompteur();
+    if (document.body.dataset.page === 'panier') pages.panier();
+  };
+  const majCompteur = () => {
+    const n = nbArticles();
+    $('#compteur').textContent = n; $('#montant').textContent = euro(total()); const nb = $('.onglets .nb'); if (nb) nb.textContent = n || '';
+    $('#lien-panier').setAttribute('aria-label', `Panier, ${n} article${n > 1 ? 's' : ''}`);
+  };
+  let timer;
+  const toast = msg => {
+    const t = $('#toast'); t.innerHTML = msg; t.classList.add('on');
+    clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 2800);
+  };
+
+  /* ── shared pieces ── */
+  const visuel = p => p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : CONTENU_COFFRET[p.id] ? `<span class="coffret-v">${CONTENU_COFFRET[p.id].map(x => `<img src="${PHOTOS[x]}" alt="" loading="lazy">`).join('')}</span>` : dessin(p.dessin, p.couleur, p.vn);
+  const carte = p => `<article class="produit">
+    <a class="visuel" href="${lienProduit(p)}" tabindex="-1" aria-hidden="true">${visuel(p)}</a>
+    <h3><a href="${lienProduit(p)}">${p.nom}</a></h3>
+    ${p.plat ? '<p class="vn">MamaBoon Traiteur</p>' : `<p class="vn" lang="vi">${p.vn}</p>`}
+    <div class="bas"><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'} ${p.plat ? '' : `<span>${p.format}</span>`}</p>
+    ${!p.prix ? `<a class="plus" href="${lienProduit(p)}">Voir</a>` : vendable(p.id) ? `<button class="plus" data-ajout="${p.id}" aria-label="Ajouter ${esc(p.nom)} au panier">Ajouter</button>` : '<button class="plus" disabled>Bientôt</button>'}</div></article>`;
+  const noteDemo = () => MARCHE_OUVERT ? '' : '<p class="note">MamaBoon Market ouvre en février 2027. Références et prix à confirmer d’ici là.</p>';
+  const lienZelty = (txt, cls = 'btn lime') => `<a class="${cls}" data-zelty href="${shop().zelty}" target="_blank" rel="noopener">${txt}</a>`;
+  const traiteurOn = TRAITEUR_ACTIF || params.get('apercu') === 'traiteur';
+  const plan = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('MamaBoon ' + shop().adresse);
+  const tel = () => 'tel:' + shop().tel.replace(/\s/g, '');
+  const photoPlat = p => {
+    if (p.photo) return p.photo;
+    const [s, i] = p.id.split('-');
+    if (s !== 'aussi') return 'assets/carte/' + p.id + '.webp';
+    const f = PHOTOS_AUSSI[i]; return f ? 'assets/' + (f.includes('.') ? f : f + '.webp') : '';
+  };
+  const btnAjout = (ids, cls = 'btn vert') => `<button class="${cls}" data-ajout="${ids}">Ajouter au panier</button>`;
+  const platLigne = p => `<li id="plat-${p.id}" class="plat${p.indispo ? ' off' : ''}">${photoPlat(p) ? `<img src="${photoPlat(p)}" alt="">` : ''}<div><h3>${p.nom}${p.vegetal ? ' <span class="feuille" title="Végétal ou végétarien">végé</span>' : ''}</h3><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'}${p.indispo ? ' <span class="indispo">Indisponible en ligne</span>' : ''}</p><p>${p.desc}</p>${p.allergenes ? `<p class="allergenes">Allergènes : ${p.allergenes}</p>` : ''}${p.prix ? btnAjout(p.id, 'plus') : lienZelty('Commander sur Zelty', 'plus')}</div></li>`;
+
+
+  /* ── Traiteur Gourmet: dish carousel + Ticket Resto Menu ── */
+  const carteTraiteur = d => `<li class="t-carte"><img src="${d.photo}" alt="${esc(d.nom)}"><div><h3>${d.nom}</h3><p>${d.desc}</p><p class="prix">${d.prix ? euro(d.prix) : '<span>Prix en boutique</span>'}</p>${d.id ? btnAjout(d.id) : lienZelty('Commander sur Zelty', 'btn vert')}</div></li>`;
+  const formules = () => { const l = FORMULES.filter(m => m.choix.length); return boutique === 'sophia' ? [...l].sort((x, y) => (y.cle === 'banhmi') - (x.cle === 'banhmi')) : l; };
+  const platCarte = id => CARTE.flatMap(s => s.plats).find(p => p.id === id);
+  const photosDe = c => c.ids[0] === MENU_BANH_BAO.id ? (MENU_BANH_BAO.photo ? `<span><img src="${esc(MENU_BANH_BAO.photo)}" alt=""></span>` : `<span>${dessin('bao', '#fffaf0')}</span>`) : c.ids.map(id => `<span><img src="${photoPlat(platCarte(id))}" alt=""></span>`).join('');
+  const ajoutDispo = () => !AJOUT.masque && !!platCarte(AJOUT.base) && enVente(AJOUT.base);
+  const prixBarres = m => [...new Set(m.choix.map(c => euro(c.prix)))].join(' / ');
+  /* m.seul: a single dish found by the calculator (no add-on) */
+  const carteFormule = (m, budget) => {
+    const c = m.choix[0], vedette = !m.seul && boutique === 'sophia' && m.cle === 'banhmi';
+    return `<article class="formule${vedette ? ' vedette' : ''}" data-f="${m.cle || ''}"${budget ? ` data-budget="${budget}"` : ''}><div class="f-photos n${c.ids.length}">${photosDe(c)}</div><div class="f-corps">${m.seul ? '' : `<p class="f-tags">${vedette ? '<span class="une">Le midi rapide</span>' : ''}<span>À emporter</span></p>`}<h4>${m.nom}</h4>${m.desc ? `<p>${m.desc}</p>` : ''}
+      ${m.choix.length > 1 ? `<fieldset class="f-choix"><legend class="hors-ecran">Choisir</legend>${m.choix.map((x, i) => `<label><input type="radio" name="f-${m.cle}" value="${i}"${i ? '' : ' checked'}${budget && x.prix > budget ? ' disabled' : ''}><span>${x.court}</span><b>${euro(x.prix)}</b></label>`).join('')}</fieldset>` : ''}
+      ${!m.seul && ajoutDispo() ? `<label class="f-ajout"><input type="checkbox" data-mango><span>Mama Mango Coco</span><b>+${euro(AJOUT.prix)}</b>${platCarte(AJOUT.base).prix > AJOUT.prix ? `<s>${euro(platCarte(AJOUT.base).prix)}</s>` : ''}</label>` : ''}
+      <p class="prix">${euro(c.prix)}</p>${budget ? `<p class="reste-b"></p>` : ''}${btnAjout(c.ids.join(','))}</div></article>`;
+  };
+  /* choice or add-on changed: price, photo, remaining budget and basket button follow */
+  const majFormule = a => {
+    const m = FORMULES.find(x => x.cle === a.dataset.f), bt = a.querySelector('[data-ajout]'), b = +a.dataset.budget || 0, r = a.querySelector('.reste-b');
+    let prix = 0;
+    if (m) {
+      const i = a.querySelector('.f-choix input:checked'), c = m.choix[i ? +i.value : 0], mango = a.querySelector('[data-mango]'), avec = mango && mango.checked;
+      prix = Math.round((c.prix + (avec ? AJOUT.prix : 0)) * 100) / 100;
+      a.querySelector('.prix').textContent = euro(prix); a.querySelector('.f-photos').innerHTML = photosDe(c); bt.dataset.ajout = [...c.ids, ...(avec ? [AJOUT.id] : [])].join(',');
+    } else prix = (platCarte(bt.dataset.ajout) || {}).prix || 0;
+    if (r) { const reste = Math.round((b - prix) * 100) / 100; r.innerHTML = reste >= 0 ? `<span class="ticket">${euro(reste)}</span> <span>restent sur votre budget</span>` : `<span class="ticket">${euro(-reste)}</span> <span>au-dessus de votre budget</span>`; }
+  };
+  const blocIdees = () => { const l = IDEES.filter(m => m.choix.length); return `<details class="idees"><summary>Autres menus tout prêts</summary><ul>${l.map((m, i) => `<li data-idee="${i}"><span><b>${m.nom}</b>${m.choix.length > 1 ? `<select aria-label="Choisir un cơm">${m.choix.map((c, k) => `<option value="${k}">${c.court}</option>`).join('')}</select>` : ''}</span><strong>${euro(m.choix[0].prix)}</strong>${btnAjout(m.choix[0].ids.join(','), 'plus')}</li>`).join('')}</ul></details>`; };
+  /* ── meal-voucher calculator ── */
+  const choisis = {};
+  const platsChoix = () => CARTE.filter(s => ['entrees', 'boons', 'banhmi', 'coms', 'desserts', 'boissons'].includes(s.id)).map(s => ({ ...s, plats: s.plats.filter(p => p.prix && !p.indispo) })).filter(s => s.plats.length);
+  const lireBudget = () => { const v = parseFloat(String($('#budget').value).replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 100) / 100 : 0; };
+  const tousMenus = () => `<div class="formules quatre">${formules().map(m => carteFormule(m)).join('')}</div>`;
+  function trouver() {
+    const b = lireBudget(), z = $('#resultats'), msg = $('#calc-msg');
+    if (!b) { msg.textContent = 'Indiquez votre budget en euros, par exemple 15.'; $('#budget').focus(); return; }
+    const l = formules().filter(m => m.prix <= b);
+    const seuls = l.length ? [] : platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).filter(p => p.prix <= b).sort((x, y) => x.prix - y.prix).map(p => ({ seul: true, nom: p.nom, prix: p.prix, choix: [{ court: '', ids: [p.id], prix: p.prix }] }));
+    const n = l.length || seuls.length;
+    msg.textContent = l.length ? `${n} menu${n > 1 ? 's' : ''} pour votre budget de ${euro(b)}` : seuls.length ? `Pas de menu complet à ce prix, mais ${n} plat${n > 1 ? 's' : ''} pour ${euro(b)}` : `Le premier plat est à ${euro(Math.min(...platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).map(p => p.prix)))}. Essayez un budget un peu plus grand.`;
+    z.innerHTML = n ? `<div class="formules">${(l.length ? l : seuls).map(m => carteFormule(m, b)).join('')}</div><p class="tout"><button class="lien" id="voir-tout">Voir tous les menus</button></p>` : '';
+    $$('.formule', z).forEach(majFormule);
+    if ($('#voir-tout')) $('#voir-tout').onclick = () => { z.innerHTML = tousMenus(); msg.textContent = ''; };
+    majChoix();
+  }
+  function majChoix() {
+    const plats = platsChoix().flatMap(s => s.plats), b = lireBudget(), pris = plats.filter(p => choisis[p.id]);
+    const tot = Math.round(pris.reduce((t, p) => t + p.prix * choisis[p.id], 0) * 100) / 100, reste = Math.round((b - tot) * 100) / 100, r = $('#recap');
+    r.hidden = !pris.length; r.classList.toggle('depasse', b > 0 && reste < 0);
+    r.innerHTML = pris.length ? `<ul>${pris.map(p => `<li><span>${choisis[p.id]} × <span>${p.nom}</span></span><b>${euro(p.prix * choisis[p.id])}</b></li>`).join('')}</ul><p class="total"><span>Total</span><b>${euro(tot)}</b></p>${b ? `<p class="etat">${reste >= 0 ? `Il vous reste ${euro(reste)}` : `Budget dépassé de ${euro(-reste)}`}</p>` : ''}${tot > 25 ? '<p class="petit">25 € maximum par jour en titres-restaurant, le reste se règle autrement.</p>' : ''}<div class="actions">${btnAjout(pris.flatMap(p => Array(choisis[p.id]).fill(p.id)).join(','), 'btn lime')}<button class="btn contour" id="vider">Tout enlever</button></div>` : '';
+    if ($('#vider')) $('#vider').onclick = () => { Object.keys(choisis).forEach(k => delete choisis[k]); majChoix(); };
+    $$('.choix-plat').forEach(c => { const p = plats.find(x => x.id === c.dataset.plat), q = choisis[p.id] || 0; c.classList.toggle('pris', q > 0); c.classList.toggle('trop', b > 0 && !q && p.prix > reste); c.querySelector('.n').textContent = q; c.querySelector('[data-moins]').disabled = !q; });
+  }
+  const blocChoix = () => `<details class="composer-b" open><summary>Ou choisissez vos plats, le total se calcule tout seul</summary><div class="choix-zone"><div>${platsChoix().map(s => `<h3>${s.nom}</h3><div class="choix-grille">${s.plats.map(p => `<div class="choix-plat" data-plat="${p.id}"><button class="c-prendre" data-plus="${p.id}" aria-label="Ajouter ${esc(p.nom)}"><img src="assets/carte/${p.id}.webp" alt="" loading="lazy"><span>${p.nom}</span><b>${euro(p.prix)}</b></button><div class="c-qte"><button data-moins="${p.id}" aria-label="Retirer ${esc(p.nom)}">−</button><span class="n">0</span><button data-plus="${p.id}" aria-label="Encore ${esc(p.nom)}">+</button></div></div>`).join('')}</div>`).join('')}</div><aside class="enseigne" id="recap" aria-live="polite" hidden></aside></div></details>`;
+  function lancerCalcul() {
+    $('#calc').onsubmit = e => { e.preventDefault(); trouver(); };
+    $('#budget').oninput = () => { $('#c-budget').value = $('#budget').value; $('#c-budget').oninput(); majChoix(); };
+    $('#tickets').addEventListener('change', e => {
+      const a = e.target.closest('.formule'), i = e.target.closest('[data-idee]');
+      if (a) return majFormule(a);
+      if (i) { const c = IDEES.filter(m => m.choix.length)[i.dataset.idee].choix[e.target.value]; i.querySelector('strong').textContent = euro(c.prix); i.querySelector('[data-ajout]').dataset.ajout = c.ids.join(','); }
+    });
+    $('#tickets').addEventListener('click', e => {
+      const p = e.target.closest('[data-plus]'), m = e.target.closest('[data-moins]');
+      if (p) choisis[p.dataset.plus] = Math.min(9, (choisis[p.dataset.plus] || 0) + 1); else if (m) { const id = m.dataset.moins; choisis[id] > 1 ? choisis[id]-- : delete choisis[id]; } else return;
+      majChoix();
+    });
+    majChoix();
+  }
+  const prixDe = id => CARTE.flatMap(s => s.plats).find(p => p.id === id).prix;
+  const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
+  const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
+  const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Traiteur Gourmet</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
+    <ul class="piste" id="piste" tabindex="0" aria-label="Plats du traiteur, défilement horizontal">${carteMenus()}${TRAITEUR.map(carteTraiteur).join('')}</ul>
+    <p class="note">Prix de la carte en ligne d’Antibes ou des affiches MamaBoon, disponibilité selon la boutique et la saison. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p></section>`;
+  const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets"><div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
+    <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" maxlength="7"> €</span><button class="btn lime">Trouver mon menu</button><p id="calc-msg" role="status"></p></form>
+    <div id="resultats">${tousMenus()}</div><p class="note note-sophia" hidden>À Sophia Antipolis, la carte et les prix peuvent différer : ils sont confirmés par la boutique.</p>${blocChoix()}
+    <p class="note">Prix : somme des articles de la carte en ligne d’Antibes, à ajouter un par un au panier de commande. Titres-restaurant plafonnés par la loi à 25 € par personne et par jour ; Ticket Restaurant accepté dans les deux boutiques. Allergènes : voir chaque plat dans la carte.</p></section>`;
+  /* ── team lunch (Sophia Antipolis): builds an e-mail to the shop, nothing is stored here ── */
+  const equipe = () => { const b = BOUTIQUES[EQUIPE.boutique]; return `<section class="enseigne dej" id="equipe"><div class="eq-tete"><div><p class="eq-lieu"><span>Sophia Antipolis</span></p><h2>Déjeuner d’équipe</h2><p>Trois choix, un seul contact pour la commande et la facture.</p></div><p class="eq-prix"><b>${euro(EQUIPE.prixHT)}</b> <span>HT par personne</span><small>À partir de ${EQUIPE.min} repas</small></p></div>
+    <form id="eq" novalidate><div class="eq-choix">${EQUIPE.choix.map(([k, n, c]) => `<div class="eq-plat"><b style="--c:${c}">${n}</b><div class="c-qte"><button type="button" data-eq="${k}" data-d="-1" aria-label="Retirer ${n}">−</button><input name="q-${k}" inputmode="numeric" maxlength="3" value="0" aria-label="${n}"><button type="button" data-eq="${k}" data-d="1" aria-label="Ajouter ${n}">+</button></div></div>`).join('')}</div>
+    <p class="eq-total" role="status"><b id="eq-n"></b> <strong id="eq-t"></strong> <span id="eq-manque"></span></p>
+    <div class="eq-champs"><label>Jour<input name="date" type="date" min="${jour(1)}" max="${jour(60)}" required></label><label>Heure souhaitée<select name="heure" required><option value="">Choisir</option>${heures(EQUIPE.boutique).map(h => `<option>${h}</option>`).join('')}</select></label>
+    <label>Réception<select name="mode"><option value="retrait">Retrait à la boutique</option><option value="livraison">Livraison</option></select></label><label class="eq-adr" hidden>Adresse de livraison<input name="adresse" maxlength="160" autocomplete="street-address"></label>
+    <label>Entreprise<input name="societe" required maxlength="80" autocomplete="organization"></label><label>Contact (commande et facture)<input name="nom" required maxlength="80" autocomplete="name"></label><label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"></label><label>Téléphone<input name="tel" type="tel" required maxlength="25" autocomplete="tel"></label>
+    <label class="eq-large">Adresse de facturation (facultatif)<input name="facture" maxlength="160"></label><label class="eq-large">Message (facultatif)<textarea name="note" maxlength="300" rows="2"></textarea></label></div>
+    <p class="petit eq-liv" hidden>${EQUIPE.livraison === null ? 'Le prix de la livraison est indiqué par la boutique avant de valider la commande.' : `Livraison : <b>${euro(EQUIPE.livraison)}</b> HT`}</p>
+    <p class="erreur" id="eq-err" role="alert"></p><div class="actions"><button class="btn lime">Préparer ma demande par e-mail</button><button type="button" class="btn contour" id="eq-copie">Copier ma demande</button><a class="btn contour" href="tel:${b.tel.replace(/\s/g, '')}">Appeler Sophia Antipolis</a></div>
+    <p class="petit">Commande à passer au plus tard la veille, du lundi au vendredi. La boutique confirme le créneau, la composition et les allergènes ; la commande est ferme après sa réponse. Votre demande part de votre messagerie : ce site n’en garde rien.</p></form></section>`; };
+  function lancerEquipe() {
+    const f = $('#eq'), q = k => Math.max(0, parseInt(f['q-' + k].value, 10) || 0), nb = () => EQUIPE.choix.reduce((t, [k]) => t + q(k), 0);
+    const maj = () => { const n = nb(), m = EQUIPE.min - n, liv = f.mode.value === 'livraison';
+      $('#eq-n').textContent = `${n} repas`; $('#eq-t').textContent = `${euro(n * EQUIPE.prixHT + (liv && EQUIPE.livraison ? EQUIPE.livraison : 0))} HT`;
+      $('#eq-manque').textContent = n && m > 0 ? `Il manque ${m} repas (minimum ${EQUIPE.min})` : ''; $('.eq-adr').hidden = $('.eq-liv').hidden = !liv; };
+    f.addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (!b) return; f['q-' + b.dataset.eq].value = Math.min(EQUIPE.max, Math.max(0, q(b.dataset.eq) + Number(b.dataset.d))); maj(); });
+    f.addEventListener('input', maj); f.addEventListener('change', maj); maj();
+    /* '' = the request is complete */
+    const manque = () => {
+      const n = nb(), v = x => f[x].value.trim(), d = new Date(v('date') + 'T12:00:00Z').getUTCDay();
+      if (n < EQUIPE.min) return `Choisissez au moins ${EQUIPE.min} repas.`;
+      if (n > EQUIPE.max) return 'Pour une très grande commande, appelez la boutique.';
+      if (!v('date') || v('date') < jour(1) || v('date') > jour(60)) return 'Choisissez un jour à partir de demain.';
+      if (!(d > 0 && d < 6)) return 'La boutique de Sophia Antipolis est ouverte du lundi au vendredi.';
+      if (!v('heure')) return 'Choisissez une heure.';
+      if (v('mode') === 'livraison' && !v('adresse')) return 'Indiquez l’adresse de livraison.';
+      if (!v('societe') || !v('nom')) return 'Indiquez votre entreprise et un contact.';
+      if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(v('email'))) return 'E-mail invalide.';
+      return /^[+\d][\d\s.()-]{7,}$/.test(v('tel')) ? '' : 'Téléphone invalide.';
+    };
+    /* always in French: the kitchen reads it */
+    const texte = () => { const v = x => f[x].value.trim(), n = nb(), eu = x => x.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+      return ['Déjeuner d’équipe, MamaBoon Sophia Antipolis', '', ...EQUIPE.choix.filter(([k]) => q(k)).map(([k], i, l) => `${q(k)} x ${NOMS_EQ[k]}`), `Total : ${n} repas x ${eu(EQUIPE.prixHT)} HT = ${eu(n * EQUIPE.prixHT)} HT${v('mode') === 'livraison' ? (EQUIPE.livraison === null ? ' + livraison à confirmer' : ` + livraison ${eu(EQUIPE.livraison)} HT`) : ''}`, '',
+        `Jour : ${v('date').split('-').reverse().join('/')} à ${v('heure')}`, v('mode') === 'livraison' ? `Livraison : ${v('adresse')}` : 'Retrait à la boutique', '', `Entreprise : ${v('societe')}`, `Contact (commande et facture) : ${v('nom')}`, `E-mail : ${v('email')}`, `Téléphone : ${v('tel')}`, ...(v('facture') ? [`Facturation : ${v('facture')}`] : []), ...(v('note') ? ['', `Message : ${v('note')}`] : [])].join('\n'); };
+    const pret = () => { const m = manque(); $('#eq-err').textContent = m; return !m; };
+    f.onsubmit = e => { e.preventDefault(); if (!pret()) return; location.href = `mailto:${CONTACT.email}?subject=${encodeURIComponent('Déjeuner d’équipe, ' + f.societe.value.trim())}&body=${encodeURIComponent(texte().replace(/\n/g, '\r\n'))}`; toast('Votre messagerie s’ouvre : envoyez l’e-mail.'); };
+    $('#eq-copie').onclick = async () => { if (!pret()) return; try { await navigator.clipboard.writeText(texte()); toast('Demande copiée'); } catch { toast('La copie est bloquée par le navigateur.'); } };
+  }
+  const NOMS_EQ = Object.fromEntries(EQUIPE.choix.map(([k, n]) => [k, n]));
+  const doux = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  /* auto slide every 5 s, in a loop; waits while the visitor looks, touches or reads elsewhere; pause button */
+  function defiler(piste, pas, boutons) {
+    const b = $('#pause'); let marche = doux === 'smooth', survol = false, visible = false, repos = 0;
+    const dessiner = () => { b.innerHTML = marche ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM14 5h4v14h-4z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l13-7.500z" fill="currentColor"/></svg>'; b.setAttribute('aria-label', marche ? 'Mettre en pause' : 'Relancer le défilement'); };
+    const attendre = () => { repos = Date.now() + 9000; };
+    b.onclick = () => { marche = !marche; repos = 0; dessiner(); }; dessiner();
+    const zone = piste.closest('section');
+    piste.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') survol = true; }); piste.addEventListener('pointerleave', () => { survol = false; });
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(n => piste.addEventListener(n, attendre, { passive: true })); boutons.forEach(x => x.addEventListener('click', attendre));
+    new IntersectionObserver(l => { visible = l[0].isIntersecting; }, { threshold: .35 }).observe(piste);
+    setInterval(() => { if (marche && visible && !survol && !document.hidden && Date.now() > repos && !(zone.contains(document.activeElement) && document.activeElement.matches(':focus-visible') && document.activeElement !== b)) pas(1); }, 5000);
+  }
+  function lancerPiste(sel, prec, suiv, boucle) {
+    const piste = $(sel), tk = piste.querySelector('.t-ticket'), pas = d => {
+      const fin = piste.scrollWidth - piste.clientWidth;
+      if (boucle && d > 0 && piste.scrollLeft > fin - 8) return piste.scrollTo({ left: 0, behavior: doux });
+      if (boucle && d < 0 && piste.scrollLeft < 8) return piste.scrollTo({ left: fin, behavior: doux });
+      let x = piste.scrollLeft + d * Math.max(240, piste.clientWidth * .8); const deb = tk ? piste.children[1].offsetLeft - tk.offsetLeft : 0;
+      if (tk && d > 0 && piste.scrollLeft < deb - 10) x = deb;
+      if (tk && d < 0 && x < deb) x = piste.scrollLeft > deb + 10 ? deb : 0;
+      piste.scrollTo({ left: x, behavior: doux });
+    };
+    piste.scrollLeft = 0;
+    const etat = () => { if (boucle) return; $(prec).disabled = piste.scrollLeft < 4; $(suiv).disabled = piste.scrollLeft > piste.scrollWidth - piste.clientWidth - 4; };
+    $(prec).onclick = () => pas(-1); $(suiv).onclick = () => pas(1);
+    piste.addEventListener('scroll', etat, { passive: true }); addEventListener('resize', etat); etat();
+    if (boucle) defiler(piste, pas, [$(prec), $(suiv)]);
+  }
+  /* phones get a shorter page; computers keep the full one */
+  const petit = matchMedia('(max-width:620px)').matches;
+  const urlLangue = l => { const u = new URL(location.href); u.searchParams.set('lang', l); return esc(u.pathname + u.search + u.hash); };
+
+  /* ── search: groceries + dishes, both languages, accents and typos ignored, best match first ── */
+  const SYN = { nem: ['cha gio', 'nems'], soupe: ['pho', 'ramen'], soup: ['pho', 'ramen'], nouille: ['ramen', 'pho', 'bun', 'mi'], noodle: ['ramen', 'pho', 'bun'], sandwich: ['banh mi'], bobun: ['boon', 'bun', 'bo bun'], bun: ['boon'], brioche: ['bao'], eau: ['montcalm', 'vals'], water: ['montcalm', 'vals'], soda: ['cola', 'limonade', 'ginger'], vegan: ['vegetalien', 'vegetarien', 'tofu'], vegetarien: ['tofu', 'vegetalien'], poisson: ['nuoc mam'], porc: ['pork'], dessert: ['mama', 'glace'], biere: ['bacho'], beer: ['bacho'], bio: ['bio', 'organic'], piment: ['sate', 'tuong ot'] };
+  const racine = w => w.length > 3 ? w.replace(/[sx]$/, '') : w;
+  const decoupe = s => sansAccent(s || '').split(/[^a-z0-9]+/).filter(Boolean).map(racine);
+  function distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return 9;
+    let p = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) { const l = [i]; for (let k = 1; k <= b.length; k++) l[k] = Math.min(p[k] + 1, l[k - 1] + 1, p[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); p = l; }
+    return p[b.length];
+  }
+  let index;
+  function construire() {
+    const en = EN.noms(), dits = new Set(PLATS_VENTE().map(p => p.nom));
+    const sansPrix = [...CARTE.flatMap(s => s.plats.filter(p => !p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: null, rayon: 'trattoria', sous: s.id, plat: true, photo: photoPlat(p), dessin: 'bol', couleur: '#88c013' }))),
+      ...TRAITEUR.filter(t => !t.id && !dits.has(t.nom)).map(t => ({ id: 't-sp', nom: t.nom, vn: '', desc: t.desc, prix: null, rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo }))];
+    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id), ...sansPrix, ...PRODUITS].map(p => {
+      const o = en[p.id] || [], r = rayon(p.rayon), frs = p.fr || '';
+      return { p, nom: decoupe([p.nom, p.vn, o[0], frs.split(' ').slice(0, 5).join(' ')].join(' ')), brut: sansAccent([p.nom, p.vn, o[0]].join(' ')), cat: decoupe(r ? r.nom + ' ' + r.sous[p.sous] : p.sous), desc: decoupe([p.desc, o[1], frs].join(' ')) };
+    });
+  }
+  function chercher(q) {
+    if (!index) construire();
+    const mots = decoupe(q).filter(m => !['de', 'la', 'le', 'les', 'a', 'et', 'the', 'of', 'au', 'du', 'des'].includes(m)).slice(0, 8), phrase = sansAccent(q).trim();
+    if (!mots.length) return { forts: [], faibles: [] };
+    const noter = (x, m) => {
+      let n = 0;
+      for (const w of x.nom) { if (w === m) n = Math.max(n, 10); else if (m.length > 1 && w.startsWith(m)) n = Math.max(n, 7); else if (m.length > 2 && w.includes(m)) n = Math.max(n, 5); }
+      if (n < 6) for (const s of SYN[m] || []) if ((' ' + x.brut).includes(' ' + s)) n = Math.max(n, 6);
+      if (!n) for (const w of x.cat) if (w === m || (m.length > 2 && w.startsWith(m))) n = Math.max(n, 4);
+      if (!n && m.length > 3) for (const w of x.nom) { const max = m.length > 6 ? 2 : 1; if (w.length > 2 && distance(m, w, max) <= max) n = Math.max(n, 3); }
+      if (!n) for (const w of x.desc) if (w === m || (m.length > 3 && w.startsWith(m))) n = 1;
+      return n;
+    };
+    const l = index.map(x => { const ns = mots.map(m => noter(x, m)); return { p: x.p, min: Math.min(...ns), s: ns.reduce((a, b) => a + b, 0) / mots.length + (x.brut.startsWith(phrase) ? 4 : x.brut.includes(phrase) ? 2 : 0) + (x.p.plat ? 4.5 : 0) - (x.p.prix ? 0 : 5) - (x.p.sous === "traiteur" ? .3 : 0) }; }).filter(x => x.min > 0).sort((a, b) => b.s - a.s);
+    const exact = l.some(x => x.min > 3), forts = l.filter(x => exact ? x.min > 3 : x.min > 1);
+    return forts.length ? { forts: forts.map(x => x.p), faibles: l.filter(x => x.min === 1 || (x.min > 0 && !forts.includes(x))).filter(x => x.min < 2).map(x => x.p) } : { forts: l.map(x => x.p), faibles: [] };
+  }
+  function suggestions() {
+    const f = $('.recherche'), i = f.q, z = document.createElement('div'); z.id = 'sugg'; z.hidden = true; z.setAttribute('role', 'listbox'); z.setAttribute('aria-label', 'Suggestions'); f.after(z);
+    i.autocomplete = 'off'; i.setAttribute('role', 'combobox'); i.setAttribute('aria-controls', 'sugg'); i.setAttribute('aria-expanded', 'false');
+    let pos = -1;
+    const fermer = () => { z.hidden = true; pos = -1; i.setAttribute('aria-expanded', 'false'); };
+    const voir = () => {
+      const q = i.value.trim(); if (q.length < 2) return fermer();
+      const l = chercher(q).forts; pos = -1;
+      z.innerHTML = l.length ? l.slice(0, 7).map(p => `<a role="option" href="${lienProduit(p)}"><span class="s-img">${visuel(p)}</span><span class="s-nom">${p.nom}<small>${p.plat ? 'MamaBoon Traiteur' : rayon(p.rayon).nom}</small></span><b>${p.prix ? euro(p.prix) : ''}</b></a>`).join('') + `<a role="option" class="s-tout" href="epicerie.html?q=${encodeURIComponent(q)}">Voir tous les résultats</a>` : '<p>Aucun produit ne correspond.</p>';
+      const a = f.getBoundingClientRect(), o = f.offsetParent.getBoundingClientRect(); z.style.left = a.left - o.left + 'px'; z.style.top = a.bottom - o.top + 6 + 'px'; z.style.width = a.width + 'px';
+      z.hidden = false; i.setAttribute('aria-expanded', 'true');
+    };
+    i.addEventListener('input', voir); i.addEventListener('focus', voir);
+    i.addEventListener('keydown', e => {
+      const a = [...z.querySelectorAll('a')];
+      if (e.key === 'Escape') return fermer();
+      if (z.hidden || !a.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pos = (pos + (e.key === 'ArrowDown' ? 1 : -1) + a.length) % a.length; a.forEach((x, k) => x.classList.toggle('vise', k === pos)); }
+      if (e.key === 'Enter' && pos >= 0) { e.preventDefault(); a[pos].click(); }
+    });
+    z.addEventListener('click', fermer);
+    document.addEventListener('click', e => { if (!f.contains(e.target) && !z.contains(e.target)) fermer(); });
+    f.addEventListener('submit', e => { if (!i.value.trim()) { e.preventDefault(); i.focus(); } });
+  }
+
+  /* ── installable app: the browser's own offer is kept, the button works everywhere ── */
+  let invite = null;
+  addEventListener('beforeinstallprompt', e => { invite = e; });
+  addEventListener('appinstalled', () => { document.body.classList.add('app-ok'); toast('App installée. Merci !'); });
+  function lancerApp() {
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) { document.body.classList.add('app-ok'); return; }
+    document.addEventListener('click', async e => {
+      if (!e.target.closest('[data-app]')) return;
+      if (invite) { const i = invite; invite = null; try { await i.prompt(); return; } catch { /* show the steps */ } }
+      const n = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), android = /Android/.test(n);
+      /* a page opened inside another app (Zalo, Facebook, Instagram…) cannot install anything */
+      const dansApp = /; wv\)|Zalo|FBAN|FBAV|Instagram|Line\/|MicroMessenger|TikTok|musical_ly/i.test(n);
+      const etapes = ios ? ['Ouvrez ce site dans Safari.', 'Touchez Partager (le carré avec une flèche).', 'Touchez « Sur l’écran d’accueil », puis Ajouter.'] : dansApp ? ['Touchez « Ouvrir dans Chrome » ci-dessous.', 'Si rien ne s’ouvre : copiez le lien et collez-le dans Chrome.', 'Dans Chrome, touchez Installer.'] : /SamsungBrowser/.test(n) ? ['Touchez le menu (trois traits).', 'Touchez « Ajouter la page à », puis « Écran d’accueil ».'] : android ? ['Touchez le menu ⋮ du navigateur.', 'Touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', 'Pas d’option d’installation ? Touchez « Ouvrir dans Chrome ».'] : ['Avec Chrome ou Edge : ouvrez le menu du navigateur.', 'Choisissez « Installer MamaBoon Gourmet » ou « Installer cette page ».', 'Sur votre téléphone : ouvrez ce site et touchez Installer.'];
+      const ici = location.origin + '/index.html', chrome = `intent://${location.host}/index.html#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(ici)};end`;
+      let d = $('#dapp'); if (!d) { d = document.createElement('dialog'); d.id = 'dapp'; document.body.append(d); }
+      d.innerHTML = `<img src="assets/app-192.png" width="84" height="84" alt=""><h2>L’app MamaBoon</h2><ol>${etapes.map(x => `<li>${x}</li>`).join('')}</ol>${android ? `<a class="btn lime" href="${chrome}">Ouvrir dans Chrome</a>` : ''}${android || ios ? '<button class="btn contour" id="dcopier">Copier le lien</button>' : ''}<button class="btn ${android ? 'contour' : 'lime'}" id="dfermer">Fermer</button>`;
+      if ($('#dcopier')) $('#dcopier').onclick = async ev => { try { await navigator.clipboard.writeText(ici); ev.target.textContent = 'Lien copié'; } catch { ev.target.outerHTML = `<p data-brut>${ici}</p>`; } };
+      $('#dfermer').onclick = () => d.close(); d.onclick = x => { if (x.target === d) d.close(); }; d.showModal();
+    });
+  }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+  /* ── header and footer ── */
+  function cadre() {
+    const page = document.body.dataset.page, courant = params.get('rayon');
+    const menu = r => `<li class="has-sub market${page === 'epicerie' && courant === r.id ? ' actif' : ''}"><a href="epicerie.html?rayon=${r.id}">${r.nom}</a>
+      <ul>${Object.entries(r.sous).map(([k, v]) => `<li><a href="epicerie.html?rayon=${r.id}&sous=${k}">${v}</a></li>`).join('')}</ul></li>`;
+    $('#entete').innerHTML = `
+      <a class="saut" href="#contenu">Aller au contenu</a>
+      <div class="barre"><label>Ma boutique <select id="boutique">${Object.entries(BOUTIQUES).map(([k, b]) => `<option value="${k}"${k === boutique ? ' selected' : ''}>${b.nom}</option>`).join('')}</select></label>
+        <span class="langues"><a href="${urlLangue('fr')}" hreflang="fr" lang="fr"${LANGUE === 'fr' ? ' aria-current="true"' : ''}>FR</a><a href="${urlLangue('en')}" hreflang="en" lang="en"${LANGUE === 'en' ? ' aria-current="true"' : ''}>EN</a></span>
+        <button type="button" class="app" id="app" data-app><img src="assets/embleme.png" width="30" height="30" alt=""><span class="long">Télécharger l’app MamaBoon</span><span class="court">Installer</span></button>
+        <span id="horaires">${shop().horaires}</span><a id="tel" href="tel:${shop().tel.replace(/\s/g, '')}">${shop().tel}</a></div>
+      <div class="tete"><button class="burger" id="burger" aria-expanded="false" aria-controls="menu">Menu</button>
+        <a class="logo" href="index.html"><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"></a>
+        <div class="confiance"><a href="https://fr.gaultmillau.com/fr/restaurants/mamaboon" target="_blank" rel="noopener"><img class="gm" src="assets/gault-millau.png" width="290" height="290" alt="Gault&Millau, guide régional PACA Corse 2024 2025"></a><a href="https://www.google.com/maps/search/?api=1&query=MamaBoon+Antibes" target="_blank" rel="noopener"><img class="ga" src="assets/google-avis.png" width="293" height="66" alt="Google, 993 avis"></a>
+          <a class="trouver" href="boutiques.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.500C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Où nous trouver</span></a><a class="tr-entete" href="index.html#tickets"><img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant"></a></div>
+        <form class="recherche" action="epicerie.html" role="search"><input type="search" name="q" aria-label="Rechercher" placeholder="Plats, produits, cà phê…" value="${page === 'epicerie' ? esc(params.get('q') || '') : ''}"><button aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg></button></form>
+        <a class="hotline" data-tel href="tel:${shop().tel.replace(/\s/g, '')}"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg></i><span>Téléphone<b data-teltxt>${shop().tel}</b></span></a>
+        <a class="panier" id="lien-panier" href="panier.html"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4Z M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8"/></svg></i><span>Panier<span class="sous"><b id="compteur">0</b> <em id="montant"></em></span></span></a></div>
+      <p class="ouverture"><span class="ouvert">MamaBoon Traiteur : actuellement ouvert</span>${MARCHE_OUVERT ? '' : '<a class="avis-market" href="market.html">MamaBoon Market : ouverture en février 2027</a>'}<span class="rec-liste"><a class="rec-btn" href="recettes.html">Panier pour Cuisiner</a><span class="rec-sous"><a href="recettes.html#entrees">Entrées</a><a href="recettes.html#plats">Plats</a><a href="recettes.html#desserts">Desserts</a></span></span><a class="inscription petite" href="inscription.html">Inscrivez-vous à nos dégustations et promotions</a></p>
+      <nav id="menu" aria-label="Rayons"><a class="inscription grande" href="inscription.html">Inscrivez-vous à nos dégustations et promotions</a><ul>
+        <li${page === 'culture' ? ' class="actif"' : ''}><a href="culture.html">Notre Histoire</a></li>
+        <li class="has-sub trat${page === 'trattoria' ? ' actif' : ''}"><a href="index.html">MamaBoon Traiteur</a><ul>${TRAITEUR_ACTIF ? '<li><a href="index.html#traiteur">Traiteur Gourmet</a></li><li><a href="index.html#tickets">Ticket Resto Menu</a></li>' : ''}${TRAITEUR_ACTIF ? '<li><a href="index.html#equipe">Déjeuner d’équipe</a></li>' : ''}${sectionsCarte().map(s => `<li><a href="index.html#${s.id}">${s.nom}</a></li>`).join('')}<li><a href="index.html#composer">Composer mon repas</a></li></ul></li>
+        <li class="rec-menu${page === 'recettes' ? ' actif' : ''}"><a href="recettes.html">Panier pour Cuisiner</a></li><li class="mob"><a href="market.html">MamaBoon Market</a></li><li class="mob"><a href="boutiques.html">Où nous trouver</a></li><li class="mob"><a data-tel href="${tel()}">Appeler la boutique</a></li><li class="mob"><a href="inscription.html">Dégustations et promotions</a></li><li class="mob app-li"><button type="button" class="btn vert" data-app>Télécharger l’app MamaBoon</button></li>${RAYONS.map(menu).join('')}</ul></nav>`;
+    $('#pied').innerHTML = `<div class="conf-pied">${$('.confiance').innerHTML}</div><div class="enseigne"><div class="pied-grille">
+      <div><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"><p>Le Vietnam dans l’âme, la France dans l’assiette.</p></div>
+      <div><h2>Le marché</h2><a href="recettes.html">Panier pour Cuisiner</a>${RAYONS.map(r => `<a href="epicerie.html?rayon=${r.id}">${r.nom}</a>`).join('')}</div>
+      <div><h2>La maison</h2><a href="index.html">MamaBoon Traiteur</a><a href="market.html">MamaBoon Market</a><a href="culture.html">Notre histoire</a><a href="boutiques.html">Où nous trouver</a><a href="inscription.html">Dégustations et promotions</a><a href="panier.html">Panier</a></div>
+      <div><h2>Informations</h2><a href="mentions-legales.html">Mentions légales</a><a href="cgv.html">Conditions de vente</a><a href="confidentialite.html">Confidentialité</a><a href="credits-photos.html">Crédits photos</a></div>
+      <div><h2>Nous suivre</h2><a href="https://www.instagram.com/mamaboon/" target="_blank" rel="noopener">Instagram</a><a href="https://www.facebook.com/MamaBoonWorld" target="_blank" rel="noopener">Facebook</a><a href="https://mamaboon.fr/" target="_blank" rel="noopener">mamaboon.fr</a></div>
+      </div><p class="copy">${MARCHE_OUVERT ? '© 2026 SAS MamaBoon.' : '© 2026 SAS MamaBoon. MamaBoon Traiteur est ouvert, MamaBoon Market ouvre en février 2027.'}</p></div>`;
+    document.body.insertAdjacentHTML('beforeend', `<nav class="onglets" aria-label="Raccourcis"><a href="index.html"${page === 'trattoria' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0Z M8 7c0-2 2-2 2-4 M13 7c0-2 2-2 2-4"/></svg><span>Traiteur</span></a><a href="index.html#tickets"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V5H3Z M14 5v11"/></svg><span>Tickets</span></a><a href="recettes.html"${page === 'recettes' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z M2 12h2 M20 12h2 M7 10a5 5 0 0 1 10 0 M12 3v2"/></svg><span>Recettes</span></a><a href="boutiques.html"${page === 'boutiques' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-7.300 7-12.500a7 7 0 0 0-14 0C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Trouver</span></a><a href="panier.html"${page === 'panier' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4Z M8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/></svg><b class="nb" data-brut></b><span>Panier</span></a></nav>`);
+    lancerApp();
+    document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status" aria-live="polite"></div>');
+    suggestions();
+    $('#burger').onclick = e => e.currentTarget.setAttribute('aria-expanded', $('#menu').classList.toggle('ouvert'));
+    $('#boutique').onchange = e => {
+      boutique = e.target.value; ecrire('boutique', boutique);
+      $('#horaires').textContent = shop().horaires;
+      $('#tel').textContent = shop().tel; $('#tel').href = 'tel:' + shop().tel.replace(/\s/g, '');
+      $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+      $$('[data-teltxt]').forEach(a => { a.textContent = shop().tel; });
+      $$('[data-tel]').forEach(a => { a.href = tel(); });
+    $$('[data-plan]').forEach(a => { a.href = plan(); });
+      $$('[data-nom-boutique]').forEach(a => { a.textContent = shop().nom; });
+      if (page === 'panier') pages.panier();
+      toast(`Boutique choisie : ${shop().nom}`);
+    };
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-ajout]');
+      if (b) {
+        const champ = b.dataset.qte && $(b.dataset.qte), n = champ ? Math.max(1, parseInt(champ.value, 10) || 1) : 1;
+        b.dataset.ajout.split(',').filter(vendable).forEach(id => fixer(id, (panier[id] || 0) + n));
+        toast(`Ajouté au panier. <a href="panier.html">Voir le panier</a>`);
+      }
+      const q = e.target.closest('[data-fixer]');
+      if (q) fixer(q.dataset.fixer, Number(q.dataset.q));
+    });
+    majCompteur();
+  }
+
+  /* ── checkout ── */
+  const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', boutique: 'Payer au retrait, en boutique' };
+  let saisie = {};
+  const jour = n => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); };
+  /* everything in the basket is ordered on Zelty; say plainly what Zelty does not offer */
+  const surZelty = id => id === 't-bieres' || CARTE.some(s => s.id !== 'aussi' && s.plats.some(p => p.id === id && p.prix && !p.horsZelty));
+  const routeZelty = () => {
+    const ids = Object.keys(panier), absents = ids.filter(id => !surZelty(id)), noms = absents.map(id => produit(id).nom).join(', ');
+    return `${lienZelty('Commander sur Zelty', 'btn lime')}<p class="petit">Zelty s’ouvre dans un nouvel onglet : choisissez-y les mêmes plats, puis payez sur Zelty. Gardez cette page comme liste.</p>${absents.length ? `<p class="petit absents">Pas disponible sur Zelty d’après sa carte du 29 novembre : <b>${noms}</b></p>` : ''}`;
+  };
+  const HEURES = { antibes: [['11:30', '15:30'], ['17:30', '21:00']], sophia: [['09:00', '17:00']] };
+  const heures = (b = boutique) => HEURES[b].flatMap(([a, b]) => { const m = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), l = []; for (let x = m(a); x <= m(b); x += 15) l.push(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); return l; });
+  /* pickup paid here, or delivery ordered on Zelty */
+  /* private preview of the order form while sales are closed: shows everything, sends nothing */
+  const apercuCmd = document.body.dataset.page === 'panier' && params.get('apercu') === 'commande';
+  let apercuFerme = false;
+  const routeUber = () => {
+    const horsCarte = Object.keys(panier).filter(id => !platVente(id)).map(id => produit(id).nom).join(', ');
+    const lien = shop().uber || (UBER_PAR_ANTIBES || apercuCmd ? BOUTIQUES.antibes.uber : '');
+    return lien ? `<a class="btn lime" data-uber href="${lien}" target="_blank" rel="noopener">Livraison sur Uber Eats</a>${shop().uber ? '' : '<p class="petit">Commande préparée par la boutique d’Antibes. Uber Eats indique si votre adresse est desservie.</p>'}<p class="petit">Uber Eats s’ouvre dans un nouvel onglet : choisissez-y vos plats et payez sur Uber Eats. La carte et les prix peuvent y être différents.</p>${horsCarte ? `<p class="petit absents">L’épicerie n’est pas livrée par Uber Eats : <b>${horsCarte}</b></p>` : ''}` : '<p class="petit">La livraison Uber Eats n’est pas proposée pour cette boutique. Choisissez Antibes en haut de la page.</p>';
+  };
+  const livraison = () => Object.keys(panier).some(platVente) ? `<h2 class="liv">Livraison avec Uber Eats</h2>${routeUber()}` : '';
+  const carteOuverte = () => CONFIG.methodes.some(m => m !== 'boutique');
+  const choixReception = () => `<h2 class="liv">Retrait en boutique</h2>${formulaire()}${livraison()}`;
+  /* sales closed: same block, the order goes through Zelty until our card payment opens */
+  const choixFerme = () => `<h2 class="liv">Retrait en boutique</h2><button class="btn lime" id="payer-carte" disabled>Payer par carte</button><p class="petit">Le paiement par carte sur ce site ouvre bientôt. En attendant, commandez sur Zelty.</p>${routeZelty()}${livraison()}<button class="btn contour" id="copier">Copier ma liste</button>`;
+  const formulaire = () => Object.keys(panier).some(id => !enVente(id)) ? '<p class="petit">Un article du panier n’est pas encore en vente. Retirez-le pour commander.</p>' : `<form id="caisse"><h2>Vos coordonnées</h2>
+    <label>Nom<input name="nom" required maxlength="80" autocomplete="name" value="${esc(saisie.nom || '')}"></label>
+    <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(saisie.email || '')}"></label>
+    <label>Téléphone<input name="tel" type="tel" required maxlength="25" autocomplete="tel" value="${esc(saisie.tel || '')}"></label>
+    <label>Jour de retrait<input name="date" type="date" required min="${jour(1)}" max="${jour(21)}" value="${esc(saisie.date || '')}"></label>
+    <label>Heure de retrait<select name="heure" required><option value="">Choisir</option>${heures().map(h => `<option${saisie.heure === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
+    <label>Message (facultatif)<textarea name="note" maxlength="300" rows="2">${esc(saisie.note || '')}</textarea></label>
+    <h2>Paiement</h2>${CONFIG.methodes.map((m, i) => `<label class="choix"><input type="radio" name="methode" value="${m}" ${(saisie.methode || CONFIG.methodes[0]) === m ? 'checked' : ''}> <span>${LIBELLES[m]}</span></label>`).join('')}
+    <label class="choix"><input type="checkbox" name="cgv" required> <span>J’accepte les <a href="cgv.html" target="_blank">conditions de vente</a></span></label>
+    <p class="erreur" id="erreur" role="alert"></p><button class="btn lime" id="payer">${carteOuverte() ? 'Payer et commander' : 'Commander'}</button><p class="petit">Paiement sécurisé sur la page du prestataire : aucun numéro de carte ne passe par notre site.</p></form>`;
+  function brancherFormulaire() {
+    const f = $('#caisse'); if (!f) return;
+    f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); };
+    f.onsubmit = async ev => {
+      ev.preventDefault(); if (apercuFerme) { $('#erreur').textContent = 'Aperçu : la vente est fermée, rien n’a été envoyé.'; return; }
+      const d = Object.fromEntries(new FormData(f)), b = $('#payer'); b.disabled = true; $('#erreur').textContent = '';
+      try {
+        const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...d, cgv: true, items: panier, boutique, langue: LANGUE, total: Math.round(total() * 100) }) });
+        const x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.erreur || 'Erreur du serveur. Réessayez.');
+        location.href = x.url;
+      } catch (x) { $('#erreur').textContent = x.message === 'Failed to fetch' ? 'Connexion impossible. Réessayez.' : x.message; b.disabled = false; }
+    };
+  }
+
+  /* green frame: Market notice + its aisles (desktop menu only) */
+  function cadrer() {
+    const l = $$('#menu>ul>li.market'), a = $('.avis-market'), e = $('#entete'), v = $('.ouverture');
+    let c = $('#cadre-market'); if (!c) { c = document.createElement('div'); c.id = 'cadre-market'; c.setAttribute('aria-hidden', 'true'); e.append(c); e.style.position = 'relative'; }
+    const bureau = $('#burger').offsetParent === null && l.length > 0; c.hidden = !bureau; const rl = $('.rec-liste'); rl.style.left = ''; if (a) a.style.left = a.style.width = '';
+    if (!bureau) return;
+    const o = e.getBoundingClientRect(), g = l[0].getBoundingClientRect(), d = l.at(-1).getBoundingClientRect(), m = $('#menu').getBoundingClientRect();
+    if (a) { a.style.left = g.left - v.getBoundingClientRect().left - 5 + 'px'; a.style.width = d.right - g.left + 10 + 'px'; }
+    rl.style.left = (g.left + d.right) / 2 - v.getBoundingClientRect().left + 'px';
+    const haut = a ? a.getBoundingClientRect().top - 1 : m.top + 3;
+    Object.assign(c.style, { left: g.left - o.left - 6 + 'px', top: haut - o.top + 'px', width: d.right - g.left + 12 + 'px', height: m.bottom - haut - 1 + 'px' });
+  }
+
+  /* ── pages ── */
+  const pages = {
+    accueil() {
+      $('.hero').insertAdjacentHTML('beforebegin', carrousel()); lancerPiste('#piste', '#prec', '#suiv', true);
+      $('#ramen').innerHTML = PRODUITS.filter(p => p.sous === 'ramen').map(p => `<li>${carte(p)}</li>`).join(''); lancerPiste('#ramen', '#r-prec', '#r-suiv');
+      $('#rayons').innerHTML = RAYONS.map(r => `<a class="rayon" href="epicerie.html?rayon=${r.id}">${dessin(...r.art)}<span>${r.nom}</span></a>`).join('');
+      $('#selection').innerHTML = ['nuoc-mam', 'nouilles-pho', 'robusta', 'mangue', 'riz-st25', 'pak-choi', 'the-lotus', 'dragon'].map(produit).filter(Boolean).map(carte).join('');
+      $('#apercu-carte').innerHTML = ['boons', 'banhmi', 'coms', 'entrees'].map(id => { const s = CARTE.find(x => x.id === id), min = Math.min(...s.plats.filter(p => p.prix).map(p => p.prix)); return `<a class="plat-tuile" href="index.html#${id}"><span class="rond"><img src="${photoPlat(s.plats[id === 'entrees' ? 1 : 0])}" alt=""></span><b>${s.nom}</b><span>dès ${euro(min)}</span></a>`; }).join('');
+      const liste = ['vermicelles', 'nuoc-mam', 'citronnelle', 'germes', 'coriandre'].filter(produit), prix = liste.reduce((t, id) => t + produit(id).prix, 0);
+      $('#recette-liste').innerHTML = liste.map(id => { const p = produit(id); return `<li><a href="produit.html?id=${id}">${visuel(p)}<span>${p.nom}</span></a><b>${euro(p.prix)}</b></li>`; }).join('');
+      $('#recette-cta').innerHTML = `<button class="btn vert" data-ajout="${liste.join(',')}">Ajouter les ${liste.length} ingrédients, ${euro(prix)}</button>`;
+      $('#coffrets').innerHTML = PRODUITS.filter(p => p.rayon === 'coffrets').map(carte).join('');
+    },
+
+    epicerie() {
+      const q = (params.get('q') || '').trim().slice(0, 80), r = rayon(params.get('rayon'));
+      let sous = r && Object.hasOwn(r.sous, params.get('sous') || '') ? params.get('sous') : '';
+      let tri = 'choix', vege = false, max = 30;
+      const titre = q ? `Résultats pour « ${esc(q)} »` : r ? r.nom : 'Toute l’épicerie';
+      document.title = (q ? 'Recherche' : r ? r.nom : 'Épicerie') + ' | MamaBoon Gourmet';
+      $('#contenu').innerHTML = `<p class="fil"><a href="index.html">Accueil</a> / ${r ? `<a href="epicerie.html">Épicerie</a> / ${r.nom}` : 'Épicerie'}</p>
+        <div class="rayon-page"><aside><h2>Rayons</h2><ul>${RAYONS.map(x => `<li><a href="epicerie.html?rayon=${x.id}"${r === x ? ' aria-current="page"' : ''}>${x.nom}</a></li>`).join('')}</ul>
+          ${r ? `<fieldset><legend>${r.nom}</legend><label><input type="radio" name="sous" value=""${sous ? '' : ' checked'}> Tout voir</label>${Object.entries(r.sous).map(([k, v]) => `<label><input type="radio" name="sous" value="${k}"${sous === k ? ' checked' : ''}> ${v}</label>`).join('')}</fieldset>` : ''}
+          <details class="filtres"${petit ? '' : ' open'}><summary>Filtrer</summary><fieldset><legend>Filtrer</legend><label><input type="checkbox" id="vege"> Végétal uniquement</label><label class="max">Prix maximum <output id="max-val">${euro(max)}</output><input type="range" id="max" min="2" max="30" value="30"></label></fieldset></details></aside>
+        <div><div class="rayon-tete"><div><h1>${titre}</h1><p id="nombre" aria-live="polite"></p></div><label class="tri">Trier par <select id="tri"><option value="choix">notre choix</option><option value="prix">prix croissant</option><option value="prix-">prix décroissant</option><option value="nom">nom</option></select></label></div>
+          ${r && r.id === 'bio' ? '<p class="note">Exemples de produits : la certification bio de chaque référence sera confirmée par le fournisseur avant l’ouverture.</p>' : ''}<div class="grille" id="grille"></div><div id="liees"></div>${noteDemo()}</div></div>`;
+      const aff = () => {
+        const res = q ? chercher(q) : null, ok = p => (!r || p.rayon === r.id) && (!sous || p.sous === sous) && (!vege || p.vegetal) && (p.prix || 0) <= max;
+        let l = res ? res.forts.filter(ok) : PRODUITS.filter(p => (!r || p.rayon === r.id) && (!sous || p.sous === sous) && (!vege || p.vegetal) && p.prix <= max);
+
+        if (tri === 'prix') l.sort((a, b) => (a.prix || 999) - (b.prix || 999));
+        if (tri === 'prix-') l.sort((a, b) => (b.prix || 0) - (a.prix || 0));
+        if (tri === 'nom') l.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+        $('#nombre').textContent = q ? `${l.length} résultat${l.length > 1 ? 's' : ''}` : `${l.length} produit${l.length > 1 ? 's' : ''}`;
+        const f2 = res && tri === 'choix' ? res.faibles.filter(ok).slice(0, 8) : [];
+        $('#liees').innerHTML = f2.length && l.length ? `<h2>Pour aller avec</h2><div class="grille">${f2.map(carte).join('')}</div>` : r && r.id === 'bio' && !q ? `<h2>Déjà bio chez MamaBoon Traiteur</h2><div class="grille">${PLATS_VENTE().filter(p => /(^|\. )(Bio|Organic), /.test(p.desc)).map(carte).join('')}</div>` : '';
+        $('#grille').innerHTML = l.map(carte).join('') || `<p class="vide">Aucun produit ne correspond. Essayez un mot plus court, élargissez le prix ou <a href="epicerie.html">voyez toute l’épicerie</a>.</p>`;
+      };
+      $$('[name=sous]').forEach(i => { i.onchange = () => { sous = i.value; const u = new URL(location); sous ? u.searchParams.set('sous', sous) : u.searchParams.delete('sous'); history.replaceState(null, '', u); aff(); }; });
+      $('#vege').onchange = e => { vege = e.target.checked; aff(); };
+      $('#max').oninput = e => { max = Number(e.target.value); $('#max-val').textContent = euro(max); aff(); };
+      $('#tri').onchange = e => { tri = e.target.value; aff(); };
+      aff();
+    },
+
+    produit() {
+      const p = produit(params.get('id'));
+      if (p && p.plat) { location.replace(lienProduit(p)); return; }
+      if (!p) { $('#contenu').innerHTML = `<div class="vide-page"><h1>Ce produit n’existe plus</h1><p><a class="btn vert" href="epicerie.html">Voir toute l’épicerie</a></p></div>`; return; }
+      const r = rayon(p.rayon);
+      document.title = `${p.nom} (${p.vn}) | MamaBoon Gourmet`;
+      const proches = PRODUITS.filter(x => x !== p && x.rayon === p.rayon).sort((a, b) => (b.sous === p.sous) - (a.sous === p.sous)).slice(0, 4);
+      $('#contenu').innerHTML = `<p class="fil"><a href="index.html">Accueil</a> / <a href="epicerie.html?rayon=${r.id}">${r.nom}</a> / <a href="epicerie.html?rayon=${r.id}&sous=${p.sous}">${r.sous[p.sous]}</a></p>
+        <div class="fiche"><div class="fiche-visuel">${visuel(p)}</div><div><h1>${p.nom}</h1><p class="vn" lang="vi">${p.vn}</p><p class="prix grand">${euro(p.prix)} <span>${p.format}</span></p><p class="desc">${p.desc}</p>
+          <div class="achat"><label>Quantité <input id="qte" type="number" min="1" max="99" value="1"></label>${vendable(p.id) ? `<button class="btn vert" data-ajout="${p.id}" data-qte="#qte">Ajouter au panier</button>` : '<button class="btn vert" disabled>Bientôt</button>'}</div>${(p.photo || '').startsWith('assets/produits/') || (!p.photo && CONTENU_COFFRET[p.id]) ? '<p class="note"><a href="credits-photos.html">Photo d’illustration</a></p>' : ''}
+          <dl><dt>Retrait</dt><dd>Boutique <span data-nom-boutique>${shop().nom}</span></dd><dt>Ingrédients et allergènes</dt><dd>Voir l’étiquette du produit ou demander en boutique</dd></dl>${noteDemo()}</div></div>
+        <section class="bande"><h2>Dans le même rayon</h2><div class="grille">${proches.map(carte).join('')}</div></section>`;
+    },
+
+    recettes() {
+      const SECS = [['entrees', 'Entrées'], ['plats', 'Plats'], ['desserts', 'Desserts']], LIEUX = { b: ['Boucherie', 'boucherie'], v: ['Volaille', 'boucherie volaille'], p: ['Poissonnerie', 'poissonnerie'], c: ['Fruits de mer', 'poissonnerie'], m: ['Marché ou supermarché', 'marché alimentaire'] };
+      const L = RECETTES.map(r => ({ ...r, nom: LANGUE === 'en' ? r.nomEn : r.nom, desc: LANGUE === 'en' ? r.descEn : r.desc, photo: `assets/recettes/${r.id}.webp` }));
+      const sans = new Set(), choisies = new Set(), seul = L.find(r => r.id === params.get('r'));
+      let n = Math.min(20, Math.max(1, parseInt(lire('recettes-n', 2), 10) || 2));
+      const nb = x => x.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2 });
+      /* "1 kg" = 1000 g, "3 tiges" = 3 tiges; a format that cannot be read counts as one pack */
+      const taille = p => { const m = /^([\d.,]+)\s*(.+)$/.exec(p.format || ''); if (!m) return null; const v = parseFloat(m[1].replace(',', '.')); return !(v > 0) ? null : m[2] === 'kg' ? { v: v * 1000, u: 'g' } : m[2] === 'l' ? { v: v * 1000, u: 'ml' } : { v, u: m[2] }; };
+      const qte = (q, u) => { if (u === 'g' || u === 'ml') return q >= 1000 ? nb(q / 1000) + (u === 'g' ? ' kg' : ' l') : nb(Math.ceil(q - 1e-9)) + ' ' + u; const b = u.replace(/(?<=ch)es$|s$/, ''); return nb(q) + ' ' + (q >= 2 ? b + (/ch$/.test(b) ? 'es' : 's') : b); };
+      /* what to buy for a set of recipes: needs are added first, then rounded up to whole packs */
+      const courses = l => {
+        const b = new Map(); l.forEach(r => r.m.forEach(([id, q]) => { if (!sans.has(r.id + ' ' + id)) b.set(id, (b.get(id) || 0) + q * n); }));
+        return [...b].map(([id, q]) => { const p = produit(id), t = p && taille(p); return p && vendable(id) && { p, paquets: t ? Math.max(1, Math.ceil(q / t.v - 1e-9)) : 1 }; }).filter(Boolean);
+      };
+      const ids = c => c.flatMap(x => Array(x.paquets).fill(x.p.id)).join(','), prixDe = c => c.reduce((s, x) => s + Math.round(x.p.prix * 100) * x.paquets, 0) / 100;
+      /* what is bought elsewhere, added up for a set of recipes: { b: [[name, text]], p: …, m: … } */
+      const dehors = l => { const t = {}; l.forEach(r => r.a.forEach(([x, q, lieu, u = 'g']) => { const k = (t[lieu] ||= new Map()); k.set(x, [(k.get(x) || [0])[0] + q * n, u]); })); return Object.keys(LIEUX).filter(k => t[k]).map(k => [k, [...t[k]].map(([x, [q, u]]) => [x, !q ? '' : u === 'u' ? nb(Math.ceil(q)) : qte(q, 'g')])]); };
+      const carteLieu = k => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(LIEUX[k][1] + ' ' + shop().adresse);
+      const partenaires = k => (PARTENAIRES_BIO[k] || []).filter(([, u]) => /^https:\/\//.test(u)).map(([x, u]) => `<p class="r-bio"><span>Partenaire bio MamaBoon</span> : <a data-brut href="${esc(u)}" target="_blank" rel="noopener">${esc(x)}</a></p>`).join('');
+      const trad = x => LANGUE === 'en' ? EN.tr(x) : x;
+      const copier = async l => { const txt = l.map(r => r.nom).join(', ') + ` (${n})\n` + dehors(l).map(([k, v]) => trad(LIEUX[k][0]) + '\n' + v.map(([x, q]) => '- ' + trad(x) + (q ? ', ' + q : '')).join('\n')).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Liste copiée'); } catch { toast('La copie est bloquée par le navigateur. Sélectionnez la liste à la main.'); } };
+      const duree = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`, lien = r => `recettes.html?r=${r.id}`;
+      /* list: a simple card; recipe page: the full recipe, then the basket already filled */
+      const fiche = r => `<article class="recette-carte" data-r="${r.id}"><a class="r-photo" href="${lien(r)}" tabindex="-1" aria-hidden="true"><img src="${r.photo}" alt="" loading="lazy"></a><div><h3><a href="${lien(r)}">${r.nom}</a></h3><p class="vn" lang="vi">${r.vn}</p></div><p class="r-desc">${r.desc}</p><p class="r-duree"><span>Temps total</span> <b data-brut>${duree(ETAPES[r.id].t)}</b></p><p class="r-prix"></p><a class="btn vert" href="${lien(r)}">Voir la recette</a><label class="r-choix"><input type="checkbox" ${choisies.has(r.id) ? 'checked' : ''}> <span>Combiner avec d’autres plats</span></label></article>`;
+      const corps = r => {
+        const ing = [...r.m.map(([id, q]) => { const p = produit(id), t = p && taille(p); return p ? [p.nom, t ? qte(q * n, t.u) : ''] : null; }).filter(Boolean), ...dehors([r]).flatMap(([, l]) => l)];
+        return `<section class="rec-texte"><div><h2>Ingrédients</h2><ul class="rec-ing">${ing.map(([x, q]) => `<li><span>${x}</span>${q ? ` <b data-brut>${q}</b>` : ''}</li>`).join('')}</ul></div><div><h2>Préparation</h2><ol class="rec-etapes">${ETAPES[r.id][LANGUE === 'en' ? 'en' : 'fr'].map(x => `<li data-brut>${x}</li>`).join('')}</ol><div class="rec-liens">${[['Recette détaillée', '<path d="M6 3h9l4 4v14H6Z M9 11h7 M9 15h7"/>'], ['Voir la vidéo sur YouTube', '<path d="M3 6h18v12H3Z M10 9.500l5 2.500-5 2.500Z"/>']].map(([x, ic], i) => { const [u, ti, au] = LIENS_RECETTES[r.id][i]; return `<a href="${esc(u)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${ic}</svg><span><b>${x}</b><small data-brut lang="en">${esc(ti)}, ${esc(au)}</small></span></a>`; }).join('')}</div></div></section>
+        <section class="rec-panier"><div class="rec-bloc"><h2>Votre panier est prêt</h2><p>Les produits MamaBoon sont déjà cochés. Décochez ce que vous avez à la maison.</p><ul class="r-liste">${r.m.map(([id, q]) => { const p = produit(id), t = p && taille(p), k = t ? Math.max(1, Math.ceil(q * n / t.v - 1e-9)) : 1; return !p ? '' : `<li><label><input type="checkbox" data-p="${id}" ${vendable(id) ? (sans.has(r.id + ' ' + id) ? '' : 'checked') : 'disabled'}> <span class="s-img">${visuel(p)}</span> <span><span>${p.nom}</span> <small>${p.format}</small></span></label><b data-brut>${vendable(id) ? `${k} × ${euro(p.prix)}` : ''}</b>${vendable(id) ? '' : '<small>Bientôt</small>'}</li>`; }).join('')}</ul><p class="r-prix"></p><button type="button" class="btn vert r-ajout">Ajouter au panier</button></div>
+        <div class="rec-bloc"><h2>Au marché près de chez vous</h2><p>Les produits frais à prendre ailleurs.</p>${dehors([r]).map(([k, l]) => `<p class="r-lieu"><a href="${carteLieu(k)}" target="_blank" rel="noopener">${LIEUX[k][0]}</a></p><ul class="r-ailleurs">${l.map(([x, q]) => `<li><span>${x}</span>${q ? ` <small data-brut>${q}</small>` : ''}</li>`).join('')}</ul>${partenaires(k)}`).join('')}${dehors([r]).some(([k]) => k !== 'm') ? `<p class="r-bio"><a href="${ENGAGEMENTS}" target="_blank" rel="noopener">Partenaires MamaBoon : nos engagements</a></p>` : ''}<button type="button" class="plus r-copie">Copier la liste du marché</button></div></section>`;
+      };
+      const pers = `<div class="rec-n"><span id="rec-lab">Nombre de personnes</span><div class="qte"><button type="button" id="n-moins" aria-label="Une personne de moins">−</button><input id="rec-n" type="number" min="1" max="20" inputmode="numeric" value="${n}" aria-labelledby="rec-lab"><button type="button" id="n-plus" aria-label="Une personne de plus">+</button></div></div>`;
+      const note = `<div class="bande"><p class="note">Recettes vietnamiennes souvent citées en ligne, hors carte MamaBoon. Quantités indicatives pour cuisiner à la maison, à valider par MamaBoon. Photos d’illustration. Allergènes : voir l’étiquette de chaque produit.</p>${noteDemo()}</div><aside id="rec-menu" class="enseigne" hidden><p><b id="rec-quoi"></b><span id="rec-prix"></span></p><button type="button" class="btn lime" id="rec-tout">Ajouter le tout</button><button type="button" class="btn contour" id="rec-copie">Copier la liste du marché</button><button type="button" class="btn contour" id="rec-raz">Effacer</button></aside>`;
+      if (seul) document.title = seul.nom + ' | MamaBoon Gourmet';
+      $('#contenu').innerHTML = seul ? `<p class="fil"><a href="recettes.html">Panier pour Cuisiner</a> / <span>${seul.nom}</span></p><article class="rec-page" data-r="${seul.id}"><div class="rec-haut enseigne"><img src="${seul.photo}" alt="${esc(seul.nom)}" width="640" height="440"><div><h1>${seul.nom}</h1><p class="vn" lang="vi">${seul.vn}</p><p>${seul.desc}</p><p class="r-duree"><span>Temps total</span> <b data-brut>${duree(ETAPES[seul.id].t)}</b></p>${pers}</div></div><div id="rec-corps"></div></article>${note}`
+        : `<section class="enseigne trat-hero rec-tete"><h1>Panier pour Cuisiner</h1><p>10 classiques vietnamiens à cuisiner chez vous. Choisissez le nombre de personnes : les produits MamaBoon vont dans votre panier, la viande et le poisson frais se prennent au marché près de chez vous.</p>${pers}</section>
+        <nav class="sauts" aria-label="Recettes">${SECS.map(([k, v]) => `<a href="#${k}">${v}</a>`).join('')}</nav>
+        ${SECS.map(([k, v]) => `<section class="bande rec-sec" id="${k}"><h2>${v}</h2><div class="rec-grille"></div></section>`).join('')}${note}`;
+      const majFiche = r => { const c = courses([r]), e = $(`[data-r="${r.id}"]`); if (!e) return; const b = e.querySelector('.r-ajout'); e.querySelector('.r-prix').innerHTML = c.length ? `<b data-brut>${euro(prixDe(c))}</b> <span>${c.length > 1 ? `${c.length} ingrédients` : '1 ingrédient'}</span>` : ''; if (b) { b.disabled = !c.length; b.dataset.ajout = ids(c); } };
+      const majMenu = () => { const l = L.filter(r => choisies.has(r.id)), c = courses(l); $('#rec-menu').hidden = !l.length; $('#rec-quoi').textContent = `${l.length} plat${l.length > 1 ? 's' : ''} pour ${n} personne${n > 1 ? 's' : ''}`; $('#rec-prix').textContent = euro(prixDe(c)); $('#rec-tout').dataset.ajout = ids(c); $('#rec-tout').disabled = !c.length; };
+      const tout = () => { if (seul) $('#rec-corps').innerHTML = corps(seul); else SECS.forEach(([k]) => { const l = L.filter(r => r.sec === k); $(`#${k}`).hidden = !l.length; $(`#${k} .rec-grille`).innerHTML = l.map(fiche).join(''); }); L.forEach(majFiche); majMenu(); };
+      const poserN = v => { const x = Math.min(20, Math.max(1, parseInt(v, 10) || 1)); if (x === n) return; n = x; ecrire('recettes-n', n); tout(); };
+      $('#n-moins').onclick = () => { poserN(n - 1); $('#rec-n').value = n; }; $('#n-plus').onclick = () => { poserN(n + 1); $('#rec-n').value = n; };
+      $('#rec-n').oninput = e => { if (e.target.value) poserN(e.target.value); }; $('#rec-n').onchange = e => { poserN(e.target.value); e.target.value = n; };
+      $('#contenu').addEventListener('change', e => {
+        const f = e.target.closest('[data-r]'); if (!f) return; const r = L.find(x => x.id === f.dataset.r), p = e.target.dataset.p;
+        if (p) { const k = r.id + ' ' + p; e.target.checked ? sans.delete(k) : sans.add(k); majFiche(r); } else e.target.checked ? choisies.add(r.id) : choisies.delete(r.id);
+        majMenu();
+      });
+      $('#rec-copie').onclick = () => copier(L.filter(r => choisies.has(r.id)));
+      $('#contenu').addEventListener('click', e => { const f = e.target.closest('.r-copie') && e.target.closest('[data-r]'); if (f) copier([L.find(x => x.id === f.dataset.r)]); });
+      $('#boutique').addEventListener('change', () => tout());
+      $('#rec-raz').onclick = () => { choisies.clear(); $$('.r-choix input').forEach(x => { x.checked = false; }); majMenu(); };
+      tout();
+      const cible = !seul && SECS.some(([k]) => '#' + k === location.hash) && $(location.hash); if (cible) cible.scrollIntoView();
+    },
+
+    trattoria() {
+      if (traiteurOn) { $('.trat-hero').insertAdjacentHTML('beforebegin', traiteur()); $('#tickets').before($('#traiteur'), $('.trat-hero'), $('#sauts')); $('.composer-b summary').after($('#composer')); $('#composer').insertAdjacentHTML('afterend', blocIdees()); $('#tickets').insertAdjacentHTML('afterend', equipe()); lancerEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"]')) $('.composer-b').open = true; }); }
+      $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
+      $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Traiteur Gourmet</a><a href="#tickets">Ticket Resto Menu</a><a href="#equipe">Déjeuner d’équipe</a><a href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
+      $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+      if (petit) {
+        $('#contenu').insertAdjacentHTML('afterbegin', `<nav class="coeur" aria-label="Accès rapide"><a href="#la-carte"><b>Commander</b><span>La carte</span></a><a href="#tickets"><b>Ticket Resto</b><span>Menus dès ${euro(Math.min(...formules().map(m => m.prix)))}</span></a><a href="#composer"><b>Composer</b><span>Selon mon budget</span></a><a href="recettes.html"><b>Recettes</b><span>Cuisiner à la maison</span></a><a class="c-equipe" href="#equipe"><b>Déjeuner d’équipe</b><span>Sophia Antipolis, dès ${EQUIPE.min} repas</span></a><button type="button" class="btn lime" data-app>Télécharger l’app MamaBoon</button>${MARCHE_OUVERT ? '' : '<a class="c-market" href="market.html">MamaBoon Market : ouverture en février 2027</a>'}</nav>`);
+        $('.trat-hero').id = 'la-carte'; if (traiteurOn) { $('#tickets').before($('.trat-hero'), $('#carte')); $('.composer-b').open = location.hash === '#composer'; }
+        $$('.carte-section').forEach(x => { const h = x.querySelector('h2'), n = x.querySelectorAll('.plat').length; x.classList.add('pliable'); h.innerHTML = `<button type="button" aria-expanded="false"><span>${h.innerHTML}</span><small>${n} choix</small></button>`; h.firstChild.onclick = e => e.currentTarget.setAttribute('aria-expanded', x.classList.toggle('ouverte')); });
+        const deplier = () => { const c = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))), x = c && c.closest('.carte-section'); if (x) { x.classList.add('ouverte'); x.querySelector('h2 button').setAttribute('aria-expanded', 'true'); c.scrollIntoView(); } };
+        deplier(); addEventListener('hashchange', deplier);
+      }
+      const opt = s => `<optgroup label="${s.nom}">${s.plats.filter(p => p.prix && !p.indispo).map(p => `<option value="${p.id}">${p.nom}, ${euro(p.prix)}</option>`).join('')}</optgroup>`;
+      const sec = id => CARTE.find(s => s.id === id), champs = ['entree', 'plat', 'dessert', 'boisson'];
+      $('#c-entree').innerHTML = '<option value="">Sans entrée</option>' + opt(sec('entrees'));
+      $('#c-plat').innerHTML = '<option value="">Choisir un plat</option>' + ['boons', 'banhmi', 'coms'].map(id => opt(sec(id))).join('');
+      $('#c-dessert').innerHTML = '<option value="">Sans dessert</option>' + opt(sec('desserts'));
+      $('#c-boisson').innerHTML = '<option value="">Sans boisson</option>' + opt(sec('boissons'));
+      /* Meal builder: the total never goes above the meal-voucher budget (per person, empty = no limit).
+         Prices in cents. Items picked by hand are kept; the other ticked courses count for their cheapest item until Auto fills them. */
+      const tous = CARTE.flatMap(s => s.plats), cts = p => Math.round(p.prix * 100), NOMS_C = { entree: 'Entrée', plat: 'Plat', dessert: 'Dessert', boisson: 'Boisson' };
+      const main = new Set(), liste = {}, sans = {};
+      champs.forEach(c => { liste[c] = [...$('#c-' + c).querySelectorAll('option')].map(o => tous.find(p => p.id === o.value)).filter(Boolean); sans[c] = liste[c].filter(p => !/bacho/i.test(p.nom)); /* Auto never suggests alcohol */ });
+      const prisC = c => tous.find(p => p.id === $('#c-' + c).value), actifs = () => champs.filter(c => liste[c].length && $('#a-' + c).checked);
+      const budC = () => { const v = parseFloat(String($('#c-budget').value).replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 100) : Infinity; };
+      const coutC = c => main.has(c) && prisC(c) ? cts(prisC(c)) : Math.min(...sans[c].map(cts)), sommeC = l => l.reduce((t, c) => t + coutC(c), 0);
+      const totalC = () => actifs().reduce((t, c) => t + (prisC(c) ? cts(prisC(c)) : 0), 0), eu = c => euro(c / 100);
+      /* every menu of the ticked courses that fits, hand-picked items kept */
+      const menusC = () => {
+        let l = [[]]; const B = budC();
+        for (const c of actifs()) l = l.flatMap(x => (main.has(c) && prisC(c) ? [prisC(c)] : sans[c]).map(p => [...x, p]));
+        return l.map(x => ({ x, t: x.reduce((t, p) => t + cts(p), 0) })).filter(m => m.t <= B);
+      };
+      const poserC = x => actifs().forEach((c, k) => { $('#c-' + c).value = x[k].id; });
+      const viderAuto = () => champs.forEach(c => { if (!main.has(c)) $('#c-' + c).value = ''; });
+      /* the closest to the budget; several good answers, so each touch of Auto proposes another one */
+      const remplir = () => {
+        const l = menusC(); if (!l.length) return 0;
+        const haut = Math.max(...l.map(m => m.t)), bons = budC() < Infinity ? l.filter(m => m.t >= haut - 150) : l, cle = x => x.map(p => p.id).join(), actuel = actifs().map(c => $('#c-' + c).value).join();
+        const autres = bons.filter(m => cle(m.x) !== actuel), ch = autres.length ? autres : bons; poserC(ch[Math.floor(Math.random() * ch.length)].x); return autres.length ? 2 : 1;
+      };
+      /* other sets of courses that fit, the biggest first */
+      const possiblesC = () => {
+        const a = champs.filter(c => liste[c].length), B = budC(), l = [];
+        for (let m = 1; m < 1 << a.length; m++) { const e = a.filter((_, k) => m >> k & 1); if (sommeC(e) <= B) l.push(e); }
+        const n = Math.max(0, ...l.map(e => e.length)); return l.filter(e => e.length === n);
+      };
+      const nomsC = l => l.map(c => `<span>${NOMS_C[c]}</span>`).join(' + ');
+      let retires = '', mot = '';
+      /* after every change: back under the budget */
+      const ajuster = () => {
+        const B = budC(); let x; retires = '';
+        while (sommeC(actifs().filter(c => main.has(c))) > B && (x = ['dessert', 'entree', 'boisson', 'plat'].find(c => main.has(c) && prisC(c)))) {
+          retires += `<span>${esc(prisC(x).nom)}</span> : <span>${`dépasse de ${eu(sommeC(actifs().filter(c => main.has(c))) - B)}`}</span>. `; main.delete(x); $('#c-' + x).value = '';
+        }
+        if (totalC() > B) { const l = menusC(); if (l.length) poserC(l.sort((p, q) => q.t - p.t)[0].x); else viderAuto(); }
+      };
+      const ouverts = new Set();
+      champs.forEach(c => $('#c-' + c).insertAdjacentHTML('afterend', `<div class="c-photo" id="ph-${c}" hidden></div>`));
+      const maj = () => {
+        ajuster();
+        /* photo of each chosen item, under its course */
+        champs.forEach(c => {
+          const p = prisC(c), z = $('#ph-' + c), id = p ? p.id : ''; if (z.dataset.id === id) return;
+          z.dataset.id = id; z.hidden = !p; z.innerHTML = p ? `<img src="${photoPlat(p)}" alt="${esc(p.nom)}" width="150" height="130">` : '';
+        });
+        const B = budC(), act = actifs(), choix = champs.map(prisC).filter(Boolean), n = Math.min(20, Math.max(1, parseInt($('#c-n').value, 10) || 1)), tot = choix.reduce((t, p) => t + cts(p), 0);
+        $('#c-total').textContent = eu(tot * n);
+        $('#c-etat').textContent = B < Infinity && choix.length ? `Il vous reste ${eu((B - tot) * n)}` : '';
+        $('#c-ajout').dataset.ajout = choix.flatMap(p => Array(n).fill(p.id)).join(','); $('#c-ajout').disabled = !choix.length;
+        $('#c-allerg').textContent = [...new Set(choix.flatMap(p => p.allergenes.split(', ')).filter(Boolean))].join(', ') || 'aucun indiqué sur la carte, à confirmer en boutique';
+        const besoin = sommeC(act), manque = besoin - B, msg = $('#c-auto-msg');
+        let h = retires + (mot ? `<span>${mot}</span>` : '');
+        if (act.length && manque > 0) { const l = possiblesC(); h = `${retires}<span>${`Pas possible avec ${eu(B)}.`}</span> ${nomsC(act)} : <span>${`à partir de ${eu(besoin)}`}</span>, <span>${`il manque ${eu(manque)}`}</span>.` + (l.length ? ` <span>Possible avec ce budget :</span> ${l.map(nomsC).join(' <span>ou</span> ')}.` : ''); }
+        msg.innerHTML = h; msg.classList.toggle('non', manque > 0 || !!retires);
+        /* what fits, course by course */
+        champs.forEach(c => { const reste = B - sommeC(act.filter(x => x !== c)); [...$('#c-' + c).querySelectorAll('option')].forEach(o => { const p = tous.find(q => q.id === o.value); o.disabled = !!p && cts(p) > reste; }); });
+        $('#c-possibles').innerHTML = act.length && B < Infinity ? act.map(c => {
+          const reste = B - sommeC(act.filter(x => x !== c)), l = [...liste[c]].sort((p, q) => cts(p) - cts(q)), oui = l.filter(p => cts(p) <= reste), non = l.filter(p => cts(p) > reste);
+          const puce = p => `<button type="button" class="pos" data-c="${c}" data-id="${p.id}" aria-pressed="${$('#c-' + c).value === p.id}"><span>${p.nom}</span> <b>${euro(p.prix)}</b></button>`;
+          const trop = p => `<li><span>${p.nom}</span> <b>${euro(p.prix)}</b> <small>${`dépasse de ${eu(cts(p) - reste)}`}</small></li>`;
+          return `<div class="pos-col"><h3><span>${NOMS_C[c]}</span> : <span>${oui.length ? `${oui.length} possible${oui.length > 1 ? 's' : ''}` : `il manque ${eu(cts(non[0]) - reste)}`}</span></h3><div class="pos-l">${oui.map(puce).join('')}</div>${non.length ? `<details data-c="${c}"${ouverts.has(c) || !oui.length ? ' open' : ''}><summary>${`Au-dessus du budget (${non.length})`}</summary><ul>${non.map(trop).join('')}</ul></details>` : ''}</div>`;
+        }).join('') : '';
+      };
+      $('#c-possibles').addEventListener('click', e => {
+        const b = e.target.closest('.pos'), s = e.target.closest('summary');
+        if (s) { const d = s.parentNode, c = d.dataset.c; d.open ? ouverts.delete(c) : ouverts.add(c); return; }
+        if (!b) return; const c = b.dataset.c, sel = $('#c-' + c), deja = sel.value === b.dataset.id && main.has(c);
+        sel.value = deja ? '' : b.dataset.id; if (deja) main.delete(c); else main.add(c); mot = ''; maj();
+        const f = $(`#c-possibles [data-id="${b.dataset.id}"]`); if (f) f.focus({ preventScroll: true });
+      });
+      champs.forEach(c => {
+        const sel = $('#c-' + c), av = $('#a-' + c);
+        if (!liste[c].length) { av.checked = false; av.disabled = true; }
+        sel.oninput = () => { if (sel.value) main.add(c); else main.delete(c); av.checked = !!sel.value; mot = ''; maj(); };
+        av.oninput = () => { if (!av.checked) { sel.value = ''; main.delete(c); } mot = ''; maj(); };
+      });
+      $('#c-n').oninput = maj; $('#c-budget').oninput = () => { mot = ''; maj(); };
+      $('#c-auto').onclick = () => {
+        if (!actifs().length) { mot = 'Cochez au moins une case « Avec ».'; maj(); return; }
+        const r = remplir(); mot = r === 2 ? 'Menu composé. Touchez encore Auto pour une autre idée.' : r ? 'Menu composé : c’est la seule possibilité.' : '';
+        if (!r) viderAuto(); maj();
+      };
+      maj();
+      $('#c-budget').addEventListener('input', () => { if ($('#budget')) { $('#budget').value = $('#c-budget').value; majChoix(); } });
+      if (traiteurOn) {
+        lancerPiste('#piste', '#prec', '#suiv', true);
+        lancerCalcul();
+        /* Sophia: team lunch first, then Midi Bánh mì ahead of the other formulas */
+        const placer = () => { const so = boutique === EQUIPE.boutique; so ? $('#tickets').before($('#equipe')) : $('#tickets').after($('#equipe')); $('.note-sophia').hidden = !so; };
+        placer(); $('#boutique').addEventListener('change', () => { placer(); if ($('#voir-tout')) trouver(); else $('#resultats').innerHTML = tousMenus(); });
+      }
+      if (location.hash) { const c = document.getElementById(location.hash.slice(1)); if (c) { c.scrollIntoView({ block: c.classList.contains('plat') ? 'center' : 'start' }); c.classList.add('cible'); } }
+    },
+
+    panier() {
+      const lignes = Object.entries(panier);
+      if (!lignes.length) { $('#contenu').innerHTML = `<div class="vide-page">${dessin('sac', LIME, 'Trống')}<h1>Votre panier est vide</h1><p>Commencez par une sauce de poisson et un paquet de vermicelles.</p><p><a class="btn vert" href="epicerie.html">Voir l’épicerie</a></p></div>`; return; }
+      $('#contenu').innerHTML = `<h1 class="page-titre">Votre panier</h1><div class="panier-page"><div>${VIDER_PANIER ? '<p class="vider"><button class="btn contour-vert" id="vider">Vider le panier</button></p>' : ''}<ul class="lignes">${lignes.map(([id, q]) => { const p = produit(id); return `<li><a class="visuel" href="${lienProduit(p)}" tabindex="-1" aria-hidden="true">${visuel(p)}</a><div><a href="${lienProduit(p)}"><b>${p.nom}</b></a><p>${p.format}, ${euro(p.prix)}</p></div>
+        <div class="qte"><button data-fixer="${id}" data-q="${q - 1}" aria-label="Retirer un ${esc(p.nom)}">−</button><span>${q}</span><button data-fixer="${id}" data-q="${q + 1}" aria-label="Ajouter un ${esc(p.nom)}">+</button></div><b class="somme">${euro(p.prix * q)}</b></li>`; }).join('')}</ul></div>
+        <aside class="enseigne resume"><h2>Commander</h2><p><b>${shop().nom}</b><br>${shop().adresse}<br>${shop().horaires}</p><p class="total"><span>Total</span><b>${euro(total())}</b></p>
+        ${apercuFerme ? '<p class="alerte" style="color:#032f17">Aperçu privé : aucune commande n’est envoyée.</p>' : ''}${CONFIG.vente ? choixReception() : choixFerme()}</aside></div>`;
+      if (VIDER_PANIER) $('#vider').onclick = () => { if (!confirm(LANGUE === 'en' ? 'Remove every item from your basket?' : 'Retirer tous les articles du panier ?')) return; panier = {}; ecrire('panier', panier); majCompteur(); pages.panier(); toast('Panier vidé'); };
+      if (params.has('annule')) { toast('Paiement annulé. Votre panier est toujours là.'); params.delete('annule'); }
+      if (CONFIG.vente) return brancherFormulaire();
+      $('#copier').onclick = async () => {
+        const txt = `MamaBoon Gourmet, retrait ${shop().nom}\n` + lignes.map(([id, q]) => `${q} x ${produit(id).nom} (${produit(id).format})`).join('\n') + `\nTotal : ${euro(total())}`;
+        try { await navigator.clipboard.writeText(txt); toast('Liste copiée'); } catch { toast('La copie est bloquée par le navigateur. Sélectionnez la liste à la main.'); }
+      };
+    },
+
+    boutiques() {
+      if (document.body.dataset.page === 'boutiques') {
+        const ligne = (t, h, x) => `<li><span>${t}</span><a href="${h}"${/^https/.test(h) ? ' target="_blank" rel="noopener"' : ''}>${x}</a></li>`;
+        $('#boutiques').innerHTML = Object.values(BOUTIQUES).map(b => `<article class="lieu"><iframe title="Plan Google Maps, ${b.nom}" src="https://www.google.com/maps?q=${encodeURIComponent('MamaBoon ' + b.adresse)}&hl=${LANGUE}&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="lieu-corps"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><ul>${ligne('Téléphone', 'tel:' + b.tel.replace(/\s/g, ''), b.tel)}${CONTACT.whatsapp ? ligne('WhatsApp', 'https://wa.me/' + CONTACT.whatsapp, '+' + CONTACT.whatsapp) : ''}${ligne('E-mail', 'mailto:' + CONTACT.email, CONTACT.email)}${ligne('Emploi', 'mailto:' + CONTACT.emploi, CONTACT.emploi)}</ul><div class="actions"><a class="btn vert" href="${b.zelty}" target="_blank" rel="noopener">Commander sur Zelty</a><a class="btn contour-vert" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></div></article>`).join('');
+        return;
+      }
+      $('#boutiques').innerHTML = Object.entries(BOUTIQUES).map(([k, b]) => `<article class="enseigne boutique"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><p><a href="tel:${b.tel.replace(/\s/g, '')}">${b.tel}</a></p><div class="actions"><a class="btn lime" href="${b.zelty}" target="_blank" rel="noopener">Commander à ${b.nom}</a><a class="btn contour" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></article>`).join('');
+    },
+    inscription() {
+      const c = $('#contenu'), d = params.get('d');
+      const envoi = async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify(b) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || 'Erreur du serveur. Réessayez.'); };
+      if (d) {
+        c.innerHTML = '<section class="enseigne ins"><h1>Se désinscrire</h1><p>Vous ne recevrez plus nos e-mails.</p><button class="btn lime" id="des">Confirmer la désinscription</button><p class="erreur" id="ins-err" role="alert"></p></section>';
+        $('#des').onclick = async () => { try { await envoi('/api/desinscription', { jeton: d }); c.innerHTML = '<section class="enseigne ins"><h1>C’est fait</h1><p>Votre adresse a été retirée de notre liste.</p></section>'; } catch (x) { $('#ins-err').textContent = x.message; } };
+        return;
+      }
+      $('#ins').onsubmit = async ev => {
+        ev.preventDefault(); const f = ev.target, b = f.querySelector('button'); b.disabled = true; $('#ins-err').textContent = '';
+        try { await envoi('/api/inscription', { email: f.email.value, prenom: f.prenom.value, site: f.site.value, accord: f.accord.checked, langue: LANGUE }); c.innerHTML = '<section class="enseigne ins"><h1>Merci, vous êtes inscrit</h1><p>Nous vous écrirons pour les prochaines dégustations gratuites et promotions.</p><a class="btn lime" href="index.html">Voir le menu</a></section>'; scrollTo(0, 0); }
+        catch (x) { $('#ins-err').textContent = x.message === 'Failed to fetch' ? 'Connexion impossible. Réessayez.' : x.message; b.disabled = false; }
+      };
+    },
+    culture() {}, texte() {},
+    async commande() {
+      const id = params.get('id') || '', k = params.get('k') || '', c = $('#contenu');
+      let essais = 0;
+      const voir = async () => {
+        let o; try { const r = await fetch(`/api/orders/${encodeURIComponent(id)}?k=${encodeURIComponent(k)}`); if (!r.ok) throw 0; o = await r.json(); }
+        catch { c.innerHTML = '<div class="vide-page"><h1>Commande introuvable</h1><p>Vérifiez le lien reçu après votre commande.</p><p><a class="btn vert" href="index.html">Retour à l’accueil</a></p></div>'; return; }
+        const annulee = o.statut === 'annulee', ok = o.payee || o.methode === 'boutique';
+        if (ok && !annulee && lire('derniere', '') !== o.id) { panier = {}; ecrire('panier', panier); ecrire('derniere', o.id); majCompteur(); }
+        c.innerHTML = `<div class="recu"><h1>${annulee ? 'Commande annulée' : o.payee ? 'Merci, votre commande est payée' : ok ? 'Merci, votre commande est enregistrée' : 'Paiement en cours de vérification'}</h1>
+          ${o.test ? '<p class="alerte">Commande de test : aucun argent n’a été encaissé.</p>' : ''}<p>Numéro de commande <b data-brut>${esc(o.id)}</b></p>
+          ${!ok && !annulee ? '<p>Cette page se met à jour toute seule. Si vous avez fermé la page de paiement, retournez au panier.</p>' : `<p><b>${esc(o.boutique)}</b><br>${esc(o.adresse)}<br>${new Date(o.date + 'T12:00').toLocaleDateString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${o.heure ? ', ' + esc(o.heure) : ''}</p>`}
+          ${o.methode === 'boutique' && !o.payee && !annulee ? '<p>Réglez au retrait, en boutique.</p>' : ''}
+          <ul>${o.lignes.map(l => `<li><span>${l.q} × <span>${esc((produit(l.id) || l).nom)}</span></span><b>${euro(l.cents * l.q / 100)}</b></li>`).join('')}</ul><p class="total"><span>Total</span><b>${euro(o.total / 100)}</b></p>
+          <div class="actions">${ok && !annulee ? '<button class="btn vert" id="imprimer">Imprimer</button>' : '<a class="btn vert" href="panier.html">Panier</a>'}<a class="btn contour-vert" href="index.html">Retour à l’accueil</a></div></div>`;
+        if ($('#imprimer')) $('#imprimer').onclick = () => print();
+        if (!ok && !annulee && essais++ < 40) setTimeout(voir, 4000);
+      };
+      voir();
+    }
+  };
+
+  async function demarrer() {
+    try { const r = await fetch('/api/config', { signal: AbortSignal.timeout(2500) }); if (r.ok) Object.assign(CONFIG, await r.json()); if (CONFIG.zelty) CONFIG.vente = false; } catch { /* shop closed if the server does not answer */ }
+    if (apercuCmd && !CONFIG.vente) { apercuFerme = CONFIG.vente = true; if (!CONFIG.methodes.length) CONFIG.methodes = ['stancer', 'boutique']; }
+    const propre = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? esc(v).replace(/&#39;/g, '’') : v]));
+    for (const [id, brut] of Object.entries(CONFIG.produits || {})) {
+      const { nomEn, descEn, ...m } = propre(brut), p = produit(id), avant = p && { nom: p.nom, desc: p.desc, format: p.format };
+      if (m.rayon === 'trattoria') {
+        const cible = CARTE.flatMap(s => s.plats).find(x => x.id === id) || TRAITEUR.find(x => x.id === id) || [MENU_BANH_BAO, AJOUT].find(x => x.id === id);
+        if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo) cible.photo = m.photo; if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } }
+        continue;
+      }
+      if (!rayon(m.rayon) || !Object.hasOwn(rayon(m.rayon).sous, m.sous)) continue;
+      const q = p || { id, dessin: 'sachet', couleur: '#f7c934' };
+      Object.assign(q, m);
+      if (LANGUE === 'en') { q.nom = nomEn || (avant ? avant.nom : m.nom); q.desc = descEn || (avant ? avant.desc : m.desc); q.format = EN.tr(m.format); q.fr = m.nom + ' ' + m.desc; }
+      if (!p) PRODUITS.push(q);
+    }
+    for (let i = PRODUITS.length - 1; i >= 0; i--) if (PRODUITS[i].masque) PRODUITS.splice(i, 1);
+    CARTE.forEach(s => { s.plats = s.plats.filter(p => !p.masque); });
+    for (let i = TRAITEUR.length - 1; i >= 0; i--) if (TRAITEUR[i].masque) TRAITEUR.splice(i, 1);
+    { const tous = CARTE.flatMap(s => s.plats);
+      TRAITEUR.forEach(t => { const d = tous.find(p => p.id === t.id); if (d) t.prix = d.prix; });
+      calculerMenus(); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
+    chargerPanier();
+    PRODUITS.forEach(p => { if (Number.isFinite(CONFIG.prix[p.id])) p.prix = CONFIG.prix[p.id]; });
+    cadre();
+    const page = document.body.dataset.page;
+    pages[page]();
+    if (page === 'accueil') pages.boutiques();
+    $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+    $$('[data-tel]').forEach(a => { a.href = tel(); });
+    $$('[data-plan]').forEach(a => { a.href = plan(); });
+    if (LANGUE === 'en') EN.activer();
+    document.body.classList.add('pret');
+    cadrer(); addEventListener('resize', cadrer); document.fonts.ready.then(cadrer); new ResizeObserver(cadrer).observe($('#menu>ul'));
+  }
+  /* Shift + A opens the admin page (never while typing) */
+  document.addEventListener('keydown', e => {
+    if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.key.toLowerCase() !== 'a') return;
+    const t = e.target; if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+    e.preventDefault(); location.href = 'admin.html';
+  });
+  demarrer();
+})();

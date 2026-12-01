@@ -1,0 +1,6 @@
+photos-en-attente/
+server/data/
+*.log
+.env*
+*.pem
+*.key

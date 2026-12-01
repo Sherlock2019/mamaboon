@@ -1,0 +1,218 @@
+// node server/test.mjs — order server tests against fake Stripe, PayPal and Mollie servers (no real money, no network)
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
+import { spawn, execFileSync } from 'node:child_process';
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-')), PORT = 18993, U = `http://127.0.0.1:${PORT}`;
+let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
+const etat = { stripe: {}, paypal: {}, mollie: {}, stancer: {}, square: {}, mypos: {}, hub: [], appels: [] };
+const paire = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+const marchand = paire(), serveurMypos = paire(), packMypos = Buffer.from(JSON.stringify({ sid: '000', cn: '611', pk: marchand.privateKey, pc: serveurMypos.publicKey, idx: 1 })).toString('base64');
+const j64 = v => Buffer.from(Buffer.from(v.join('-')).toString('base64'));
+const faux = http.createServer(async (q, r) => {
+  const c = []; for await (const x of q) c.push(x); const b = Buffer.concat(c).toString(), p = q.url; etat.appels.push(q.method + ' ' + p);
+  const rep = (o, s = 200) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+  const hote = 'http://127.0.0.1:18994';
+  if (p === '/v1/balance') return q.headers.authorization === 'Bearer sk_test_bon' ? rep({ livemode: false }) : rep({ error: { message: 'Invalid API Key' } }, 401);
+  if (p === '/v1/checkout/sessions') { const f = new URLSearchParams(b); let s = 0; for (let i = 0; f.get(`line_items[${i}][quantity]`); i++) s += +f.get(`line_items[${i}][quantity]`) * +f.get(`line_items[${i}][price_data][unit_amount]`); const id = 'cs_' + crypto.randomBytes(4).toString('hex'); etat.stripe[id] = { id, client_reference_id: f.get('client_reference_id'), amount_total: s, currency: 'eur', payment_status: 'unpaid', url: hote + '/pay/' + id }; return rep(etat.stripe[id]); }
+  if (p.startsWith('/v1/checkout/sessions/')) return rep(etat.stripe[p.split('/').pop()]);
+  if (p === '/v2/payment_intents/') { const o = JSON.parse(b), id = 'pi_' + crypto.randomBytes(12).toString('hex'); etat.stancer[id] = { id, ...o, status: 'require_payment_method', url: hote + '/st/' + id, auth: q.headers.authorization }; return rep(etat.stancer[id]); }
+  if (p.startsWith('/v2/payment_intents/')) { const o = etat.stancer[p.split('/').pop()]; return o ? rep(o) : rep({}, q.headers.authorization === 'Basic ' + Buffer.from('stest_bon:').toString('base64') ? 404 : 401); }
+  if (p.startsWith('/v2/payments/paym_')) return rep(etat.stancer[p.split('/').pop()]);
+  if (p === '/v2/online-checkout/payment-links') { const o = JSON.parse(b), id = 'SQ' + crypto.randomBytes(6).toString('hex'), tot = o.order.line_items.reduce((n, l) => n + l.quantity * l.base_price_money.amount, 0); etat.square[id] = { id, state: 'OPEN', reference_id: o.order.reference_id, total_money: { amount: tot, currency: 'EUR' }, net_amount_due_money: { amount: tot, currency: 'EUR' } }; return rep({ payment_link: { id: 'x', order_id: id, url: hote + '/sq/' + id } }); }
+  if (p.startsWith('/v2/orders/')) return rep({ order: etat.square[p.split('/').pop()] });
+  if (p.startsWith('/v2/locations/')) return rep({ location: { name: 'Antibes', currency: 'EUR' } });
+  if (p === '/mypos') { const f = new URLSearchParams(b), v = [...f.entries()].filter(x => x[0] !== 'Signature').map(x => x[1]); const bon = crypto.verify('sha256', j64(v), marchand.publicKey, Buffer.from(f.get('Signature'), 'base64')); const d = etat.mypos[f.get('OrderID')] || {}; const o = { IPCmethod: 'IPCGetPaymentStatus', OrderID: f.get('OrderID'), PaymentStatus: d.etat || '2', Amount: d.montant || '14.30', Currency: 'EUR', Status: bon ? '0' : '2', StatusMsg: 'x' }; return rep({ ...o, Signature: crypto.sign('sha256', j64(Object.values(o)), d.faux ? marchand.privateKey : serveurMypos.privateKey).toString('base64') }); }
+  if (p === '/hubauth/token') { const c = new URLSearchParams(b).get('code'); return q.headers.authorization === 'Basic ' + Buffer.from('hid:secret-hub-9876').toString('base64') && c === 'bon' ? rep({ access_token: 'hubtok', location_id: 'l1', location_name: 'Antibes HR' }) : rep({}, 400); }
+  if (p === '/hubauth/revoke') { etat.revoque = new URLSearchParams(b).get('token'); return rep({}); }
+  if (p.startsWith('/hub/location/orders')) {
+    if (q.headers['x-access-token'] !== 'hubtok') return rep({ message: 'The access token is invalid', error_type: 'unauthorized' }, 401);
+    if (q.method === 'GET') return rep(etat.hub.filter(x => x.private_ref === new URL(p, 'http://x').searchParams.get('private_ref')));
+    etat.hubPosts = (etat.hubPosts || 0) + 1; const o = JSON.parse(b); if (etat.hubPanne === 'avant') { etat.hubPanne = ''; return rep({}, 503); }
+    etat.hub.push({ ...o, id: 'h' + etat.hub.length }); if (etat.hubPanne === 'apres') { etat.hubPanne = ''; return rep({}, 500); } if (etat.hubPanne === '422') return rep({ message: 'Validation failed', errors: [{ field: 'price', message: 'bad' }] }, 422); return rep(etat.hub.at(-1));
+  }
+  if (p === '/v1/oauth2/token') return rep({ access_token: 'pp' });
+  if (p === '/v2/checkout/orders') { const o = JSON.parse(b), id = 'PP' + crypto.randomBytes(4).toString('hex'); etat.paypal[id] = { id, status: 'PAYER_ACTION_REQUIRED', purchase_units: o.purchase_units, links: [{ rel: 'payer-action', href: hote + '/pp/' + id }] }; return rep(etat.paypal[id]); }
+  let m; if ((m = p.match(/^\/v2\/checkout\/orders\/(\w+)\/capture$/))) { const o = etat.paypal[m[1]]; o.status = 'COMPLETED'; o.captures = (o.captures || 0) + 1; o.purchase_units[0].payments = { captures: [{ status: 'COMPLETED', amount: o.purchase_units[0].amount }] }; return rep(o); }
+  if ((m = p.match(/^\/v2\/checkout\/orders\/(\w+)$/))) return rep(etat.paypal[m[1]]);
+  if (p === '/v2/payments') { const o = JSON.parse(b), id = 'tr_' + crypto.randomBytes(4).toString('hex'); etat.mollie[id] = { id, status: 'open', amount: o.amount, metadata: o.metadata, _links: { checkout: { href: hote + '/m/' + id } } }; return rep(etat.mollie[id]); }
+  if ((m = p.match(/^\/v2\/payments\/(\w+)$/))) return rep(etat.mollie[m[1]]);
+  rep({}, 404);
+}).listen(18994);
+const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_STRIPE_API: 'http://127.0.0.1:18994', MB_PAYPAL_API: 'http://127.0.0.1:18994', MB_MOLLIE_API: 'http://127.0.0.1:18994', MB_HUBRISE_API: 'http://127.0.0.1:18994/hub', MB_HUBRISE_AUTH: 'http://127.0.0.1:18994/hubauth', MB_HUBRISE_ATTENTE: '20', MB_STANCER_API: 'http://127.0.0.1:18994', MB_SQUARE_API: 'http://127.0.0.1:18994', MB_MYPOS_API: 'http://127.0.0.1:18994/mypos' };
+const ici = path.dirname(new URL(import.meta.url).pathname);
+const lien = () => execFileSync(process.execPath, [ici + '/server.mjs', 'lien-admin'], { env }).toString().trim();
+const srv = spawn(process.execPath, [ici + '/server.mjs'], { env, stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; srv.stderr.on('data', d => { err += d; });
+for (let i = 0; i < 50; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+let cookie = '', fixe = ''; const ip = () => fixe || crypto.randomBytes(4).join('.');
+const sig2 = (b, tt = Math.floor(Date.now() / 1000)) => ({ 'stripe-signature': `t=${tt},v1=${crypto.createHmac('sha256', 'whsec_abc').update(tt + '.' + b).digest('hex')}` });
+const req = async (m, p, b, h = {}) => { const r = await fetch(U + p, { method: m, headers: { ...(b !== undefined ? { 'content-type': 'application/json' } : {}), 'x-mb': '1', 'x-real-ip': ip(), cookie, ...h }, body: b === undefined ? undefined : typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) }); const c = r.headers.get('set-cookie'); return { s: r.status, b: await r.json().catch(() => ({})), c, h: r.headers }; };
+const P = (p, b, h) => req('POST', p, b, h), Gt = p => req('GET', p);
+try {
+  /* admin access */
+  for (const p of ['state', 'orders']) t('closed: ' + p, (await Gt('/api/admin/' + p)).s === 401);
+  for (const p of ['settings', 'keys/stripe', 'produit', 'photo', 'lot', 'test/stripe']) t('closed: ' + p, (await P('/api/admin/' + p, {})).s === 401);
+  t('login without password set', (await P('/api/admin/login', { motdepasse: 'x' })).s === 401);
+  t('bad setup link', (await P('/api/admin/setup', { lien: 'zzz', motdepasse: 'motdepasse-long' })).s === 403);
+  const tok = lien().split('lien=')[1];
+  t('short password refused', (await P('/api/admin/setup', { lien: tok, motdepasse: 'court' })).s === 400);
+  let r = await P('/api/admin/setup', { lien: tok, motdepasse: 'motdepasse-long' }); t('setup', r.s === 200 && /HttpOnly; SameSite=Strict/.test(r.c), r); const c1 = r.c.split(';')[0];
+  t('link works once', (await P('/api/admin/setup', { lien: tok, motdepasse: 'motdepasse-long' })).s === 403);
+  t('wrong password', (await P('/api/admin/login', { motdepasse: 'faux' })).s === 401);
+  cookie = c1; t('session', (await Gt('/api/admin/state')).s === 200);
+  cookie = c1.slice(0, -3) + 'abc'; t('forged cookie', (await Gt('/api/admin/state')).s === 401); cookie = c1;
+  t('other origin refused', (await P('/api/admin/settings', { vente: true }, { origin: 'https://evil.example' })).s === 403);
+  t('no x-mb header refused', (await P('/api/admin/settings', { vente: true }, { 'x-mb': '' })).s === 403);
+  /* keys */
+  t('enable without keys refused', (await P('/api/admin/settings', { methode: { id: 'stripe', actif: true } })).s === 400);
+  t('bad stripe key refused', (await P('/api/admin/keys/stripe', { secretKey: 'pk_test_x' })).s === 400);
+  r = await P('/api/admin/keys/stripe', { secretKey: 'sk_test_bon', webhookSecret: 'whsec_abc' }); t('keys saved', r.s === 200);
+  t('keys never returned', !JSON.stringify(r.b).includes('sk_test_bon') && r.b.cles.stripe[0].fin === '_bon');
+  t('keys encrypted on disk', !fs.readFileSync(D + '/settings.json', 'utf8').includes('sk_test_bon'));
+  t('settings file private', (fs.statSync(D + '/settings.json').mode & 0o77) === 0);
+  t('stripe test ok', (await P('/api/admin/test/stripe', {})).b.ok === true);
+  await P('/api/admin/keys/paypal', { clientId: 'cid', clientSecret: 'sec' }); await P('/api/admin/keys/mollie', { apiKey: 'test_abc' });
+  t('bad stancer key', (await P('/api/admin/keys/stancer', { secretKey: 'sk_test_x' })).s === 400); t('bad mypos pack', (await P('/api/admin/keys/mypos', { configPack: 'abc' })).s === 400);
+  t('stancer keys', (await P('/api/admin/keys/stancer', { secretKey: 'stest_bon' })).s === 200); t('square keys', (await P('/api/admin/keys/square', { accessToken: 'EAAA', locationId: 'L1' })).s === 200);
+  r = await P('/api/admin/keys/mypos', { configPack: packMypos.replace(/(.{70})/g, '$1\n') }); t('mypos pack', r.s === 200, r.b); t('mypos key never returned', !JSON.stringify(r.b).includes(packMypos.slice(50, 120)));
+  for (const f of ['stancer', 'square', 'mypos']) { const z = (await P('/api/admin/test/' + f, {})).b; t('test ' + f, z.ok, z); }
+  for (const id of ['stancer', 'square', 'mypos', 'stripe', 'paypal', 'mollie', 'boutique']) t('enable ' + id, (await P('/api/admin/settings', { methode: { id, actif: true } })).s === 200);
+  /* orders */
+  let d = new Date(Date.now() + 864e5); while (![2, 3, 4, 5].includes(d.getUTCDay())) d = new Date(+d + 864e5); const date = d.toISOString().slice(0, 10);
+  const base = { items: { 'nuoc-mam': 2, 'ramen-carbo': 1 }, boutique: 'antibes', methode: 'stripe', cgv: true, heure: '12:00', nom: 'Test Client', email: 'a@b.fr', tel: '0600000000', date };
+  t('closed shop', (await P('/api/orders', base)).s === 403);
+  t('config closed', (await Gt('/api/config')).b.vente === false);
+  await P('/api/admin/settings', { vente: true });
+  t('not on sale refused', (await P('/api/orders', base)).s === 409);
+  await P('/api/admin/lot', { ids: ['nuoc-mam', 'ramen-carbo', 'inconnu'], vendable: true });
+  t('config open', (await Gt('/api/config')).b.vente === true);
+  for (const [n, x] of Object.entries({ 'no terms': { cgv: false }, 'bad email': { email: 'x' }, 'bad tel': { tel: 'abc' }, 'past date': { date: '2020-01-01' }, 'no time': { heure: '' }, 'closed hour': { heure: '16:30' }, 'odd minutes': { heure: '12:07' }, 'sophia hours': { boutique: 'sophia', heure: '20:00' }, 'fake date': { date: '2026-02-31' }, 'bad method': { methode: 'gratuit' }, 'bad shop': { boutique: '__proto__' }, 'zero': { items: { 'nuoc-mam': 0 } }, 'negative': { items: { 'nuoc-mam': -5 } }, 'decimal': { items: { 'nuoc-mam': .5 } }, 'huge': { items: { 'nuoc-mam': 1e6 } }, 'empty': { items: {} }, 'unknown': { items: { zzz: 1 } }, 'proto': { items: { constructor: 1 } } })) { const z = await P('/api/orders', { ...base, ...x }); t('refused: ' + n, z.s === 400 || z.s === 409, z); }
+  let dim = new Date(Date.now() + 864e5); while (dim.getUTCDay() !== 0) dim = new Date(+dim + 864e5);
+  t('closed on Sunday', (await P('/api/orders', { ...base, date: dim.toISOString().slice(0, 10) })).s === 400);
+  t('tampered total refused', (await P('/api/orders', { ...base, total: 1 })).s === 409);
+  t('client price ignored', (await P('/api/orders', { ...base, prix: 0.01, total: 1430 })).s === 201);
+  const cmd = async methode => { const z = await P('/api/orders', { ...base, methode, total: 1430 }); const f = JSON.parse(fs.readFileSync(`${D}/orders/${z.b.id}.json`)); return { id: z.b.id, f, url: z.b.url, voir: async () => { await new Promise(r => setTimeout(r, 3100)); return (await Gt(`/api/orders/${z.b.id}?k=${f.jeton}`)).b; } }; };
+  /* stripe */
+  let o = await cmd('stripe'); t('stripe total', o.f.total === 1430 && etat.stripe[o.f.paiement.ref].amount_total === 1430); t('test flag', o.f.test === true);
+  t('order needs its token', (await Gt(`/api/orders/${o.id}?k=x`)).s === 404);
+  t('path traversal', (await Gt('/api/orders/..%2f..%2fsettings?k=x')).s === 404);
+  t('unpaid stays pending', (await o.voir()).payee === false);
+  const ses = etat.stripe[o.f.paiement.ref]; ses.payment_status = 'paid'; ses.amount_total = 100; t('wrong amount not accepted', (await o.voir()).payee === false);
+  ses.amount_total = 1430; ses.client_reference_id = 'MB-000000-AAAAAA'; t('wrong order not accepted', (await o.voir()).payee === false);
+  ses.client_reference_id = o.id; let v = await o.voir(); t('paid', v.payee === true && v.statut === 'payee', v); t('no personal data in public view', !JSON.stringify(v).includes('a@b.fr'));
+  /* stripe webhook */
+  o = await cmd('stripe'); const ev = JSON.stringify({ type: 'checkout.session.completed', data: { object: { client_reference_id: o.id, payment_status: 'paid' } } });
+  const sig = (s, tt = Math.floor(Date.now() / 1000)) => ({ 'stripe-signature': `t=${tt},v1=${crypto.createHmac('sha256', s).update(tt + '.' + ev).digest('hex')}` });
+  t('forged webhook refused', (await P('/api/pay/stripe/webhook', ev, sig('whsec_faux'))).s === 400);
+  t('old webhook refused', (await P('/api/pay/stripe/webhook', ev, sig('whsec_abc', 1000))).s === 400);
+  await P('/api/pay/stripe/webhook', ev, sig('whsec_abc')); t('webhook alone does not pay', JSON.parse(fs.readFileSync(`${D}/orders/${o.id}.json`)).statut === 'attente');
+  etat.stripe[o.f.paiement.ref].payment_status = 'paid'; await P('/api/pay/stripe/webhook', ev, sig('whsec_abc')); t('webhook pays', JSON.parse(fs.readFileSync(`${D}/orders/${o.id}.json`)).statut === 'payee');
+  /* paypal */
+  o = await cmd('paypal'); const pp = etat.paypal[o.f.paiement.ref]; t('paypal amount', pp.purchase_units[0].amount.value === '14.30'); t('paypal pending', !(await o.voir()).payee);
+  pp.status = 'APPROVED'; v = await o.voir(); t('paypal captured', v.payee && pp.captures === 1, v); await o.voir(); t('captured once', pp.captures === 1);
+  /* mollie */
+  o = await cmd('mollie'); const mo = etat.mollie[o.f.paiement.ref]; mo.status = 'paid'; await fetch(U + '/api/pay/mollie/webhook', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'id=' + mo.id }); t('mollie paid', JSON.parse(fs.readFileSync(`${D}/orders/${o.id}.json`)).statut === 'payee');
+  t('mollie unknown id ignored', (await fetch(U + '/api/pay/mollie/webhook', { method: 'POST', body: 'id=tr_zzz' })).status === 200);
+  /* stancer */
+  o = await cmd('stancer'); const st = etat.stancer[o.f.paiement.ref]; t('stancer amount and auth', st.amount === 1430 && st.auth === 'Basic ' + Buffer.from('stest_bon:').toString('base64')); t('stancer test flag', o.f.test);
+  st.status = 'processing'; st.payment = 'paym_1'; etat.stancer.paym_1 = { amount: 1430, status: 'authorized' }; t('stancer authorized only = not paid', !(await o.voir()).payee);
+  etat.stancer.paym_1.status = 'to_capture'; st.amount = 100; t('stancer wrong amount', !(await o.voir()).payee); st.amount = 1430; t('stancer paid', (await o.voir()).payee);
+  o = await cmd('stancer'); etat.stancer[o.f.paiement.ref].status = 'captured'; await P('/api/pay/stancer/webhook', { type: 'payment.updated', data: { payment_intent: o.f.paiement.ref } }); t('stancer webhook', JSON.parse(fs.readFileSync(D + '/orders/' + o.id + '.json')).statut === 'payee');
+  /* square */
+  o = await cmd('square'); const sq = etat.square[o.f.paiement.ref]; t('square total', sq.total_money.amount === 1430); t('square unpaid', !(await o.voir()).payee);
+  sq.net_amount_due_money.amount = 0; t('square no tender = not paid', !(await o.voir()).payee); sq.tenders = [{ amount_money: { amount: 1430, currency: 'EUR' } }]; sq.reference_id = 'MB-000000-AAAAAA'; t('square other order', !(await o.voir()).payee); sq.reference_id = o.id; t('square paid', (await o.voir()).payee);
+  /* mypos */
+  o = await cmd('mypos'); let pg = await fetch(o.url); let html = await pg.text(); t('mypos form', pg.status === 200 && html.includes('name="Amount" value="14.30"') && !html.includes('PRIVATE KEY'));
+  { const ch = [...html.matchAll(/name="(\w+)" value="([^"]*)"/g)].map(x => [x[1], x[2].replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n))]); t('mypos signature', ch.at(-1)[0] === 'Signature' && crypto.verify('sha256', j64(ch.slice(0, -1).map(x => x[1])), marchand.publicKey, Buffer.from(ch.at(-1)[1], 'base64'))); }
+  t('mypos form needs token', (await fetch(o.url.replace(/k=.*/, 'k=x'))).status === 404); t('mypos pending', !(await o.voir()).payee);
+  etat.mypos[o.id] = { etat: '1', faux: true }; t('mypos forged answer refused', !(await o.voir()).payee); etat.mypos[o.id] = { etat: '1', montant: '1.00' }; t('mypos wrong amount', !(await o.voir()).payee);
+  etat.mypos[o.id] = { etat: '1' }; await new Promise(x => setTimeout(x, 3100)); const no = await fetch(U + '/api/pay/mypos/webhook', { method: 'POST', body: 'OrderID=' + o.id }); t('mypos notify answers OK', (await no.text()) === 'OK' && JSON.parse(fs.readFileSync(D + '/orders/' + o.id + '.json')).statut === 'payee');
+  /* shop payment and statuses */
+  o = await cmd('boutique'); t('pay in shop', o.f.statut === 'a_payer');
+  t('admin marks paid', (await P('/api/admin/orders/' + o.id, { statut: 'payee' })).b.statut === 'payee');
+  o = await cmd('stripe'); t('admin cannot fake an online payment', (await P('/api/admin/orders/' + o.id, { statut: 'payee' })).s === 400); t('cannot prepare unpaid', (await P('/api/admin/orders/' + o.id, { statut: 'prete' })).s === 400);
+  await P('/api/admin/orders/' + o.id, { statut: 'annulee' }); etat.stripe[o.f.paiement.ref].payment_status = 'paid'; v = await o.voir(); t('late payment flagged', v.statut === 'annulee' && v.payee);
+  t('tokens hidden from admin list', !JSON.stringify((await Gt('/api/admin/orders')).b).includes('jeton'));
+  /* HubRise */
+  { const lis = id => JSON.parse(fs.readFileSync(D + '/orders/' + id + '.json')), att = async (id, f) => { for (let i = 0; i < 60; i++) { if (f(lis(id))) return true; await new Promise(x => setTimeout(x, 50)); } return false; };
+  t('hubrise: no switch before link', (await P('/api/admin/hubrise/actif', { actif: true })).s === 400); t('hubrise: no link before keys', (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 400);
+  r = await P('/api/admin/keys/hubrise', { clientId: 'hid', clientSecret: 'secret-hub-9876' }); t('hubrise keys hidden', r.s === 200 && !JSON.stringify(r.b).includes('secret-hub'));
+  const call = async q => { const z = await fetch(U + '/api/hubrise/retour?' + q, { redirect: 'manual', headers: { 'x-real-ip': ip() } }); return { s: z.status, l: z.headers.get('location') || '' }; };
+  t('hubrise: callback without request', (await call('code=bon&state=x')).s === 400);
+  let st = new URL((await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).b.url).searchParams; t('hubrise url', st.get('client_id') === 'hid' && st.get('scope') === 'location[orders.write]' && st.get('redirect_uri') === U + '/api/hubrise/retour');
+  t('hubrise: wrong state', (await call('code=bon&state=zzz')).s === 400); let z = await call('code=mauvais&state=' + st.get('state')); t('hubrise: bad code', z.s === 302 && z.l.endsWith('echec')); t('hubrise: state used once', (await call('code=bon&state=' + st.get('state'))).s === 400);
+  st = new URL((await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).b.url).searchParams; z = await call('code=bon&state=' + st.get('state')); t('hubrise linked', z.l.endsWith('ok') && (await Gt('/api/admin/state')).b.hubrise.boutiques.antibes.relie === true); t('hubrise token encrypted', !fs.readFileSync(D + '/settings.json', 'utf8').includes('hubtok') && !JSON.stringify((await Gt('/api/admin/state')).b).includes('hubtok'));
+  t('bad code refused', (await P('/api/admin/hubrise/refs', { boutique: 'antibes', refs: { 'nuoc-mam': '<b>' } })).s === 400); await P('/api/admin/hubrise/refs', { boutique: 'antibes', refs: { 'nuoc-mam': '101' }, refPaiement: 'CB' });
+  t('hubrise on', (await P('/api/admin/hubrise/actif', { actif: true })).b.hubrise.actif === true);
+  /* test payment never reaches the kitchen */
+  let o2 = await cmd('stripe'); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await o2.voir(); t('test payment not sent', await att(o2.id, x => x.envoi?.etat === 'non') && !etat.hub.length);
+  /* live payment */
+  await P('/api/admin/keys/stripe', { secretKey: 'sk_live_bon', webhookSecret: 'whsec_abc' });
+  o2 = await cmd('stripe'); t('unpaid not sent', !lis(o2.id).envoi && !etat.hub.length); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await o2.voir(); t('missing code flagged, nothing sent', await att(o2.id, x => x.envoi?.etat === 'erreur' && /Code Zelty manquant/.test(x.envoi.message)) && !etat.hub.length, lis(o2.id).envoi);
+  await P('/api/admin/hubrise/refs', { boutique: 'antibes', refs: { 'nuoc-mam': '101', 'ramen-carbo': '102' }, refPaiement: 'CB' });
+  r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('sent by button', r.b.envoi?.etat === 'ok' && etat.hub.length === 1, r.b.envoi); const h = etat.hub[0];
+  t('order content', h.status === 'new' && h.service_type === 'collection' && h.items[0].sku_ref === '101' && h.items[0].price === '5.90 EUR' && h.items[0].quantity === '2' && h.payments[0].amount === '14.30 EUR' && h.payments[0].ref === 'CB' && h.private_ref === o2.id && h.customer.last_name === 'Test Client', h); t('paris time', /T12:00:00\+0[12]:00$/.test(h.expected_time), h.expected_time);
+  await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('never sent twice', etat.hub.length === 1);
+  for (const panne of ['avant', 'apres']) { etat.hubPanne = panne; const n0 = etat.hub.length; o2 = await cmd('stripe'); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await o2.voir(); t('failure ' + panne + ': one order only', await att(o2.id, x => x.envoi?.etat === 'ok') && etat.hub.filter(x => x.private_ref === o2.id).length === 1 && etat.hub.length === n0 + 1); }
+  { o2 = await cmd('stripe'); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await Promise.all([o2.voir(), o2.voir(), P('/api/pay/stripe/webhook', JSON.stringify({ data: { object: { client_reference_id: o2.id } } }), sig2(JSON.stringify({ data: { object: { client_reference_id: o2.id } } })))]); await att(o2.id, x => x.envoi?.etat === 'ok'); t('parallel checks send once', etat.hub.filter(x => x.private_ref === o2.id).length === 1); }
+  o2 = await cmd('boutique'); t('pay in shop not auto-sent', !lis(o2.id).envoi); r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('pay in shop sent without payment', r.b.envoi?.etat === 'ok' && !etat.hub.at(-1).payments);
+  o2 = await cmd('stripe'); t('unpaid online cannot be sent', (await P('/api/admin/hubrise/envoyer', { id: o2.id })).s === 400);
+  etat.hubPanne = '422'; o2 = await cmd('boutique'); const pb = etat.hubPosts; r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('refusal explained, no retry', r.b.envoi?.etat === 'erreur' && /price bad/.test(r.b.envoi.message) && etat.hubPosts === pb + 1, r.b.envoi); etat.hubPanne = '';
+  await P('/api/admin/hubrise/deconnecter', { boutique: 'antibes' }); r = await Gt('/api/admin/state'); t('disconnect', etat.revoque === 'hubtok' && !r.b.hubrise.boutiques.antibes.relie && !r.b.hubrise.actif && r.b.hubrise.boutiques.antibes.refs['nuoc-mam'] === '101');
+  { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('weak password cannot redirect orders', (await P('/api/admin/keys/hubrise', { clientId: 'x' })).s === 403 && (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 403); fs.writeFileSync(D + '/settings.json', f0); }
+  { const ck = cookie; cookie = ''; t('hubrise closed to public', (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 401); cookie = ck; }
+  await P('/api/admin/keys/stripe', { secretKey: 'sk_test_bon' }); }
+  /* products */
+  const prod = { nom: 'Café test', vn: 'Cà phê', desc: 'Bon', format: '250 g', prix: 7.5, rayon: 'boissons', sous: 'cafe', vendable: true };
+  r = await P('/api/admin/produit', prod); t('product added', r.s === 200 && r.b.id === 'p-cafe-test', r.b); const nid = r.b.id;
+  t('html refused', (await P('/api/admin/produit', { ...prod, nom: '<img onerror=1>' })).s === 400);
+  t('bad aisle', (await P('/api/admin/produit', { ...prod, sous: 'constructor' })).s === 400); t('bad price', (await P('/api/admin/produit', { ...prod, prix: 0 })).s === 400);
+  t('bad photo url', (await P('/api/admin/produit', { ...prod, photo: 'https://evil.example/x.png' })).s === 400);
+  t('not an image', (await P('/api/admin/photo', Buffer.from('<svg onload=alert(1)>'), { 'content-type': 'image/png' })).s === 400);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  r = await P('/api/admin/photo', png, { 'content-type': 'image/png' }); t('photo saved', /^\/api\/photos\/[0-9a-f]{24}\.png$/.test(r.b.photo), r); const ph = await fetch(U + r.b.photo); t('photo served', ph.status === 200 && ph.headers.get('content-type') === 'image/png');
+  t('photo traversal', (await fetch(U + '/api/photos/..%2fsettings.json')).status === 404);
+  const full = (await Gt('/api/admin/state')).b.produits.find(p => p.id === 'nuoc-mam');
+  r = await P('/api/admin/produit', { ...full, prix: 6.2, photo: r.b.photo }); t('price and photo updated', r.b.produits.find(p => p.id === 'nuoc-mam').prix === 6.2);
+  t('new price charged', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 }, total: 620 })).s === 201);
+  t('old price refused', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 }, total: 590 })).s === 409);
+  t('new product sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { [nid]: 1 }, total: 750 })).s === 201);
+  t('back to the catalogue photo', (await P('/api/admin/produit', { ...full, photo: 'assets/produits/nuoc-mam.webp' })).s === 200);
+  for (const x of ['assets/produits/badiane.webp', 'https://x.example/a.png', '/api/photos/../x', 'javascript:1']) t('foreign photo refused ' + x, (await P('/api/admin/produit', { ...full, photo: x })).s === 400);
+  await P('/api/admin/produit', { ...full, masque: true, vendable: true }); t('hidden not sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 } })).s === 409);
+  t('base product not deletable', (await P('/api/admin/produit', { id: 'nuoc-mam', supprimer: true })).s === 400); t('added product deletable', (await P('/api/admin/produit', { id: nid, supprimer: true })).s === 200);
+  r = await P('/api/admin/produit', { ...(await Gt('/api/admin/state')).b.produits.find(p => p.id === 'boons-0'), prix: 16.5, vendable: true }); t('dish price editable', r.s === 200, r.b); t('dish sold at new price', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'boons-0': 1 }, total: 1650 })).s === 201);
+  t('unpriced dish not sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'aussi-0': 1 } })).s === 409); t('no new dish', (await P('/api/admin/produit', { ...prod, rayon: 'trattoria', sous: 'boons' })).s === 400);
+  await P('/api/admin/lot', { ids: ['menu-banhbao'], vendable: true }); t('banh bao menu 9', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'menu-banhbao': 2 }, total: 1800 })).s === 201);
+  /* formulas and the add-on */
+  { const cde = (items, total) => P('/api/orders', { ...base, methode: 'boutique', items, total });
+    t('add-on refused while its dessert is not on sale', (await cde({ 'menu-banhbao': 1, 'menu-mango': 1 })).s === 409);
+    await P('/api/admin/lot', { ids: ['desserts-1', 'banhmi-0', 'banhmi-1', 'boissons-0', 'coms-2', 'boons-1'], vendable: true });
+    t('petit midi + mango', (await cde({ 'menu-banhbao': 1, 'menu-mango': 1 }, 1250)).s === 201);
+    t('midi banh mi + mango', (await cde({ 'banhmi-1': 1, 'boissons-0': 1, 'menu-mango': 1 }, 1690)).s === 201);
+    t('midi com 18', (await cde({ 'coms-2': 1, 'boissons-0': 1 }, 1800)).s === 201); t('midi boon 20.49', (await cde({ 'boons-1': 1, 'boissons-0': 1 }, 2049)).s === 201);
+    for (const [n, i] of Object.entries({ alone: { 'menu-mango': 1 }, 'no water': { 'banhmi-0': 1, 'menu-mango': 1 }, 'two for one': { 'banhmi-0': 2, 'boissons-0': 1, 'menu-mango': 2 }, 'full price dessert is not a formula': { 'desserts-1': 1, 'menu-mango': 1 } })) t('add-on refused: ' + n, (await cde(i)).s === 409);
+    t('two formulas, two add-ons', (await cde({ 'banhmi-0': 2, 'boissons-0': 2, 'menu-mango': 2 }, 3180)).s === 201); }
+  /* newsletter */
+  const ins = b => P('/api/inscription', { email: 'A.Client@Mail.fr', prenom: 'Lan', accord: true, ...b }), lu = () => { try { return JSON.parse(fs.readFileSync(D + '/abonnes.json')); } catch { return []; } };
+  t('signup', (await ins({})).s === 200 && lu().length === 1 && lu()[0].email === 'a.client@mail.fr'); t('signup twice = one', (await ins({})).s === 200 && lu().length === 1);
+  for (const [n, b] of Object.entries({ 'no consent': { accord: false }, 'bad email': { email: 'x' }, 'two emails': { email: 'a@b.fr,c@d.fr' }, 'html name': { prenom: '<b>' } })) t('signup refused: ' + n, (await ins({ email: 'z@z.fr', ...b })).s === 400);
+  t('robot ignored', (await ins({ email: 'bot@z.fr', site: 'x' })).s === 200 && lu().length === 1); t('signup other origin', (await P('/api/inscription', { email: 'q@q.fr', accord: true }, { origin: 'https://evil.example' })).s === 403);
+  t('list file private', (fs.statSync(D + '/abonnes.json').mode & 0o77) === 0); await ins({ email: 'formule@x.fr', prenom: '=1+1' });
+  r = await Gt('/api/admin/abonnes'); t('admin list, no token', r.s === 200 && r.b.length === 2 && !JSON.stringify(r.b).includes(lu()[0].jeton));
+  { const cv = await (await fetch(U + '/api/admin/abonnes.csv', { headers: { cookie, 'x-real-ip': ip() } })).text(); t('csv safe + unsubscribe link', cv.includes("\"'=1+1\"") && cv.includes('/inscription.html?d=' + lu()[0].jeton)); }
+  t('bad unsubscribe changes nothing', (await P('/api/desinscription', { jeton: 'zzz' })).s === 200 && lu().length === 2); await P('/api/desinscription', { jeton: lu()[0].jeton }); t('unsubscribe', lu().length === 1 && lu()[0].email === 'formule@x.fr');
+  await P('/api/admin/abonnes/retirer', { email: 'formule@x.fr' }); t('admin removes', lu().length === 0);
+  { const ck = cookie; cookie = ''; t('list closed to public', (await Gt('/api/admin/abonnes')).s === 401 && (await Gt('/api/admin/abonnes.csv')).s === 401); cookie = ck; }
+  { const fs0 = JSON.parse(fs.readFileSync(D + '/settings.json')), weak = structuredClone(fs0); delete weak.admin.fort; weak.vente = false; fs.writeFileSync(D + '/settings.json', JSON.stringify(weak)); t('weak password: no list, no csv, no opening', (await Gt('/api/admin/abonnes')).s === 403 && (await Gt('/api/admin/abonnes.csv')).s === 403 && (await P('/api/admin/settings', { vente: true })).s === 403); t('weak password: products still work', (await Gt('/api/admin/state')).s === 200); fs.writeFileSync(D + '/settings.json', JSON.stringify(fs0)); }
+  /* sessions, limits */
+  const t2 = lien().split('lien=')[1]; await P('/api/admin/setup', { lien: t2, motdepasse: 'autre-mot-de-passe' }); t('password change ends old sessions', (await Gt('/api/admin/state')).s === 401);
+  fixe = '9.9.9.9'; let last; for (let i = 0; i < 10; i++) last = await P('/api/admin/login', { motdepasse: 'x' }); t('login limited', last.s === 429);
+  fixe = ''; t('big body refused', [413, 429].includes((await P('/api/orders', 'x'.repeat(70000)).catch(() => ({ s: 413 }))).s)); t('bad json', [400, 429].includes((await P('/api/orders', '{')).s));
+  t('no server crash', !/TypeError|ReferenceError|SyntaxError/.test(err), err.slice(0, 400));
+  /* Zelty mode (the live one): shop fully opened in the settings, still no order possible */
+  { const p2 = 18995, U2 = 'http://127.0.0.1:' + p2, e2 = { ...env, PORT: p2, MB_BASE: U2, MB_ZELTY: '1' }; const z = spawn(process.execPath, [ici + '/server.mjs'], { env: e2, stdio: 'ignore' });
+    for (let i = 0; i < 50; i++) { try { await fetch(U2 + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+    const cf = await (await fetch(U2 + '/api/config')).json(), av = fs.readdirSync(D + '/orders').length; t('settings say open', JSON.parse(fs.readFileSync(D + '/settings.json')).vente === true); t('zelty: checkout closed', cf.zelty === true && cf.vente === false, cf);
+    const st = []; for (const methode of ['boutique', 'stripe', 'paypal', 'mollie', 'stancer', 'square', 'mypos']) st.push((await fetch(U2 + '/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...base, methode, items: { 'ramen-carbo': 1 } }) })).status);
+    t('zelty: every order refused', st.every(x => x === 403), st); t('zelty: nothing stored', fs.readdirSync(D + '/orders').length === av); z.kill(); }
+} catch (e) { ko++; console.log(e, err.slice(0, 800)); }
+console.log(ok, 'ok', ko, 'failed'); srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
