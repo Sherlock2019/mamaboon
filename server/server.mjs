@@ -24,11 +24,13 @@ fs.mkdirSync(path.join(DATA, 'orders'), { recursive: true, mode: 0o700 });
 
 /* ── catalogue ── */
 const src = fs.readFileSync(env.MB_CATALOGUE || new URL('../gourmet/js/catalogue.js', import.meta.url), 'utf8');
-const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
+const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
 // MB_ZELTY=0 exists for the tests only
 const ZELTY = env.MB_ZELTY === undefined ? ZELTY_CATALOGUE !== false : env.MB_ZELTY !== '0';
-/* the add-on is on sale when its base dessert is */
-const venteDe = id => id === AJOUT.id ? AJOUT.base : id;
+/* the add-on is on sale when its base dessert is, a team menu when all its dishes are */
+const equipeDe = id => MENUS_EQUIPE.find(m => m.id === id);
+const venteOk = (id, s) => (equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id]).every(x => s.vendables.includes(x));
+const remise = s => Number.isInteger(s.remiseEquipe) ? s.remiseEquipe : REMISE_EQUIPE;
 const BASE_PRODUITS = [...EPICERIE, ...PLATS];
 const RAYONS = [...RAYONS_EPICERIE, { id: 'trattoria', nom: 'MamaBoon Traiteur', sous: { ...Object.fromEntries(CARTE.map(x => [x.id, x.nom])), traiteur: 'Traiteur Gourmet', menus: 'Menus' } }];
 const HEURES = { antibes: [['11:30', '15:30'], ['17:30', '21:00']], sophia: [['09:00', '17:00']] };
@@ -40,6 +42,7 @@ function produits(s) {
   const l = BASE_PRODUITS.map(p => ({ ...p, base: true, ...(s.produits[p.id] || {}), id: p.id }));
   for (const [id, p] of Object.entries(s.produits)) if (p.nouveau) l.push({ dessin: 'sachet', couleur: '#f7c934', ...p, id });
   for (const p of l) if (Number.isFinite(s.prix[p.id])) p.prix = s.prix[p.id];
+  for (const p of l) { const e = equipeDe(p.id); if (!e) continue; const c = e.ids.map(id => l.find(x => x.id === id)); p.masque = c.some(x => !x || x.masque); p.prix = PRIX_EQUIPE(c.reduce((t, x) => t + (x ? x.prix : 0), 0), remise(s)); }
   return l;
 }
 /* ── storage ── */
@@ -279,11 +282,12 @@ function nouvelleCommande(b, s) {
   const liste = produits(s);
   const lignes = entrees.map(([id, q]) => {
     const p = liste.find(x => x.id === id);
-    if (!p || p.masque || !s.vendables.includes(venteDe(id))) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
+    if (!p || p.masque || !venteOk(id, s)) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
     if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
     return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix) };
   });
   if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
+  if (!EQUIPE_OK(NB_EQUIPE(b.items))) throw new Err(409, 'Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.');
   const total = lignes.reduce((t, l) => t + l.cents * l.q, 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
@@ -315,7 +319,7 @@ function exigerAdmin(req, s) {
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.fort, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  produits: produits(s).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: s.vendables.includes(venteDe(p.id)) })) });
+  remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── limits ── */
 const seaux = new Map();
@@ -330,7 +334,7 @@ async function route(req, res, u) {
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s) });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -463,7 +467,9 @@ async function route(req, res, u) {
     if (m === 'GET' && p === '/api/admin/orders') return envoyer(toutes().slice(0, 300).map(({ jeton, ...o }) => o));
     if (m === 'POST' && p === '/api/admin/settings') {
       const b = await lireJson(req);
+      if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
       const n = sauver(x => {
+        if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
         if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;
         for (const c of ['squareMode', 'myposMode']) if (b[c] === 'live' || b[c] === 'sandbox') x[c] = b[c];

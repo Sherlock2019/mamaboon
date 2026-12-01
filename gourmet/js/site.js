@@ -3,17 +3,46 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const LANGUE = (() => { let l = new URLSearchParams(location.search).get('lang'); try { if (l === 'en' || l === 'fr') localStorage.setItem('mbg-langue', l); else l = localStorage.getItem('mbg-langue'); } catch { /* keep */ } return l === 'en' ? 'en' : 'fr'; })();
+/* French and English are our own texts; the other languages are Google Translate, loaded only for visitors who chose one,
+     and never on the pages where people type or read personal data (those show English instead). */
+  const LANGUES = [['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['ru', 'Русский'], ['de', 'Deutsch'], ['it', 'Italiano']];
+  const AUTRES = [['vi', 'Tiếng Việt'], ['ar', 'العربية'], ['bg', 'Български'], ['ca', 'Català'], ['zh-CN', '中文 (简体)'], ['zh-TW', '中文 (繁體)'], ['hr', 'Hrvatski'], ['cs', 'Čeština'], ['da', 'Dansk'], ['nl', 'Nederlands'], ['et', 'Eesti'], ['fi', 'Suomi'], ['el', 'Ελληνικά'], ['he', 'עברית'], ['hi', 'हिन्दी'], ['hu', 'Magyar'], ['id', 'Bahasa Indonesia'], ['ja', '日本語'], ['km', 'ខ្មែរ'], ['ko', '한국어'], ['lo', 'ລາວ'], ['lv', 'Latviešu'], ['lt', 'Lietuvių'], ['no', 'Norsk'], ['fa', 'فارسی'], ['pl', 'Polski'], ['pt', 'Português'], ['ro', 'Română'], ['sr', 'Српски'], ['sk', 'Slovenčina'], ['sl', 'Slovenščina'], ['sv', 'Svenska'], ['th', 'ไทย'], ['tr', 'Türkçe'], ['uk', 'Українська']];
+  const GT = (() => { try { if (new URLSearchParams(location.search).has('lang')) localStorage.removeItem('mbg-gt'); const l = localStorage.getItem('mbg-gt'); return [...LANGUES.slice(2), ...AUTRES].some(x => x[0] === l) ? l : ''; } catch { return ''; } })();
+  const SANS_GOOGLE = ['panier', 'commande', 'inscription'].includes(document.body.dataset.page);
+  const LANGUE = (() => { let l = new URLSearchParams(location.search).get('lang'); try { if (l === 'en' || l === 'fr') localStorage.setItem('mbg-langue', l); else l = localStorage.getItem('mbg-langue'); } catch { /* keep */ } if (GT) return SANS_GOOGLE ? 'en' : 'fr'; return l === 'en' ? 'en' : 'fr'; })();
+  /* Google's script copies its cookie to parent domains: clear every level */
+  const cookieGoogle = l => {
+    const p = location.hostname.split('.'), d = ['']; for (let i = 0; i < p.length - 1; i++) { const x = p.slice(i).join('.'); d.push('; domain=' + x, '; domain=.' + x); }
+    d.forEach(x => { document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + x; });
+    if (l) document.cookie = `googtrans=/fr/${l}; path=/; SameSite=Lax`;
+  };
+  const choisirLangue = l => {
+    if (l !== 'fr' && l !== 'en') { try { localStorage.setItem('mbg-gt', l); } catch { return; } }
+    const u = new URL(location.href); if (l === 'fr' || l === 'en') u.searchParams.set('lang', l); else u.searchParams.delete('lang');
+    if (u.href === location.href) location.reload(); else { location.href = u.href; if (u.hash) location.reload(); }
+  };
+  cookieGoogle(GT && !SANS_GOOGLE ? GT : '');
+  function lancerGoogle() {
+    if (!GT || SANS_GOOGLE) return;
+    document.body.insertAdjacentHTML('beforeend', '<div id="gt" hidden></div>');
+    /* the texts change length: place the orange bar again */
+    let tm; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(cadrer, 250); }).observe($('#entete'), { childList: true, subtree: true, characterData: true });
+    window.mbgGoogle = () => { const T = window.google && google.translate && google.translate.TranslateElement; if (T) new T({ pageLanguage: 'fr', autoDisplay: false }, 'gt'); };
+    const x = document.createElement('script'); x.src = 'https://translate.google.com/translate_a/element.js?cb=mbgGoogle'; x.async = true; document.body.append(x);
+  }
+  const bandes = (v, ...c) => c.map((k, i) => `<path fill="${k}" d="${v ? `M${i * 8} 0h8v16h-8z` : `M0 ${(i * 16 / 3).toFixed(2)}h24v5.340H0z`}"/>`).join('');
+  const DRAPEAUX = { fr: bandes(1, '#0055a4', '#fff', '#ef4135'), it: bandes(1, '#009246', '#fff', '#ce2b37'), de: bandes(0, '#111', '#d00', '#ffce00'), ru: bandes(0, '#fff', '#0039a6', '#d52b1e'), es: '<path fill="#aa151b" d="M0 0h24v16H0z"/><path fill="#f1bf00" d="M0 4h24v8H0z"/>', en: '<path fill="#012169" d="M0 0h24v16H0z"/><path stroke="#fff" stroke-width="3.200" d="M0 0l24 16M24 0L0 16"/><path stroke="#c8102e" stroke-width="1.200" d="M0 0l24 16M24 0L0 16"/><path stroke="#fff" stroke-width="5.200" d="M12 0v16M0 8h24"/><path stroke="#c8102e" stroke-width="3" d="M12 0v16M0 8h24"/>' };
+  const drapeau = l => DRAPEAUX[l] ? `<svg class="drapeau" viewBox="0 0 24 16" width="24" height="16" aria-hidden="true">${DRAPEAUX[l]}</svg>` : '<svg class="drapeau globe" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>';
   if (LANGUE === 'en') EN.donnees();
-  const CONFIG = { zelty: COMMANDES_ZELTY, vente: false, methodes: [], prix: {}, vendables: [], produits: {} };
-  const enVente = id => !CONFIG.vente || CONFIG.vendables.includes(id === AJOUT.id ? AJOUT.base : id);
+  const CONFIG = { zelty: COMMANDES_ZELTY, vente: false, methodes: [], prix: {}, vendables: [], produits: {}, remiseEquipe: REMISE_EQUIPE };
+  const enVente = id => !CONFIG.vente || ((MENUS_EQUIPE.find(m => m.id === id) || {}).ids || [id === AJOUT.id ? AJOUT.base : id]).every(x => CONFIG.vendables.includes(x));
   const vendable = id => enVente(id) || !!platVente(id);
   const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
   const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
   const params = new URLSearchParams(location.search);
   const platVente = id => PLATS_VENTE().find(p => p.id === id);
   const produit = id => PRODUITS.find(p => p.id === id) || platVente(id);
-  const lienProduit = p => p.plat ? 'index.html#' + (CARTE_VUE.hors.includes(p.id) ? 'composer' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
+  const lienProduit = p => p.plat ? 'index.html#' + (p.id.startsWith('eq-') ? 'menus-equipe' : CARTE_VUE.hors.includes(p.id) ? 'composer' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
   const rayon = id => RAYONS.find(r => r.id === id);
 
   /* ── storage (falls back to memory if the browser blocks it) ── */
@@ -29,7 +58,8 @@
   let panier = {};
   /* the dessert at the formula price: one per formula in the basket */
   const plafonner = () => { const n = NB_FORMULES(panier); if (!((panier[AJOUT.id] || 0) > n)) return false; if (n) panier[AJOUT.id] = n; else delete panier[AJOUT.id]; return true; };
-  const chargerPanier = () => { Object.entries(lire('panier', {}) || {}).forEach(([id, q]) => { if (produit(id) && Number.isInteger(q) && q > 0) panier[id] = Math.min(q, 99); }); plafonner(); };
+  const viderEquipe = () => Object.keys(panier).filter(id => id.startsWith('eq-')).forEach(id => { delete panier[id]; });
+  const chargerPanier = () => { Object.entries(lire('panier', {}) || {}).forEach(([id, q]) => { if (produit(id) && Number.isInteger(q) && q > 0) panier[id] = Math.min(q, 99); }); if (!EQUIPE_OK(NB_EQUIPE(panier))) viderEquipe(); plafonner(); };
   const nbArticles = () => Object.values(panier).reduce((a, b) => a + b, 0);
   const total = () => Object.entries(panier).reduce((t, [id, q]) => t + produit(id).prix * q, 0);
   const fixer = (id, q) => {
@@ -144,8 +174,30 @@
   const prixDe = id => CARTE.flatMap(s => s.plats).find(p => p.id === id).prix;
   const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
   const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
+  /* ── team menus: 4, 6, 8 or 10 people ── */
+  const equipeMenus = () => MENUS_EQUIPE.filter(m => !m.masque && (!CONFIG.vente || enVente(m.id)));
+  const remiseTxt = () => CONFIG.remiseEquipe > 0 ? `−${CONFIG.remiseEquipe} %` : '';
+  const carteEquipe = () => { const l = equipeMenus(); if (!l.length) return ''; const min = Math.min(...l.map(m => m.prix)); return `<li class="t-ticket t-equipe"><img src="assets/banniere/banhmi-saigon.webp" alt="Menus Équipe"><div><div class="tr-titre"><h2>Menus Équipe</h2>${remiseTxt() ? `<span class="remise">${remiseTxt()}</span>` : ''}</div><p>Pour 4, 6, 8 ou 10 personnes, chacun choisit sa formule</p><ul>${TAILLES_EQUIPE.map(n => `<li><span>${n} personnes</span><b>${`dès ${euro(Math.round(min * n * 100) / 100)}`}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#menus-equipe">Composer l’équipe</a></div></li>`; };
+  const blocEquipe = () => { const l = equipeMenus(); return l.length ? `<section class="bande eqm" id="menus-equipe"><h2>Menus Équipe${remiseTxt() ? ` <span class="remise">${remiseTxt()}</span>` : ''}</h2><p>Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.</p>
+    <form id="eqm"><fieldset class="eqm-n"><legend>Nous sommes</legend>${TAILLES_EQUIPE.map((n, i) => `<label><input type="radio" name="n" value="${n}"${i ? '' : ' checked'}><b>${n}</b></label>`).join('')}</fieldset>
+    <ul class="eqm-l">${l.map(m => `<li data-m="${m.id}"><span class="eqm-img">${m.ids[0] === MENU_BANH_BAO.id ? dessin('bao', '#fffaf0') : `<img src="${photoPlat(platCarte(m.ids[0]))}" alt="" loading="lazy">`}</span><span class="eqm-nom"><b>${m.formule}</b>${m.court ? `<span>${m.court}</span>` : ''}<span class="eqm-prix"><strong>${euro(m.prix)}</strong>${m.prix < m.plein ? `<s>${euro(m.plein)}</s>` : ''}</span></span><span class="c-qte"><button type="button" data-d="-1" aria-label="Retirer ${esc(m.nom)}">−</button><span class="n">0</span><button type="button" data-d="1" aria-label="Ajouter ${esc(m.nom)}">+</button></span></li>`).join('')}</ul>
+    <div class="eqm-fin"><p role="status"><b id="eqm-n"></b><span id="eqm-e"></span></p><p class="eqm-total"><strong id="eqm-t"></strong><s id="eqm-p"></s></p><button class="btn lime" id="eqm-ajout">Ajouter au panier</button></div></form></section>` : ''; };
+  function lancerMenusEquipe() {
+    const f = $('#eqm'); if (!f) return;
+    const q = {}, l = equipeMenus(), taille = () => Number(f.n.value), nb = () => Object.values(q).reduce((a, b) => a + b, 0), somme = k => Math.round(l.reduce((t, m) => t + m[k] * (q[m.id] || 0), 0) * 100) / 100;
+    const maj = () => { const n = nb(), t = taille(), d = t - n;
+      $$('.eqm-l li', f).forEach(li => { const x = q[li.dataset.m] || 0; li.classList.toggle('pris', x > 0); li.querySelector('.n').textContent = x; li.querySelector('[data-d="-1"]').disabled = !x; li.querySelector('[data-d="1"]').disabled = d <= 0; });
+      $('#eqm-n').textContent = `${n} / ${t}`; $('#eqm-e').textContent = d > 0 ? `encore ${d} repas à choisir` : d < 0 ? `${-d} repas de trop` : 'Équipe complète';
+      $('#eqm-t').textContent = euro(somme('prix')); $('#eqm-p').textContent = somme('plein') > somme('prix') ? euro(somme('plein')) : ''; $('#eqm-ajout').disabled = d !== 0; };
+    f.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; const id = b.closest('li').dataset.m; q[id] = Math.max(0, (q[id] || 0) + Number(b.dataset.d)); maj(); });
+    f.addEventListener('change', maj);
+    f.onsubmit = e => { e.preventDefault(); if (nb() !== taille()) return;
+      if (NB_EQUIPE(panier) + nb() > 90) return toast('Pour une très grande commande, appelez la boutique.');
+      Object.entries(q).forEach(([id, n]) => { if (n) panier[id] = (panier[id] || 0) + n; delete q[id]; }); ecrire('panier', panier); majCompteur(); maj(); toast('Ajouté au panier. <a href="panier.html">Voir le panier</a>'); };
+    maj();
+  }
   const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Traiteur Gourmet</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
-    <ul class="piste" id="piste" tabindex="0" aria-label="Plats du traiteur, défilement horizontal">${carteMenus()}${TRAITEUR.map(carteTraiteur).join('')}</ul>
+    <ul class="piste" id="piste" tabindex="0" aria-label="Plats du traiteur, défilement horizontal">${carteMenus()}${carteEquipe()}${TRAITEUR.map(carteTraiteur).join('')}</ul>
     <p class="note">Prix de la carte en ligne d’Antibes ou des affiches MamaBoon, disponibilité selon la boutique et la saison. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p></section>`;
   const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets"><div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
     <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" maxlength="7"> €</span><button class="btn lime">Trouver mon menu</button><p id="calc-msg" role="status"></p></form>
@@ -160,7 +212,7 @@
     <label>Entreprise<input name="societe" required maxlength="80" autocomplete="organization"></label><label>Contact (commande et facture)<input name="nom" required maxlength="80" autocomplete="name"></label><label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"></label><label>Téléphone<input name="tel" type="tel" required maxlength="25" autocomplete="tel"></label>
     <label class="eq-large">Adresse de facturation (facultatif)<input name="facture" maxlength="160"></label><label class="eq-large">Message (facultatif)<textarea name="note" maxlength="300" rows="2"></textarea></label></div>
     <p class="petit eq-liv" hidden>${EQUIPE.livraison === null ? 'Le prix de la livraison est indiqué par la boutique avant de valider la commande.' : `Livraison : <b>${euro(EQUIPE.livraison)}</b> HT`}</p>
-    <p class="erreur" id="eq-err" role="alert"></p><div class="actions"><button class="btn lime">Préparer ma demande par e-mail</button><button type="button" class="btn contour" id="eq-copie">Copier ma demande</button><a class="btn contour" href="tel:${b.tel.replace(/\s/g, '')}">Appeler Sophia Antipolis</a></div>
+    <p class="erreur" id="eq-err" role="alert"></p><div class="actions"><button class="btn lime">Préparer ma demande</button><button type="button" class="btn contour" id="eq-copie">Copier ma demande</button><a class="btn contour" href="tel:${b.tel.replace(/\s/g, '')}">Appeler Sophia Antipolis</a></div>
     <p class="petit">Commande à passer au plus tard la veille, du lundi au vendredi. La boutique confirme le créneau, la composition et les allergènes ; la commande est ferme après sa réponse. Votre demande part de votre messagerie : ce site n’en garde rien.</p></form></section>`; };
   function lancerEquipe() {
     const f = $('#eq'), q = k => Math.max(0, parseInt(f['q-' + k].value, 10) || 0), nb = () => EQUIPE.choix.reduce((t, [k]) => t + q(k), 0);
@@ -239,7 +291,7 @@
     const en = EN.noms(), dits = new Set(PLATS_VENTE().map(p => p.nom));
     const sansPrix = [...CARTE.flatMap(s => s.plats.filter(p => !p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: null, rayon: 'trattoria', sous: s.id, plat: true, photo: photoPlat(p), dessin: 'bol', couleur: '#88c013' }))),
       ...TRAITEUR.filter(t => !t.id && !dits.has(t.nom)).map(t => ({ id: 't-sp', nom: t.nom, vn: '', desc: t.desc, prix: null, rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo }))];
-    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id), ...sansPrix, ...PRODUITS].map(p => {
+    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id && !p.id.startsWith('eq-')), ...sansPrix, ...PRODUITS].map(p => {
       const o = en[p.id] || [], r = rayon(p.rayon), frs = p.fr || '';
       return { p, nom: decoupe([p.nom, p.vn, o[0], frs.split(' ').slice(0, 5).join(' ')].join(' ')), brut: sansAccent([p.nom, p.vn, o[0]].join(' ')), cat: decoupe(r ? r.nom + ' ' + r.sous[p.sous] : p.sous), desc: decoupe([p.desc, o[1], frs].join(' ')) };
     });
@@ -316,7 +368,7 @@
     $('#entete').innerHTML = `
       <a class="saut" href="#contenu">Aller au contenu</a>
       <div class="barre"><label>Ma boutique <select id="boutique">${Object.entries(BOUTIQUES).map(([k, b]) => `<option value="${k}"${k === boutique ? ' selected' : ''}>${b.nom}</option>`).join('')}</select></label>
-        <span class="langues"><a href="${urlLangue('fr')}" hreflang="fr" lang="fr"${LANGUE === 'fr' ? ' aria-current="true"' : ''}>FR</a><a href="${urlLangue('en')}" hreflang="en" lang="en"${LANGUE === 'en' ? ' aria-current="true"' : ''}>EN</a></span>
+        <span class="langues notranslate" translate="no" data-brut>${LANGUES.map(([l, n]) => `<a href="${l === 'fr' || l === 'en' ? urlLangue(l) : '#'}" data-langue="${l}" lang="${l}" title="${n}" aria-label="${n}"${(GT || LANGUE) === l ? ' aria-current="true"' : ''}>${drapeau(l)}</a>`).join('')}<label class="l-autres${AUTRES.some(x => x[0] === GT) ? ' actif' : ''}" title="Autres langues">${drapeau('')}<select aria-label="Autres langues, Google Traduction"><option value="">…</option>${AUTRES.map(([l, n]) => `<option value="${l}" lang="${l}"${l === GT ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="l-mobile">${drapeau(GT || LANGUE)}<b>${(GT || LANGUE).slice(0, 2).toUpperCase()}</b><select aria-label="Langue / Language">${[...LANGUES, ...AUTRES].map(([l, n]) => `<option value="${l}" lang="${l}"${l === (GT || LANGUE) ? ' selected' : ''}>${n}</option>`).join('')}</select></label></span>
         <button type="button" class="app" id="app" data-app><img src="assets/embleme.png" width="30" height="30" alt=""><span class="long">Télécharger l’app MamaBoon</span><span class="court">Installer</span></button>
         <span id="horaires">${shop().horaires}</span><a id="tel" href="tel:${shop().tel.replace(/\s/g, '')}">${shop().tel}</a></div>
       <div class="tete"><button class="burger" id="burger" aria-expanded="false" aria-controls="menu">Menu</button>
@@ -326,19 +378,22 @@
         <form class="recherche" action="epicerie.html" role="search"><input type="search" name="q" aria-label="Rechercher" placeholder="Plats, produits, cà phê…" value="${page === 'epicerie' ? esc(params.get('q') || '') : ''}"><button aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg></button></form>
         <a class="hotline" data-tel href="tel:${shop().tel.replace(/\s/g, '')}"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg></i><span>Téléphone<b data-teltxt>${shop().tel}</b></span></a>
         <a class="panier" id="lien-panier" href="panier.html"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4Z M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8"/></svg></i><span>Panier<span class="sous"><b id="compteur">0</b> <em id="montant"></em></span></span></a></div>
-      <p class="ouverture"><span class="ouvert">MamaBoon Traiteur : actuellement ouvert</span>${MARCHE_OUVERT ? '' : '<a class="avis-market" href="market.html">MamaBoon Market : ouverture en février 2027</a>'}<span class="rec-liste"><a class="rec-btn" href="recettes.html">Panier pour Cuisiner</a><span class="rec-sous"><a href="recettes.html#entrees">Entrées</a><a href="recettes.html#plats">Plats</a><a href="recettes.html#desserts">Desserts</a></span></span><a class="inscription petite" href="inscription.html">Inscrivez-vous à nos dégustations et promotions</a></p>
+      <p class="ouverture"><span class="ouvert">MamaBoon Traiteur : actuellement ouvert</span>${MARCHE_OUVERT ? '' : '<a class="avis-market" href="market.html">MamaBoon Market : ouverture en février 2027</a><a class="sophia-btn" href="boutiques.html#lieu-sophia"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.500C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><b>À Sophia Antipolis</b></a>'}<span class="rec-liste"><a class="rec-btn" href="recettes.html">Idées de Recettes</a><span class="rec-sous"><a href="recettes.html#entrees">Entrées</a><a href="recettes.html#plats">Plats</a><a href="recettes.html#desserts">Desserts</a></span></span><a class="inscription petite" href="inscription.html">Inscrivez-vous à nos dégustations et promotions</a></p>
       <nav id="menu" aria-label="Rayons"><a class="inscription grande" href="inscription.html">Inscrivez-vous à nos dégustations et promotions</a><ul>
         <li${page === 'culture' ? ' class="actif"' : ''}><a href="culture.html">Notre Histoire</a></li>
-        <li class="has-sub trat${page === 'trattoria' ? ' actif' : ''}"><a href="index.html">MamaBoon Traiteur</a><ul>${TRAITEUR_ACTIF ? '<li><a href="index.html#traiteur">Traiteur Gourmet</a></li><li><a href="index.html#tickets">Ticket Resto Menu</a></li>' : ''}${TRAITEUR_ACTIF ? '<li><a href="index.html#equipe">Déjeuner d’équipe</a></li>' : ''}${sectionsCarte().map(s => `<li><a href="index.html#${s.id}">${s.nom}</a></li>`).join('')}<li><a href="index.html#composer">Composer mon repas</a></li></ul></li>
-        <li class="rec-menu${page === 'recettes' ? ' actif' : ''}"><a href="recettes.html">Panier pour Cuisiner</a></li><li class="mob"><a href="market.html">MamaBoon Market</a></li><li class="mob"><a href="boutiques.html">Où nous trouver</a></li><li class="mob"><a data-tel href="${tel()}">Appeler la boutique</a></li><li class="mob"><a href="inscription.html">Dégustations et promotions</a></li><li class="mob app-li"><button type="button" class="btn vert" data-app>Télécharger l’app MamaBoon</button></li>${RAYONS.map(menu).join('')}</ul></nav>`;
+        <li class="has-sub trat${page === 'trattoria' ? ' actif' : ''}"><a href="index.html">MamaBoon Traiteur</a><ul>${TRAITEUR_ACTIF ? '<li><a href="index.html#traiteur">Traiteur Gourmet</a></li><li><a href="index.html#tickets">Ticket Resto Menu</a></li><li><a href="index.html#menus-equipe">Menus Équipe</a></li>' : ''}${TRAITEUR_ACTIF ? '<li><a href="index.html#equipe">Déjeuner d’équipe</a></li>' : ''}${sectionsCarte().map(s => `<li><a href="index.html#${s.id}">${s.nom}</a></li>`).join('')}<li><a href="index.html#composer">Composer mon repas</a></li></ul></li>
+        <li class="rec-menu${page === 'recettes' ? ' actif' : ''}"><a href="recettes.html">Idées de Recettes</a></li><li class="mob"><a href="market.html">MamaBoon Market</a></li><li class="mob"><a href="boutiques.html">Où nous trouver</a></li><li class="mob"><a data-tel href="${tel()}">Appeler la boutique</a></li><li class="mob"><a href="inscription.html">Dégustations et promotions</a></li><li class="mob app-li"><button type="button" class="btn vert" data-app>Télécharger l’app MamaBoon</button></li>${RAYONS.map(menu).join('')}</ul></nav>`;
     $('#pied').innerHTML = `<div class="conf-pied">${$('.confiance').innerHTML}</div><div class="enseigne"><div class="pied-grille">
       <div><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"><p>Le Vietnam dans l’âme, la France dans l’assiette.</p></div>
-      <div><h2>Le marché</h2><a href="recettes.html">Panier pour Cuisiner</a>${RAYONS.map(r => `<a href="epicerie.html?rayon=${r.id}">${r.nom}</a>`).join('')}</div>
+      <div><h2>Le marché</h2><a href="recettes.html">Idées de Recettes</a>${RAYONS.map(r => `<a href="epicerie.html?rayon=${r.id}">${r.nom}</a>`).join('')}</div>
       <div><h2>La maison</h2><a href="index.html">MamaBoon Traiteur</a><a href="market.html">MamaBoon Market</a><a href="culture.html">Notre histoire</a><a href="boutiques.html">Où nous trouver</a><a href="inscription.html">Dégustations et promotions</a><a href="panier.html">Panier</a></div>
       <div><h2>Informations</h2><a href="mentions-legales.html">Mentions légales</a><a href="cgv.html">Conditions de vente</a><a href="confidentialite.html">Confidentialité</a><a href="credits-photos.html">Crédits photos</a></div>
       <div><h2>Nous suivre</h2><a href="https://www.instagram.com/mamaboon/" target="_blank" rel="noopener">Instagram</a><a href="https://www.facebook.com/MamaBoonWorld" target="_blank" rel="noopener">Facebook</a><a href="https://mamaboon.fr/" target="_blank" rel="noopener">mamaboon.fr</a></div>
       </div><p class="copy">${MARCHE_OUVERT ? '© 2026 SAS MamaBoon.' : '© 2026 SAS MamaBoon. MamaBoon Traiteur est ouvert, MamaBoon Market ouvre en février 2027.'}</p></div>`;
     document.body.insertAdjacentHTML('beforeend', `<nav class="onglets" aria-label="Raccourcis"><a href="index.html"${page === 'trattoria' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0Z M8 7c0-2 2-2 2-4 M13 7c0-2 2-2 2-4"/></svg><span>Traiteur</span></a><a href="index.html#tickets"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V5H3Z M14 5v11"/></svg><span>Tickets</span></a><a href="recettes.html"${page === 'recettes' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z M2 12h2 M20 12h2 M7 10a5 5 0 0 1 10 0 M12 3v2"/></svg><span>Recettes</span></a><a href="boutiques.html"${page === 'boutiques' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-7.300 7-12.500a7 7 0 0 0-14 0C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Trouver</span></a><a href="panier.html"${page === 'panier' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4Z M8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/></svg><b class="nb" data-brut></b><span>Panier</span></a></nav>`);
+    $('.langues').addEventListener('click', e => { const a = e.target.closest('[data-langue]'); if (!a) return; e.preventDefault(); choisirLangue(a.dataset.langue); });
+    $('.langues').addEventListener('change', e => { if (e.target.value) choisirLangue(e.target.value); });
+    if (GT) $('#entete').insertAdjacentHTML('afterbegin', `<p class="gt-note notranslate" translate="no" data-brut>${SANS_GOOGLE ? 'This page is shown in English' : 'Google Translate'} · <a href="${urlLangue('fr')}">Français</a> · <a href="${urlLangue('en')}">English</a></p>`);
     lancerApp();
     document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status" aria-live="polite"></div>');
     suggestions();
@@ -422,11 +477,13 @@
   function cadrer() {
     const l = $$('#menu>ul>li.market'), a = $('.avis-market'), e = $('#entete'), v = $('.ouverture');
     let c = $('#cadre-market'); if (!c) { c = document.createElement('div'); c.id = 'cadre-market'; c.setAttribute('aria-hidden', 'true'); e.append(c); e.style.position = 'relative'; }
-    const bureau = $('#burger').offsetParent === null && l.length > 0; c.hidden = !bureau; const rl = $('.rec-liste'); rl.style.left = ''; if (a) a.style.left = a.style.width = '';
+    if ($('.sophia-btn')) $('.sophia-btn').style.left = ''; const bureau = $('#burger').offsetParent === null && l.length > 0; c.hidden = !bureau; const rl = $('.rec-liste'); rl.style.left = ''; if (a) a.style.left = a.style.width = '';
     if (!bureau) return;
     const o = e.getBoundingClientRect(), g = l[0].getBoundingClientRect(), d = l.at(-1).getBoundingClientRect(), m = $('#menu').getBoundingClientRect();
     if (a) { a.style.left = g.left - v.getBoundingClientRect().left - 5 + 'px'; a.style.width = d.right - g.left + 10 + 'px'; }
-    rl.style.left = (g.left + d.right) / 2 - v.getBoundingClientRect().left + 'px';
+    const so = $('.sophia-btn'), vx = v.getBoundingClientRect().left; let min = 0;
+    if (a && so) { const r = document.createRange(); r.selectNodeContents(a); so.style.left = r.getBoundingClientRect().right - vx + 16 + 'px'; min = so.getBoundingClientRect().right + 12 + rl.offsetWidth / 2 - vx; }
+    rl.style.left = Math.min(Math.max((g.left + d.right) / 2 - vx, min), d.right - vx - rl.offsetWidth / 2) + 'px';
     const haut = a ? a.getBoundingClientRect().top - 1 : m.top + 3;
     Object.assign(c.style, { left: g.left - o.left - 6 + 'px', top: haut - o.top + 'px', width: d.right - g.left + 12 + 'px', height: m.bottom - haut - 1 + 'px' });
   }
@@ -523,8 +580,8 @@
       const pers = `<div class="rec-n"><span id="rec-lab">Nombre de personnes</span><div class="qte"><button type="button" id="n-moins" aria-label="Une personne de moins">−</button><input id="rec-n" type="number" min="1" max="20" inputmode="numeric" value="${n}" aria-labelledby="rec-lab"><button type="button" id="n-plus" aria-label="Une personne de plus">+</button></div></div>`;
       const note = `<div class="bande"><p class="note">Recettes vietnamiennes souvent citées en ligne, hors carte MamaBoon. Quantités indicatives pour cuisiner à la maison, à valider par MamaBoon. Photos d’illustration. Allergènes : voir l’étiquette de chaque produit.</p>${noteDemo()}</div><aside id="rec-menu" class="enseigne" hidden><p><b id="rec-quoi"></b><span id="rec-prix"></span></p><button type="button" class="btn lime" id="rec-tout">Ajouter le tout</button><button type="button" class="btn contour" id="rec-copie">Copier la liste du marché</button><button type="button" class="btn contour" id="rec-raz">Effacer</button></aside>`;
       if (seul) document.title = seul.nom + ' | MamaBoon Gourmet';
-      $('#contenu').innerHTML = seul ? `<p class="fil"><a href="recettes.html">Panier pour Cuisiner</a> / <span>${seul.nom}</span></p><article class="rec-page" data-r="${seul.id}"><div class="rec-haut enseigne"><img src="${seul.photo}" alt="${esc(seul.nom)}" width="640" height="440"><div><h1>${seul.nom}</h1><p class="vn" lang="vi">${seul.vn}</p><p>${seul.desc}</p><p class="r-duree"><span>Temps total</span> <b data-brut>${duree(ETAPES[seul.id].t)}</b></p>${pers}</div></div><div id="rec-corps"></div></article>${note}`
-        : `<section class="enseigne trat-hero rec-tete"><h1>Panier pour Cuisiner</h1><p>10 classiques vietnamiens à cuisiner chez vous. Choisissez le nombre de personnes : les produits MamaBoon vont dans votre panier, la viande et le poisson frais se prennent au marché près de chez vous.</p>${pers}</section>
+      $('#contenu').innerHTML = seul ? `<p class="fil"><a href="recettes.html">Idées de Recettes</a> / <span>${seul.nom}</span></p><article class="rec-page" data-r="${seul.id}"><div class="rec-haut enseigne"><img src="${seul.photo}" alt="${esc(seul.nom)}" width="640" height="440"><div><h1>${seul.nom}</h1><p class="vn" lang="vi">${seul.vn}</p><p>${seul.desc}</p><p class="r-duree"><span>Temps total</span> <b data-brut>${duree(ETAPES[seul.id].t)}</b></p>${pers}</div></div><div id="rec-corps"></div></article>${note}`
+        : `<section class="enseigne trat-hero rec-tete"><h1>Idées de Recettes</h1><p>10 classiques vietnamiens à cuisiner chez vous. Choisissez le nombre de personnes : les produits MamaBoon vont dans votre panier, la viande et le poisson frais se prennent au marché près de chez vous.</p>${pers}</section>
         <nav class="sauts" aria-label="Recettes">${SECS.map(([k, v]) => `<a href="#${k}">${v}</a>`).join('')}</nav>
         ${SECS.map(([k, v]) => `<section class="bande rec-sec" id="${k}"><h2>${v}</h2><div class="rec-grille"></div></section>`).join('')}${note}`;
       const majFiche = r => { const c = courses([r]), e = $(`[data-r="${r.id}"]`); if (!e) return; const b = e.querySelector('.r-ajout'); e.querySelector('.r-prix').innerHTML = c.length ? `<b data-brut>${euro(prixDe(c))}</b> <span>${c.length > 1 ? `${c.length} ingrédients` : '1 ingrédient'}</span>` : ''; if (b) { b.disabled = !c.length; b.dataset.ajout = ids(c); } };
@@ -547,12 +604,12 @@
     },
 
     trattoria() {
-      if (traiteurOn) { $('.trat-hero').insertAdjacentHTML('beforebegin', traiteur()); $('#tickets').before($('#traiteur'), $('.trat-hero'), $('#sauts')); $('.composer-b summary').after($('#composer')); $('#composer').insertAdjacentHTML('afterend', blocIdees()); $('#tickets').insertAdjacentHTML('afterend', equipe()); lancerEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"]')) $('.composer-b').open = true; }); }
+      if (traiteurOn) { $('.trat-hero').insertAdjacentHTML('beforebegin', traiteur()); $('#tickets').before($('#traiteur'), $('.trat-hero'), $('#sauts')); $('.composer-b summary').after($('#composer')); $('#composer').insertAdjacentHTML('afterend', blocIdees()); $('#tickets').insertAdjacentHTML('afterend', blocEquipe() + equipe()); lancerEquipe(); lancerMenusEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"]')) $('.composer-b').open = true; }); }
       $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
-      $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Traiteur Gourmet</a><a href="#tickets">Ticket Resto Menu</a><a href="#equipe">Déjeuner d’équipe</a><a href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
+      $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Traiteur Gourmet</a><a href="#tickets">Ticket Resto Menu</a><a href="#menus-equipe">Menus Équipe</a><a href="#equipe">Déjeuner d’équipe</a><a href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
       $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
       if (petit) {
-        $('#contenu').insertAdjacentHTML('afterbegin', `<nav class="coeur" aria-label="Accès rapide"><a href="#la-carte"><b>Commander</b><span>La carte</span></a><a href="#tickets"><b>Ticket Resto</b><span>Menus dès ${euro(Math.min(...formules().map(m => m.prix)))}</span></a><a href="#composer"><b>Composer</b><span>Selon mon budget</span></a><a href="recettes.html"><b>Recettes</b><span>Cuisiner à la maison</span></a><a class="c-equipe" href="#equipe"><b>Déjeuner d’équipe</b><span>Sophia Antipolis, dès ${EQUIPE.min} repas</span></a><button type="button" class="btn lime" data-app>Télécharger l’app MamaBoon</button>${MARCHE_OUVERT ? '' : '<a class="c-market" href="market.html">MamaBoon Market : ouverture en février 2027</a>'}</nav>`);
+        $('#contenu').insertAdjacentHTML('afterbegin', `<nav class="coeur" aria-label="Accès rapide"><a href="#la-carte"><b>Commander</b><span>La carte</span></a><a href="#tickets"><b>Ticket Resto</b><span>Menus dès ${euro(Math.min(...formules().map(m => m.prix)))}</span></a><a href="#composer"><b>Composer</b><span>Selon mon budget</span></a><a class="c-rec" href="recettes.html"><b>Idées de Recettes</b><span>Cuisiner à la maison</span></a><a href="#menus-equipe"><b>Menus Équipe</b><span>4 à 10 personnes</span></a><a class="c-equipe" href="#equipe"><b>Déjeuner d’équipe</b><span>Sophia Antipolis, dès ${EQUIPE.min} repas</span></a><button type="button" class="btn lime" data-app>Télécharger l’app MamaBoon</button>${MARCHE_OUVERT ? '' : '<a class="c-market" href="market.html">MamaBoon Market : ouverture en février 2027</a><a class="c-sophia" href="boutiques.html#lieu-sophia"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.500C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>À Sophia Antipolis</span></a>'}</nav>`);
         $('.trat-hero').id = 'la-carte'; if (traiteurOn) { $('#tickets').before($('.trat-hero'), $('#carte')); $('.composer-b').open = location.hash === '#composer'; }
         $$('.carte-section').forEach(x => { const h = x.querySelector('h2'), n = x.querySelectorAll('.plat').length; x.classList.add('pliable'); h.innerHTML = `<button type="button" aria-expanded="false"><span>${h.innerHTML}</span><small>${n} choix</small></button>`; h.firstChild.onclick = e => e.currentTarget.setAttribute('aria-expanded', x.classList.toggle('ouverte')); });
         const deplier = () => { const c = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))), x = c && c.closest('.carte-section'); if (x) { x.classList.add('ouverte'); x.querySelector('h2 button').setAttribute('aria-expanded', 'true'); c.scrollIntoView(); } };
@@ -655,7 +712,7 @@
         lancerPiste('#piste', '#prec', '#suiv', true);
         lancerCalcul();
         /* Sophia: team lunch first, then Midi Bánh mì ahead of the other formulas */
-        const placer = () => { const so = boutique === EQUIPE.boutique; so ? $('#tickets').before($('#equipe')) : $('#tickets').after($('#equipe')); $('.note-sophia').hidden = !so; };
+        const placer = () => { const so = boutique === EQUIPE.boutique; so ? $('#tickets').before($('#equipe')) : ($('#menus-equipe') || $('#tickets')).after($('#equipe')); $('.note-sophia').hidden = !so; };
         placer(); $('#boutique').addEventListener('change', () => { placer(); if ($('#voir-tout')) trouver(); else $('#resultats').innerHTML = tousMenus(); });
       }
       if (location.hash) { const c = document.getElementById(location.hash.slice(1)); if (c) { c.scrollIntoView({ block: c.classList.contains('plat') ? 'center' : 'start' }); c.classList.add('cible'); } }
@@ -665,9 +722,10 @@
       const lignes = Object.entries(panier);
       if (!lignes.length) { $('#contenu').innerHTML = `<div class="vide-page">${dessin('sac', LIME, 'Trống')}<h1>Votre panier est vide</h1><p>Commencez par une sauce de poisson et un paquet de vermicelles.</p><p><a class="btn vert" href="epicerie.html">Voir l’épicerie</a></p></div>`; return; }
       $('#contenu').innerHTML = `<h1 class="page-titre">Votre panier</h1><div class="panier-page"><div>${VIDER_PANIER ? '<p class="vider"><button class="btn contour-vert" id="vider">Vider le panier</button></p>' : ''}<ul class="lignes">${lignes.map(([id, q]) => { const p = produit(id); return `<li><a class="visuel" href="${lienProduit(p)}" tabindex="-1" aria-hidden="true">${visuel(p)}</a><div><a href="${lienProduit(p)}"><b>${p.nom}</b></a><p>${p.format}, ${euro(p.prix)}</p></div>
-        <div class="qte"><button data-fixer="${id}" data-q="${q - 1}" aria-label="Retirer un ${esc(p.nom)}">−</button><span>${q}</span><button data-fixer="${id}" data-q="${q + 1}" aria-label="Ajouter un ${esc(p.nom)}">+</button></div><b class="somme">${euro(p.prix * q)}</b></li>`; }).join('')}</ul></div>
+        ${id.startsWith('eq-') ? `<div class="qte eq-q"><span>× ${q}</span></div>` : `<div class="qte"><button data-fixer="${id}" data-q="${q - 1}" aria-label="Retirer un ${esc(p.nom)}">−</button><span>${q}</span><button data-fixer="${id}" data-q="${q + 1}" aria-label="Ajouter un ${esc(p.nom)}">+</button></div>`}<b class="somme">${euro(p.prix * q)}</b></li>`; }).join('')}</ul>${NB_EQUIPE(panier) ? '<p class="retirer-eq"><button class="btn contour-vert" id="retirer-eq">Retirer les menus équipe</button></p>' : ''}</div>
         <aside class="enseigne resume"><h2>Commander</h2><p><b>${shop().nom}</b><br>${shop().adresse}<br>${shop().horaires}</p><p class="total"><span>Total</span><b>${euro(total())}</b></p>
         ${apercuFerme ? '<p class="alerte" style="color:#032f17">Aperçu privé : aucune commande n’est envoyée.</p>' : ''}${CONFIG.vente ? choixReception() : choixFerme()}</aside></div>`;
+      if ($('#retirer-eq')) $('#retirer-eq').onclick = () => { viderEquipe(); ecrire('panier', panier); majCompteur(); pages.panier(); };
       if (VIDER_PANIER) $('#vider').onclick = () => { if (!confirm(LANGUE === 'en' ? 'Remove every item from your basket?' : 'Retirer tous les articles du panier ?')) return; panier = {}; ecrire('panier', panier); majCompteur(); pages.panier(); toast('Panier vidé'); };
       if (params.has('annule')) { toast('Paiement annulé. Votre panier est toujours là.'); params.delete('annule'); }
       if (CONFIG.vente) return brancherFormulaire();
@@ -680,7 +738,8 @@
     boutiques() {
       if (document.body.dataset.page === 'boutiques') {
         const ligne = (t, h, x) => `<li><span>${t}</span><a href="${h}"${/^https/.test(h) ? ' target="_blank" rel="noopener"' : ''}>${x}</a></li>`;
-        $('#boutiques').innerHTML = Object.values(BOUTIQUES).map(b => `<article class="lieu"><iframe title="Plan Google Maps, ${b.nom}" src="https://www.google.com/maps?q=${encodeURIComponent('MamaBoon ' + b.adresse)}&hl=${LANGUE}&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="lieu-corps"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><ul>${ligne('Téléphone', 'tel:' + b.tel.replace(/\s/g, ''), b.tel)}${CONTACT.whatsapp ? ligne('WhatsApp', 'https://wa.me/' + CONTACT.whatsapp, '+' + CONTACT.whatsapp) : ''}${ligne('E-mail', 'mailto:' + CONTACT.email, CONTACT.email)}${ligne('Emploi', 'mailto:' + CONTACT.emploi, CONTACT.emploi)}</ul><div class="actions"><a class="btn vert" href="${b.zelty}" target="_blank" rel="noopener">Commander sur Zelty</a><a class="btn contour-vert" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></div></article>`).join('');
+        $('#boutiques').innerHTML = Object.entries(BOUTIQUES).map(([k, b]) => `<article class="lieu" id="lieu-${k}"><iframe title="Plan Google Maps, ${b.nom}" src="https://www.google.com/maps?q=${encodeURIComponent('MamaBoon ' + b.adresse)}&hl=${LANGUE}&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="lieu-corps"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><ul>${ligne('Téléphone', 'tel:' + b.tel.replace(/\s/g, ''), b.tel)}${CONTACT.whatsapp ? ligne('WhatsApp', 'https://wa.me/' + CONTACT.whatsapp, '+' + CONTACT.whatsapp) : ''}${ligne('E-mail', 'mailto:' + CONTACT.email, CONTACT.email)}${ligne('Emploi', 'mailto:' + CONTACT.emploi, CONTACT.emploi)}</ul><div class="actions"><a class="btn vert" href="${b.zelty}" target="_blank" rel="noopener">Commander sur Zelty</a><a class="btn contour-vert" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></div></article>`).join('');
+        if (/^#lieu-\w+$/.test(location.hash) && $(location.hash)) $(location.hash).scrollIntoView();
         return;
       }
       $('#boutiques').innerHTML = Object.entries(BOUTIQUES).map(([k, b]) => `<article class="enseigne boutique"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><p><a href="tel:${b.tel.replace(/\s/g, '')}">${b.tel}</a></p><div class="actions"><a class="btn lime" href="${b.zelty}" target="_blank" rel="noopener">Commander à ${b.nom}</a><a class="btn contour" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></article>`).join('');
@@ -743,7 +802,7 @@
     for (let i = TRAITEUR.length - 1; i >= 0; i--) if (TRAITEUR[i].masque) TRAITEUR.splice(i, 1);
     { const tous = CARTE.flatMap(s => s.plats);
       TRAITEUR.forEach(t => { const d = tous.find(p => p.id === t.id); if (d) t.prix = d.prix; });
-      calculerMenus(); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
+      REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
     chargerPanier();
     PRODUITS.forEach(p => { if (Number.isFinite(CONFIG.prix[p.id])) p.prix = CONFIG.prix[p.id]; });
     cadre();
@@ -754,6 +813,7 @@
     $$('[data-tel]').forEach(a => { a.href = tel(); });
     $$('[data-plan]').forEach(a => { a.href = plan(); });
     if (LANGUE === 'en') EN.activer();
+    lancerGoogle();
     document.body.classList.add('pret');
     cadrer(); addEventListener('resize', cadrer); document.fonts.ready.then(cadrer); new ResizeObserver(cadrer).observe($('#menu>ul'));
   }

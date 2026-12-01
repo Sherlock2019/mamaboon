@@ -190,7 +190,19 @@ try {
     t('midi banh mi + mango', (await cde({ 'banhmi-1': 1, 'boissons-0': 1, 'menu-mango': 1 }, 1690)).s === 201);
     t('midi com 18', (await cde({ 'coms-2': 1, 'boissons-0': 1 }, 1800)).s === 201); t('midi boon 20.49', (await cde({ 'boons-1': 1, 'boissons-0': 1 }, 2049)).s === 201);
     for (const [n, i] of Object.entries({ alone: { 'menu-mango': 1 }, 'no water': { 'banhmi-0': 1, 'menu-mango': 1 }, 'two for one': { 'banhmi-0': 2, 'boissons-0': 1, 'menu-mango': 2 }, 'full price dessert is not a formula': { 'desserts-1': 1, 'menu-mango': 1 } })) t('add-on refused: ' + n, (await cde(i)).s === 409);
-    t('two formulas, two add-ons', (await cde({ 'banhmi-0': 2, 'boissons-0': 2, 'menu-mango': 2 }, 3180)).s === 201); }
+    t('two formulas, two add-ons', (await cde({ 'banhmi-0': 2, 'boissons-0': 2, 'menu-mango': 2 }, 3180)).s === 201);
+    /* team menus: 12.40, 13.40, 9, 20.49 at -10 % */
+    t('team refused while a dish is not on sale', (await cde({ 'eq-com-0': 4 })).s === 409);
+    t('team of 4', (await cde({ 'eq-banhmi-0': 2, 'eq-banhmi-1': 2 }, 4644)).s === 201, await cde({ 'eq-banhmi-0': 2, 'eq-banhmi-1': 2 }));
+    t('team of 10 mixed', (await cde({ 'eq-petit-0': 5, 'eq-boon-0': 5 }, 5 * 810 + 5 * 1844)).s === 201);
+    for (const n of [1, 2, 3, 5, 7]) t('team of ' + n + ' refused', (await cde({ 'eq-petit-0': n })).s === 409);
+    t('discounted menus never below the minimum by mixing', (await cde({ 'eq-petit-0': 2, 'menu-banhbao': 4 })).s === 409);
+    for (const r of [-1, 51, 5.5, '10', null]) t('bad discount ' + r, (await P('/api/admin/settings', { remiseEquipe: r })).s === 400);
+    { const ck = cookie; cookie = ''; t('discount closed to public', (await P('/api/admin/settings', { remiseEquipe: 50 })).s === 401); cookie = ck; }
+    t('discount default', (await Gt('/api/config')).b.remiseEquipe === 10);
+    await P('/api/admin/settings', { remiseEquipe: 20 }); t('discount 20', (await Gt('/api/config')).b.remiseEquipe === 20 && (await cde({ 'eq-petit-0': 4 }, 2880)).s === 201); t('old discount refused', (await cde({ 'eq-petit-0': 4 }, 3240)).s === 409);
+    await P('/api/admin/settings', { remiseEquipe: 0 }); t('discount 0', (await cde({ 'eq-petit-0': 4 }, 3600)).s === 201); await P('/api/admin/settings', { remiseEquipe: 10 });
+    t('team menus not in the admin product list', !(await Gt('/api/admin/state')).b.produits.some(p => p.id.startsWith('eq-'))); }
   /* newsletter */
   const ins = b => P('/api/inscription', { email: 'A.Client@Mail.fr', prenom: 'Lan', accord: true, ...b }), lu = () => { try { return JSON.parse(fs.readFileSync(D + '/abonnes.json')); } catch { return []; } };
   t('signup', (await ins({})).s === 200 && lu().length === 1 && lu()[0].email === 'a.client@mail.fr'); t('signup twice = one', (await ins({})).s === 200 && lu().length === 1);

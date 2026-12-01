@@ -445,6 +445,14 @@ const IDEES = [
   { nom: 'Duo Hoï An', choix: [['', ['banhmi-1', 'entrees-1', 'boissons-1']]] }
 ];
 [...FORMULES, ...IDEES].forEach(m => { m.choix = m.choix.map(([court, ids]) => ({ court, ids })); });
+/* Team menus: the formulas for 4, 6, 8 or 10 people at a discount. The percentage is set in the admin; 10 is the starting point. */
+let REMISE_EQUIPE = 10;
+const TAILLES_EQUIPE = [4, 6, 8, 10];
+const MENUS_EQUIPE = FORMULES.flatMap(m => m.choix.map((c, i) => ({ id: 'eq-' + m.cle + '-' + i, formule: m.nom, court: c.court, ids: c.ids, nom: m.nom + (c.court ? ' ' + c.court : '') + ', menu équipe' })));
+const PRIX_EQUIPE = (plein, remise) => Math.round(Math.round(plein * 100) * (100 - remise) / 100) / 100;
+const NB_EQUIPE = items => Object.entries(items).reduce((t, [id, q]) => t + (id.startsWith('eq-') ? q : 0), 0);
+/* any basket made of teams of 4, 6, 8 or 10 */
+const EQUIPE_OK = n => !n || (n >= 4 && n % 2 === 0);
 /* prices and hidden dishes; called again once the admin's changes are known */
 function calculerMenus() {
   const tous = CARTE.flatMap(x => x.plats), prix = id => id === MENU_BANH_BAO.id ? (MENU_BANH_BAO.masque ? undefined : MENU_BANH_BAO.prix) : (tous.find(p => p.id === id) || {}).prix;
@@ -453,6 +461,7 @@ function calculerMenus() {
     m.choix.forEach(c => { c.prix = Math.round(c.ids.reduce((t, id) => t + prix(id), 0) * 100) / 100; });
     m.prix = Math.min(...m.choix.map(c => c.prix));
   });
+  MENUS_EQUIPE.forEach(m => { m.masque = !m.ids.every(id => prix(id)); m.plein = m.masque ? 0 : Math.round(m.ids.reduce((t, id) => t + prix(id), 0) * 100) / 100; m.prix = PRIX_EQUIPE(m.plein, REMISE_EQUIPE); });
 }
 calculerMenus();
 /* how many formulas a basket contains (= how many add-ons it may hold) */
@@ -489,5 +498,6 @@ const PLATS_VENTE = () => [
   ...CARTE.flatMap(s => s.plats.filter(p => p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: p.prix, format: '1 part', rayon: 'trattoria', sous: s.id, plat: true, photo: p.photo || (s.id === 'aussi' ? (PHOTOS_AUSSI[p.id.split('-')[1]] ? 'assets/' + PHOTOS_AUSSI[p.id.split('-')[1]] + (PHOTOS_AUSSI[p.id.split('-')[1]].includes('.') ? '' : '.webp') : '') : 'assets/carte/' + p.id + '.webp'), dessin: 'bol', couleur: '#88c013' }))),
   ...TRAITEUR.filter(t => t.id && t.id.startsWith('t-')).map(t => ({ id: t.id, nom: t.nom, vn: '', desc: t.desc, prix: t.prix, format: '1 part', rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo })),
   { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: '', dessin: 'bao', couleur: '#fffaf0' },
-  { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' }
+  { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' },
+  ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
 ];

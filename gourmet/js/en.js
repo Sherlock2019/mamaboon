@@ -233,6 +233,18 @@ Téléphone=>Phone
 Panier=>Basket
 Traiteur Gourmet=>Gourmet caterer
 Ticket Resto Menu=>Meal voucher menu
+Idées de Recettes=>Recipe Ideas
+À Sophia Antipolis=>In Sophia Antipolis
+Menus Équipe=>Team Menus
+menu équipe=>team menu
+Pour 4, 6, 8 ou 10 personnes, chacun choisit sa formule=>For 4, 6, 8 or 10 people, everyone picks a set lunch
+Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.=>The four set lunches for 4, 6, 8 or 10 people. Everyone picks their own.
+Composer l’équipe=>Build the team order
+Nous sommes=>We are
+Équipe complète=>Team complete
+4 à 10 personnes=>4 to 10 people
+Retirer les menus équipe=>Remove the team menus
+Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.=>Team menus are for 4, 6, 8 or 10 people.
 Petit midi=>Small lunch
 Bánh bao porc, salade croquante=>Pork bánh bao, crunchy salad
 Bánh bao porc, salade croquante et thé glacé maison=>Pork bánh bao, crunchy salad and home-made iced tea
@@ -269,7 +281,7 @@ Entreprise=>Company
 Contact (commande et facture)=>Contact (order and invoice)
 Adresse de facturation (facultatif)=>Billing address (optional)
 Le prix de la livraison est indiqué par la boutique avant de valider la commande.=>The shop gives you the delivery price before you confirm the order.
-Préparer ma demande par e-mail=>Prepare my request by e-mail
+Préparer ma demande=>Prepare my request
 Copier ma demande=>Copy my request
 Appeler Sophia Antipolis=>Call Sophia Antipolis
 Commande à passer au plus tard la veille, du lundi au vendredi. La boutique confirme le créneau, la composition et les allergènes ; la commande est ferme après sa réponse. Votre demande part de votre messagerie : ce site n’en garde rien.=>Order by the day before at the latest, Monday to Friday. The shop confirms the time slot, the contents and the allergens; the order is firm after its reply. Your request is sent from your own e-mail: this site keeps nothing.
@@ -768,6 +780,7 @@ Ce site=>This site`;
     [/^Pas de menu complet à ce prix, mais (\d+) plats? pour (.+)$/, (m, n, b) => `No full menu at this price, but ${n} dish${n > 1 ? 'es' : ''} for ${b}`],
     [/^Le premier plat est à (.+)\. Essayez un budget un peu plus grand\.$/, 'The first dish costs $1. Try a slightly bigger budget.'],
     [/^Aucun menu avec ces options pour (.+)\. Le moins cher est à (.+)\.$/, 'No menu with these options for $1. The cheapest is $2.'],
+    [/^(\d+) personnes$/, '$1 people'], [/^encore (\d+) repas à choisir$/, (m, n) => `${n} more to choose`], [/^(\d+) repas de trop$/, '$1 too many'],
     [/^À partir de (\d+) repas$/, 'From $1 meals'], [/^Sophia Antipolis, dès (\d+) repas$/, 'Sophia Antipolis, from $1 meals'], [/^(\d+) repas$/, (m, n) => `${n} meal${n === '1' ? '' : 's'}`], [/^(.+) HT$/, '$1 excl. VAT'], [/^Il manque (\d+) repas \(minimum (\d+)\)$/, '$1 more needed (minimum $2)'], [/^Choisissez au moins (\d+) repas\.$/, 'Choose at least $1 meals.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
     [/^Pas possible avec (.+)\.$/, 'Not possible with $1.'], [/^à partir de (.+)$/, 'from $1'], [/^il manque (.+)$/, '$1 short'], [/^dépasse de (.+)$/, '$1 over'], [/^(\d+) possibles?$/, '$1 possible'], [/^Au-dessus du budget \((\d+)\)$/, 'Over budget ($1)'],
     [/^Il vous reste (.+)$/, 'You have $1 left'], [/^Budget dépassé de (.+)$/, 'Over budget by $1'],
@@ -794,7 +807,7 @@ Ce site=>This site`;
     CARTE.forEach(s => { s.nom = tr(s.nom); if (s.note) s.note = tr(s.note); s.plats.forEach(x => { if (m[x.id]) [x.nom, x.desc] = m[x.id]; x.allergenes = x.allergenes.split(', ').map(tr).join(', '); }); });
     MENU_BANH_BAO.nom = tr(MENU_BANH_BAO.nom); MENU_BANH_BAO.lignes = MENU_BANH_BAO.lignes.map(tr);
     TRAITEUR.forEach((x, i) => { if (t[i]) [x.nom, x.desc] = t[i]; });
-AJOUT.nom = tr(AJOUT.nom); AJOUT.desc = tr(AJOUT.desc);
+MENUS_EQUIPE.forEach(x => { x.formule = tr(x.formule); x.court = tr(x.court); x.nom = x.formule + (x.court ? ' ' + x.court : '') + ', ' + tr('menu équipe'); }); AJOUT.nom = tr(AJOUT.nom); AJOUT.desc = tr(AJOUT.desc);
     BANNIERE.forEach(b => { b[1] = tr(b[1]); b[2] = tr(b[2]); });
     RAYONS.forEach(r => { r.nom = tr(r.nom); for (const k in r.sous) r.sous[k] = tr(r.sous[k]); });
     Object.values(BOUTIQUES).forEach(b => { b.horaires = tr(b.horaires); });
