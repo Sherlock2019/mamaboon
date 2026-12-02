@@ -675,3 +675,18 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
   .barre,.barre>label,.barre>label select,.barre .ou-top,.barre .app{font-size:15px!important}.barre #horaires{font-size:16px!important}
   #menu>ul>li>a{font-size:19px!important}#menu>ul>li>a .bientot{font-size:12px!important;padding:2px 8px}
   #menu .inscription.grande{font:700 15px/1.2 var(--titre)!important}}
+/* Rejoindre MamaBoon page (owner, 2 Dec 2026) */
+.rj-hero h1{margin:0 0 8px}.rj-choix{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.rj-postes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:16px 0 26px}
+.rj-poste{border:2px solid var(--filet);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#fff}.rj-poste h3{margin:0;font-size:19px}.rj-poste p{margin:0;flex:1}.rj-poste .btn{align-self:flex-start;margin-top:8px}
+.rj-lieu{align-self:flex-start;background:var(--lime);color:#032F17;font:700 13px var(--titre);border-radius:99px;padding:3px 10px}
+.rj-form{border:2px solid var(--vert);border-radius:18px;padding:18px;background:#fbfdf5;max-width:900px}.rj-form h3{margin:0 0 12px}
+.rj-champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.rj-champs label{display:grid;gap:5px;font-weight:700;min-width:0}.rj-champs .large{grid-column:1/-1}
+.rj-champs input,.rj-champs select,.rj-champs textarea{min-height:46px;border:2px solid var(--filet);border-radius:10px;padding:8px 12px;font:inherit;font-weight:400;width:100%;box-sizing:border-box;background:#fff}
+.rj-form .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.rj-form .erreur{color:#b3261e;font-weight:700;min-height:1.2em;margin:8px 0}
+.rj-atouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 22px}.rj-atouts>div{background:#fff;border-radius:16px;padding:16px;border:2px solid var(--filet)}.rj-atouts h3{margin:0 0 6px;font-size:18px}.rj-atouts p{margin:0}
+#menu li.rejoindre>a{color:var(--vert)}
+@media(max-width:700px){.rj-champs,.rj-atouts{grid-template-columns:minmax(0,1fr)}.rj-form{padding:14px}.rj-form .actions .btn{flex:1 1 100%}}
+/* Menu Croisière: bigger dish pictures */
+.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:120px minmax(0,1fr) auto!important}.yt-groupe .eqm-img{width:120px!important;height:120px!important;border-radius:14px!important}
+@media(max-width:620px){.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:84px minmax(0,1fr)!important}.yt-groupe .eqm-img{width:84px!important;height:84px!important}.yt-groupe .eqm-l li:has(.eqm-img) .c-qte{grid-column:1/-1;justify-self:end}}

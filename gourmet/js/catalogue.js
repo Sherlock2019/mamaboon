@@ -516,7 +516,7 @@ const CROISIERE = {
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* closest real MamaBoon photos, shown as illustrations; the sets wait for the owner's painting */
-  photos: { 'ev-bapteme': 'assets/croisiere/tapas.svg', 'ev-sunset': 'assets/traiteur/cocktails.webp', 'ev-back': 'assets/croisiere/bobun.svg', 'ev-regate': 'assets/traiteur/banhmi-saigon.webp', 'ev-capitaine': 'assets/traiteur/pho-bo.webp', 'ev-halong': 'assets/traiteur/baie-halong.webp', apero: 'assets/croisiere/tapas.svg', 'apero-sa': 'assets/croisiere/tapas.svg', planche: 'assets/croisiere/tapas.svg', boon: 'assets/traiteur/boon-saigon-photo.webp', bobun: 'assets/croisiere/bobun.svg', box: 'assets/croisiere/tapas.svg', 'set-crevettes': 'assets/croisiere/tapas.svg', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
+  photos: { 'ev-bapteme': 'assets/croisiere/tapas.svg', 'ev-sunset': 'assets/traiteur/cocktails.webp', 'ev-back': 'assets/croisiere/bobun.svg', 'ev-regate': 'assets/traiteur/banhmi-saigon.webp', 'ev-capitaine': 'assets/traiteur/pho-bo.webp', 'ev-halong': 'assets/traiteur/baie-halong.webp', apero: 'assets/croisiere/apero.svg', 'apero-sa': 'assets/croisiere/apero-sa.svg', planche: 'assets/croisiere/planche.svg', boon: 'assets/traiteur/boon-saigon-photo.webp', bobun: 'assets/croisiere/bobun.svg', box: 'assets/croisiere/box.svg', 'set-crevettes': 'assets/croisiere/set-crevettes.svg', 'set-langouste': 'assets/croisiere/set-langouste.svg', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
@@ -542,4 +542,11 @@ const PLATS_VENTE = () => [
   { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: '', dessin: 'bao', couleur: '#fffaf0' },
   { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' },
   ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: m.cat === 'b' ? '1 boisson' : m.cat ? '1 part' : '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
+];
+/* Rejoindre MamaBoon (owner, 2 Dec 2026). Example posts: titles, contracts and dates to confirm by MamaBoon. */
+const RECRUTEMENT = [
+  ['cuisine', 'Cuisinier ou cuisinière', 'Sophia Antipolis', 'Bases MamaBoon, nems, bouillons et sauces maison, en cuisine centrale.'],
+  ['equipier', 'Équipier ou équipière de restauration', 'Antibes', 'Accueil, service, préparation des Boons et bánh mì, encaissement.'],
+  ['market', 'Vendeur ou vendeuse Boon Market', 'Sophia Antipolis', 'Mise en rayon, conseil et caisse pour l’ouverture de l’épicerie en février 2027.'],
+  ['croisiere', 'Livreur ou livreuse Menu Croisière', 'Antibes, en saison', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
 ];
