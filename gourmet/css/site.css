@@ -652,3 +652,7 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
 .yacht.a-fond{--v0:rgba(26,111,191,.22);--v1:rgba(26,111,191,.86);--v2:rgba(58,149,220,.92);background:linear-gradient(180deg,var(--v0) 0,var(--v0) 180px,var(--v1) 560px,var(--v2) 100%),var(--yt-fond) center top/cover no-repeat,#1a6fbf!important}
 .yacht.a-fond.th-marine{--v0:rgba(11,37,69,.3);--v1:rgba(11,37,69,.88);--v2:rgba(27,63,115,.94)}.yacht.a-fond.th-lagon{--v0:rgba(11,127,143,.22);--v1:rgba(11,127,143,.86);--v2:rgba(59,192,195,.9)}.yacht.a-fond.th-coucher{--v0:rgba(29,78,137,.25);--v1:rgba(29,78,137,.86);--v2:rgba(224,138,90,.9)}
 .yacht.a-fond .eq-tete{text-shadow:0 2px 10px rgba(0,0,0,.55)}.yacht.a-fond .eq-tete{padding-top:clamp(120px,22vw,300px)}
+/* owner 2 Dec 2026: Idées de Recettes first in the market panel; Boon Market menu item yellow */
+@media(min-width:861px){.m-cats a.m-rec{margin:0 12px 14px 0!important}}
+#menu li.market-menu>a{background:#f7c934!important;color:#032F17!important;border-radius:10px;padding-left:14px!important;padding-right:14px!important}
+#menu li.market-menu>a .bientot{background:#032F17!important;color:#f7c934!important}

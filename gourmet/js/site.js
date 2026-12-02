@@ -634,7 +634,7 @@
 
     market() {
       const R2 = RAYONS.filter(r => PRODUITS.some(p => p.rayon === r.id));
-      $('#m-cats').innerHTML = '<b class="m-t">Rayons</b>' + R2.map(r => `<a class="m-r" href="#r-${r.id}">${r.nom}</a>${Object.entries(r.sous).filter(([k]) => PRODUITS.some(p => p.rayon === r.id && p.sous === k)).map(([k, v]) => `<a class="m-s" href="#s-${r.id}-${k}">${v}</a>`).join('')}`).join('') + '<a class="m-rec" href="recettes.html">Idées de Recettes</a>';
+      $('#m-cats').innerHTML = '<a class="m-rec" href="recettes.html">Idées de Recettes</a><b class="m-t">Rayons</b>' + R2.map(r => `<a class="m-r" href="#r-${r.id}">${r.nom}</a>${Object.entries(r.sous).filter(([k]) => PRODUITS.some(p => p.rayon === r.id && p.sous === k)).map(([k, v]) => `<a class="m-s" href="#s-${r.id}-${k}">${v}</a>`).join('')}`).join('');
       $('#m-liste').innerHTML = R2.map(r => { const l = PRODUITS.filter(p => p.rayon === r.id); return `<section class="m-rayon" id="r-${r.id}"><h2>${r.nom} <small>${l.length} produits</small></h2>${Object.entries(r.sous).map(([k, v]) => { const x = l.filter(p => p.sous === k); return x.length ? `<h3 id="s-${r.id}-${k}">${v}</h3><div class="grille">${x.map(carte).join('')}</div>` : ''; }).join('')}</section>`; }).join('') + `<div class="bande">${noteDemo()}</div>`;
       const c = $('#m-cats'), liens = $$('#m-cats a.m-r'), tel = () => matchMedia('(max-width:860px)').matches;
       c.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const t = document.getElementById(a.getAttribute('href').slice(1)); if (!t) return; e.preventDefault();
