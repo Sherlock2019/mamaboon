@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['pilotage', 'Pilotage'], ['ventes', 'Ventes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['compta', 'Comptabilité'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -49,6 +49,10 @@
 
   const vues = {
     ventes() { window.mbVentes(); },
+    pilotage() { window.mbGestion('pilotage'); },
+    stock() { window.mbGestion('stock'); },
+    equipe() { window.mbGestion('equipe'); },
+    compta() { window.mbGestion('compta'); },
     site() { window.mbSite(); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));

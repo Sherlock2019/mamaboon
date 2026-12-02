@@ -325,6 +325,34 @@ const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: config
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
+/* ── back office (owner, 2 Dec 2026): stock and recipes, team and hours, recruitment, spending. One private file, admin only. ── */
+const FG = path.join(DATA, 'gestion.json');
+const gestion = () => { try { return JSON.parse(fs.readFileSync(FG, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+const G_ID = /^[a-z0-9][a-z0-9-]{0,39}$/, G_JOUR = /^\d{4}-\d{2}-\d{2}$/, G_HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const G_CH = {
+  s: (v, o) => { if (v == null || v === '') { if (o.req) throw 0; return ''; } if (typeof v !== 'string') throw 0; const t = v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim(); if (t.length > (o.max || 120) || (o.req && !t)) throw 0; return t; },
+  id: v => { if (typeof v !== 'string' || !G_ID.test(v)) throw 0; return v; },
+  n: (v, o) => { if (v === '' || v == null) { if (o.req) throw 0; return 0; } const x = Number(v); if (typeof v === 'boolean' || !Number.isFinite(x) || x < (o.min ?? 0) || x > (o.max ?? 1e9)) throw 0; return Math.round(x * 1000) / 1000; },
+  e: (v, o) => { if (!o.l.includes(v)) throw 0; return v; },
+  b: v => v === true,
+  d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
+  t: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_HEURE.test(v)) throw 0; return v; },
+  l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); }
+};
+const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
+const G_SCH = {
+  ingredients: { id: ['id'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
+  preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'] },
+  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'] },
+  employes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
+  heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
+  candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
+  depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
+};
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'] };
+const G_MAX = { heures: 30000, depenses: 30000 };
+const gValider = (sch, o) => { if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; const r = {}; for (const [k, [t, opt = {}]] of Object.entries(sch)) r[k] = G_CH[t](o[k], opt); return r; };
+const gSection = (sec, v) => { if (sec === 'reglages') return gValider(G_REG, v); if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => gValider(G_SCH[sec], x)); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
@@ -577,6 +605,13 @@ async function route(req, res, u) {
       try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
     }
     if (m === 'GET' && p === '/api/admin/suivi') return envoyer(rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))));
+    if (m === 'GET' && p === '/api/admin/gestion') return envoyer(gestion() || { vide: true });
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|reglages|tout)$/))) {
+      const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
+      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined) n[k] = gSection(k, b[k]); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste); }
+      catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
+      g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(g);
+    }
     if (m === 'GET' && p === '/api/admin/ventes') {
       const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.');
