@@ -501,9 +501,9 @@ const CROISIERE = {
   /* marine event menus, mockups for inspiration (owner, 2 Dec 2026): prices to set by the shop */
   evenements: [
     ['ev-bapteme', 'Baptême du Bateau', 'Boat Christening', 'Pour 10 à 20 invités : champagne pour le baptême, Tapas de Langouste, nems aux crevettes, rouleaux de printemps et Mousse Coco Mangue pour trinquer au nouveau nom.', null],
-    ['ev-sunset', 'Sunset Breezer', 'Sunset Breezer', 'L’apéro du coucher de soleil : Saïgon Mules et Virgin Mules, Planche Croisière aux crevettes, chips de crevette et citron vert. Servi à l’heure dorée.', null],
-    ['ev-back', 'Back to Deck', 'Back to Deck', 'Le retour de navigation : Bò bún Croisière, bánh mì Saïgon, nems maison et bières artisanales bien fraîches pour l’équipage affamé.', null],
-    ['ev-regate', 'Régate Box', 'Regatta Box', 'Une box étanche par équipier, prête avant le départ : bánh mì, rouleau de printemps, fruit frais et eau de coco. Se mange d’une main, barre dans l’autre.', null],
+    ['ev-sunset', 'Brise du Couchant', 'Sunset Breezer', 'L’apéro du coucher de soleil : Saïgon Mules et Virgin Mules, Planche Croisière aux crevettes, chips de crevette et citron vert. Servi à l’heure dorée.', null],
+    ['ev-back', 'Retour au Pont', 'Back to Deck', 'Le retour de navigation : Bò bún Croisière, bánh mì Saïgon, nems maison et bières artisanales bien fraîches pour l’équipage affamé.', null],
+    ['ev-regate', 'Coffret Régate', 'Regatta Box', 'Une box étanche par équipier, prête avant le départ : bánh mì, rouleau de printemps, fruit frais et eau de coco. Se mange d’une main, barre dans l’autre.', null],
     ['ev-capitaine', 'Table du Capitaine', 'Captain’s Table', 'Le dîner au mouillage : Salade Fraîcheur aux crevettes, phở bò ou Cơm Saïgon, Mousse Coco Mangue et vin blanc de Provence.', null],
     ['ev-halong', 'Escale Baie d’Halong', 'Ha Long Bay Stopover', 'Le voyage au Vietnam sans quitter le port : nems, gỏi cuốn, Boon Hanoï, Cơm Baie d’Halong et café glacé vietnamien.', null]
   ],
@@ -520,7 +520,7 @@ const CROISIERE = {
     ['boon', 'Boon du Port', 'Harbour Noodle Bowl', 'Vermicelles, légumes, herbes, cacahuètes, 2 nems au porc et l’arrivage du jour.', 21],
     /* Bò bún Croisière: 16 € (owner, 2 Dec 2026) */
     ['bobun', 'Bò bún Croisière', 'Bo Bun Bowl', 'Vermicelles, bœuf mariné à la citronnelle, nems coupés, crudités, herbes fraîches, cacahuètes et échalotes frites.', 16],
-    ['box', 'Yacht Box pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
+    ['box', 'Coffret Yacht pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* illustration photos supplied by the owner (2 Dec 2026), cropped to one per dish */
