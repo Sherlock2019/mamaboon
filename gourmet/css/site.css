@@ -711,3 +711,8 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
 /* phone menu sub-items (owner, 2 Dec 2026): Ticket + Équipe under Menu Business, recipes under Boon Market */
 #menu li.sous>a{padding-left:26px!important;font-size:.92em!important;font-weight:600!important;opacity:.9}#menu li.sous>a::before{content:"›";margin-right:8px;color:var(--vert2,#5a8f00);font-weight:800}
 #menu .m-ouv{font-size:.72em;font-weight:600;color:var(--gris);margin-left:4px;white-space:nowrap}
+/* top band colour previews (?bande=vert | creme) */
+html[data-bande=vert] .barre{background:#032F17!important;color:#fff;border-bottom:1px solid rgba(255,255,255,.12)}
+html[data-bande=vert] .barre,html[data-bande=vert] .barre label,html[data-bande=vert] .barre select,html[data-bande=vert] .barre #horaires,html[data-bande=vert] .barre a:not(.ou-top):not(.app){color:#fff!important}
+html[data-bande=vert] .barre select option{color:#032F17}html[data-bande=vert] .barre .app{background:var(--lime)!important;color:#032F17!important}html[data-bande=vert] .barre .l-autres,html[data-bande=vert] .barre .globe{color:#fff!important}html[data-bande=vert] .barre #horaires{color:#e9f5c8!important}
+html[data-bande=creme] .barre{background:#FFF6D6!important;border-bottom:1px solid #eadfb8}

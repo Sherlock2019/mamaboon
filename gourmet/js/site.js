@@ -267,7 +267,7 @@
     maj();
   }
   const carteYacht = () => `<li class="t-ticket t-yacht"><img src="assets/banniere/boon-hoian.webp" alt="Menu Croisière"><div><div class="tr-titre"><h2><svg class="ancre" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.500"/><path d="M12 7.500V21M8 11h8M4 14a8 8 0 0 0 16 0M4 14l-1.500 1.500M20 14l1.500 1.500"/></svg>Menu Croisière</h2>${YACHT_BIENTOT ? '<span class="remise">Bientôt</span>' : ''}</div><p>Les plats MamaBoon dressés avec l’arrivage du port, livrés à bord à Antibes</p><ul>${CROISIERE.plats.filter(p => p[0] !== 'apero-sa').map(p => `<li><span>${p[1]}</span><b>${euro(p[4])}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#yacht">Découvrir le Menu Croisière</a></div></li>`;
-  const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Traiteur Gourmet</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
+  const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Menu Gourmet</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
     <ul class="piste" id="piste" tabindex="0" aria-label="Plats du traiteur, défilement horizontal">${TRAITEUR.map(carteTraiteur).join('')}</ul>
     <p class="note">Prix de la carte en ligne d’Antibes ou des affiches MamaBoon, disponibilité selon la boutique et la saison. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p></section>`;
   const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets"><div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
@@ -619,6 +619,8 @@
   }
 
   /* ── pages ── */
+  /* top band colour, private preview (owner, 2 Dec 2026): ?bande=vert | creme, ?bande=off; this browser tab only, the live default stays lime */
+  { try { const q = new URLSearchParams(location.search).get('bande'); if (q === 'off') sessionStorage.removeItem('mb-bande'); else if (['vert', 'creme'].includes(q)) sessionStorage.setItem('mb-bande', q); const b = sessionStorage.getItem('mb-bande'); if (b) document.documentElement.dataset.bande = b; } catch { /* private mode */ } }
   const pages = {
     accueil() {
       $('.hero').insertAdjacentHTML('beforebegin', carrousel()); lancerPiste('#piste', '#prec', '#suiv', true);
@@ -753,7 +755,7 @@
         if ($('#carte') && $('#tickets')) { $('#carte').after($('#tickets')); if ($('#yacht')) $('#tickets').after($('#yacht')); }
         [['.t-ticket:not(.t-equipe):not(.t-yacht)', 'sophia'], ['.t-equipe', 'sophia'], ['.t-yacht', 'antibes']].forEach(([q, v]) => $$(q).forEach(x => { x.dataset.pour = v; })); lancerMenusEquipe(); lancerCalcEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"],a[href$="#menus-equipe"],a[href$="#calc-equipe"]')) $('.composer-b').open = true; }); }
       $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
-      $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Traiteur Gourmet</a><a data-pour="sophia" href="#tickets">Ticket Resto Menu</a><a data-pour="sophia" href="#menus-equipe">Menus Équipe</a><a data-pour="antibes" href="#yacht">Menu Croisière</a>' + (DEJEUNER_EQUIPE ? '<a href="#equipe">Déjeuner d’équipe</a>' : '') + '<a data-pour="sophia" href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
+      $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Menu Gourmet</a><a data-pour="sophia" href="#tickets">Ticket Resto Menu</a><a data-pour="sophia" href="#menus-equipe">Menus Équipe</a><a data-pour="antibes" href="#yacht">Menu Croisière</a>' + (DEJEUNER_EQUIPE ? '<a href="#equipe">Déjeuner d’équipe</a>' : '') + '<a data-pour="sophia" href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
       $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
       if (petit) {
         $('#contenu').insertAdjacentHTML('afterbegin', (() => { const vue = document.body.dataset.vue || 'traiteur', cur = v => vue === v ? ' aria-current="page"' : '';
