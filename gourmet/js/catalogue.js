@@ -486,6 +486,8 @@ const sectionsCarte = () => {
 
 /* Team lunch (Sophia Antipolis). prixHT, min and choix given by MamaBoon (2 Dec 2026).
    livraison: delivery price in € excl. VAT, null until MamaBoon gives it (then "confirmed by the shop"). */
+/* Removed by the owner on 2 Dec 2026 (duplicate of the team menus). true = show it again. */
+const DEJEUNER_EQUIPE = false;
 const EQUIPE = { boutique: 'sophia', prixHT: 12.5, min: 12, max: 200, livraison: null, choix: [['poulet', 'Poulet Hoï An', '#e8b04a'], ['porc', 'Porc Saïgon', '#b5632e'], ['tofu', 'Tofu Dalat', '#88c013']] };
 
 /* Banner slides: photo, title, line, dish id for the price (null = link to the Ticket Resto Menu), colour */
