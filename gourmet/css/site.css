@@ -716,3 +716,22 @@ html[data-bande=vert] .barre{background:#032F17!important;color:#fff;border-bott
 html[data-bande=vert] .barre,html[data-bande=vert] .barre label,html[data-bande=vert] .barre select,html[data-bande=vert] .barre #horaires,html[data-bande=vert] .barre a:not(.ou-top):not(.app){color:#fff!important}
 html[data-bande=vert] .barre select option{color:#032F17}html[data-bande=vert] .barre .app{background:var(--lime)!important;color:#032F17!important}html[data-bande=vert] .barre .l-autres,html[data-bande=vert] .barre .globe{color:#fff!important}html[data-bande=vert] .barre #horaires{color:#e9f5c8!important}
 html[data-bande=creme] .barre{background:#FFF6D6!important;border-bottom:1px solid #eadfb8}
+/* cream top band live, yellow sign-up button (owner, 2 Dec 2026); ?bande=lime | vert to compare */
+.barre{background:#FFF6D6!important;border-bottom:1px solid #eadfb8}
+html[data-bande=lime] .barre{background:var(--lime)!important;border-bottom:0}
+.inscription,#menu .inscription.grande{background:#f7c934!important;color:#032F17!important}
+/* Menu Croisière on phones: picture kept, compact text (owner, 2 Dec 2026) */
+@media(max-width:620px){
+  .yacht{padding-left:20px!important;padding-right:20px!important}
+  .yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:72px minmax(0,1fr)!important;column-gap:12px!important;padding:10px!important;align-items:start}
+  .yt-groupe .eqm-img{display:block!important;width:72px!important;height:72px!important;border-radius:12px!important}
+  .yt-groupe .eqm-nom b{font-size:16px!important;line-height:1.2}
+  .yt-groupe .yt-en{display:none!important}
+  .yt-groupe .yt-desc{font-size:13.5px!important;line-height:1.35!important;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+  .yt-groupe .yt-desc.tout{-webkit-line-clamp:unset;display:block!important}
+  .yt-groupe .eqm-prix strong{font-size:15px}
+  .yt-groupe .eqm-l li:has(.eqm-img) .c-qte{grid-column:1/-1;justify-self:end;margin-top:4px}
+  .yt-groupe li[data-y="cr-grand-apero"] .eqm-img{width:100%!important;height:auto!important}
+  .yt-groupe .eqm-l li[data-y="cr-grand-apero"]{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:360px){.yacht{padding-left:16px!important;padding-right:16px!important}.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:60px minmax(0,1fr)!important;column-gap:10px!important}.yt-groupe .eqm-img{width:60px!important;height:60px!important}}

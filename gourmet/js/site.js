@@ -620,7 +620,7 @@
 
   /* ── pages ── */
   /* top band colour, private preview (owner, 2 Dec 2026): ?bande=vert | creme, ?bande=off; this browser tab only, the live default stays lime */
-  { try { const q = new URLSearchParams(location.search).get('bande'); if (q === 'off') sessionStorage.removeItem('mb-bande'); else if (['vert', 'creme'].includes(q)) sessionStorage.setItem('mb-bande', q); const b = sessionStorage.getItem('mb-bande'); if (b) document.documentElement.dataset.bande = b; } catch { /* private mode */ } }
+  { try { const q = new URLSearchParams(location.search).get('bande'); if (q === 'off') sessionStorage.removeItem('mb-bande'); else if (['vert', 'creme', 'lime'].includes(q)) sessionStorage.setItem('mb-bande', q); const b = sessionStorage.getItem('mb-bande'); if (b) document.documentElement.dataset.bande = b; } catch { /* private mode */ } }
   const pages = {
     accueil() {
       $('.hero').insertAdjacentHTML('beforebegin', carrousel()); lancerPiste('#piste', '#prec', '#suiv', true);
@@ -1003,6 +1003,8 @@
     cadre();
     const page = document.body.dataset.page;
     pages[page]();
+    /* phones: tap a shortened croisière description to read it all */
+    document.addEventListener('click', e => { const d = e.target.closest('.yt-groupe .yt-desc'); if (d) d.classList.toggle('tout'); });
     /* click a dish picture to see it big (owner, 2 Dec 2026) */
     document.addEventListener('click', e => { const im = e.target.closest('.eqm-img img'); if (!im) return; e.preventDefault();
       let d = $('#zoom'); if (!d) { d = document.createElement('dialog'); d.id = 'zoom'; d.className = 'zoom'; d.innerHTML = '<button type="button" class="zoom-x" aria-label="Fermer">×</button><img alt=""><p></p>'; document.body.append(d); d.addEventListener('click', () => d.close()); }
