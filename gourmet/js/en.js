@@ -242,6 +242,7 @@ Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.=>The
 Composer l’équipe=>Build the team order
 Nous sommes=>We are
 Équipe complète=>Team complete
+Photos d’illustration. Les menus Événements en mer sont des idées à composer avec la boutique.=>Illustration photos. The Events at sea menus are ideas to put together with the shop.
 Rejoindre MamaBoon=>Join MamaBoon
 Nous recrutons=>We are hiring
 Devenir franchisé=>Become a franchisee
