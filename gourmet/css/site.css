@@ -621,3 +621,5 @@ body[data-boutique=antibes] [data-pour=sophia],body[data-boutique=sophia] [data-
 #menu li.market-menu .mm-col{min-width:0}#menu li.market-menu .mm-col a{display:block;padding:5px 8px;font-size:14.5px}#menu li.market-menu .mm-col a.mm-titre{font:800 15px var(--titre);color:var(--vert);border-bottom:2px solid var(--filet);border-radius:0;margin-bottom:2px}
 .uber-top{display:inline-flex;align-items:center;gap:5px;margin-left:auto;background:#000;color:#fff!important;border-radius:99px;padding:7px 16px;font:800 15px/1 var(--titre);text-decoration:none;letter-spacing:-.01em;white-space:nowrap}.uber-top b:last-child{color:#06c167}.uber-top:hover{background:#1a1a1a}
 @media(max-width:620px){.uber-top{display:none!important}}
+#menu.defile>ul{scrollbar-width:none}#menu.defile>ul::-webkit-scrollbar{display:none}
+@media(min-width:1271px){#menu>ul{justify-content:flex-start;gap:0 26px}}

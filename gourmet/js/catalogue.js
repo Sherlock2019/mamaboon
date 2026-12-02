@@ -491,6 +491,11 @@ const sectionsCarte = () => {
 /* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
+  /* sets for four with champagne (owner, 2 Dec 2026): no price given yet, shown "Prix sur demande" (null) */
+  sets: [
+    ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', null],
+    ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', null]
+  ],
   plats: [
     ['apero', 'Apéro Croisière pour deux', 'Aperitif for Two', 'La planche et 2 Saïgon Mules.', 49],
     ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
