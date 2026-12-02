@@ -242,6 +242,7 @@ Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.=>The
 Composer l’équipe=>Build the team order
 Nous sommes=>We are
 Équipe complète=>Team complete
+Voir toutes nos boutiques=>See all our shops
 Entrées en plus=>Extra starters
 Desserts en plus=>Extra desserts
 Une boisson, une entrée et un dessert par personne au maximum=>One drink, one starter and one dessert per person at most
@@ -806,6 +807,7 @@ Ce site=>This site`;
     [/^\+ (\d+) boissons?$/, (m, n) => `+ ${n} drink${n === '1' ? '' : 's'}`], [/^(\d+) boissons? de trop$/, (m, n) => `${n} drink${n === '1' ? '' : 's'} too many`],
     [/^Pas possible avec (.+) par personne\.$/, 'Not possible with $1 per person.'],
     [/^(\d+) (boisson|entrée|dessert)s?$/, (m, n, k) => `${n} ${{ boisson: 'drink', entrée: 'starter', dessert: 'dessert' }[k]}${n === '1' ? '' : 's'}`], [/^Plan : marchés près de MamaBoon (.+)$/, 'Map: markets near MamaBoon $1'],
+    [/^Économie jusqu’à (.+)$/, 'Save up to $1'], [/^Économie (.+)$/, 'You save $1'],
     [/^(\d+) personnes$/, '$1 people'], [/^encore (\d+) repas à choisir$/, (m, n) => `${n} more to choose`], [/^(\d+) repas de trop$/, '$1 too many'],
     [/^À partir de (\d+) repas$/, 'From $1 meals'], [/^Sophia Antipolis, dès (\d+) repas$/, 'Sophia Antipolis, from $1 meals'], [/^(\d+) repas$/, (m, n) => `${n} meal${n === '1' ? '' : 's'}`], [/^(.+) HT$/, '$1 excl. VAT'], [/^Il manque (\d+) repas \(minimum (\d+)\)$/, '$1 more needed (minimum $2)'], [/^Choisissez au moins (\d+) repas\.$/, 'Choose at least $1 meals.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
     [/^Pas possible avec (.+)\.$/, 'Not possible with $1.'], [/^à partir de (.+)$/, 'from $1'], [/^il manque (.+)$/, '$1 short'], [/^dépasse de (.+)$/, '$1 over'], [/^(\d+) possibles?$/, '$1 possible'], [/^Au-dessus du budget \((\d+)\)$/, 'Over budget ($1)'],
