@@ -120,13 +120,15 @@
         <span class="v-dates"${V.per === 'perso' ? '' : ' hidden'}><label>Du <input type="date" id="v-de" value="${V.de}"></label><label>au <input type="date" id="v-a" value="${V.a}"></label></span>
         <label>Boutique <select id="v-b"><option value="">Toutes</option>${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${V.bout === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Canal <select id="v-c"><option value="">Tous</option>${Object.entries(CANAUX).map(([k, v]) => `<option value="${k}"${V.canal === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label class="bascule"><input type="checkbox" id="v-demo"${V.demo ? ' checked' : ''}> Données de démonstration</label></div>
+        <label class="bascule"><input type="checkbox" id="v-demo"${V.demo ? ' checked' : ''}> Données de démonstration</label>
+        <span class="v-export"><button type="button" id="x-csv">Exporter en CSV</button><button type="button" id="x-compta" title="Taux de TVA par défaut à valider par votre expert-comptable : 10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie">Export comptable</button></span></div>
       <div id="v-corps"><p class="aide">Chargement…</p></div><div id="v-import"></div><div id="v-ia"></div>`);
     $('main').classList.add('large');
     $$('[data-per]').forEach(b => { b.onclick = () => { V.per = b.dataset.per; $$('[data-per]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('.v-dates').hidden = V.per !== 'perso'; if (V.per === 'perso' && !V.de) { V.a = auj(); V.de = plus(V.a, -13); $('#v-de').value = V.de; $('#v-a').value = V.a; } dessiner(); }; });
     $('#v-de').onchange = e => { V.de = e.target.value; dessiner(); }; $('#v-a').onchange = e => { V.a = e.target.value; dessiner(); };
     $('#v-b').onchange = e => { V.bout = e.target.value; dessiner(); }; $('#v-c').onchange = e => { V.canal = e.target.value; dessiner(); };
     $('#v-demo').onchange = e => { V.demo = e.target.checked; dessiner(); majIA(); };
+    $('#x-csv').onclick = () => exporter(false); $('#x-compta').onclick = () => exporter(true);
     A().action(async () => { if (!V.reel) await charger(); dessiner(); majImport(); majIA(); })();
   }
 
@@ -137,7 +139,7 @@
     const carteP = (A().etat().produits || []).filter(x => x.rayon === 'trattoria' && x.prix && !x.masque && !/^(e[qbed]-|menu-mango|t-)/.test(x.id) && (V.demo || x.vendable));
     const vendus = [...r.plats.values()].sort((x, y) => y.q - x.q || y.m - x.m);
     const zero = carteP.filter(x => !r.plats.has(norm(x.nom))).map(x => ({ nom: x.nom, q: 0, m: 0 }));
-    const flop = [...zero, ...[...vendus].reverse()].slice(0, 10);
+    const flop = [...zero, ...[...vendus].reverse()].slice(0, 10).sort((x, y) => y.q - x.q || y.m - x.m);
     const jours = Array.from({ length: L }, (_, i) => plus(de, i)), parMois = L > 62;
     const evo = parMois ? (() => { const m = new Map(); for (const j of jours) m.set(j.slice(0, 7), (m.get(j.slice(0, 7)) || 0) + (r.jours[j] || 0)); return [[...m.values()], [...m.keys()].map(k => k.slice(5) + '/' + k.slice(2, 4))]; })() : [jours.map(j => r.jours[j] || 0), jours.map(j => j.slice(8) + '/' + j.slice(5, 7))];
     /* shop summary: every shop and all shops, for the fixed periods (the channel filter applies, not the shop filter) */
@@ -153,7 +155,7 @@
       <section class="carte v-resume"><h2>Ventes par boutique</h2><div class="v-defile"><table class="v-tab"><thead><tr><th>Boutique</th>${RESUME.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${parBout.map(b => `<tr${b.k ? '' : ' class="v-tot"'}><td>${esc(b.nom)}</td>${b.v.map((x, i) => `<td data-l="${RESUME[i][1]}"><b>${eur(x.ca)}</b><small>${x.n} cmd</small></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="aide">${V.canal ? CANAUX[V.canal] + ' seulement. ' : 'Tous les canaux. '}Semaine du lundi à aujourd’hui ; « Depuis le début » = depuis la première vente enregistrée.</p></section>
       <div class="v-grille">
         <section class="carte"><h2>Ce qui se vend le plus</h2>${barres(vendus.slice(0, 10), x => x.q, x => `${nbf(x.q)} · ${eur(x.m)}`, (x, t) => VERT(t))}</section>
-        <section class="carte"><h2>Ce qui se vend le moins</h2>${barres(flop, x => x.q, x => x.q ? `${nbf(x.q)} · ${eur(x.m)}` : 'aucune vente', (x, t) => ORANGE(t))}<p class="aide">Plats de la carte sans aucune vente en premier.</p></section>
+        <section class="carte"><h2>Ce qui se vend le moins</h2>${barres(flop, x => x.q, x => x.q ? `${nbf(x.q)} · ${eur(x.m)}` : 'aucune vente', (x, t) => ORANGE(t))}<p class="aide">Du plus vendu au moins vendu ; en bas, les plats de la carte sans aucune vente.</p></section>
         <section class="carte"><h2>Menus et formules</h2><table class="v-tab"><thead><tr><th>Menu</th><th>Vendus</th><th>Période précédente</th></tr></thead><tbody>${Object.entries(mn.t).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbf(v)}</td><td>${nbf(menus(prev).t[k])}</td></tr>`).join('')}<tr><td>Mama Mango Coco à 3,50 € avec une formule</td><td>${nbf(mn.mango)}${mn.formules ? ` (${pc(mn.mango, mn.formules)} des formules)` : ''}</td><td>${nbf(menus(prev).mango)}</td></tr></tbody></table><p class="aide">Formules du site estimées : un plat de la formule et une eau dans la même commande. Pour Zelty et Uber Eats, comptées si le fichier importé porte le nom du menu.</p></section>
         <section class="carte"><h2>Canaux de vente</h2>${barres(Object.entries(r.canaux).map(([k, v]) => ({ k, nom: CANAUX[k] || k, m: v.m, n: v.cmds.size })).sort((x, y) => y.m - x.m), x => x.m, x => `${eur(x.m)} · ${pc(x.m, r.ca)} · ${x.n} cmd`, x => COUL_CANAL[x.k] || '#8c8c8c')}<p class="aide">${Object.keys(r.canaux).length < 2 && !V.demo ? 'Importez les fichiers Zelty et Uber Eats pour comparer les canaux.' : 'Part du chiffre d’affaires et nombre de commandes.'}</p></section>
         <section class="carte"><h2>D’où viennent les clients du site</h2>${barres(Object.entries(r.src).map(([k, v]) => ({ k, nom: k === 'direct' ? 'Accès direct ou inconnu' : k, n: v.size })).sort((x, y) => y.n - x.n), x => x.n, x => `${x.n} cmd`, x => coulSrc(x.k))}<p class="aide">Commandes du site seulement : Zelty et Uber Eats ne donnent pas la provenance. Pour un QR code partenaire, utilisez un lien comme <code>${esc(location.origin)}/?src=qr-hotel-nom</code>.${Object.keys(r.lg).length ? ` Langue des commandes : ${Object.entries(r.lg).map(([k, v]) => `${k.toUpperCase()} ${v.size}`).join(', ')}.` : ''}</p></section>
@@ -162,6 +164,30 @@
         <section class="carte"><h2>Chiffre d’affaires par jour de la semaine</h2>${colonnes(r.w, JOURS, court)}</section>
         <section class="carte v-large"><h2>Chiffre d’affaires ${parMois ? 'mois par mois' : 'jour par jour'}</h2>${colonnes(evo[0], evo[1], court, evo[0].length <= 14)}</section>
       </div>`}`;
+  }
+
+  /* ── exports: every line, or an accounting journal (day × shop × channel, VAT split). French Excel format. ── */
+  const cel = v => { const t = String(v ?? ''); return /[;"\n\r]/.test(t) || /^[=+\-@\t]/.test(t) ? '"' + t.replace(/^([=+\-@\t])/, "'$1").replace(/"/g, '""') + '"' : t; };
+  const virg = c => (c / 100).toFixed(2).replace('.', ',');
+  /* default French rates, to be confirmed by the accountant */
+  const TAUX = x => /bi[eè]re|bacho|spritz|cocktail|ap[eé]rol|\bvin\b/i.test(x.p) ? 20 : x.c === 'site' && x.id && !/^(e[qbed]-|menu-|t-)/.test(x.id) && !/^[a-z]+-\d+$/.test(x.id) ? 5.5 : 10;
+  const telecharger = (nom, lignes) => { const b = new Blob(['﻿' + lignes.map(l => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  function exporter(compta) {
+    const d = V.dernier; if (!d || !d.cur.length) return A().dire('Aucune vente à exporter sur cette période.', false);
+    const nom = `${V.demo ? 'DEMO-' : ''}${compta ? 'journal-ventes' : 'ventes'}_${d.de}_${d.a}${V.bout ? '_' + V.bout : ''}${V.canal ? '_' + V.canal : ''}.csv`;
+    const l = [...d.cur].sort((x, y) => x.d < y.d ? -1 : 1), heure = x => new Date(x.d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }), date = j => j.split('-').reverse().join('/');
+    if (!compta) return telecharger(nom, [['Date', 'Heure', 'Boutique', 'Canal', 'Article', 'Quantité', 'Montant TTC', 'Taux TVA', 'N° commande', 'Origine (site)'], ...l.map(x => [date(x.j), heure(x), BOUT[x.b] || x.b, CANAUX[x.c] || x.c, x.p, String(x.q).replace('.', ','), virg(x.m), String(TAUX(x)).replace('.', ',') + ' %', x.cmd || '', x.c === 'site' ? x.src || 'direct' : ''])]);
+    const g = new Map();
+    for (const x of l) { const k = x.j + '|' + x.b + '|' + x.c, e = g.get(k) || g.set(k, { j: x.j, b: x.b, c: x.c, cmds: new Set(), t: { 5.5: 0, 10: 0, 20: 0 } }).get(k); e.cmds.add(cleCmd(x)); e.t[TAUX(x)] += x.m; }
+    const T = { cmds: 0, ttc: 0, ht: { 5.5: 0, 10: 0, 20: 0 }, tva: { 5.5: 0, 10: 0, 20: 0 } }, rangs = [];
+    for (const e of g.values()) {
+      const r = [5.5, 10, 20].map(t => { const ttc = e.t[t], ht = Math.round(ttc / (1 + t / 100)); T.ht[t] += ht; T.tva[t] += ttc - ht; return [ht, ttc - ht]; }), ttc = e.t[5.5] + e.t[10] + e.t[20];
+      T.cmds += e.cmds.size; T.ttc += ttc;
+      rangs.push([date(e.j), BOUT[e.b] || e.b, CANAUX[e.c] || e.c, e.cmds.size, virg(ttc), ...r.flatMap(([h, v]) => [virg(h), virg(v)]), virg(r.reduce((a, x) => a + x[0], 0)), virg(r.reduce((a, x) => a + x[1], 0))]);
+    }
+    telecharger(nom, [['Date', 'Boutique', 'Canal', 'Commandes', 'CA TTC', 'Base HT 5,5 %', 'TVA 5,5 %', 'Base HT 10 %', 'TVA 10 %', 'Base HT 20 %', 'TVA 20 %', 'Total HT', 'Total TVA'], ...rangs,
+      ['Total', '', '', T.cmds, virg(T.ttc), ...[5.5, 10, 20].flatMap(t => [virg(T.ht[t]), virg(T.tva[t])]), virg(T.ht[5.5] + T.ht[10] + T.ht[20]), virg(T.tva[5.5] + T.tva[10] + T.tva[20])]]);
+    A().dire('Export comptable téléchargé. Taux de TVA par défaut (10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie) : à valider par votre expert-comptable.');
   }
 
   /* ── import of Zelty / Uber Eats CSV exports ── */

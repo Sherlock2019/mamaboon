@@ -61,3 +61,5 @@ main.large{max-width:1400px}
 .ia-ouvre{min-height:44px;border:2px solid var(--creme);border-radius:10px;background:none;color:var(--creme);padding:6px 12px;font-weight:700;cursor:pointer}.ia-ouvre[aria-expanded=true]{background:var(--creme);color:var(--vert)}
 .ia-panneau{margin-top:10px;background:#fff;color:var(--encre);border-radius:12px;padding:10px 12px;max-height:min(60vh,560px);overflow-y:auto;overscroll-behavior:contain}.ia-panneau[hidden]{display:none}.ia-panneau .v-chat{max-height:none;margin:0 0 10px}.ia-panneau .aide .lien{font-size:inherit}
 @media(max-width:620px){.ia-barre{margin-left:-16px;margin-right:-16px;border-radius:0;padding:8px 12px}.ia-titre{width:100%;font-size:15px}#app .ia-ligne input{min-width:0;flex:1 1 55%}.ia-ouvre{flex:1 0 100%}.ia-panneau{max-height:55vh}}
+.v-export{display:inline-flex;gap:8px;flex-wrap:wrap}.v-export button{min-height:44px;border:2px solid var(--vert);border-radius:10px;background:#fff;padding:8px 14px;font:700 15px var(--titre);color:var(--vert);cursor:pointer}.v-export button:hover{background:var(--vert);color:var(--lime)}
+@media(max-width:620px){.v-export{width:100%}.v-export button{flex:1}}
