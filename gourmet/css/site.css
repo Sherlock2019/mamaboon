@@ -735,3 +735,24 @@ html[data-bande=lime] .barre{background:var(--lime)!important;border-bottom:0}
   .yt-groupe .eqm-l li[data-y="cr-grand-apero"]{grid-template-columns:minmax(0,1fr)!important}
 }
 @media(max-width:360px){.yacht{padding-left:16px!important;padding-right:16px!important}.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:60px minmax(0,1fr)!important;column-gap:10px!important}.yt-groupe .eqm-img{width:60px!important;height:60px!important}}
+/* Menu Croisière: slider of every dish (owner, 3 Dec 2026) */
+.yt-slider{position:relative;margin:18px 0 8px}
+.yt-sl-piste{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;overscroll-behavior-x:contain}.yt-sl-piste::-webkit-scrollbar{display:none}
+.yt-slide{flex:0 0 min(420px,82%);scroll-snap-align:start;margin:0;position:relative;border-radius:18px;overflow:hidden;background:#0b2545;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+.yt-slide img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;cursor:zoom-in}
+.yt-slide figcaption{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(180deg,transparent,rgba(3,20,40,.88));color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:end}
+.yt-slide figcaption b{font:800 18px/1.2 var(--titre);grid-column:1}.yt-slide figcaption span{grid-column:1;font-weight:700;color:#fff6d6}.yt-slide figcaption .btn{grid-column:2;grid-row:1/3;min-height:44px;padding:8px 14px;font-size:14px;white-space:nowrap}
+.yt-sl-nav{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.yt-sl-nav button{width:44px;height:44px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.15);color:#fff;font:800 20px/1 var(--titre);cursor:pointer}.yt-sl-nav button:hover{background:#fff;color:var(--navy,#0b2545)}
+@keyframes ytVu{0%,100%{box-shadow:0 0 0 0 rgba(247,201,52,0)}30%{box-shadow:0 0 0 5px #f7c934}}.yt-vu{animation:ytVu 1.6s ease 2}
+@media(max-width:620px){.yt-slide{flex-basis:86%}.yt-slide figcaption{grid-template-columns:minmax(0,1fr);padding:40px 12px 12px}.yt-slide figcaption .btn{grid-column:1;grid-row:auto;justify-self:start;margin-top:6px;min-height:40px}.yt-slide figcaption b{font-size:16px}}
+.gt-ko{color:#b3260a;font-weight:700}.gt-ko .lien{color:inherit;text-decoration:underline;font-weight:800;background:none;border:0;padding:0 2px;cursor:pointer}
+/* photo on top, text under (owner, 3 Dec 2026): slider cards and the Grand Apéro card */
+.yt-slide{flex:0 0 min(300px,78%)!important;background:#fff!important;color:var(--encre,#14281d);display:flex;flex-direction:column}
+.yt-slide img{aspect-ratio:1/1!important}
+.yt-slide figcaption{position:static!important;background:none!important;color:inherit!important;padding:12px 14px 14px!important;display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:4px!important;flex:1}
+.yt-slide figcaption b{font-size:17px!important;color:var(--navy,#0b2545)}.yt-slide figcaption span{color:var(--navy,#0b2545)!important;font-weight:800}
+.yt-slide figcaption .btn{margin-top:auto!important;align-self:center!important;justify-self:auto!important}
+.yt-groupe .eqm-l li[data-y="cr-grand-apero"]{grid-template-columns:minmax(0,1fr)!important;justify-items:center;text-align:center;padding:18px!important}
+.yt-groupe li[data-y="cr-grand-apero"] .eqm-img{max-width:560px!important;width:100%!important}
+.yt-groupe li[data-y="cr-grand-apero"] .eqm-nom{max-width:720px}.yt-groupe li[data-y="cr-grand-apero"] .c-qte{justify-self:center!important;grid-column:auto!important}
+@media(max-width:620px){.yt-slide{flex-basis:78%!important}}
