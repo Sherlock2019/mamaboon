@@ -496,6 +496,15 @@ const CROISIERE = {
     ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 89],
     ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', 89]
   ],
+  /* marine event menus, mockups for inspiration (owner, 2 Dec 2026): prices to set by the shop */
+  evenements: [
+    ['ev-bapteme', 'Baptême du Bateau', 'Boat Christening', 'Pour 10 à 20 invités : champagne pour le baptême, Tapas de Langouste, nems aux crevettes, rouleaux de printemps et Mousse Coco Mangue pour trinquer au nouveau nom.', null],
+    ['ev-sunset', 'Sunset Breezer', 'Sunset Breezer', 'L’apéro du coucher de soleil : Saïgon Mules et Virgin Mules, Planche Croisière aux crevettes, chips de crevette et citron vert. Servi à l’heure dorée.', null],
+    ['ev-back', 'Back to Deck', 'Back to Deck', 'Le retour de navigation : Bò bún Croisière, bánh mì Saïgon, nems maison et bières artisanales bien fraîches pour l’équipage affamé.', null],
+    ['ev-regate', 'Régate Box', 'Regatta Box', 'Une box étanche par équipier, prête avant le départ : bánh mì, rouleau de printemps, fruit frais et eau de coco. Se mange d’une main, barre dans l’autre.', null],
+    ['ev-capitaine', 'Table du Capitaine', 'Captain’s Table', 'Le dîner au mouillage : Salade Fraîcheur aux crevettes, phở bò ou Cơm Saïgon, Mousse Coco Mangue et vin blanc de Provence.', null],
+    ['ev-halong', 'Escale Baie d’Halong', 'Ha Long Bay Stopover', 'Le voyage au Vietnam sans quitter le port : nems, gỏi cuốn, Boon Hanoï, Cơm Baie d’Halong et café glacé vietnamien.', null]
+  ],
   plats: [
     ['apero', 'Apéro Croisière pour deux', 'Aperitif for Two', 'La planche et 2 Saïgon Mules.', 49],
     ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
@@ -507,7 +516,7 @@ const CROISIERE = {
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* closest real MamaBoon photos, shown as illustrations; the sets wait for the owner's painting */
-  photos: { apero: 'assets/croisiere/tapas.svg', 'apero-sa': 'assets/croisiere/tapas.svg', planche: 'assets/croisiere/tapas.svg', boon: 'assets/traiteur/boon-saigon-photo.webp', bobun: 'assets/croisiere/bobun.svg', box: 'assets/croisiere/tapas.svg', 'set-crevettes': 'assets/croisiere/tapas.svg', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
+  photos: { 'ev-bapteme': 'assets/croisiere/tapas.svg', 'ev-sunset': 'assets/traiteur/cocktails.webp', 'ev-back': 'assets/croisiere/bobun.svg', 'ev-regate': 'assets/traiteur/banhmi-saigon.webp', 'ev-capitaine': 'assets/traiteur/pho-bo.webp', 'ev-halong': 'assets/traiteur/baie-halong.webp', apero: 'assets/croisiere/tapas.svg', 'apero-sa': 'assets/croisiere/tapas.svg', planche: 'assets/croisiere/tapas.svg', boon: 'assets/traiteur/boon-saigon-photo.webp', bobun: 'assets/croisiere/bobun.svg', box: 'assets/croisiere/tapas.svg', 'set-crevettes': 'assets/croisiere/tapas.svg', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */

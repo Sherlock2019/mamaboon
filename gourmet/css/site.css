@@ -670,3 +670,8 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
 /* lifebuoy size fix: the generic section ::after sets its own size */
 .yacht::after{width:auto!important;height:auto!important;top:-10px!important;left:-10px!important;right:-10px!important;bottom:-10px!important;transform:none!important;opacity:1!important;animation:none!important;-webkit-mask:none!important;mask:none!important;border-radius:0!important}
 @media(max-width:620px){.yacht::after{top:-6px!important;left:-6px!important;right:-6px!important;bottom:-6px!important}}
+/* harmonious font sizes (owner, 2 Dec 2026), computers: top bar 15/16, menu 19, sign-up 15, badges 12 */
+@media(min-width:1271px){
+  .barre,.barre>label,.barre>label select,.barre .ou-top,.barre .app{font-size:15px!important}.barre #horaires{font-size:16px!important}
+  #menu>ul>li>a{font-size:19px!important}#menu>ul>li>a .bientot{font-size:12px!important;padding:2px 8px}
+  #menu .inscription.grande{font:700 15px/1.2 var(--titre)!important}}
