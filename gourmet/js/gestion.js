@@ -65,7 +65,7 @@
     const heures = []; const l0 = lundi(auj());
     for (let s = -52; s <= 0; s++) for (const [e, l] of Object.entries(MOD)) for (const [w, a, b, c, d] of l) { const j = plus(l0, s * 7 + w); heures.push({ id: uid('h' + heures.length), emp: e, jour: j, debut: a, fin: b }, { id: uid('h' + heures.length + 'b'), emp: e, jour: j, debut: c, fin: d }); }
     const candidatures = [['Candidat A (démo)', 'Cuisinier ou cuisinière', 'recue', -1], ['Candidat B (démo)', 'Équipier ou équipière de restauration', 'recue', -5], ['Candidat C (démo)', 'Équipier ou équipière de restauration', 'entretien', -8],
-      ['Candidat D (démo)', 'Vendeur ou vendeuse Boon Market', 'essai', -12], ['Candidat E (démo)', 'Livreur ou livreuse Menu Croisière', 'offre', -15], ['Candidat F (démo)', 'Cuisinier ou cuisinière', 'refus', -20]]
+      ['Candidat D (démo)', 'Vendeur ou vendeuse Boon Market', 'essai', -12], ['Candidat E (démo)', 'Livreur ou livreuse Menu Yacht Club', 'offre', -15], ['Candidat F (démo)', 'Cuisinier ou cuisinière', 'refus', -20]]
       .map(([nom, poste, etape, d], i) => ({ id: 'cand-' + i, nom, poste, email: '', tel: '', source: i % 2 ? 'Rejoindre MamaBoon' : 'Indeed', etape, date: plus(auj(), d), note: '' }));
     const depenses = []; let g = 7; const rnd = () => (g = (g * 16807) % 2147483647) / 2147483647;
     for (let k = 11; k >= 0; k--) { const d0 = new Date(); d0.setUTCDate(1); d0.setUTCMonth(d0.getUTCMonth() - k); const m = d0.toISOString().slice(0, 7), courant = k === 0, ajd = auj();

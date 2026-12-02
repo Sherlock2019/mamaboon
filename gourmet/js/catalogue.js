@@ -488,11 +488,13 @@ const sectionsCarte = () => {
 
 /* Team lunch (Sophia Antipolis). prixHT, min and choix given by MamaBoon (2 Dec 2026).
    livraison: delivery price in € excl. VAT, null until MamaBoon gives it (then "confirmed by the shop"). */
-/* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
+/* Menu Yacht Club (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
   /* Grand Apéro Croisière for 10, 249 € (owner, 2 Dec 2026) */
   grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', '24,90 € par personne, sur précommande : grande salade de papaye aux crevettes, langouste et crabe, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 249]],
+  /* party for six with champagne and cocktails (owner, 3 Dec 2026); price to be set by the owner */
+  fete: [['fete-six', 'Yacht Party pour six', 'Yacht Party for Six', 'Tout pour faire la fête à six : 1 bouteille de champagne, 6 cocktails Saïgon Mule ou Virgin, 2 Planches Croisière, Les 5 Rouleaux du Port, salade de papaye aux crevettes, nems maison et glaces artisanales.', null]],
   /* sets for four with champagne: prawn 80 €, spiny lobster 120 € (owner, 2 Dec 2026) */
   sets: [
     ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 80],
@@ -524,7 +526,7 @@ const CROISIERE = {
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* illustration photos supplied by the owner (2 Dec 2026), cropped to one per dish */
-  photos: { 'rouleaux-port': 'assets/croisiere/photos/rouleaux-port.webp', escale: 'assets/croisiere/photos/ev-back.webp', 'saigon-antibes': 'assets/croisiere/photos/planche.webp', 'salade-papaye': 'assets/croisiere/photos/boon.webp', 'grand-apero': 'assets/croisiere/photos/grand-apero.webp', 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
+  photos: { 'fete-six': 'assets/croisiere/apero-bateau.webp', 'rouleaux-port': 'assets/croisiere/photos/rouleaux-port.webp', escale: 'assets/croisiere/photos/ev-back.webp', 'saigon-antibes': 'assets/croisiere/photos/planche.webp', 'salade-papaye': 'assets/croisiere/photos/boon.webp', 'grand-apero': 'assets/croisiere/photos/grand-apero.webp', 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
@@ -556,5 +558,5 @@ const RECRUTEMENT = [
   ['cuisine', 'Cuisinier ou cuisinière', 'Sophia Antipolis', 'Bases MamaBoon, nems, bouillons et sauces maison, en cuisine centrale.'],
   ['equipier', 'Équipier ou équipière de restauration', 'Antibes', 'Accueil, service, préparation des Boons et bánh mì, encaissement.'],
   ['market', 'Vendeur ou vendeuse Boon Market', 'Sophia Antipolis', 'Mise en rayon, conseil et caisse pour l’ouverture de l’épicerie en février 2027.'],
-  ['croisiere', 'Livreur ou livreuse Menu Croisière', 'Antibes, en saison', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
+  ['croisiere', 'Livreur ou livreuse Menu Yacht Club', 'Antibes, en saison', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
 ];
