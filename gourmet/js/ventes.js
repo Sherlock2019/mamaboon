@@ -105,7 +105,7 @@
   /* colours: magnitude = one-hue ramp (green for best sellers, orange for least sold, warm for time);
      identity = fixed validated palette (channels, origins). Every bar keeps its printed label and value. */
   const mix = (a, b, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * (1 - t) + parseInt(b.slice(1 + i, 3 + i), 16) * t).toString(16).padStart(2, '0')).join('');
-  const VERT = t => mix('#8fca6a', '#0b4a26', t), ORANGE = t => mix('#fec98a', '#c2410c', 1 - t), CHAUD = t => t < 0.5 ? mix('#fed27a', '#f47230', t * 2) : mix('#f47230', '#9b1c1c', (t - 0.5) * 2);
+  const VERT = t => mix('#3f9b4f', '#1f5fc4', t), ORANGE = t => mix('#b91c1c', '#f4a3a3', t), CHAUD = t => t < 0.5 ? mix('#fed27a', '#f47230', t * 2) : mix('#f47230', '#9b1c1c', (t - 0.5) * 2);
   const COUL_CANAL = { site: '#f47230', zelty: '#257de0', uber: '#00b894', autre: '#f2a600' };
   const coulSrc = k => ({ google: '#257de0', direct: '#8c8c8c', instagram: '#ee7fac', facebook: '#6a4ce2', 'mamaboon.fr': '#f47230' })[k] || (/^qr/.test(k) ? '#f2a600' : '#00b894');
   const barres = (rows, val, lib, coul = () => 'var(--vert2)') => { const max = Math.max(1, ...rows.map(val)); return rows.length ? `<ul class="vb-l">${rows.map(r => `<li title="${esc(r.nom + ' : ' + lib(r))}"><span class="vb-nom">${esc(r.nom)}</span><span class="vb-barre"><i style="width:${(val(r) / max * 100).toFixed(1)}%;background:${coul(r, val(r) / max)}"></i></span><span class="vb-val">${esc(lib(r))}</span></li>`).join('')}</ul>` : '<p class="aide">Aucune vente sur la période.</p>'; };
@@ -115,7 +115,7 @@
 
   /* ── page ── */
   function vue() {
-    A().cadre(`<h1>Ventes</h1>
+    A().cadre(`<div class="ia-barre" id="ia-barre"></div><h1>Ventes</h1>
       <div class="v-filtres" role="group" aria-label="Filtres"><div class="v-per">${PERIODES.map(([k, t]) => `<button type="button" data-per="${k}" aria-pressed="${V.per === k}">${t}</button>`).join('')}</div>
         <span class="v-dates"${V.per === 'perso' ? '' : ' hidden'}><label>Du <input type="date" id="v-de" value="${V.de}"></label><label>au <input type="date" id="v-a" value="${V.a}"></label></span>
         <label>Boutique <select id="v-b"><option value="">Toutes</option>${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${V.bout === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -260,10 +260,12 @@
   function majIA() {
     const z = $('#v-ia'); if (!z) return;
     const pret = V.ia.fournisseur && V.ia.modele && V.ia.cles?.[V.ia.fournisseur]?.defini, f = V.fChoix || V.ia.fournisseur || 'openai', cl = V.ia.cles?.[f] || {};
+    const nbRep = V.chat.filter(m => m.role === 'assistant').length;
+    $('#ia-barre').innerHTML = pret ? `<form id="ia-q" class="ia-ligne"><b class="ia-titre">Analyste IA</b><label class="hors-ecran" for="ia-txt">Votre question</label><input id="ia-txt" type="text" maxlength="1000" autocomplete="off" placeholder="Une question sur ces ventes…" required><button class="btn lime"${V.envoi ? ' disabled' : ''}>Envoyer</button><button type="button" class="ia-ouvre" id="ia-ouvre" aria-expanded="${!!V.ouvert}" aria-controls="ia-panneau">${V.ouvert ? 'Fermer' : 'Conversation' + (nbRep ? ` (${nbRep})` : '')}</button></form>
+      <div class="ia-panneau" id="ia-panneau"${V.ouvert ? '' : ' hidden'}><div class="v-chat" id="ia-log" role="log" aria-live="polite"></div><div class="v-sugg">${SUGG.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        <p class="aide">${esc(V.ia.fournisseur === 'openai' ? 'OpenAI' : 'Anthropic')}, modèle ${esc(V.ia.modele)}. Des pistes à vérifier, pas des certitudes.${V.demo ? ' Attention : les données affichées sont fictives.' : ''} <button type="button" class="lien" id="ia-regl">Réglages</button>${V.chat.length ? ' · <button type="button" class="lien" id="ia-efface">Effacer la conversation</button>' : ''}</p></div>`
+      : `<div class="ia-ligne"><b class="ia-titre">Analyste IA</b><span class="ia-info">Réglez une clé d’IA pour poser des questions sur vos ventes.</span><button type="button" class="btn vert" id="ia-regl">Régler</button></div>`;
     z.innerHTML = `<section class="carte v-ia"><h2>Analyste IA</h2>
-      ${pret ? `<div class="v-chat" id="ia-log" role="log" aria-live="polite"></div><div class="v-sugg">${SUGG.map(s => `<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-        <form id="ia-q" class="v-q"><label class="hors-ecran" for="ia-txt">Votre question</label><textarea id="ia-txt" rows="2" maxlength="1000" placeholder="Ex. : quel plat retirer de la carte ?" required></textarea><button class="btn lime"${V.envoi ? ' disabled' : ''}>Envoyer</button></form>
-        <p class="aide">${esc(V.ia.fournisseur === 'openai' ? 'OpenAI' : 'Anthropic')}, modèle ${esc(V.ia.modele)}. Des pistes à vérifier, pas des certitudes.${V.demo ? ' Attention : les données affichées sont fictives.' : ''}${V.chat.length ? ' <button type="button" class="lien" id="ia-efface">Effacer la conversation</button>' : ''}</p>` : '<p>Pour poser des questions sur vos ventes, réglez une clé d’IA ci-dessous.</p>'}
       <details class="v-ia-reglages"${pret ? '' : ' open'}><summary>Réglages de l’IA</summary>
         <p class="aide">Collez une clé API OpenAI (platform.openai.com) ou Anthropic (console.anthropic.com). Elle est chiffrée sur le serveur et jamais réaffichée. L’IA reçoit seulement les totaux de cette page (articles, canaux, heures, jours, boutiques), jamais les noms, e-mails ou téléphones des clients. Chaque question est facturée par le fournisseur choisi ; 80 questions par jour au maximum.</p>
         <form id="ia-cle" class="v-imp"><label>Fournisseur<select id="ia-f"><option value="openai"${f === 'openai' ? ' selected' : ''}>OpenAI (ChatGPT)</option><option value="anthropic"${f === 'anthropic' ? ' selected' : ''}>Anthropic (Claude)</option></select></label>
@@ -271,6 +273,9 @@
           <button class="btn vert">Enregistrer la clé</button><button type="button" id="ia-test"${cl.defini ? '' : ' disabled'}>Tester la clé et lister les modèles</button></form>
         ${V.modeles.length ? `<div class="v-imp"><label>Modèle<select id="ia-m">${V.modeles.map(m => `<option${m === V.ia.modele ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label><button type="button" class="btn vert" id="ia-ok">Utiliser ce modèle</button></div>` : ''}</details></section>`;
     majChat();
+    $('#ia-regl').onclick = () => { const d = $('.v-ia-reglages'); d.open = true; d.scrollIntoView({ block: 'start' }); };
+    const ouvrir = v => { V.ouvert = v; const p = $('#ia-panneau'), b = $('#ia-ouvre'); if (!p) return; p.hidden = !v; b.setAttribute('aria-expanded', v); const n = V.chat.filter(m => m.role === 'assistant').length; b.textContent = v ? 'Fermer' : 'Conversation' + (n ? ` (${n})` : ''); if (v) majChat(); };
+    if ($('#ia-ouvre')) $('#ia-ouvre').onclick = () => ouvrir(!V.ouvert);
     $('#ia-f').onchange = e => { V.fChoix = e.target.value; V.modeles = []; majIA(); };
     const fChoisi = () => $('#ia-f').value;
     $('#ia-cle').onsubmit = A().action(async e => { e.preventDefault(); const v = $('#ia-k').value.trim(); if (!v) return; V.fChoix = fChoisi(); await A().api('keys/' + V.fChoix, { apiKey: v }); await charger(); V.modeles = (await A().api('ia/modeles', { fournisseur: V.fChoix })).modeles; majIA(); A().dire('Clé enregistrée et acceptée. Choisissez un modèle.'); });
@@ -278,12 +283,12 @@
     if ($('#ia-ok')) $('#ia-ok').onclick = A().action(async () => { await A().api('ia/reglage', { fournisseur: fChoisi(), modele: $('#ia-m').value }); V.ia.fournisseur = fChoisi(); V.fChoix = ''; V.ia.modele = $('#ia-m').value; majIA(); A().dire('Modèle choisi : posez votre question.'); });
     if ($('#ia-efface')) $('#ia-efface').onclick = () => { V.chat = []; majIA(); };
     const poser = async q => {
-      if (V.envoi || !q.trim()) return; V.envoi = true; V.chat.push({ role: 'user', texte: q.trim() }); majChat(); $('#ia-q button').disabled = true;
+      if (V.envoi || !q.trim()) return; V.envoi = true; V.chat.push({ role: 'user', texte: q.trim() }); ouvrir(true); majChat(); $('#ia-q button').disabled = true;
       try { const r = await A().api('ia', { question: q.trim(), resume: resume(), historique: V.chat.slice(0, -1).filter(m => !m.erreur).slice(-8) }); V.chat.push({ role: 'assistant', texte: r.texte }); }
       catch (x) { if (x.code === 401) { V.envoi = false; return A().action(() => { throw x; })(); } V.chat.push({ role: 'assistant', texte: x.message, erreur: true }); }
       V.envoi = false; majChat(); if ($('#ia-q button')) $('#ia-q button').disabled = false;
     };
-    if ($('#ia-q')) { $('#ia-q').onsubmit = e => { e.preventDefault(); const t = $('#ia-txt'); poser(t.value); t.value = ''; }; $('#ia-txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ia-q').requestSubmit(); } }; $$('[data-q]').forEach(b => { b.onclick = () => poser(b.dataset.q); }); }
+    if ($('#ia-q')) { $('#ia-q').onsubmit = e => { e.preventDefault(); const t = $('#ia-txt'); poser(t.value); t.value = ''; }; $$('[data-q]').forEach(b => { b.onclick = () => poser(b.dataset.q); }); }
   }
 
   window.mbVentes = vue;
