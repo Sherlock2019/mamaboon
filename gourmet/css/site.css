@@ -690,3 +690,9 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
 /* Menu Croisière: bigger dish pictures */
 .yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:120px minmax(0,1fr) auto!important}.yt-groupe .eqm-img{width:120px!important;height:120px!important;border-radius:14px!important}
 @media(max-width:620px){.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:84px minmax(0,1fr)!important}.yt-groupe .eqm-img{width:84px!important;height:84px!important}.yt-groupe .eqm-l li:has(.eqm-img) .c-qte{grid-column:1/-1;justify-self:end}}
+/* dish picture zoom (owner, 2 Dec 2026) */
+.eqm-img img{cursor:zoom-in}
+.zoom{border:0;padding:0;background:none;max-width:min(94vw,1100px);max-height:92vh;overflow:visible}.zoom::backdrop{background:rgba(3,20,40,.85)}
+.zoom img{display:block;max-width:min(94vw,1100px);max-height:84vh;width:auto;height:auto;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);cursor:zoom-out}
+.zoom p{color:#fff;font:700 18px var(--titre);text-align:center;margin:10px 0 0}
+.zoom-x{position:absolute;top:-14px;right:-14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#032F17;font:700 26px/1 sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
