@@ -579,3 +579,11 @@ body>.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.VIpgJd-ZVi9od-ORHb-OEVmcd
 .bientot{display:inline-block;background:#F58A1F;color:#032F17;border-radius:99px;padding:2px 9px;font:800 12px/1.3 var(--titre);margin-left:6px;vertical-align:middle;white-space:nowrap}h2 .bientot{font-size:15px;padding:4px 12px}
 .yacht .eqm-l li{color:var(--encre)}.yacht .eqm-l .c-qte button{color:var(--vert)}.yacht .eqm-prix strong{color:var(--encre)}
 #menu li.sous-titre{font:800 12.5px/1.2 var(--titre);color:#4f7d12;text-transform:uppercase;letter-spacing:.05em;padding:12px 12px 4px;margin-top:4px;border-top:1px solid var(--filet);pointer-events:none}
+/* menu row: sideways scroll when it does not fit (computers) */
+#menu.defile>ul{overflow-x:auto;overflow-y:hidden;justify-content:flex-start;scrollbar-width:thin;scrollbar-color:#A9CB26 transparent}#menu.defile>ul>li{flex:none}#menu.defile li.has-sub>ul{position:fixed}
+#menu li.croisiere>a .bientot{font-size:11px;padding:1px 7px;margin-left:4px}
+@media(min-width:1271px) and (max-width:1500px){.ouverture .rec-btn{width:180px;font-size:14px}}@media(min-width:1271px) and (max-width:1360px){.ouverture .avis-market,.ouverture .sophia-btn{font-size:12px}.ouverture .rec-btn{width:160px;font-size:13px}}
+.yacht .yt-en{display:block;color:var(--gris);font-size:13px;font-style:italic}.yacht .yt-desc{display:block;font-size:14.5px;line-height:1.35;margin:3px 0;color:var(--encre)}
+.yt-sup{border:2px solid var(--lime);border-radius:14px;margin:14px 0 0;padding:10px 14px;display:grid;gap:8px;min-width:0}.yt-sup legend{font:800 16px var(--titre);color:var(--lime);padding:0 6px}.yt-sup label{display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer}.yt-sup input{width:22px;height:22px;flex:none;accent-color:var(--lime);margin-top:2px}.yt-sup .petit{margin:0}
+@media(min-width:861px){.yt-groupe .eqm-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.yacht .yt-accroche{font-weight:800;color:var(--lime);margin:8px 0 4px}

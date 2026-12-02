@@ -488,6 +488,19 @@ const sectionsCarte = () => {
 
 /* Team lunch (Sophia Antipolis). prixHT, min and choix given by MamaBoon (2 Dec 2026).
    livraison: delivery price in € excl. VAT, null until MamaBoon gives it (then "confirmed by the shop"). */
+/* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
+const CROISIERE = {
+  accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
+  plats: [
+    ['apero', 'Apéro Croisière pour deux', 'Aperitif for Two', 'La planche et 2 Saïgon Mules.', 49],
+    ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
+    ['planche', 'Planche Croisière pour deux', 'Harbour Sharing Platter', '6 nems maison au porc et 2 mini Salades Fraîcheur aux crevettes ou au poulpe, selon l’arrivage.', 29],
+    ['boon', 'Boon du Port', 'Harbour Noodle Bowl', 'Vermicelles, légumes, herbes, cacahuètes, 2 nems au porc et l’arrivage du jour.', 21],
+    ['box', 'Yacht Box pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
+  ],
+  boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
+  supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
+};
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
 const YACHT_BIENTOT = true;
 /* Removed by the owner on 2 Dec 2026 (duplicate of the team menus). true = show it again. */
