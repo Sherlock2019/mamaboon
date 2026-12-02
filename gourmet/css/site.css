@@ -623,3 +623,5 @@ body[data-boutique=antibes] [data-pour=sophia],body[data-boutique=sophia] [data-
 @media(max-width:620px){.uber-top{display:none!important}}
 #menu.defile>ul{scrollbar-width:none}#menu.defile>ul::-webkit-scrollbar{display:none}
 @media(min-width:1271px){#menu>ul{justify-content:flex-start;gap:0 26px}}
+/* menu row font 1.5x (owner, 2 Dec 2026), computers */
+@media(min-width:1271px){#menu>ul>li>a{font-size:21px!important}#menu>ul>li>a .bientot{font-size:13px}#menu li.croisiere .ancre{width:20px;height:20px}}
