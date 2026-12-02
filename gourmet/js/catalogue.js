@@ -491,18 +491,18 @@ const sectionsCarte = () => {
 /* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
-  /* sets for four with champagne (owner, 2 Dec 2026): no price given yet, shown "Prix sur demande" (null) */
+  /* sets for four with champagne: 89 € each (owner, 2 Dec 2026) */
   sets: [
-    ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', null],
-    ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', null]
+    ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 89],
+    ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', 89]
   ],
   plats: [
     ['apero', 'Apéro Croisière pour deux', 'Aperitif for Two', 'La planche et 2 Saïgon Mules.', 49],
     ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
     ['planche', 'Planche Croisière pour deux', 'Harbour Sharing Platter', '6 nems maison au porc et 2 mini Salades Fraîcheur aux crevettes ou au poulpe, selon l’arrivage.', 29],
     ['boon', 'Boon du Port', 'Harbour Noodle Bowl', 'Vermicelles, légumes, herbes, cacahuètes, 2 nems au porc et l’arrivage du jour.', 21],
-    /* mockup (owner, 2 Dec 2026): price to confirm */
-    ['bobun', 'Bò bún Croisière', 'Bo Bun Bowl', 'Vermicelles, bœuf mariné à la citronnelle, nems coupés, crudités, herbes fraîches, cacahuètes et échalotes frites.', null],
+    /* Bò bún Croisière: 16 € (owner, 2 Dec 2026) */
+    ['bobun', 'Bò bún Croisière', 'Bo Bun Bowl', 'Vermicelles, bœuf mariné à la citronnelle, nems coupés, crudités, herbes fraîches, cacahuètes et échalotes frites.', 16],
     ['box', 'Yacht Box pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
