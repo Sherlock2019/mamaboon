@@ -202,7 +202,16 @@ try {
     t('discount default', (await Gt('/api/config')).b.remiseEquipe === 10);
     await P('/api/admin/settings', { remiseEquipe: 20 }); t('discount 20', (await Gt('/api/config')).b.remiseEquipe === 20 && (await cde({ 'eq-petit-0': 4 }, 2880)).s === 201); t('old discount refused', (await cde({ 'eq-petit-0': 4 }, 3240)).s === 409);
     await P('/api/admin/settings', { remiseEquipe: 0 }); t('discount 0', (await cde({ 'eq-petit-0': 4 }, 3600)).s === 201); await P('/api/admin/settings', { remiseEquipe: 10 });
-    t('team menus not in the admin product list', !(await Gt('/api/admin/state')).b.produits.some(p => p.id.startsWith('eq-'))); }
+    t('team menus not in the admin product list', !(await Gt('/api/admin/state')).b.produits.some(p => /^e[qb]-/.test(p.id)));
+    /* team drinks: water 2.50 at -10 % = 2.25 */
+    t('team drinks', (await cde({ 'eq-petit-0': 4, 'eb-boissons-0': 4 }, 3240 + 900)).s === 201);
+    t('drinks alone refused', (await cde({ 'eb-boissons-0': 2 })).s === 409); t('more drinks than people refused', (await cde({ 'eq-petit-0': 4, 'eb-boissons-0': 5 })).s === 409);
+    await P('/api/admin/lot', { ids: ['entrees-0', 'desserts-0'], vendable: true });
+    t('team starters and desserts', (await cde({ 'eq-petit-0': 4, 'ee-entrees-0': 4, 'ed-desserts-0': 2, 'eb-boissons-0': 4 }, 3240 + 4 * 891 + 2 * 675 + 900)).s === 201);
+    t('team mango at the formula price', (await cde({ 'eq-petit-0': 4, 'ed-desserts-1': 4 }, 3240 + 1400)).s === 201);
+    t('more starters than people refused', (await cde({ 'eq-petit-0': 4, 'ee-entrees-0': 5 })).s === 409); t('starter alone refused', (await cde({ 'ee-entrees-0': 1 })).s === 409);
+    t('drink not on sale refused', (await cde({ 'eq-petit-0': 4, 'eb-boissons-3': 1 })).s === 409);
+    for (const x of ['eb-boissons-16', 'eb-boissons-17', 'eb-boissons-18', 'eb-boissons-7']) t('no beer, no unavailable drink ' + x, (await cde({ 'eq-petit-0': 4, [x]: 1 })).s === 409 && !(await P('/api/admin/lot', { ids: ['boissons-16'], vendable: false })).b.produits.some(p => p.id === x)); }
   /* newsletter */
   const ins = b => P('/api/inscription', { email: 'A.Client@Mail.fr', prenom: 'Lan', accord: true, ...b }), lu = () => { try { return JSON.parse(fs.readFileSync(D + '/abonnes.json')); } catch { return []; } };
   t('signup', (await ins({})).s === 200 && lu().length === 1 && lu()[0].email === 'a.client@mail.fr'); t('signup twice = one', (await ins({})).s === 200 && lu().length === 1);

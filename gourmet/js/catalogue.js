@@ -449,7 +449,12 @@ const IDEES = [
 let REMISE_EQUIPE = 10;
 const TAILLES_EQUIPE = [4, 6, 8, 10];
 const MENUS_EQUIPE = FORMULES.flatMap(m => m.choix.map((c, i) => ({ id: 'eq-' + m.cle + '-' + i, formule: m.nom, court: c.court, ids: c.ids, nom: m.nom + (c.court ? ' ' + c.court : '') + ', menu équipe' })));
+/* extra drinks of a team, at the team discount: no alcohol, one per person at most (checked by the server too) */
+[['b', 'boissons'], ['e', 'entrees'], ['d', 'desserts']].forEach(([cat, sec]) => CARTE.find(x => x.id === sec).plats.filter(p => p.prix && !p.indispo && !/bacho/i.test(p.nom)).forEach(p => MENUS_EQUIPE.push({ id: 'e' + cat + '-' + p.id, cat, boisson: p.nom, ids: [p.id], nom: p.nom + ', menu équipe' })));
+const BOISSONS_EQUIPE_OK = items => ['eb-', 'ee-', 'ed-'].every(px => Object.entries(items).reduce((t, [id, q]) => t + (id.startsWith(px) ? q : 0), 0) <= NB_EQUIPE(items));
 const PRIX_EQUIPE = (plein, remise) => Math.round(Math.round(plein * 100) * (100 - remise) / 100) / 100;
+/* Mama Mango Coco already has its price with a formula (AJOUT): a team never pays more */
+const PRIX_EXTRA = (m, plein, remise) => m.cat && m.ids[0] === AJOUT.base ? Math.min(AJOUT.prix, PRIX_EQUIPE(plein, remise)) : PRIX_EQUIPE(plein, remise);
 const NB_EQUIPE = items => Object.entries(items).reduce((t, [id, q]) => t + (id.startsWith('eq-') ? q : 0), 0);
 /* any basket made of teams of 4, 6, 8 or 10 */
 const EQUIPE_OK = n => !n || (n >= 4 && n % 2 === 0);
@@ -461,7 +466,7 @@ function calculerMenus() {
     m.choix.forEach(c => { c.prix = Math.round(c.ids.reduce((t, id) => t + prix(id), 0) * 100) / 100; });
     m.prix = Math.min(...m.choix.map(c => c.prix));
   });
-  MENUS_EQUIPE.forEach(m => { m.masque = !m.ids.every(id => prix(id)); m.plein = m.masque ? 0 : Math.round(m.ids.reduce((t, id) => t + prix(id), 0) * 100) / 100; m.prix = PRIX_EQUIPE(m.plein, REMISE_EQUIPE); });
+  MENUS_EQUIPE.forEach(m => { m.masque = !m.ids.every(id => prix(id)); m.plein = m.masque ? 0 : Math.round(m.ids.reduce((t, id) => t + prix(id), 0) * 100) / 100; m.prix = PRIX_EXTRA(m, m.plein, REMISE_EQUIPE); });
 }
 calculerMenus();
 /* how many formulas a basket contains (= how many add-ons it may hold) */
@@ -499,5 +504,5 @@ const PLATS_VENTE = () => [
   ...TRAITEUR.filter(t => t.id && t.id.startsWith('t-')).map(t => ({ id: t.id, nom: t.nom, vn: '', desc: t.desc, prix: t.prix, format: '1 part', rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo })),
   { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: '', dessin: 'bao', couleur: '#fffaf0' },
   { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' },
-  ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
+  ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: m.cat === 'b' ? '1 boisson' : m.cat ? '1 part' : '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
 ];

@@ -24,7 +24,7 @@ fs.mkdirSync(path.join(DATA, 'orders'), { recursive: true, mode: 0o700 });
 
 /* ── catalogue ── */
 const src = fs.readFileSync(env.MB_CATALOGUE || new URL('../gourmet/js/catalogue.js', import.meta.url), 'utf8');
-const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
+const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, BOISSONS_EQUIPE_OK, PRIX_EXTRA, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,BOISSONS_EQUIPE_OK,PRIX_EXTRA,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
 // MB_ZELTY=0 exists for the tests only
 const ZELTY = env.MB_ZELTY === undefined ? ZELTY_CATALOGUE !== false : env.MB_ZELTY !== '0';
 /* the add-on is on sale when its base dessert is, a team menu when all its dishes are */
@@ -42,7 +42,7 @@ function produits(s) {
   const l = BASE_PRODUITS.map(p => ({ ...p, base: true, ...(s.produits[p.id] || {}), id: p.id }));
   for (const [id, p] of Object.entries(s.produits)) if (p.nouveau) l.push({ dessin: 'sachet', couleur: '#f7c934', ...p, id });
   for (const p of l) if (Number.isFinite(s.prix[p.id])) p.prix = s.prix[p.id];
-  for (const p of l) { const e = equipeDe(p.id); if (!e) continue; const c = e.ids.map(id => l.find(x => x.id === id)); p.masque = c.some(x => !x || x.masque); p.prix = PRIX_EQUIPE(c.reduce((t, x) => t + (x ? x.prix : 0), 0), remise(s)); }
+  for (const p of l) { const e = equipeDe(p.id); if (!e) continue; const c = e.ids.map(id => l.find(x => x.id === id)); p.masque = c.some(x => !x || x.masque); p.prix = PRIX_EXTRA(e, c.reduce((t, x) => t + (x ? x.prix : 0), 0), remise(s)); }
   return l;
 }
 /* ── storage ── */
@@ -288,6 +288,7 @@ function nouvelleCommande(b, s) {
   });
   if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
   if (!EQUIPE_OK(NB_EQUIPE(b.items))) throw new Err(409, 'Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.');
+  if (!BOISSONS_EQUIPE_OK(b.items)) throw new Err(409, 'Menu équipe : une boisson, une entrée et un dessert par personne au maximum.');
   const total = lignes.reduce((t, l) => t + l.cents * l.q, 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');

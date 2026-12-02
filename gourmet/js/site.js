@@ -42,7 +42,7 @@
   const params = new URLSearchParams(location.search);
   const platVente = id => PLATS_VENTE().find(p => p.id === id);
   const produit = id => PRODUITS.find(p => p.id === id) || platVente(id);
-  const lienProduit = p => p.plat ? 'index.html#' + (p.id.startsWith('eq-') ? 'menus-equipe' : CARTE_VUE.hors.includes(p.id) ? 'composer' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
+  const lienProduit = p => p.plat ? 'index.html#' + (/^e[qbed]-/.test(p.id) ? 'menus-equipe' : CARTE_VUE.hors.includes(p.id) ? 'composer' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
   const rayon = id => RAYONS.find(r => r.id === id);
 
   /* ── storage (falls back to memory if the browser blocks it) ── */
@@ -58,8 +58,8 @@
   let panier = {};
   /* the dessert at the formula price: one per formula in the basket */
   const plafonner = () => { const n = NB_FORMULES(panier); if (!((panier[AJOUT.id] || 0) > n)) return false; if (n) panier[AJOUT.id] = n; else delete panier[AJOUT.id]; return true; };
-  const viderEquipe = () => Object.keys(panier).filter(id => id.startsWith('eq-')).forEach(id => { delete panier[id]; });
-  const chargerPanier = () => { Object.entries(lire('panier', {}) || {}).forEach(([id, q]) => { if (produit(id) && Number.isInteger(q) && q > 0) panier[id] = Math.min(q, 99); }); if (!EQUIPE_OK(NB_EQUIPE(panier))) viderEquipe(); plafonner(); };
+  const viderEquipe = () => Object.keys(panier).filter(id => /^e[qbed]-/.test(id)).forEach(id => { delete panier[id]; });
+  const chargerPanier = () => { Object.entries(lire('panier', {}) || {}).forEach(([id, q]) => { if (produit(id) && Number.isInteger(q) && q > 0) panier[id] = Math.min(q, 99); }); if (!EQUIPE_OK(NB_EQUIPE(panier)) || !BOISSONS_EQUIPE_OK(panier)) viderEquipe(); plafonner(); };
   const nbArticles = () => Object.values(panier).reduce((a, b) => a + b, 0);
   const total = () => Object.entries(panier).reduce((t, [id, q]) => t + produit(id).prix * q, 0);
   const fixer = (id, q) => {
@@ -175,25 +175,79 @@
   const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
   const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
   /* ── team menus: 4, 6, 8 or 10 people ── */
-  const equipeMenus = () => MENUS_EQUIPE.filter(m => !m.masque && (!CONFIG.vente || enVente(m.id)));
+  const equipeMenus = () => MENUS_EQUIPE.filter(m => !m.boisson && !m.masque && (!CONFIG.vente || enVente(m.id)));
+  const EXTRAS_EQ = [['b', 'Boissons en plus', 'boisson'], ['e', 'Entrées en plus', 'entrée'], ['d', 'Desserts en plus', 'dessert']];
+  const equipeExtras = k => MENUS_EQUIPE.filter(m => m.cat === k && !m.masque && (!CONFIG.vente || enVente(m.id)));
+  const equipeBoissons = () => equipeExtras('b');
+  const ligneEquipe = m => `<li data-m="${m.id}"><span class="eqm-img">${m.ids[0] === MENU_BANH_BAO.id ? dessin('bao', '#fffaf0') : `<img src="${photoPlat(platCarte(m.ids[0]))}" alt="" loading="lazy">`}</span><span class="eqm-nom"><b>${m.boisson || m.formule}</b>${m.court ? `<span>${m.court}</span>` : ''}${m.boisson ? '' : `<small>${m.ids[0] === MENU_BANH_BAO.id ? 'Thé glacé compris' : 'Eau comprise'}</small>`}<span class="eqm-prix"><strong>${euro(m.prix)}</strong>${m.prix < m.plein ? `<s>${euro(m.plein)}</s>` : ''}</span></span><span class="c-qte"><button type="button" data-d="-1" aria-label="Retirer ${esc(m.nom)}">−</button><span class="n">0</span><button type="button" data-d="1" aria-label="Ajouter ${esc(m.nom)}">+</button></span></li>`;
   const remiseTxt = () => CONFIG.remiseEquipe > 0 ? `−${CONFIG.remiseEquipe} %` : '';
   const carteEquipe = () => { const l = equipeMenus(); if (!l.length) return ''; const min = Math.min(...l.map(m => m.prix)); return `<li class="t-ticket t-equipe"><img src="assets/banniere/banhmi-saigon.webp" alt="Menus Équipe"><div><div class="tr-titre"><h2>Menus Équipe</h2>${remiseTxt() ? `<span class="remise">${remiseTxt()}</span>` : ''}</div><p>Pour 4, 6, 8 ou 10 personnes, chacun choisit sa formule</p><ul>${TAILLES_EQUIPE.map(n => `<li><span>${n} personnes</span><b>${`dès ${euro(Math.round(min * n * 100) / 100)}`}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#menus-equipe">Composer l’équipe</a></div></li>`; };
   const blocEquipe = () => { const l = equipeMenus(); return l.length ? `<section class="bande eqm" id="menus-equipe"><h2>Menus Équipe${remiseTxt() ? ` <span class="remise">${remiseTxt()}</span>` : ''}</h2><p>Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.</p>
     <form id="eqm"><fieldset class="eqm-n"><legend>Nous sommes</legend>${TAILLES_EQUIPE.map((n, i) => `<label><input type="radio" name="n" value="${n}"${i ? '' : ' checked'}><b>${n}</b></label>`).join('')}</fieldset>
-    <ul class="eqm-l">${l.map(m => `<li data-m="${m.id}"><span class="eqm-img">${m.ids[0] === MENU_BANH_BAO.id ? dessin('bao', '#fffaf0') : `<img src="${photoPlat(platCarte(m.ids[0]))}" alt="" loading="lazy">`}</span><span class="eqm-nom"><b>${m.formule}</b>${m.court ? `<span>${m.court}</span>` : ''}<span class="eqm-prix"><strong>${euro(m.prix)}</strong>${m.prix < m.plein ? `<s>${euro(m.plein)}</s>` : ''}</span></span><span class="c-qte"><button type="button" data-d="-1" aria-label="Retirer ${esc(m.nom)}">−</button><span class="n">0</span><button type="button" data-d="1" aria-label="Ajouter ${esc(m.nom)}">+</button></span></li>`).join('')}</ul>
-    <div class="eqm-fin"><p role="status"><b id="eqm-n"></b><span id="eqm-e"></span></p><p class="eqm-total"><strong id="eqm-t"></strong><s id="eqm-p"></s></p><button class="btn lime" id="eqm-ajout">Ajouter au panier</button></div></form></section>` : ''; };
+    <ul class="eqm-l">${l.map(ligneEquipe).join('')}</ul>${EXTRAS_EQ.map(([k, titre]) => equipeExtras(k).length ? `<details class="eqm-b" data-cat="${k}"${k === 'b' ? ' open' : ''}><summary><span>${titre}</span> <small>Une par personne au maximum</small></summary><ul class="eqm-l">${equipeExtras(k).map(ligneEquipe).join('')}</ul></details>` : '').join('')}
+    <div class="eqm-fin"><p role="status"><b id="eqm-n"></b><span id="eqm-e"></span> <span id="eqm-b"></span></p><p class="eqm-total"><strong id="eqm-t"></strong><s id="eqm-p"></s></p><button class="btn lime" id="eqm-ajout">Ajouter au panier</button></div></form></section>` : ''; };
   function lancerMenusEquipe() {
     const f = $('#eqm'); if (!f) return;
-    const q = {}, l = equipeMenus(), taille = () => Number(f.n.value), nb = () => Object.values(q).reduce((a, b) => a + b, 0), somme = k => Math.round(l.reduce((t, m) => t + m[k] * (q[m.id] || 0), 0) * 100) / 100;
+    const q = {}, l = [...equipeMenus(), ...EXTRAS_EQ.flatMap(([k]) => equipeExtras(k))], taille = () => Number(f.n.value), compte = k => l.reduce((t, m) => t + ((m.cat || '') === k ? q[m.id] || 0 : 0), 0), nb = () => compte(''), trop = () => EXTRAS_EQ.some(([k]) => compte(k) > taille()), somme = k => Math.round(l.reduce((t, m) => t + m[k] * (q[m.id] || 0), 0) * 100) / 100;
     const maj = () => { const n = nb(), t = taille(), d = t - n;
-      $$('.eqm-l li', f).forEach(li => { const x = q[li.dataset.m] || 0; li.classList.toggle('pris', x > 0); li.querySelector('.n').textContent = x; li.querySelector('[data-d="-1"]').disabled = !x; li.querySelector('[data-d="1"]').disabled = d <= 0; });
-      $('#eqm-n').textContent = `${n} / ${t}`; $('#eqm-e').textContent = d > 0 ? `encore ${d} repas à choisir` : d < 0 ? `${-d} repas de trop` : 'Équipe complète';
-      $('#eqm-t').textContent = euro(somme('prix')); $('#eqm-p').textContent = somme('plein') > somme('prix') ? euro(somme('plein')) : ''; $('#eqm-ajout').disabled = d !== 0; };
+      $$('.eqm-l li', f).forEach(li => { const m = l.find(x => x.id === li.dataset.m), x = q[m.id] || 0; li.classList.toggle('pris', x > 0); li.querySelector('.n').textContent = x; li.querySelector('[data-d="-1"]').disabled = !x; li.querySelector('[data-d="1"]').disabled = m.cat ? compte(m.cat) >= t : d <= 0; });
+      $('#eqm-n').textContent = `${n} / ${t}`; $('#eqm-e').textContent = d > 0 ? `encore ${d} repas à choisir` : d < 0 ? `${-d} repas de trop` : trop() ? 'Une boisson, une entrée et un dessert par personne au maximum' : 'Équipe complète';
+      $('#eqm-b').innerHTML = EXTRAS_EQ.map(([k, , un]) => compte(k) ? `<span>${`${compte(k)} ${un}${compte(k) > 1 ? 's' : ''}`}</span>` : '').join(' ');
+      $('#eqm-t').textContent = euro(somme('prix')); $('#eqm-p').textContent = somme('plein') > somme('prix') ? euro(somme('plein')) : ''; $('#eqm-ajout').disabled = d !== 0 || trop(); };
     f.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; const id = b.closest('li').dataset.m; q[id] = Math.max(0, (q[id] || 0) + Number(b.dataset.d)); maj(); });
     f.addEventListener('change', maj);
-    f.onsubmit = e => { e.preventDefault(); if (nb() !== taille()) return;
+    f.onsubmit = e => { e.preventDefault(); if (nb() !== taille() || trop()) return;
       if (NB_EQUIPE(panier) + nb() > 90) return toast('Pour une très grande commande, appelez la boutique.');
       Object.entries(q).forEach(([id, n]) => { if (n) panier[id] = (panier[id] || 0) + n; delete q[id]; }); ecrire('panier', panier); majCompteur(); maj(); toast('Ajouté au panier. <a href="panier.html">Voir le panier</a>'); };
+    maj();
+  }
+  /* team calculator, same layout as "Composer mon repas": everyone gets the same menu (the list below mixes). Extra drink on by default. */
+  const CH_EQ = [['e', 'Entrée', 'Sans entrée'], ['f', 'Formule', 'Choisir une formule'], ['d', 'Dessert', 'Sans dessert'], ['b', 'Boisson en plus', 'Sans boisson en plus']];
+  const listeEq = k => k === 'f' ? equipeMenus() : equipeExtras(k), nomQ = m => m.boisson || m.formule + (m.court ? ' ' + m.court : '');
+  const calcEquipe = () => equipeMenus().length ? `<section class="enseigne compose eqc" id="calc-equipe"><h2>Calculer mon menu équipe</h2><p>Indiquez le nombre de personnes et le budget par personne : nous listons les menus équipe possibles, le total ne dépasse jamais votre budget.</p><p>Choisissez, ou touchez Auto : nous composons le menu. Chacun reçoit le même menu ; pour panacher, utilisez la liste ci-dessous.</p>
+    <div class="champs">${CH_EQ.map(([k, nom, vide]) => `<div class="champ"><span class="c-tete"><label for="q-${k}">${nom}</label>${k === 'f' ? '' : `<label class="avec"><input type="checkbox" id="qa-${k}"${k === 'b' ? ' checked' : ''}> <span>Avec</span></label>`}</span><select id="q-${k}"><option value="">${vide}</option>${listeEq(k).map(m => `<option value="${m.id}">${nomQ(m)}, ${euro(m.prix)}</option>`).join('')}</select></div>`).join('')}<div class="champ"><span class="c-tete"><label for="q-n">Personnes</label></span><select id="q-n">${TAILLES_EQUIPE.map(n => `<option>${n}</option>`).join('')}</select></div></div>
+    <p>Remise équipe : <b>${remiseTxt() || 'aucune'}</b>, boisson de la formule comprise.</p><p id="q-msg" role="status"></p>
+    <div class="fin"><b id="q-total"></b><label class="c-bud">Budget par personne : <input id="q-budget" type="text" inputmode="decimal" autocomplete="off" value="15" maxlength="7"> €</label><button type="button" class="btn auto" id="q-auto">Auto</button><span id="q-etat" role="status"></span><button type="button" class="btn lime" id="q-ajout" data-ajout="">Ajouter au panier</button></div><div id="q-possibles"></div></section>` : '';
+  function lancerCalcEquipe() {
+    if (!$('#calc-equipe')) return;
+    const L = Object.fromEntries(CH_EQ.map(([k]) => [k, listeEq(k)])), NOM = Object.fromEntries(CH_EQ.map(([k, x]) => [k, x]));
+    const c = m => Math.round(m.prix * 100), eu = x => euro(x / 100), get = (k, id) => L[k].find(m => m.id === id), n = () => Number($('#q-n').value);
+    const bud = () => { const v = parseFloat(String($('#q-budget').value).replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 100) : Infinity; };
+    CH_EQ.forEach(([k]) => { if (k !== 'f' && !L[k].length) { $('#qa-' + k).checked = false; $('#qa-' + k).disabled = true; $('#q-' + k).disabled = true; } });
+    const actifs = () => CH_EQ.map(([k]) => k).filter(k => L[k].length && (k === 'f' || $('#qa-' + k).checked));
+    const pris = k => get(k, $('#q-' + k).value), mini = k => Math.min(...L[k].map(c)), cout = k => pris(k) ? c(pris(k)) : mini(k);
+    const ouverts = new Set(); let mot = '';
+    const col = (k, reste) => { const tri = [...L[k]].sort((x, y) => c(x) - c(y)), oui = tri.filter(m => c(m) <= reste), non = tri.filter(m => c(m) > reste), choisi = $('#q-' + k).value;
+      return `<div class="pos-col"><h3><span>${NOM[k]}</span> : <span>${oui.length ? `${oui.length} possible${oui.length > 1 ? 's' : ''}` : `il manque ${eu(c(non[0]) - reste)}`}</span></h3><div class="pos-l">${oui.map(m => `<button type="button" class="pos" data-q="${k}" data-id="${m.id}" aria-pressed="${choisi === m.id}"><span>${nomQ(m)}</span> <b>${euro(m.prix)}</b></button>`).join('')}</div>${non.length ? `<details data-q="${k}"${ouverts.has(k) || !oui.length ? ' open' : ''}><summary>${`Au-dessus du budget (${non.length})`}</summary><ul>${non.map(m => `<li><span>${nomQ(m)}</span> <b>${euro(m.prix)}</b> <small>${`dépasse de ${eu(c(m) - reste)}`}</small></li>`).join('')}</ul></details>` : ''}</div>`; };
+    const maj = () => {
+      const B = bud(), act = actifs(), N = n(), choix = act.map(pris).filter(Boolean), per = choix.reduce((t, m) => t + c(m), 0), besoin = act.reduce((t, k) => t + cout(k), 0), reste = k => B - act.filter(j => j !== k).reduce((t, j) => t + cout(j), 0);
+      $('#q-total').textContent = eu(per * N);
+      $('#q-etat').textContent = pris('f') && B < Infinity ? (per <= B ? `Il vous reste ${eu((B - per) * N)}` : `Budget dépassé de ${eu((per - B) * N)}`) : '';
+      $('#q-ajout').disabled = !pris('f'); $('#q-ajout').dataset.ajout = pris('f') ? choix.flatMap(m => Array(N).fill(m.id)).join(',') : '';
+      CH_EQ.forEach(([k]) => { const r = reste(k); $$(`#q-${k} option`).forEach(o => { const m = get(k, o.value); o.disabled = !!m && c(m) > r; }); });
+      $('#q-msg').innerHTML = B < Infinity && besoin > B ? `<span>${`Pas possible avec ${eu(B)} par personne.`}</span> <span>${`à partir de ${eu(besoin)}`}</span>` : mot ? `<span>${mot}</span>` : '';
+      $('#q-msg').classList.toggle('non', B < Infinity && besoin > B);
+      $('#q-possibles').innerHTML = B < Infinity ? act.map(k => col(k, reste(k))).join('') : '';
+    };
+    $('#q-possibles').addEventListener('click', e => {
+      const s = e.target.closest('summary'); if (s) { const k = s.parentNode.dataset.q; s.parentNode.open ? ouverts.delete(k) : ouverts.add(k); return; }
+      const b = e.target.closest('.pos'); if (!b) return; const sel = $('#q-' + b.dataset.q); sel.value = sel.value === b.dataset.id ? '' : b.dataset.id; mot = ''; maj();
+      const x = $(`#q-possibles [data-id="${b.dataset.id}"]`); if (x) x.focus({ preventScroll: true });
+    });
+    CH_EQ.forEach(([k]) => {
+      $('#q-' + k).oninput = () => { if (k !== 'f' && $('#q-' + k).value) $('#qa-' + k).checked = true; mot = ''; maj(); };
+      if (k !== 'f') $('#qa-' + k).oninput = () => { if (!$('#qa-' + k).checked) $('#q-' + k).value = ''; mot = ''; maj(); };
+    });
+    $('#q-n').oninput = () => { mot = ''; maj(); }; $('#q-budget').oninput = () => { mot = ''; maj(); };
+    /* the closest to the budget; each touch proposes another one */
+    $('#q-auto').onclick = () => {
+      const B = bud(), act = actifs(); let l = [[]]; for (const k of act) l = l.flatMap(x => L[k].map(m => [...x, m]));
+      l = l.map(x => ({ x, t: x.reduce((t, m) => t + c(m), 0) })).filter(m => m.t <= B);
+      if (!l.length) { mot = 'Aucun menu équipe dans ce budget.'; return maj(); }
+      const haut = Math.max(...l.map(m => m.t)), bons = B < Infinity ? l.filter(m => m.t >= haut - 150) : l, cle = x => x.map(m => m.id).join(), actuel = act.map(k => $('#q-' + k).value).join(), autres = bons.filter(m => cle(m.x) !== actuel), ch = autres.length ? autres : bons;
+      ch[Math.floor(Math.random() * ch.length)].x.forEach((m, i) => { $('#q-' + act[i]).value = m.id; });
+      mot = autres.length ? 'Menu composé. Touchez encore Auto pour une autre idée.' : 'Menu composé : c’est la seule possibilité.'; maj();
+    };
     maj();
   }
   const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Traiteur Gourmet</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
@@ -291,7 +345,7 @@
     const en = EN.noms(), dits = new Set(PLATS_VENTE().map(p => p.nom));
     const sansPrix = [...CARTE.flatMap(s => s.plats.filter(p => !p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: null, rayon: 'trattoria', sous: s.id, plat: true, photo: photoPlat(p), dessin: 'bol', couleur: '#88c013' }))),
       ...TRAITEUR.filter(t => !t.id && !dits.has(t.nom)).map(t => ({ id: 't-sp', nom: t.nom, vn: '', desc: t.desc, prix: null, rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo }))];
-    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id && !p.id.startsWith('eq-')), ...sansPrix, ...PRODUITS].map(p => {
+    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id && !/^e[qbed]-/.test(p.id)), ...sansPrix, ...PRODUITS].map(p => {
       const o = en[p.id] || [], r = rayon(p.rayon), frs = p.fr || '';
       return { p, nom: decoupe([p.nom, p.vn, o[0], frs.split(' ').slice(0, 5).join(' ')].join(' ')), brut: sansAccent([p.nom, p.vn, o[0]].join(' ')), cat: decoupe(r ? r.nom + ' ' + r.sous[p.sous] : p.sous), desc: decoupe([p.desc, o[1], frs].join(' ')) };
     });
@@ -573,9 +627,9 @@
       const fiche = r => `<article class="recette-carte" data-r="${r.id}"><a class="r-photo" href="${lien(r)}" tabindex="-1" aria-hidden="true"><img src="${r.photo}" alt="" loading="lazy"></a><div><h3><a href="${lien(r)}">${r.nom}</a></h3><p class="vn" lang="vi">${r.vn}</p></div><p class="r-desc">${r.desc}</p><p class="r-duree"><span>Temps total</span> <b data-brut>${duree(ETAPES[r.id].t)}</b></p><p class="r-prix"></p><a class="btn vert" href="${lien(r)}">Voir la recette</a><label class="r-choix"><input type="checkbox" ${choisies.has(r.id) ? 'checked' : ''}> <span>Combiner avec d’autres plats</span></label></article>`;
       const corps = r => {
         const ing = [...r.m.map(([id, q]) => { const p = produit(id), t = p && taille(p); return p ? [p.nom, t ? qte(q * n, t.u) : ''] : null; }).filter(Boolean), ...dehors([r]).flatMap(([, l]) => l)];
-        return `<section class="rec-texte"><div><h2>Ingrédients</h2><ul class="rec-ing">${ing.map(([x, q]) => `<li><span>${x}</span>${q ? ` <b data-brut>${q}</b>` : ''}</li>`).join('')}</ul></div><div><h2>Préparation</h2><ol class="rec-etapes">${ETAPES[r.id][LANGUE === 'en' ? 'en' : 'fr'].map(x => `<li data-brut>${x}</li>`).join('')}</ol><div class="rec-liens">${[['Recette détaillée', '<path d="M6 3h9l4 4v14H6Z M9 11h7 M9 15h7"/>'], ['Voir la vidéo sur YouTube', '<path d="M3 6h18v12H3Z M10 9.500l5 2.500-5 2.500Z"/>']].map(([x, ic], i) => { const [u, ti, au] = LIENS_RECETTES[r.id][i]; return `<a href="${esc(u)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${ic}</svg><span><b>${x}</b><small data-brut lang="en">${esc(ti)}, ${esc(au)}</small></span></a>`; }).join('')}</div></div></section>
+        return `<section class="rec-texte"><div><h2>Ingrédients</h2><ul class="rec-ing">${ing.map(([x, q]) => `<li><span>${x}</span>${q ? ` <b data-brut>${q}</b>` : ''}</li>`).join('')}</ul></div><div><h2>Préparation</h2><ol class="rec-etapes">${ETAPES[r.id][LANGUE === 'en' ? 'en' : 'fr'].map(x => `<li data-brut>${x}</li>`).join('')}</ol><div class="rec-liens">${[['Recette détaillée', '<path d="M6 3h9l4 4v14H6Z M9 11h7 M9 15h7"/>'], ['Voir la vidéo sur YouTube', '<path fill="#FF0000" stroke="none" d="M23 7.200a3 3 0 0 0-2.100-2.100C19 4.600 12 4.600 12 4.600s-7 0-8.900.500A3 3 0 0 0 1 7.200 31 31 0 0 0 .500 12a31 31 0 0 0 .500 4.800 3 3 0 0 0 2.100 2.100c1.900.500 8.900.500 8.900.500s7 0 8.900-.500a3 3 0 0 0 2.100-2.100 31 31 0 0 0 .500-4.800 31 31 0 0 0-.500-4.800Z"/><path fill="#fff" stroke="none" d="M9.700 15.100 15.500 12 9.700 8.900Z"/>']].map(([x, ic], i) => { const [u, ti, au] = LIENS_RECETTES[r.id][i]; return `<a href="${esc(u)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"${i ? ' class="yt"' : ''}>${ic}</svg><span><b>${x}</b><small data-brut lang="en">${esc(ti)}, ${esc(au)}</small></span></a>`; }).join('')}</div></div></section>
         <section class="rec-panier"><div class="rec-bloc"><h2>Votre panier est prêt</h2><p>Les produits MamaBoon sont déjà cochés. Décochez ce que vous avez à la maison.</p><ul class="r-liste">${r.m.map(([id, q]) => { const p = produit(id), t = p && taille(p), k = t ? Math.max(1, Math.ceil(q * n / t.v - 1e-9)) : 1; return !p ? '' : `<li><label><input type="checkbox" data-p="${id}" ${vendable(id) ? (sans.has(r.id + ' ' + id) ? '' : 'checked') : 'disabled'}> <span class="s-img">${visuel(p)}</span> <span><span>${p.nom}</span> <small>${p.format}</small></span></label><b data-brut>${vendable(id) ? `${k} × ${euro(p.prix)}` : ''}</b>${vendable(id) ? '' : '<small>Bientôt</small>'}</li>`; }).join('')}</ul><p class="r-prix"></p><button type="button" class="btn vert r-ajout">Ajouter au panier</button></div>
-        <div class="rec-bloc"><h2>Au marché près de chez vous</h2><p>Les produits frais à prendre ailleurs.</p>${dehors([r]).map(([k, l]) => `<p class="r-lieu"><a href="${carteLieu(k)}" target="_blank" rel="noopener">${LIEUX[k][0]}</a></p><ul class="r-ailleurs">${l.map(([x, q]) => `<li><span>${x}</span>${q ? ` <small data-brut>${q}</small>` : ''}</li>`).join('')}</ul>${partenaires(k)}`).join('')}${dehors([r]).some(([k]) => k !== 'm') ? `<p class="r-bio"><a href="${ENGAGEMENTS}" target="_blank" rel="noopener">Partenaires MamaBoon : nos engagements</a></p>` : ''}<button type="button" class="plus r-copie">Copier la liste du marché</button></div></section>`;
+        <div class="rec-bloc"><h2>Au marché près de chez vous</h2><p>Les produits frais à prendre ailleurs.</p><div class="r-dehors"><div>${dehors([r]).map(([k, l]) => `<p class="r-lieu"><a href="${carteLieu(k)}" target="_blank" rel="noopener">${LIEUX[k][0]}</a></p><ul class="r-ailleurs">${l.map(([x, q]) => `<li><span>${x}</span>${q ? ` <small data-brut>${q}</small>` : ''}</li>`).join('')}</ul>${partenaires(k)}`).join('')}${dehors([r]).some(([k]) => k !== 'm') ? `<p class="r-bio"><a href="${ENGAGEMENTS}" target="_blank" rel="noopener">Partenaires MamaBoon : nos engagements</a></p>` : ''}</div><iframe class="r-carte" title="${`Plan : marchés près de MamaBoon ${shop().nom}`}" loading="lazy" src="https://www.google.com/maps?q=${encodeURIComponent('marché ' + shop().adresse)}&hl=${LANGUE}&z=13&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe></div><button type="button" class="plus r-copie">Copier la liste du marché</button></div></section>`;
       };
       const pers = `<div class="rec-n"><span id="rec-lab">Nombre de personnes</span><div class="qte"><button type="button" id="n-moins" aria-label="Une personne de moins">−</button><input id="rec-n" type="number" min="1" max="20" inputmode="numeric" value="${n}" aria-labelledby="rec-lab"><button type="button" id="n-plus" aria-label="Une personne de plus">+</button></div></div>`;
       const note = `<div class="bande"><p class="note">Recettes vietnamiennes souvent citées en ligne, hors carte MamaBoon. Quantités indicatives pour cuisiner à la maison, à valider par MamaBoon. Photos d’illustration. Allergènes : voir l’étiquette de chaque produit.</p>${noteDemo()}</div><aside id="rec-menu" class="enseigne" hidden><p><b id="rec-quoi"></b><span id="rec-prix"></span></p><button type="button" class="btn lime" id="rec-tout">Ajouter le tout</button><button type="button" class="btn contour" id="rec-copie">Copier la liste du marché</button><button type="button" class="btn contour" id="rec-raz">Effacer</button></aside>`;
@@ -604,13 +658,13 @@
     },
 
     trattoria() {
-      if (traiteurOn) { $('.trat-hero').insertAdjacentHTML('beforebegin', traiteur()); $('#tickets').before($('#traiteur'), $('.trat-hero'), $('#sauts')); $('.composer-b summary').after($('#composer')); $('#composer').insertAdjacentHTML('afterend', blocIdees()); $('#tickets').insertAdjacentHTML('afterend', blocEquipe() + equipe()); lancerEquipe(); lancerMenusEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"]')) $('.composer-b').open = true; }); }
+      if (traiteurOn) { $('.trat-hero').insertAdjacentHTML('beforebegin', traiteur()); $('#tickets').before($('#traiteur'), $('.trat-hero'), $('#sauts')); $('.composer-b summary').after($('#composer')); $('#composer').insertAdjacentHTML('afterend', blocIdees()); $('#composer').insertAdjacentHTML('afterend', calcEquipe()); $('#tickets').insertAdjacentHTML('afterend', blocEquipe() + equipe()); if ($('#menus-equipe')) ($('#calc-equipe') || $('#composer')).after($('#menus-equipe')); lancerEquipe(); lancerMenusEquipe(); lancerCalcEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"],a[href$="#menus-equipe"],a[href$="#calc-equipe"]')) $('.composer-b').open = true; }); }
       $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
       $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Traiteur Gourmet</a><a href="#tickets">Ticket Resto Menu</a><a href="#menus-equipe">Menus Équipe</a><a href="#equipe">Déjeuner d’équipe</a><a href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
       $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
       if (petit) {
         $('#contenu').insertAdjacentHTML('afterbegin', `<nav class="coeur" aria-label="Accès rapide"><a href="#la-carte"><b>Commander</b><span>La carte</span></a><a href="#tickets"><b>Ticket Resto</b><span>Menus dès ${euro(Math.min(...formules().map(m => m.prix)))}</span></a><a href="#composer"><b>Composer</b><span>Selon mon budget</span></a><a class="c-rec" href="recettes.html"><b>Idées de Recettes</b><span>Cuisiner à la maison</span></a><a href="#menus-equipe"><b>Menus Équipe</b><span>4 à 10 personnes</span></a><a class="c-equipe" href="#equipe"><b>Déjeuner d’équipe</b><span>Sophia Antipolis, dès ${EQUIPE.min} repas</span></a><button type="button" class="btn lime" data-app>Télécharger l’app MamaBoon</button>${MARCHE_OUVERT ? '' : '<a class="c-market" href="market.html">MamaBoon Market : ouverture en février 2027</a><a class="c-sophia" href="boutiques.html#lieu-sophia"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-7.3 7-12.5A7 7 0 0 0 5 9.500C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>À Sophia Antipolis</span></a>'}</nav>`);
-        $('.trat-hero').id = 'la-carte'; if (traiteurOn) { $('#tickets').before($('.trat-hero'), $('#carte')); $('.composer-b').open = location.hash === '#composer'; }
+        $('.trat-hero').id = 'la-carte'; if (traiteurOn) { $('#tickets').before($('.trat-hero'), $('#carte')); $('.composer-b').open = /^#(composer|menus-equipe|calc-equipe)$/.test(location.hash); }
         $$('.carte-section').forEach(x => { const h = x.querySelector('h2'), n = x.querySelectorAll('.plat').length; x.classList.add('pliable'); h.innerHTML = `<button type="button" aria-expanded="false"><span>${h.innerHTML}</span><small>${n} choix</small></button>`; h.firstChild.onclick = e => e.currentTarget.setAttribute('aria-expanded', x.classList.toggle('ouverte')); });
         const deplier = () => { const c = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))), x = c && c.closest('.carte-section'); if (x) { x.classList.add('ouverte'); x.querySelector('h2 button').setAttribute('aria-expanded', 'true'); c.scrollIntoView(); } };
         deplier(); addEventListener('hashchange', deplier);
@@ -712,9 +766,10 @@
         lancerPiste('#piste', '#prec', '#suiv', true);
         lancerCalcul();
         /* Sophia: team lunch first, then Midi Bánh mì ahead of the other formulas */
-        const placer = () => { const so = boutique === EQUIPE.boutique; so ? $('#tickets').before($('#equipe')) : ($('#menus-equipe') || $('#tickets')).after($('#equipe')); $('.note-sophia').hidden = !so; };
+        const placer = () => { const so = boutique === EQUIPE.boutique; so ? $('#tickets').before($('#equipe')) : $('#tickets').after($('#equipe')); $('.note-sophia').hidden = !so; };
         placer(); $('#boutique').addEventListener('change', () => { placer(); if ($('#voir-tout')) trouver(); else $('#resultats').innerHTML = tousMenus(); });
       }
+      if (/^#(menus-equipe|calc-equipe)$/.test(location.hash) && $('.composer-b')) $('.composer-b').open = true;
       if (location.hash) { const c = document.getElementById(location.hash.slice(1)); if (c) { c.scrollIntoView({ block: c.classList.contains('plat') ? 'center' : 'start' }); c.classList.add('cible'); } }
     },
 
@@ -722,7 +777,7 @@
       const lignes = Object.entries(panier);
       if (!lignes.length) { $('#contenu').innerHTML = `<div class="vide-page">${dessin('sac', LIME, 'Trống')}<h1>Votre panier est vide</h1><p>Commencez par une sauce de poisson et un paquet de vermicelles.</p><p><a class="btn vert" href="epicerie.html">Voir l’épicerie</a></p></div>`; return; }
       $('#contenu').innerHTML = `<h1 class="page-titre">Votre panier</h1><div class="panier-page"><div>${VIDER_PANIER ? '<p class="vider"><button class="btn contour-vert" id="vider">Vider le panier</button></p>' : ''}<ul class="lignes">${lignes.map(([id, q]) => { const p = produit(id); return `<li><a class="visuel" href="${lienProduit(p)}" tabindex="-1" aria-hidden="true">${visuel(p)}</a><div><a href="${lienProduit(p)}"><b>${p.nom}</b></a><p>${p.format}, ${euro(p.prix)}</p></div>
-        ${id.startsWith('eq-') ? `<div class="qte eq-q"><span>× ${q}</span></div>` : `<div class="qte"><button data-fixer="${id}" data-q="${q - 1}" aria-label="Retirer un ${esc(p.nom)}">−</button><span>${q}</span><button data-fixer="${id}" data-q="${q + 1}" aria-label="Ajouter un ${esc(p.nom)}">+</button></div>`}<b class="somme">${euro(p.prix * q)}</b></li>`; }).join('')}</ul>${NB_EQUIPE(panier) ? '<p class="retirer-eq"><button class="btn contour-vert" id="retirer-eq">Retirer les menus équipe</button></p>' : ''}</div>
+        ${/^e[qbed]-/.test(id) ? `<div class="qte eq-q"><span>× ${q}</span></div>` : `<div class="qte"><button data-fixer="${id}" data-q="${q - 1}" aria-label="Retirer un ${esc(p.nom)}">−</button><span>${q}</span><button data-fixer="${id}" data-q="${q + 1}" aria-label="Ajouter un ${esc(p.nom)}">+</button></div>`}<b class="somme">${euro(p.prix * q)}</b></li>`; }).join('')}</ul>${NB_EQUIPE(panier) ? '<p class="retirer-eq"><button class="btn contour-vert" id="retirer-eq">Retirer les menus équipe</button></p>' : ''}</div>
         <aside class="enseigne resume"><h2>Commander</h2><p><b>${shop().nom}</b><br>${shop().adresse}<br>${shop().horaires}</p><p class="total"><span>Total</span><b>${euro(total())}</b></p>
         ${apercuFerme ? '<p class="alerte" style="color:#032f17">Aperçu privé : aucune commande n’est envoyée.</p>' : ''}${CONFIG.vente ? choixReception() : choixFerme()}</aside></div>`;
       if ($('#retirer-eq')) $('#retirer-eq').onclick = () => { viderEquipe(); ecrire('panier', panier); majCompteur(); pages.panier(); };

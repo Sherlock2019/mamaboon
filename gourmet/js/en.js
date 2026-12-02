@@ -242,6 +242,29 @@ Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.=>The
 Composer l’équipe=>Build the team order
 Nous sommes=>We are
 Équipe complète=>Team complete
+Entrées en plus=>Extra starters
+Desserts en plus=>Extra desserts
+Une boisson, une entrée et un dessert par personne au maximum=>One drink, one starter and one dessert per person at most
+Menu équipe : une boisson, une entrée et un dessert par personne au maximum.=>Team menu: one drink, one starter and one dessert per person at most.
+Calculer mon menu équipe=>Team menu calculator
+Indiquez le nombre de personnes et le budget par personne : nous listons les menus équipe possibles, le total ne dépasse jamais votre budget.=>Enter the number of people and the budget per person: we list the team menus that fit, the total never goes over your budget.
+Choisissez, ou touchez Auto : nous composons le menu. Chacun reçoit le même menu ; pour panacher, utilisez la liste ci-dessous.=>Choose, or tap Auto: we build the menu. Everyone gets the same menu; to mix, use the list below.
+Formule=>Set lunch
+Boisson en plus=>Extra drink
+Choisir une formule=>Choose a set lunch
+Sans boisson en plus=>No extra drink
+Budget par personne :=>Budget per person:
+Remise équipe :=>Team discount:
+aucune=>none
+, boisson de la formule comprise.=>, the set lunch drink included.
+Aucun menu équipe dans ce budget.=>No team menu fits this budget.
+Boissons en plus=>Extra drinks
+Une par personne au maximum=>One per person at most
+Eau comprise=>Water included
+Thé glacé compris=>Iced tea included
+1 boisson=>1 drink
+1 repas=>1 meal
+Boissons du menu équipe : une par personne au maximum.=>Team menu drinks: one per person at most.
 4 à 10 personnes=>4 to 10 people
 Retirer les menus équipe=>Remove the team menus
 Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.=>Team menus are for 4, 6, 8 or 10 people.
@@ -780,6 +803,9 @@ Ce site=>This site`;
     [/^Pas de menu complet à ce prix, mais (\d+) plats? pour (.+)$/, (m, n, b) => `No full menu at this price, but ${n} dish${n > 1 ? 'es' : ''} for ${b}`],
     [/^Le premier plat est à (.+)\. Essayez un budget un peu plus grand\.$/, 'The first dish costs $1. Try a slightly bigger budget.'],
     [/^Aucun menu avec ces options pour (.+)\. Le moins cher est à (.+)\.$/, 'No menu with these options for $1. The cheapest is $2.'],
+    [/^\+ (\d+) boissons?$/, (m, n) => `+ ${n} drink${n === '1' ? '' : 's'}`], [/^(\d+) boissons? de trop$/, (m, n) => `${n} drink${n === '1' ? '' : 's'} too many`],
+    [/^Pas possible avec (.+) par personne\.$/, 'Not possible with $1 per person.'],
+    [/^(\d+) (boisson|entrée|dessert)s?$/, (m, n, k) => `${n} ${{ boisson: 'drink', entrée: 'starter', dessert: 'dessert' }[k]}${n === '1' ? '' : 's'}`], [/^Plan : marchés près de MamaBoon (.+)$/, 'Map: markets near MamaBoon $1'],
     [/^(\d+) personnes$/, '$1 people'], [/^encore (\d+) repas à choisir$/, (m, n) => `${n} more to choose`], [/^(\d+) repas de trop$/, '$1 too many'],
     [/^À partir de (\d+) repas$/, 'From $1 meals'], [/^Sophia Antipolis, dès (\d+) repas$/, 'Sophia Antipolis, from $1 meals'], [/^(\d+) repas$/, (m, n) => `${n} meal${n === '1' ? '' : 's'}`], [/^(.+) HT$/, '$1 excl. VAT'], [/^Il manque (\d+) repas \(minimum (\d+)\)$/, '$1 more needed (minimum $2)'], [/^Choisissez au moins (\d+) repas\.$/, 'Choose at least $1 meals.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
     [/^Pas possible avec (.+)\.$/, 'Not possible with $1.'], [/^à partir de (.+)$/, 'from $1'], [/^il manque (.+)$/, '$1 short'], [/^dépasse de (.+)$/, '$1 over'], [/^(\d+) possibles?$/, '$1 possible'], [/^Au-dessus du budget \((\d+)\)$/, 'Over budget ($1)'],
@@ -807,7 +833,7 @@ Ce site=>This site`;
     CARTE.forEach(s => { s.nom = tr(s.nom); if (s.note) s.note = tr(s.note); s.plats.forEach(x => { if (m[x.id]) [x.nom, x.desc] = m[x.id]; x.allergenes = x.allergenes.split(', ').map(tr).join(', '); }); });
     MENU_BANH_BAO.nom = tr(MENU_BANH_BAO.nom); MENU_BANH_BAO.lignes = MENU_BANH_BAO.lignes.map(tr);
     TRAITEUR.forEach((x, i) => { if (t[i]) [x.nom, x.desc] = t[i]; });
-MENUS_EQUIPE.forEach(x => { x.formule = tr(x.formule); x.court = tr(x.court); x.nom = x.formule + (x.court ? ' ' + x.court : '') + ', ' + tr('menu équipe'); }); AJOUT.nom = tr(AJOUT.nom); AJOUT.desc = tr(AJOUT.desc);
+MENUS_EQUIPE.forEach(x => { if (x.boisson) { x.boisson = CARTE.flatMap(c => c.plats).find(p => p.id === x.ids[0]).nom; x.nom = x.boisson + ', ' + tr('menu équipe'); return; } x.formule = tr(x.formule); x.court = tr(x.court); x.nom = x.formule + (x.court ? ' ' + x.court : '') + ', ' + tr('menu équipe'); }); AJOUT.nom = tr(AJOUT.nom); AJOUT.desc = tr(AJOUT.desc);
     BANNIERE.forEach(b => { b[1] = tr(b[1]); b[2] = tr(b[2]); });
     RAYONS.forEach(r => { r.nom = tr(r.nom); for (const k in r.sous) r.sous[k] = tr(r.sous[k]); });
     Object.values(BOUTIQUES).forEach(b => { b.horaires = tr(b.horaires); });
