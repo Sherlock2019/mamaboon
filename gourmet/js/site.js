@@ -543,7 +543,9 @@
   function cadrer() {
     const l = $$('#menu>ul>li.market'), a = $('.avis-market'), e = $('#entete'), v = $('.ouverture');
     let c = $('#cadre-market'); if (!c) { c = document.createElement('div'); c.id = 'cadre-market'; c.setAttribute('aria-hidden', 'true'); e.append(c); e.style.position = 'relative'; }
-    if ($('.sophia-btn')) $('.sophia-btn').style.left = ''; const bureau = $('#burger').offsetParent === null && l.length > 0; c.hidden = !bureau; const rl = $('.rec-liste'); rl.style.left = ''; if (a) a.style.left = a.style.width = '';
+    if ($('.sophia-btn')) $('.sophia-btn').style.left = ''; const bureau = $('#burger').offsetParent === null && l.length > 0; c.hidden = !bureau;
+    /* orange band behind the Market aisles (owner's request, 2 Dec 2026) */
+    let fo = $('#fond-market'); if (!fo) { fo = document.createElement('div'); fo.id = 'fond-market'; fo.setAttribute('aria-hidden', 'true'); $('#menu').prepend(fo); } fo.hidden = !bureau; const rl = $('.rec-liste'); rl.style.left = ''; if (a) a.style.left = a.style.width = '';
     if (!bureau) return;
     const o = e.getBoundingClientRect(), g = l[0].getBoundingClientRect(), d = l.at(-1).getBoundingClientRect(), m = $('#menu').getBoundingClientRect();
     if (a) { a.style.left = g.left - v.getBoundingClientRect().left - 5 + 'px'; a.style.width = d.right - g.left + 10 + 'px'; }
@@ -551,6 +553,7 @@
     if (a && so) { const r = document.createRange(); r.selectNodeContents(a); so.style.left = r.getBoundingClientRect().right - vx + 16 + 'px'; min = so.getBoundingClientRect().right + 12 + rl.offsetWidth / 2 - vx; }
     rl.style.left = Math.min(Math.max((g.left + d.right) / 2 - vx, min), d.right - vx - rl.offsetWidth / 2) + 'px';
     const haut = a ? a.getBoundingClientRect().top - 1 : m.top + 3;
+    Object.assign(fo.style, { left: g.left - m.left - 6 + 'px', width: d.right - g.left + 12 + 'px' });
     Object.assign(c.style, { left: g.left - o.left - 6 + 'px', top: haut - o.top + 'px', width: d.right - g.left + 12 + 'px', height: m.bottom - haut - 1 + 'px' });
   }
 

@@ -571,3 +571,4 @@ body>.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.VIpgJd-ZVi9od-ORHb-OEVmcd
 @media(max-width:620px){.eqm-total{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 8px}.eqm-total .eco{margin:0}.eqc .fin #q-eco{margin:0}.t-equipe .eco{font-size:12px;padding:3px 8px}}
 #boutiques.seule{grid-template-columns:minmax(0,1fr)!important;max-width:980px}.toutes{margin:18px 0 0}
 .t-equipe ul li>span:first-child{white-space:nowrap}
+#fond-market{position:absolute;top:0;bottom:0;background:#F58A1F;pointer-events:none}#fond-market[hidden]{display:none}#menu>ul{position:relative}
