@@ -35,7 +35,7 @@ ln -sfn $A /opt/mamaboon/slot-$NEW; systemctl restart mamaboon@$NEW; systemctl e
 for i in $(seq 1 40); do curl -fs -m 2 http://127.0.0.1:$NEW/api/health >/dev/null && break; sleep .5; done
 curl -fs -m 3 http://127.0.0.1:$NEW/api/health || { echo "SERVER CHECK FAILED, live copy untouched"; exit 1; }; echo
 ln -sfn $N $R/next
-for f in index.html market.html inscription.html epicerie.html produit.html trattoria.html panier.html boutiques.html culture.html commande.html recettes.html js/recettes.js assets/recettes/banh-xeo.webp credits-photos.html assets/produits/badiane.webp admin.html cgv.html 404.html manifest.json sw.js assets/app-512.png css/site.css css/polices.css js/catalogue.js js/en.js js/site.js js/admin.js assets/logo-fr.webp; do
+for f in index.html market.html inscription.html epicerie.html produit.html trattoria.html panier.html boutiques.html culture.html commande.html recettes.html js/recettes.js assets/recettes/banh-xeo.webp credits-photos.html assets/produits/badiane.webp admin.html cgv.html 404.html manifest.json sw.js assets/app-512.png css/site.css css/polices.css js/catalogue.js js/en.js js/site.js js/admin.js js/ventes.js assets/logo-fr.webp; do
   c=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:8991/$f); [ "$c" = 200 ] || { echo "CHECK FAILED $f $c, live copy untouched"; exit 1; }
 done
 if [ -n "$NOW" ]; then sed -i "s/server 127.0.0.1:$NOW;/server 127.0.0.1:$NEW;/" $S; nginx -t 2>/dev/null || { sed -i "s/server 127.0.0.1:$NEW;/server 127.0.0.1:$NOW;/" $S; echo "nginx refused, live copy untouched"; exit 1; }; systemctl reload nginx; fi

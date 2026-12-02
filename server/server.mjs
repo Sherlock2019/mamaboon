@@ -68,8 +68,8 @@ const chiffrer = t => { const iv = crypto.randomBytes(12), c = crypto.createCiph
 const dechiffrer = b => { try { const u = Buffer.from(b, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', cle, u.subarray(0, 12)); d.setAuthTag(u.subarray(12, 28)); return Buffer.concat([d.update(u.subarray(28)), d.final()]).toString('utf8'); } catch { return ''; } };
 const egal = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 const signer = t => crypto.createHmac('sha256', SECRET + ':session').update(t).digest('base64url');
-const CHAMPS = { hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey', 'webhookSecret'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
-const OBLIG = { hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
+const CHAMPS = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey', 'webhookSecret'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
+const OBLIG = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
 const k = (p, f, s = reglages()) => s.keys[p]?.[f] ? dechiffrer(s.keys[p][f]) : '';
 const configure = (p, s) => p === 'boutique' || OBLIG[p].every(f => k(p, f, s));
 const METHODES = ['stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie', 'boutique'];
@@ -302,7 +302,7 @@ function nouvelleCommande(b, s) {
   if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
-  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel }, note, lignes, total, journal: [] };
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel }, note, lignes, total, journal: [] };
 }
 const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
@@ -322,12 +322,32 @@ const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: config
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
+/* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
+const FV = path.join(DATA, 'ventes.json');
+const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
+const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+/* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
+const lignesSite = () => toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+/* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
+const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
+const IA_SYS = 'Tu es l’analyste des ventes de MamaBoon, traiteur vietnamien avec deux boutiques (Antibes et Sophia Antipolis) et trois canaux (site MamaBoon, caisse Zelty, Uber Eats). Réponds dans la langue de la question, court et concret : d’abord les constats chiffrés, puis 2 à 4 actions à tester avec la façon de mesurer le résultat. Utilise uniquement les données fournies ; si une donnée manque, dis-le et dis quoi importer. Si les données sont marquées démonstration, rappelle qu’elles sont fictives. Ne juge jamais des personnes ou des employés. Montants en euros TTC.';
+async function appelIA(s, f, chemin, corpsIA) {
+  const cleIA = k(f, 'apiKey', s); if (!cleIA) throw new Err(400, 'Enregistrez d’abord la clé.');
+  const h = f === 'openai' ? { authorization: 'Bearer ' + cleIA } : { 'x-api-key': cleIA, 'anthropic-version': '2023-06-01' };
+  let r; try { r = await fetch(IA_API[f] + chemin, { method: corpsIA ? 'POST' : 'GET', headers: { ...h, ...(corpsIA ? { 'content-type': 'application/json' } : {}) }, body: corpsIA ? JSON.stringify(corpsIA) : undefined, signal: AbortSignal.timeout(90000), redirect: 'error' }); }
+  catch { throw new Err(502, 'Le service d’IA ne répond pas. Réessayez.'); }
+  const b = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) throw new Err(400, 'Clé refusée par ' + (f === 'openai' ? 'OpenAI' : 'Anthropic') + '.');
+  if (!r.ok) throw new Err(502, 'IA : ' + String(b?.error?.message || 'erreur ' + r.status).slice(0, 200));
+  return b;
+}
+
 /* ── limits ── */
 const seaux = new Map();
 function limite(cle, max, ms) { const t = Date.now(); if (seaux.size > 20000) seaux.clear(); const b = (seaux.get(cle) || []).filter(x => t - x < ms); if (b.length >= max) throw new Err(429, 'Trop de tentatives. Patientez quelques minutes.'); b.push(t); seaux.set(cle, b); }
 
 async function corps(req, max = 60000) { const b = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) throw new Err(413, 'Demande trop grande'); b.push(c); } return Buffer.concat(b); }
-const lireJson = async req => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); return o; };
+const lireJson = async (req, max) => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req, max)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); return o; };
 const memeSite = req => { const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
 async function route(req, res, u) {
@@ -478,15 +498,17 @@ async function route(req, res, u) {
       });
       return envoyer(etatAdmin(n));
     }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie)$/))) {
-      const b = await lireJson(req), f = r[1]; if (f === 'hubrise') exigerFort();
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie|openai|anthropic)$/))) {
+      const b = await lireJson(req), f = r[1]; if (['hubrise', 'openai', 'anthropic'].includes(f)) exigerFort();
       const n = sauver(x => { const cl = { ...(x.keys[f] || {}) };
         for (const c of CHAMPS[f]) { if (b[c] === null) delete cl[c]; else if (typeof b[c] === 'string' && b[c].trim()) { const v = b[c].trim(); if ((c !== 'configPack' && /\s/.test(v)) || v.length > (c === 'configPack' ? 12000 : 400)) throw new Err(400, 'Clé illisible : recopiez-la sans espace.');
           if (f === 'stancer' && !/^s(prod|test)_/.test(v)) throw new Err(400, 'Une clé secrète Stancer commence par stest_ ou sprod_.');
           if (c === 'configPack' && !pack(v.replace(/\s/g, ''))) throw new Err(400, 'Pack de configuration myPOS illisible. Recopiez-le en entier.');
           if (f === 'stripe' && c === 'secretKey' && !/^(sk|rk)_(test|live)_/.test(v)) throw new Err(400, 'Une clé secrète Stripe commence par sk_test_ ou sk_live_.');
           if (c === 'webhookSecret' && !v.startsWith('whsec_')) throw new Err(400, 'Un secret de webhook commence par whsec_.');
-          if (c === 'apiKey' && !/^(test|live)_/.test(v)) throw new Err(400, 'Une clé Mollie commence par test_ ou live_.');
+          if (f === 'mollie' && c === 'apiKey' && !/^(test|live)_/.test(v)) throw new Err(400, 'Une clé Mollie commence par test_ ou live_.');
+          if (f === 'openai' && !/^sk-[\w-]{16,}$/.test(v)) throw new Err(400, 'Une clé OpenAI commence par sk-.');
+          if (f === 'anthropic' && !/^sk-ant-[\w-]{16,}$/.test(v)) throw new Err(400, 'Une clé Anthropic commence par sk-ant-.');
           cl[c] = chiffrer(c === 'configPack' ? v.replace(/\s/g, '') : v); } }
         x.keys[f] = cl; if (!configure(f, x)) x.methodes[f] = false; });
       return envoyer(etatAdmin(n));
@@ -494,6 +516,61 @@ async function route(req, res, u) {
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/test\/(stancer|square|mypos|stripe|paypal|mollie)$/))) {
       if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
       try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
+    }
+    if (m === 'GET' && p === '/api/admin/ventes') {
+      const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.');
+      const v = ventesImportees(), cle = f => { const x = k(f, 'apiKey', s); return { defini: !!x, fin: x ? x.slice(-4) : '' }; };
+      const lignes = [...lignesSite(), ...v.lignes.map(({ h, ...x }) => x)].filter(x => { const j = jourParis(x.d); return j >= de && j <= a; });
+      return envoyer({ lignes: lignes.slice(-150000), imports: v.imports, ia: { fournisseur: s.ia?.fournisseur || '', modele: s.ia?.modele || '', cles: { openai: cle('openai'), anthropic: cle('anthropic') } } });
+    }
+    if (m === 'POST' && p === '/api/admin/ventes/import') {
+      const b = await lireJson(req, 4e6);
+      if (!['zelty', 'uber', 'autre'].includes(b.canal)) throw new Err(400, 'Canal inconnu.');
+      if (!Object.hasOwn(BOUTIQUES, b.boutique || '')) throw new Err(400, 'Choisissez une boutique.');
+      if (!Array.isArray(b.lignes) || !b.lignes.length || b.lignes.length > 20000) throw new Err(400, 'Entre 1 et 20 000 lignes par fichier : découpez le fichier.');
+      const fichier = texte(b.fichier, 120, 'Fichier', false).replace(/[<>"]/g, '') || 'import.csv';
+      const v = ventesImportees(), vus = new Set(v.lignes.map(x => x.h)), id = 'I' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+      let ajoutees = 0, doublons = 0, ignorees = 0;
+      for (const x of b.lignes) {
+        const t = typeof x?.d === 'string' ? Date.parse(x.d) : NaN, nom = typeof x?.p === 'string' ? x.p.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120) : '', q = Number(x?.q), mt = x?.m, cmd = typeof x?.cmd === 'string' ? x.cmd.replace(/[^\w.:/-]/g, '').slice(0, 60) : '';
+        if (!Number.isFinite(t) || t < Date.UTC(2015, 0, 1) || t > Date.now() + 864e5 || !nom || !(q > 0 && q <= 1000) || !Number.isInteger(mt) || mt < 0 || mt > 1e7) { ignorees++; continue; }
+        const l = { d: new Date(t).toISOString(), b: b.boutique, c: b.canal, p: nom, q: Math.round(q * 100) / 100, m: mt, cmd, imp: id };
+        l.h = crypto.createHash('sha1').update([l.c, l.b, l.d, l.p, l.q, l.m, l.cmd].join('|')).digest('base64url');
+        if (vus.has(l.h)) { doublons++; continue; }
+        vus.add(l.h); v.lignes.push(l); ajoutees++;
+      }
+      if (v.lignes.length > 300000) throw new Err(400, 'Trop de ventes enregistrées : retirez d’anciens fichiers.');
+      if (ajoutees) { v.imports.push({ id, canal: b.canal, boutique: b.boutique, fichier, le: new Date().toISOString(), nb: ajoutees }); ecrire(FV, v); }
+      return envoyer({ ajoutees, doublons, ignorees });
+    }
+    if (m === 'POST' && p === '/api/admin/ventes/retirer') {
+      const id = String((await lireJson(req)).id || ''), v = ventesImportees();
+      ecrire(FV, { imports: v.imports.filter(i => i.id !== id), lignes: v.lignes.filter(l => l.imp !== id) }); return envoyer({ ok: true });
+    }
+    if (m === 'POST' && p === '/api/admin/ia/modeles') {
+      exigerFort(); const f = (await lireJson(req)).fournisseur; if (!['openai', 'anthropic'].includes(f)) throw new Err(400, 'Fournisseur inconnu.');
+      const b = await appelIA(s, f, '/v1/models' + (f === 'anthropic' ? '?limit=100' : ''));
+      const l = (Array.isArray(b?.data) ? b.data : []).map(x => String(x?.id || '')).filter(x => /^[\w.:-]{2,80}$/.test(x) && (f === 'anthropic' || /^(gpt|o\d|chatgpt)/.test(x)) && !/(audio|realtime|transcribe|tts|image|search|embedding|moderation)/.test(x));
+      return envoyer({ modeles: f === 'openai' ? l.sort() : l });
+    }
+    if (m === 'POST' && p === '/api/admin/ia/reglage') {
+      exigerFort(); const b = await lireJson(req);
+      if (!['openai', 'anthropic'].includes(b.fournisseur) || typeof b.modele !== 'string' || !/^[\w.:-]{2,80}$/.test(b.modele)) throw new Err(400, 'Choisissez un fournisseur et un modèle.');
+      if (!k(b.fournisseur, 'apiKey', s)) throw new Err(400, 'Enregistrez d’abord la clé.');
+      sauver(x => { x.ia = { fournisseur: b.fournisseur, modele: b.modele }; }); return envoyer({ ok: true });
+    }
+    if (m === 'POST' && p === '/api/admin/ia') {
+      exigerFort(); const b = await lireJson(req, 200000);
+      const f = s.ia?.fournisseur, mod = s.ia?.modele; if (!f || !mod || !k(f, 'apiKey', s)) throw new Err(400, 'Réglez d’abord la clé et le modèle (Réglages de l’IA).');
+      const q = texte(b.question, 1000, 'Question'), res = typeof b.resume === 'string' ? b.resume.slice(0, 20000) : '';
+      limite('ia', 80, 864e5);
+      const msgs = []; for (const x of [...(Array.isArray(b.historique) ? b.historique : []).slice(-8).filter(x => x && ['user', 'assistant'].includes(x.role) && typeof x.texte === 'string').map(x => ({ role: x.role, content: x.texte.slice(0, 4000) })), { role: 'user', content: `Données de ventes :\n${res}\n\nQuestion : ${q}` }]) { const l = msgs.at(-1); if (l && l.role === x.role) l.content += '\n\n' + x.content; else msgs.push({ ...x }); }
+      while (msgs[0].role !== 'user') msgs.shift();
+      let t = '';
+      if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1500, system: IA_SYS, messages: msgs }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
+      else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: IA_SYS }, ...msgs] }); t = r2.choices?.[0]?.message?.content || ''; }
+      return envoyer({ texte: String(t).slice(0, 8000) || 'Pas de réponse.' });
     }
     if (m === 'POST' && p === '/api/admin/photo') {
       const d = await corps(req, 3e6);

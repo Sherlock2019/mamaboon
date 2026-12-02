@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -48,6 +48,7 @@
   const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
 
   const vues = {
+    ventes() { window.mbVentes(); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));
       const ligne = o => `<article class="cmd"><div><b>${esc(o.id)}</b> <span class="pastille ${o.statut}">${STATUTS[o.statut]}</span>${o.test ? ' <span class="pastille test">TEST, pas d’argent réel</span>' : ''}${o.statut === 'annulee' && o.payeLe ? ' <span class="pastille test">Payée : à rembourser</span>' : ''}
@@ -147,6 +148,7 @@
     scrollTo(0, 0);
   }
   const afficher = () => vues[onglet]();
+  window.MB_ADMIN = { cadre, api, action, dire, etat: () => etat };
   const charger = async () => { [etat, commandes] = await Promise.all([api('state'), api('orders')]); };
   async function demarrer() {
     const lien = new URLSearchParams(location.hash.slice(1)).get('lien');

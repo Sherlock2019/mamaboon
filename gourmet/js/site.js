@@ -9,6 +9,14 @@
   const AUTRES = [['vi', 'Tiếng Việt'], ['ar', 'العربية'], ['bg', 'Български'], ['ca', 'Català'], ['zh-CN', '中文 (简体)'], ['zh-TW', '中文 (繁體)'], ['hr', 'Hrvatski'], ['cs', 'Čeština'], ['da', 'Dansk'], ['nl', 'Nederlands'], ['et', 'Eesti'], ['fi', 'Suomi'], ['el', 'Ελληνικά'], ['he', 'עברית'], ['hi', 'हिन्दी'], ['hu', 'Magyar'], ['id', 'Bahasa Indonesia'], ['ja', '日本語'], ['km', 'ខ្មែរ'], ['ko', '한국어'], ['lo', 'ລາວ'], ['lv', 'Latviešu'], ['lt', 'Lietuvių'], ['no', 'Norsk'], ['fa', 'فارسی'], ['pl', 'Polski'], ['pt', 'Português'], ['ro', 'Română'], ['sr', 'Српски'], ['sk', 'Slovenčina'], ['sl', 'Slovenščina'], ['sv', 'Svenska'], ['th', 'ไทย'], ['tr', 'Türkçe'], ['uk', 'Українська']];
   const GT = (() => { try { if (new URLSearchParams(location.search).has('lang')) localStorage.removeItem('mbg-gt'); const l = localStorage.getItem('mbg-gt'); return [...LANGUES.slice(2), ...AUTRES].some(x => x[0] === l) ? l : ''; } catch { return ''; } })();
   const SANS_GOOGLE = ['panier', 'commande', 'inscription'].includes(document.body.dataset.page);
+  /* where the visit came from (?utm_source= or ?src= for QR codes, or the referring site), kept 30 days, sent with an order */
+  const SOURCE = (() => { try {
+    const u = new URLSearchParams(location.search); let v = (u.get('utm_source') || u.get('src') || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 40);
+    if (!v) { try { const h = document.referrer ? new URL(document.referrer).hostname : ''; if (h && h !== location.hostname) v = /(^|\.)google\./.test(h) ? 'google' : /instagram/.test(h) ? 'instagram' : /facebook|(^|\.)fb\./.test(h) ? 'facebook' : /bing|duckduckgo|qwant|ecosia|yahoo/.test(h) ? 'autre-moteur' : /mamaboon\.fr$/.test(h) ? 'mamaboon.fr' : h.replace(/^www\./, '').replace(/[^a-z0-9._-]/g, '').slice(0, 40); } catch { /* none */ } }
+    const old = JSON.parse(localStorage.getItem('mbg-source') || 'null');
+    if (v) { localStorage.setItem('mbg-source', JSON.stringify({ v, t: Date.now() })); return v; }
+    return old && Date.now() - old.t < 30 * 864e5 ? old.v : 'direct';
+  } catch { return 'direct'; } })();
   const LANGUE = (() => { let l = new URLSearchParams(location.search).get('lang'); try { if (l === 'en' || l === 'fr') localStorage.setItem('mbg-langue', l); else l = localStorage.getItem('mbg-langue'); } catch { /* keep */ } if (GT) return SANS_GOOGLE ? 'en' : 'fr'; return l === 'en' ? 'en' : 'fr'; })();
   /* Google's script copies its cookie to parent domains: clear every level */
   const cookieGoogle = l => {
@@ -524,7 +532,7 @@
       ev.preventDefault(); if (apercuFerme) { $('#erreur').textContent = 'Aperçu : la vente est fermée, rien n’a été envoyé.'; return; }
       const d = Object.fromEntries(new FormData(f)), b = $('#payer'); b.disabled = true; $('#erreur').textContent = '';
       try {
-        const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...d, cgv: true, items: panier, boutique, langue: LANGUE, total: Math.round(total() * 100) }) });
+        const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...d, cgv: true, items: panier, boutique, langue: LANGUE, source: SOURCE, total: Math.round(total() * 100) }) });
         const x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.erreur || 'Erreur du serveur. Réessayez.');
         location.href = x.url;
       } catch (x) { $('#erreur').textContent = x.message === 'Failed to fetch' ? 'Connexion impossible. Réessayez.' : x.message; b.disabled = false; }
