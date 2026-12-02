@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -101,6 +101,23 @@
       if (etat.fort) action(async () => { const l = await api('abonnes'); if (!$('#liste-ins')) return; $('#liste-ins').innerHTML = l.length ? `<table class="frais">${l.map(x => `<tr><td>${esc(x.email)}</td><td>${esc(x.prenom)}</td><td>${esc(x.langue)}</td><td>${esc(x.le.slice(0, 10))}</td><td><button class="lien" data-ret="${esc(x.email)}">Retirer</button></td></tr>`).join('')}</table>` : '<p>Personne pour l’instant.</p>';
         $$('[data-ret]').forEach(b => { b.onclick = action(async () => { if (!confirm('Retirer cette adresse ?')) return; await api('abonnes/retirer', { email: b.dataset.ret }); await charger(); afficher(); }); }); })();
     },
+    croisiere() {
+      const c = { theme: 'azur', fond: '', photos: {}, ...(etat.croisiere || {}) }, CR = typeof CROISIERE !== 'undefined' ? CROISIERE : { sets: [], plats: [], boissons: [], photos: {} };
+      const plats = [...(CR.sets || []), ...CR.plats, ...CR.boissons], TH = [['azur', 'Azur, ciel bleu'], ['marine', 'Marine, bleu nuit'], ['lagon', 'Lagon, turquoise'], ['coucher', 'Coucher de soleil']];
+      cadre(`<h1>Menu Croisière</h1><p>Thème, image de fond et photos de la page <a href="croisiere.html?b=antibes" target="_blank" rel="noopener">Menu Croisière</a> (Antibes). Chaque changement est visible tout de suite sur le site.</p>
+        <section class="carte"><h2>Thème</h2><div class="th-choix">${TH.map(([k, v]) => `<label class="th-${k}"><input type="radio" name="th" value="${k}"${c.theme === k ? ' checked' : ''}> ${v}</label>`).join('')}</div></section>
+        <section class="carte"><h2>Image de fond</h2><div class="apercu-fond th-${esc(c.theme)}">${c.fond ? `<img src="${esc(c.fond)}" alt="Image de fond actuelle">` : '<em>Aucune image : couleur du thème seule.</em>'}</div>
+          <div class="rang"><label class="depot">Choisir une image (tableau, photo)<input type="file" id="cr-fond" accept="image/jpeg,image/png,image/webp"></label>${c.fond ? '<button type="button" class="lien" id="cr-sansfond">Retirer l’image</button>' : ''}</div>
+          <p class="aide">L’image apparaît en haut de la page, sous un voile de la couleur du thème pour garder le texte lisible. JPG, PNG ou WebP, réduite à 1800 px.</p></section>
+        <section class="carte"><h2>Photos des plats</h2><div class="grille-prod">${plats.map(([id, nom]) => { const ph = c.photos[id] || (CR.photos || {})[id] || ''; return `<div class="prod"><span class="img">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : '<em>sans photo</em>'}</span><b>${esc(nom)}</b><span class="pastille ${c.photos[id] ? 'payee' : ''}">${c.photos[id] ? 'Votre photo' : 'Photo par défaut'}</span><label class="depot">Changer la photo<input type="file" data-crp="${esc(id)}" accept="image/jpeg,image/png,image/webp"></label>${c.photos[id] ? `<button type="button" class="lien" data-crx="${esc(id)}">Remettre par défaut</button>` : ''}</div>`; }).join('')}</div>
+          <p class="aide">Par exemple vos photos Instagram : crevettes, Saint-Jacques, assiette apéro, nems aux crevettes. Enregistrez la photo depuis Instagram sur votre téléphone ou ordinateur, puis choisissez-la ici.</p></section>`);
+      const reg = async cr => { etat = await api('settings', { croisiere: cr }); afficher(); dire('Enregistré.'); };
+      $$('[name=th]').forEach(i => { i.onchange = action(() => reg({ theme: i.value })); });
+      $('#cr-fond').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; dire('Envoi de l’image…'); await reg({ fond: await envoyerPhoto(f, 1800) }); });
+      if ($('#cr-sansfond')) $('#cr-sansfond').onclick = action(() => reg({ fond: '' }));
+      $$('[data-crp]').forEach(i => { i.onchange = action(async () => { const f = i.files[0]; if (!f) return; dire('Envoi de la photo…'); const u = await envoyerPhoto(f); await reg({ photos: { ...c.photos, [i.dataset.crp]: u } }); }); });
+      $$('[data-crx]').forEach(b => { b.onclick = action(() => { const p = { ...c.photos }; delete p[b.dataset.crx]; return reg({ photos: p }); }); });
+    },
     catalogue() {
       const nomR = id => (etat.rayons.find(r => r.id === id) || {}).nom || '', f = sansAccent(filtre.q);
       const l = etat.produits.filter(p => (!filtre.rayon || p.rayon === filtre.rayon) && (!f || sansAccent(p.nom + ' ' + p.vn).includes(f)) && (!filtre.etat || (filtre.etat === 'vente' ? p.vendable : filtre.etat === 'non' ? !p.vendable && !p.masque : p.masque)));
@@ -120,9 +137,9 @@
   const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const filtre = { q: '', rayon: '', etat: '' };
   /* resize in the browser, then send */
-  async function envoyerPhoto(fichier) {
+  async function envoyerPhoto(fichier, max = 1000) {
     if (!/^image\/(jpeg|png|webp)$/.test(fichier.type)) throw new Error('Choisissez une image JPG, PNG ou WebP.');
-    const im = await createImageBitmap(fichier), r = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    const im = await createImageBitmap(fichier), r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
     c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88));
     const rep = await fetch('/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-mb': '1' }, body: blob }), b = await rep.json();

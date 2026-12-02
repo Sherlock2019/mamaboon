@@ -205,6 +205,11 @@ try {
     t('discount default', (await Gt('/api/config')).b.remiseEquipe === 10);
     await P('/api/admin/settings', { remiseEquipe: 20 }); t('discount 20', (await Gt('/api/config')).b.remiseEquipe === 20 && (await cde({ 'eq-petit-0': 4 }, 2880)).s === 201); t('old discount refused', (await cde({ 'eq-petit-0': 4 }, 3240)).s === 409);
     await P('/api/admin/settings', { remiseEquipe: 0 }); t('discount 0', (await cde({ 'eq-petit-0': 4 }, 3600)).s === 201); await P('/api/admin/settings', { remiseEquipe: 10 });
+    t('croisière theme default', (await Gt('/api/config')).b.croisiere.theme === 'azur');
+    for (const c of [{ theme: 'rose' }, { fond: 'http://x.test/a.jpg' }, { photos: { apero: 'javascript:1' } }, { photos: { 'A B': '' } }, null, []]) t('bad croisière ' + JSON.stringify(c), (await P('/api/admin/settings', { croisiere: c })).s === 400);
+    { const ck = cookie; cookie = ''; t('croisière closed to public', (await P('/api/admin/settings', { croisiere: { theme: 'marine' } })).s === 401); cookie = ck; }
+    await P('/api/admin/settings', { croisiere: { theme: 'marine', fond: '/api/photos/0123456789abcdef01234567.jpg', photos: { apero: '/api/photos/0123456789abcdef01234567.webp' } } }); { const c = (await Gt('/api/config')).b.croisiere; t('croisière saved', c.theme === 'marine' && c.fond.endsWith('.jpg') && c.photos.apero.endsWith('.webp')); }
+    await P('/api/admin/settings', { croisiere: { theme: 'azur', fond: '', photos: {} } }); { const c = (await Gt('/api/config')).b.croisiere; t('croisière reset', c.theme === 'azur' && c.fond === '' && !Object.keys(c.photos).length); }
     t('team menus not in the admin product list', !(await Gt('/api/admin/state')).b.produits.some(p => /^e[qb]-/.test(p.id)));
     /* team drinks: water 2.50 at -10 % = 2.25 */
     t('team drinks', (await cde({ 'eq-petit-0': 4, 'eb-boissons-0': 4 }, 3240 + 900)).s === 201);

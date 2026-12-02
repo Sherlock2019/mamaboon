@@ -625,3 +625,30 @@ body[data-boutique=antibes] [data-pour=sophia],body[data-boutique=sophia] [data-
 @media(min-width:1271px){#menu>ul{justify-content:flex-start;gap:0 26px}}
 /* menu row font 1.5x (owner, 2 Dec 2026), computers */
 @media(min-width:1271px){#menu>ul>li>a{font-size:21px!important}#menu>ul>li>a .bientot{font-size:13px}#menu li.croisiere .ancre{width:20px;height:20px}}
+/* Boon Market badge yellow; Boon Market page: categories fixed at the top, all products below */
+#menu li.market-menu .bientot{background:#f7c934!important;color:#032F17}
+.m-tete{padding:26px var(--marge) 6px}.m-tete h1{margin:0}.m-date{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin:10px 0}.m-date .bientot{background:#f7c934;color:#032F17;font-size:14px;padding:5px 12px;margin:0}.m-date a{font-weight:700}
+.m-cats{position:sticky;top:var(--menu-h,0px);z-index:40;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px var(--marge);background:#fff;border-bottom:2px solid var(--filet);box-shadow:0 6px 12px rgba(3,50,23,.06)}.m-cats::-webkit-scrollbar{display:none}
+.m-cats a{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:6px 16px;border-radius:99px;border:2px solid var(--vert);text-decoration:none;font:700 15px var(--titre);color:var(--vert);background:#fff}.m-cats a.actif{background:var(--vert);color:var(--lime)}.m-cats a.m-rec{background:var(--lime);border-color:var(--lime);color:#032F17}
+html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m-rayon{padding:22px var(--marge) 0}.m-rayon h2{margin:0 0 4px}.m-rayon h3{margin:20px 0 10px;font-size:19px}
+/* Menu Croisière: dish photos */
+.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:78px minmax(0,1fr) auto}.yt-groupe .eqm-img{width:78px;height:78px;border-radius:12px;overflow:hidden}.yt-groupe .eqm-img img{width:100%;height:100%;object-fit:cover}.yt-illu{margin:8px 0 0;opacity:.85}
+@media(max-width:620px){.yt-groupe .eqm-l li:has(.eqm-img){grid-template-columns:60px minmax(0,1fr) auto}.yt-groupe .eqm-img{width:60px;height:60px}}
+/* swap (owner, 2 Dec 2026): "Où nous trouver" in the top bar, Uber Eats in the header */
+.ou-top{margin-left:auto;padding:7px 14px!important;font-size:14px!important;border-radius:99px!important;white-space:nowrap}.ou-top svg{width:18px;height:18px}.ou-top span{max-width:none!important;display:inline!important}
+.uber-ent{margin-left:0;padding:11px 18px;font-size:17px;border-radius:12px}#pied .uber-ent,#pied .ou-top{display:none!important}
+@media(max-width:620px){.uber-ent{display:inline-flex!important;padding:7px 9px;font-size:12.5px;border-radius:9px}.ou-top{padding:5px 9px!important;font-size:12px!important}.ou-top svg{width:15px;height:15px}}
+/* Boon Market: full page, categories in a left panel (computers), sticky chips (phones) */
+.m-page{display:grid;grid-template-columns:260px minmax(0,1fr);gap:30px;padding:0 var(--marge);align-items:start}.m-page .m-rayon{padding:22px 0 0}.m-rayon h2 small{font:400 15px var(--texte,inherit);color:var(--gris);margin-left:8px}
+@media(min-width:861px){.m-cats{display:block!important;top:calc(var(--menu-h,0px) + 14px)!important;max-height:calc(100vh - var(--menu-h,0px) - 28px);overflow-y:auto;scrollbar-width:thin;padding:16px 0!important;border:0!important;border-right:2px solid var(--filet)!important;box-shadow:none!important;background:#fff}
+  .m-cats .m-t{display:block;font:800 18px var(--titre);color:var(--vert);margin:0 0 6px}
+  .m-cats a{display:block!important;min-height:0!important;border:0!important;border-radius:8px!important;padding:7px 12px!important;margin:0 12px 2px 0;background:none!important;color:var(--vert)!important;font:800 16px var(--titre)!important}
+  .m-cats a.m-s{font:400 15px/1.3 inherit!important;font-family:inherit!important;font-weight:400!important;color:var(--encre)!important;padding:4px 12px 4px 24px!important}
+  .m-cats a:hover{background:#f3f7e6!important}.m-cats a.actif{background:var(--vert)!important;color:var(--lime)!important}.m-cats a.m-rec{margin-top:14px;background:var(--lime)!important;color:#032F17!important;text-align:center}}
+@media(max-width:860px){.m-page{display:block;padding:0}.m-page .m-rayon{padding:22px var(--marge) 0}.m-cats .m-t,.m-cats a.m-s{display:none!important}}
+@media(max-width:420px){.ou-top span{display:none!important}.ou-top{padding:5px 7px!important}.uber-ent{font-size:11px!important;padding:6px 6px!important;gap:3px!important}}
+/* Menu Croisière themes and background image, chosen in the admin (owner, 2 Dec 2026) */
+.yacht.th-marine{background:linear-gradient(180deg,#0b2545,#13315c 60%,#1b3f73)!important}.yacht.th-lagon{background:linear-gradient(180deg,#0b7f8f,#16a2ae 55%,#3bc0c3)!important}.yacht.th-coucher{background:linear-gradient(180deg,#1d4e89 0%,#8e4f86 60%,#e08a5a 100%)!important}
+.yacht.a-fond{--v0:rgba(26,111,191,.22);--v1:rgba(26,111,191,.86);--v2:rgba(58,149,220,.92);background:linear-gradient(180deg,var(--v0) 0,var(--v0) 180px,var(--v1) 560px,var(--v2) 100%),var(--yt-fond) center top/cover no-repeat,#1a6fbf!important}
+.yacht.a-fond.th-marine{--v0:rgba(11,37,69,.3);--v1:rgba(11,37,69,.88);--v2:rgba(27,63,115,.94)}.yacht.a-fond.th-lagon{--v0:rgba(11,127,143,.22);--v1:rgba(11,127,143,.86);--v2:rgba(59,192,195,.9)}.yacht.a-fond.th-coucher{--v0:rgba(29,78,137,.25);--v1:rgba(29,78,137,.86);--v2:rgba(224,138,90,.9)}
+.yacht.a-fond .eq-tete{text-shadow:0 2px 10px rgba(0,0,0,.55)}.yacht.a-fond .eq-tete{padding-top:clamp(120px,22vw,300px)}

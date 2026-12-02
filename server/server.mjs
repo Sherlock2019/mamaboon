@@ -53,7 +53,8 @@ const F = path.join(DATA, 'settings.json');
 const FA = path.join(DATA, 'abonnes.json');
 const abonnes = () => { try { return JSON.parse(fs.readFileSync(FA, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
-const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, v: 1 };
+const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', photos: {} }, v: 1 };
+const CR_THEMES = ['azur', 'marine', 'lagon', 'coucher'], IMG_UP = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/;
 const reglages = () => { try { return { ...structuredClone(DEFAUT), ...JSON.parse(fs.readFileSync(F, 'utf8')) }; } catch (e) { if (e.code === 'ENOENT') return structuredClone(DEFAUT); throw e; } };
 const sauver = fn => { const s = reglages(); fn(s); ecrire(F, s); return s; };
 const ID = /^MB-\d{6}-[A-Z2-9]{6}$/;
@@ -320,7 +321,7 @@ function exigerAdmin(req, s) {
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.hash, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -401,7 +402,7 @@ async function route(req, res, u) {
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s) });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -543,7 +544,11 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/settings') {
       const b = await lireJson(req);
       if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
+      if (b.croisiere !== undefined) { const c = b.croisiere;
+        if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond)))
+          || (c.photos !== undefined && (!c.photos || typeof c.photos !== 'object' || Array.isArray(c.photos) || Object.keys(c.photos).length > 30 || Object.entries(c.photos).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || (v !== '' && !IMG_UP.test(String(v))))))) throw new Err(400, 'Réglage Menu Croisière invalide.'); }
       const n = sauver(x => {
+        if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
         if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;

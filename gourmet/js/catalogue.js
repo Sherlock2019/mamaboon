@@ -504,6 +504,8 @@ const CROISIERE = {
     ['box', 'Yacht Box pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
+  /* closest real MamaBoon photos, shown as illustrations; the sets wait for the owner's painting */
+  photos: { apero: 'assets/traiteur/nems.webp', 'apero-sa': 'assets/traiteur/nems.webp', planche: 'assets/traiteur/nems.webp', boon: 'assets/traiteur/boon-saigon-photo.webp', box: 'assets/traiteur/nems.webp', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
