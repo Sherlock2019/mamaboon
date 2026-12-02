@@ -562,3 +562,5 @@ body>.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.VIpgJd-ZVi9od-ORHb-OEVmcd
 /* market bar: full yellow (2 Dec 2026); the Sophia button keeps a dark outline to read as a button */
 .ouverture .avis-market{background:#f7c934}@media(max-width:1270px){.ouverture .avis-market{border-color:#f7c934}}.ouverture .sophia-btn{box-shadow:inset 0 0 0 2px #032F17}
 @media(max-width:620px){.coeur>a:nth-of-type(5):not(.c-market):not(.c-sophia):nth-last-of-type(3){grid-column:1/-1;min-height:60px}}
+.eqc .c-photo svg{width:150px;height:130px;display:block;background:#fff;border-radius:12px;padding:8px}@media(max-width:620px){.eqc .c-photo svg{width:110px;height:110px}}
+.eqc .c-photo svg{margin:0 auto}@media(max-width:620px){.eqc #q-ajout{width:100%;min-height:48px}}
