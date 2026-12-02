@@ -85,7 +85,7 @@
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'reglages'] : secs)) corps[k] = d[k];
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo };
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -154,15 +154,16 @@
     const nouv = G.d.candidatures.filter(c => c.etape === 'recue'), vieux = nouv.filter(c => c.date && c.date <= plus(auj(), -3));
     const sem = G.d.heures.filter(h => h.jour >= lundi(auj()) && h.jour < plus(lundi(auj()), 7)), hSem = sem.reduce((t, h) => t + heuresSeg(h), 0);
     const actions = [
+      ...((G.d.mouvements || [])[0]?.manque || []).map(id => [`Recompter ${esc(ing(id)?.nom || id)}`, 'Les ventes ont épuisé le stock théorique : faites un inventaire', 'stock', 'orange']),
       ...rouge.map(x => [`Commander ${esc(x.i.nom)}`, `${nb(x.cover, 1)} jour(s) de stock, livraison en ${x.i.delai} j (${esc(x.i.fournisseur || 'fournisseur ?')})`, 'stock', 'rouge']),
       ...retard.map(d => [`Payer ${esc(d.libelle)}`, `${eur(d.ht * (1 + d.tva / 100))} TTC, échéance dépassée (${fr(d.echeance || d.date)})`, 'compta', 'rouge']),
       ...vieux.map(c => [`Répondre à ${esc(c.nom)}`, `Candidature ${esc(c.poste)} reçue le ${fr(c.date)}`, 'equipe', 'orange']),
       ...orange.slice(0, 4).map(x => [`Prévoir ${esc(x.i.nom)}`, x.dlcProche ? `Date limite le ${fr(x.i.dlc)} : à utiliser en premier` : `Commander avant le ${fr(x.cmd)}`, 'stock', 'orange']),
       ...aPayer.filter(d => !retard.includes(d)).slice(0, 3).map(d => [`À payer : ${esc(d.libelle)}`, `${eur(d.ht * (1 + d.tva / 100))} TTC le ${fr(d.echeance || d.date)}`, 'compta', 'jaune'])];
-    return `<h1>Pilotage</h1>${bandeau()}<p class="aide">Ce qu’il faut faire aujourd’hui, ${frc(auj())}, à partir des ventes, du stock, de l’équipe et des dépenses. Chiffres de ${nomMois(m)}${debutMois ? ' (dernier mois complet : le mois en cours commence)' : ', mois en cours'}.</p>
+    return `<h1>À faire</h1>${bandeau()}<p class="aide">Ce qu’il faut faire aujourd’hui, ${frc(auj())}, à partir des ventes, du stock, de l’équipe et des dépenses. Chiffres de ${nomMois(m)}${debutMois ? ' (dernier mois complet : le mois en cours commence)' : ', mois en cours'}.</p>
       ${kpi([['CA HT · ' + nomMois(m), eur(B.v.ht), B.v.demo ? 'estimation de démonstration' : 'ventes importées'], ['Résultat estimé', eur(B.resultat), 'CA HT − achats − salaires − charges', B.resultat >= 0 ? '' : 'g-neg'],
         ['Food cost', pc(B.v.ht ? B.achats / B.v.ht : NaN), 'achats ÷ CA HT, objectif ≤ 30 %', B.v.ht && B.achats / B.v.ht > 0.33 ? 'g-neg' : ''], ['Masse salariale', pc(B.v.ht ? B.salaires / B.v.ht : NaN), 'objectif ≤ 35 %', B.v.ht && B.salaires / B.v.ht > 0.38 ? 'g-neg' : '']])}
-      <section class="carte"><h2>À faire (${actions.length})</h2>${actions.length ? `<ul class="g-actions">${actions.slice(0, 8).map(([t, d, o, c]) => `<li class="g-a-${c}"><div><b>${t}</b><small>${d}</small></div><button type="button" data-aller="${o}">Ouvrir</button></li>`).join('')}</ul>${actions.length > 8 ? `<p><button type="button" class="g-btn" data-aller="stock">Voir les ${actions.length - 8} autres</button></p>` : ''}` : '<p>Rien d’urgent. Bonne journée !</p>'}</section>
+      <section class="carte"><h2>Aujourd’hui (${actions.length})</h2>${actions.length ? `<ul class="g-actions">${actions.slice(0, 8).map(([t, d, o, c]) => `<li class="g-a-${c}"><div><b>${t}</b><small>${d}</small></div><button type="button" data-aller="${o}">Ouvrir</button></li>`).join('')}</ul>${actions.length > 8 ? `<p><button type="button" class="g-btn" data-aller="stock">Voir les ${actions.length - 8} autres</button></p>` : ''}` : '<p>Rien d’urgent. Bonne journée !</p>'}</section>
       <div class="v-grille"><section class="carte"><h2>Stock</h2><p><b>${rouge.length}</b> ingrédient(s) à commander, <b>${orange.length}</b> à surveiller. Valeur du stock : <b>${eur(G.d.ingredients.reduce((t, i) => t + i.stock * prixU(i), 0))}</b>.</p><p>Cette semaine : ${P.lots.length} fournée(s) prévue(s), ${P.cmds.length} bon(s) de commande pour ${eur(P.cmds.reduce((t, c) => t + c.total, 0))} HT.</p><button type="button" class="g-btn" data-aller="stock">Voir le stock</button></section>
       <section class="carte"><h2>Équipe</h2><p><b>${G.d.employes.filter(e => e.actif).length}</b> salarié(s) actif(s), <b>${nb(hSem, 1)} h</b> planifiées cette semaine.</p><p><b>${nouv.length}</b> candidature(s) à traiter, ${G.d.candidatures.filter(c => ['entretien', 'essai', 'offre'].includes(c.etape)).length} en cours.</p><button type="button" class="g-btn" data-aller="equipe">Voir l’équipe</button></section>
       <section class="carte"><h2>Comptabilité</h2><p>TVA estimée du mois : <b>${eur(B.tvaCol - B.tvaDed)}</b> (collectée ${eur(B.tvaCol)} − déductible ${eur(B.tvaDed)}).</p><p><b>${aPayer.length}</b> facture(s) à payer pour ${eur(aPayer.reduce((t, d) => t + d.ht * (1 + d.tva / 100), 0))} TTC.</p><button type="button" class="g-btn" data-aller="compta">Voir la comptabilité</button></section>
@@ -177,6 +178,11 @@
     const h = `<h1>Stock</h1>${bandeau()}
       <div class="g-reg"><label>Marge de sécurité <input type="number" id="g-marge" min="0" max="50" step="1" value="${G.d.reglages.marge || 0}"> %</label><span class="aide">Gardée en réserve dans tous les calculs : ce que vous pouvez produire, quand acheter, combien commander.</span></div>
       ${kpi([['Valeur du stock', eur(valeur), G.d.ingredients.length + ' ingrédients'], ['À commander', String(Q.filter(x => x.statut === 'rouge').length), 'stock ≤ délai de livraison', Q.some(x => x.statut === 'rouge') ? 'g-neg' : ''], ['À surveiller', String(Q.filter(x => x.statut === 'orange').length), 'dans les 3 jours suivants'], ['Commandes de la semaine', eur(P.cmds.reduce((t, c) => t + c.total, 0)), P.cmds.length + ' fournisseur(s), HT']])}
+      ${(() => { const R0 = G.d.reglages, mv = G.d.mouvements || [], nomR = id => rec(id)?.nom || id, nomI = id => ing(id)?.nom || id, inc = Object.entries(mv[0]?.inconnus || {});
+        return `<section class="carte" id="g-auto"><div class="g-tete"><h2>Déduction automatique des ventes</h2><label class="bascule"><input type="checkbox" id="g-auto-on"${R0.auto ? ' checked' : ''}> ${R0.auto ? 'Activée' : 'Désactivée'}</label></div>
+          <p class="aide">${R0.auto ? `Active depuis le ${fr(R0.debut)}. Chaque vente reconnue par les mots-clés d’une recette (site, fichiers Zelty et Uber Eats importés) retire ses ingrédients du stock, une seule fois, préparations et rendement compris. Mise à jour à l’ouverture de l’admin, après chaque import et toutes les 10 minutes${R0.depuis ? ` ; dernière : ${new Date(R0.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Un inventaire remet le stock réel.` : 'Activez pour retirer automatiquement du stock les ingrédients de chaque plat vendu, à partir d’aujourd’hui : l’historique n’est pas déduit.'}</p>
+          ${mv.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Quand</th><th>Ventes</th><th>Portions déduites</th><th>Ingrédients retirés</th></tr></thead><tbody>${mv.slice(0, 6).map(x => `<tr><td>${new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${x.ventes}</td><td>${Object.entries(x.portions || {}).map(([k, n]) => `${esc(nomR(k))} × ${nb(n, 0)}`).join(', ') || '–'}</td><td>${Object.entries(x.ingredients || {}).slice(0, 6).map(([k, q]) => `${esc(nomI(k))} ${qte(q, ing(k)?.unite || 'g')}`).join(', ')}${Object.keys(x.ingredients || {}).length > 6 ? '…' : ''}${(x.manque || []).length ? `<small class="down">Stock épuisé : ${x.manque.map(k => esc(nomI(k))).join(', ')}, faites un inventaire</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${inc.length ? `<p class="aide"><b>Vendus mais non reconnus</b> (dernière mise à jour) : ${inc.slice(0, 12).map(([p, n]) => `${esc(p)} (${nb(n, 0)})`).join(', ')}. Ajoutez un mot-clé dans la recette correspondante, ou ignorez les boissons et produits sans recette.</p>` : ''}</section>`; })()}
       <section class="carte" id="g-prod"><h2>Je veux produire…</h2><p class="aide">Indiquez le nombre de portions : la liste d’achats se calcule avec la marge de sécurité et les lots du fournisseur.</p>
         <div class="g-prod-in">${G.d.recettes.map(r => `<label>${esc(r.nom)}<input type="number" min="0" max="100000" step="1" data-prod="${r.id}" value="${G.prod[r.id] || ''}" placeholder="0"></label>`).join('')}<button type="button" class="g-btn" id="g-semaine">Remplir avec la semaine prévue</button><button type="button" class="lien" id="g-zero">Remettre à zéro</button></div>
         <div id="g-prod-res">${prodRes()}</div></section>
@@ -202,6 +208,7 @@
     return [h, P, prodRes]; };
 
   const brancherStock = (P, prodRes) => {
+    $('#g-auto-on').onchange = A().action(async e => { G.d.reglages.auto = e.target.checked; await sauver('reglages'); rendre(); A().dire(e.target.checked ? 'Déduction automatique activée : les ventes à partir d’aujourd’hui retireront leurs ingrédients du stock.' : 'Déduction automatique désactivée.'); });
     $('#g-marge').onchange = A().action(async e => { G.d.reglages.marge = Math.min(50, Math.max(0, Number(e.target.value) || 0)); await sauver('reglages'); rendre(); });
     const majProd = () => { $$('[data-prod]').forEach(i => { G.prod[i.dataset.prod] = Number(i.value) || 0; }); $('#g-prod-res').innerHTML = prodRes(); };
     $$('[data-prod]').forEach(i => { i.oninput = majProd; });
@@ -340,7 +347,7 @@
   /* ── render ── */
   let vueC = 'pilotage';
   const rendre = () => {
-    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['Pilotage', pilotage(), () => {}];
+    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['À faire', pilotage(), () => {}];
     const y = scrollY; $('#g-corps').innerHTML = html; document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
     $$('[data-aller]').forEach(b => { b.onclick = () => { const o = b.dataset.aller; const nav = $(`[data-o="${o}"]`); if (nav) nav.click(); }; });

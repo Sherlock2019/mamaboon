@@ -349,10 +349,34 @@ const G_SCH = {
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'] };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'] };
 const G_MAX = { heures: 30000, depenses: 30000 };
+/* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
+   the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
+   switched on; site orders after the last run, imported lines when their file arrives after the last run. Each sale once. */
+const gNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+const gBesoin = (g, lignes, k = 1, acc = {}, prof = 0) => { if (prof > 6) return acc;
+  for (const [ref, q] of lignes || []) { const i = g.ingredients.find(x => x.id === ref); if (i) { acc[ref] = (acc[ref] || 0) + q * k / ((i.rendement || 100) / 100); continue; } const p = (g.preparations || []).find(x => x.id === ref); if (p && p.qte) gBesoin(g, p.lignes, k * q / p.qte, acc, prof + 1); }
+  return acc; };
+function deduireStock() {
+  const g = gestion(); if (!g || !g.reglages?.auto || !g.reglages.depuis) return null;
+  const depuis = g.reglages.depuis, debut = g.reglages.debut, maintenant = new Date().toISOString(), v = ventesImportees();
+  const nouveauxImports = new Set(v.imports.filter(i => i.le > depuis).map(i => i.id));
+  const lignes = [...lignesSite().filter(l => l.d > depuis && l.d <= maintenant), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut)];
+  g.reglages.depuis = maintenant;
+  if (!lignes.length) { ecrire(FG, g); return { lignes: 0 }; }
+  const recs = (g.recettes || []).map(r => ({ r, mots: (r.mots || '').split(',').map(x => gNorm(x).trim()).filter(Boolean) })).filter(x => x.mots.length && (x.r.lignes || []).length);
+  const portions = {}, inconnus = {};
+  for (const l of lignes) { const n = gNorm(l.p); let best = null, len = 0; for (const x of recs) for (const m of x.mots) if (n.includes(m) && m.length > len) { best = x.r; len = m.length; }
+    if (best) portions[best.id] = (portions[best.id] || 0) + l.q; else inconnus[l.p] = (inconnus[l.p] || 0) + l.q; }
+  const ing = {}; for (const [rid, n] of Object.entries(portions)) { const r = g.recettes.find(x => x.id === rid); for (const [id, q] of Object.entries(gBesoin(g, r.lignes))) ing[id] = (ing[id] || 0) + q * n; }
+  const manque = []; for (const [id, q] of Object.entries(ing)) { const i = g.ingredients.find(x => x.id === id); const reste = i.stock - q; if (reste < 0) manque.push(id); i.stock = Math.max(0, Math.round(reste * 1000) / 1000); ing[id] = Math.round(q * 1000) / 1000; }
+  const mv = { id: 'mv-' + Date.now().toString(36), date: maintenant, ventes: lignes.length, portions, ingredients: ing, inconnus: Object.fromEntries(Object.entries(inconnus).sort((a, b) => b[1] - a[1]).slice(0, 30)), manque };
+  g.mouvements = [mv, ...(g.mouvements || [])].slice(0, 200); ecrire(FG, g); return mv;
+}
+setInterval(() => { try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }, 10 * 60 * 1000).unref();
 const gValider = (sch, o) => { if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; const r = {}; for (const [k, [t, opt = {}]] of Object.entries(sch)) r[k] = G_CH[t](o[k], opt); return r; };
-const gSection = (sec, v) => { if (sec === 'reglages') return gValider(G_REG, v); if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => gValider(G_SCH[sec], x)); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
+const gSection = (sec, v, old = {}) => { if (sec === 'reglages') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; const r = { ...old }; for (const [k, [t, opt = {}]] of Object.entries(G_REG)) if (v[k] !== undefined) r[k] = G_CH[t](v[k], opt); if (r.auto && !old.auto) { r.debut = jourParis(Date.now()); r.depuis = new Date().toISOString(); } if (!r.auto) { delete r.debut; delete r.depuis; } return r; } if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => gValider(G_SCH[sec], x)); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
@@ -605,10 +629,10 @@ async function route(req, res, u) {
       try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
     }
     if (m === 'GET' && p === '/api/admin/suivi') return envoyer(rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))));
-    if (m === 'GET' && p === '/api/admin/gestion') return envoyer(gestion() || { vide: true });
+    if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); return envoyer(gestion() || { vide: true }); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
-      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined) n[k] = gSection(k, b[k]); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste); }
+      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
       g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(g);
     }
@@ -636,7 +660,7 @@ async function route(req, res, u) {
         vus.add(l.h); v.lignes.push(l); ajoutees++;
       }
       if (v.lignes.length > 300000) throw new Err(400, 'Trop de ventes enregistrées : retirez d’anciens fichiers.');
-      if (ajoutees) { v.imports.push({ id, canal: b.canal, boutique: b.boutique, fichier, le: new Date().toISOString(), nb: ajoutees }); ecrire(FV, v); }
+      if (ajoutees) { v.imports.push({ id, canal: b.canal, boutique: b.boutique, fichier, le: new Date().toISOString(), nb: ajoutees }); ecrire(FV, v); try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }
       return envoyer({ ajoutees, doublons, ignorees });
     }
     if (m === 'POST' && p === '/api/admin/ventes/retirer') {

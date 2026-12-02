@@ -25,7 +25,7 @@
     mollie: ['https://my.mollie.com/dashboard/developers/api-keys', 'Mollie reçoit l’adresse du webhook automatiquement.']
   };
   const STATUTS = { attente: 'Paiement en attente', a_payer: 'À payer en boutique', payee: 'Payée', prete: 'Prête', retiree: 'Retirée', annulee: 'Annulée' };
-  let etat, commandes = [], onglet = 'commandes';
+  let etat, commandes = [], onglet = 'pilotage';
 
   function connexion(lien) {
     $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir votre mot de passe' : 'Administration'}</h1>
@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['pilotage', 'Pilotage'], ['ventes', 'Ventes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['compta', 'Comptabilité'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['pilotage', 'À faire'], ['commandes', 'Commandes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['|'], ['ventes', 'Ventes'], ['compta', 'Comptabilité'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['site', 'Site'], ['|'], ['paiements', 'Paiements'], ['zelty', 'Zelty']].map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };

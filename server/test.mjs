@@ -239,11 +239,31 @@ try {
       g = await P('/api/admin/gestion/heures', { liste: [{ id: 'h1', emp: 'linh', jour: '2026-12-01', debut: '08:00', fin: '16:30' }] }); t('gestion hours', g.s === 200 && g.b.heures.length === 1);
       t('gestion bad vat', (await P('/api/admin/gestion/depenses', { liste: [{ id: 'd1', date: '2026-12-01', cat: 'achats', libelle: 'Metro', ht: 10, tva: 7 }] })).s === 400);
       g = await P('/api/admin/gestion/depenses', { liste: [{ id: 'd1', date: '2026-12-01', cat: 'achats', libelle: 'Metro', ht: 120.5, tva: 5.5, paye: true }] }); t('gestion spending', g.s === 200 && g.b.depenses[0].ht === 120.5 && g.b.depenses[0].paye === true);
-      g = await P('/api/admin/gestion/reglages', { valeur: { marge: 10, charges: 42 } }); t('gestion settings', g.s === 200 && g.b.reglages.marge === 10 && g.b.reglages.demo === false);
+      g = await P('/api/admin/gestion/reglages', { valeur: { marge: 10, charges: 42 } }); t('gestion settings', g.s === 200 && g.b.reglages.marge === 10 && g.b.reglages.charges === 42 && !g.b.reglages.demo, g.b.reglages);
       t('gestion bad settings', (await P('/api/admin/gestion/reglages', { valeur: { marge: 80 } })).s === 400);
       g = await P('/api/admin/gestion/tout', { ingredients: [], candidatures: [{ id: 'c1', nom: 'Lan', etape: 'recue', date: '2026-12-01' }] }); t('gestion all at once', g.s === 200 && !g.b.ingredients.length && g.b.candidatures.length === 1 && g.b.recettes.length === 1, g.b);
       t('gestion unknown section', (await P('/api/admin/gestion/secret', { liste: [] })).s === 404);
       { const ck = cookie; cookie = ''; t('gestion closed to public', (await Gt('/api/admin/gestion')).s === 401 && (await P('/api/admin/gestion/depenses', { liste: [] })).s === 401); cookie = ck; }
+      { /* automatic stock deduction from sales */
+        await P('/api/admin/gestion/tout', { ingredients: [{ id: 'porc', nom: 'Porc', unite: 'g', stock: 5000, boutique: 'sophia', rendement: 100 }, { id: 'galette', nom: 'Galette', unite: 'piece', stock: 100, boutique: 'sophia', rendement: 100 }],
+          preparations: [{ id: 'farce', nom: 'Farce', qte: 1000, unite: 'g', lignes: [['porc', 500]] }], recettes: [{ id: 'nems', nom: 'Nems', mots: 'nem', lignes: [['farce', 60], ['galette', 3]] }, { id: 'nemsc', nom: 'Nems cornet', mots: 'nems en cornet', lignes: [['galette', 1]] }] });
+        const zl = (p, q, d) => ({ d, p, q, m: 650 * q, cmd: 'Z' + Math.random() });
+        let r = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'a.csv', lignes: [zl('3 nems de porc', 2, new Date().toISOString())] }); t('import before activation', r.s === 200);
+        let g = await Gt('/api/admin/gestion'); t('deduction off by default', g.b.ingredients[0].stock === 5000 && !g.b.mouvements, g.b.reglages);
+        g = await P('/api/admin/gestion/reglages', { valeur: { auto: true } }); t('deduction on', g.b.reglages.auto === true && /^\d{4}-\d{2}-\d{2}$/.test(g.b.reglages.debut) && g.b.reglages.depuis && g.b.reglages.marge === 10, g.b.reglages);
+        g = await Gt('/api/admin/gestion'); t('earlier import not deducted', g.b.ingredients[0].stock === 5000);
+        await new Promise(z => setTimeout(z, 20));
+        r = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'b.csv', lignes: [zl('3 NEMS de porc', 4, new Date().toISOString()), zl('Nems en cornet', 5, new Date().toISOString()), zl('Eau Montcalm', 3, new Date().toISOString()), zl('3 nems de porc', 9, '2020-01-02T12:00:00Z')] });
+        g = await Gt('/api/admin/gestion'); const mv = (g.b.mouvements || [])[0] || {};
+        /* 4 nems portions × 60 g farce × 500/1000 porc = 120 g; galettes 4×3 + 5×1 = 17; old 2020 line ignored */
+        t('deducted from sales', g.b.ingredients.find(i => i.id === 'porc').stock === 4880 && g.b.ingredients.find(i => i.id === 'galette').stock === 83, g.b.ingredients);
+        t('longest keyword wins', mv.portions && mv.portions.nems === 4 && mv.portions.nemsc === 5, mv.portions);
+        t('unknown products listed', mv.inconnus && mv.inconnus['Eau Montcalm'] === 3, mv.inconnus);
+        g = await Gt('/api/admin/gestion'); t('each sale once', g.b.ingredients.find(i => i.id === 'porc').stock === 4880 && g.b.mouvements.length === 1);
+        g = await P('/api/admin/gestion/reglages', { valeur: { marge: 12 } }); t('settings keep auto', g.b.reglages.auto === true && g.b.reglages.marge === 12 && g.b.reglages.depuis);
+        g = await P('/api/admin/gestion/reglages', { valeur: { auto: false } }); t('deduction off again', g.b.reglages.auto === false && !g.b.reglages.depuis);
+        t('client cannot write movements', (await P('/api/admin/gestion/mouvements', { liste: [] })).s === 404);
+        for (const i of (await Gt('/api/admin/ventes')).b.imports.filter(i => ['a.csv', 'b.csv'].includes(i.fichier))) await P('/api/admin/ventes/retirer', { id: i.id }); }
       t('gestion file private', (fs.statSync(D + '/gestion.json').mode & 0o077) === 0); }
     for (const [n, x] of Object.entries({ canal: { canal: 'tiktok' }, boutique: { boutique: 'paris' }, vide: { lignes: [] }, trop: { lignes: Array(20001).fill(L[0]) } })) t('import refused: ' + n, (await P('/api/admin/ventes/import', { canal: 'uber', boutique: 'sophia', lignes: L, ...x })).s === 400);
     z = await v(); t('imported lines listed', z.b.lignes.filter(l => l.c === 'zelty').length === 2 && z.b.imports.length === 1 && !z.b.lignes.some(l => l.h));
