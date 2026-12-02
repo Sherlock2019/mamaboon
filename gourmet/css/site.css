@@ -587,3 +587,18 @@ body>.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.VIpgJd-ZVi9od-ORHb-OEVmcd
 .yt-sup{border:2px solid var(--lime);border-radius:14px;margin:14px 0 0;padding:10px 14px;display:grid;gap:8px;min-width:0}.yt-sup legend{font:800 16px var(--titre);color:var(--lime);padding:0 6px}.yt-sup label{display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer}.yt-sup input{width:22px;height:22px;flex:none;accent-color:var(--lime);margin-top:2px}.yt-sup .petit{margin:0}
 @media(min-width:861px){.yt-groupe .eqm-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .yacht .yt-accroche{font-weight:800;color:var(--lime);margin:8px 0 4px}
+/* Menu Croisière: yachting look (navy, white, gold, marinière stripe, wave) */
+.yacht{--navy:#0b2545;--navy2:#13315c;--or:#d4af37;--ecume:#eef4fb;background:var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30 Q 75 0 150 30 T 300 30 T 450 30 T 600 30 T 750 30 T 900 30 T 1050 30 T 1200 30 V60 H0Z' fill='%2313315c'/%3E%3C/svg%3E") bottom/100% 60px no-repeat;color:var(--ecume);overflow:hidden;padding-top:clamp(40px,5vw,66px)!important;padding-bottom:clamp(60px,7vw,90px)!important}
+.yacht::before{border-color:var(--or)!important}
+.yacht::after{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:repeating-linear-gradient(180deg,#fff 0 3px,var(--navy2) 3px 6px);opacity:.9}
+.yacht h2{color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}.yacht .ancre{width:1.05em;height:1.05em;color:var(--or);flex:none}
+.yacht .eq-lieu span{color:var(--or);letter-spacing:.08em;text-transform:uppercase}.yacht .yt-accroche{color:var(--or)}.yacht .bientot{background:var(--or);color:var(--navy)}
+.yacht .yt-groupe summary{border-color:var(--or);color:#fff;background:var(--navy2)}.yacht .yt-groupe[open] summary{background:var(--or);color:var(--navy)}
+.yacht .eqm-l li{border-color:#d6e2f0;background:#fff}.yacht .eqm-l li.pris{border-color:var(--or);background:#fbf6e4}.yacht .eqm-nom b{color:var(--navy)}.yacht .eqm-l .c-qte button{color:var(--navy);border-color:var(--navy)}
+.yacht .yt-sup{border-color:var(--or)}.yacht .yt-sup legend{color:var(--or)}.yacht .yt-sup input{accent-color:var(--or)}.yacht .eq-total strong{color:var(--or)}
+.yacht .btn.lime{background:var(--or);border-color:var(--or);color:var(--navy)}.yacht .btn.lime:hover{background:#e6c457}.yacht .btn.contour{border-color:#fff;color:#fff}
+.yacht .eq-champs input,.yacht .eq-champs select,.yacht .eq-champs textarea{border:2px solid transparent}.yacht .eq-champs input:focus,.yacht .eq-champs select:focus,.yacht .eq-champs textarea:focus{border-color:var(--or);outline:none}
+.yacht .petit,.yacht label{color:var(--ecume)}
+/* its carousel slide and menu entry */
+.t-yacht{background:#0b2545!important;position:relative}.t-yacht::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:repeating-linear-gradient(180deg,#fff 0 2px,#13315c 2px 4px)}.t-yacht h2{color:#fff;display:flex;align-items:center;gap:10px}.t-yacht .ancre{width:.95em;height:.95em;color:#d4af37}.t-yacht ul li b{color:#d4af37!important}.t-yacht .remise{background:#d4af37;color:#0b2545}.t-yacht .btn.lime{background:#d4af37;color:#0b2545}
+#menu li.croisiere>a{display:inline-flex;align-items:center;gap:5px}#menu li.croisiere .ancre{width:15px;height:15px;color:#13315c;flex:none}#menu li.croisiere .bientot{background:#d4af37;color:#0b2545}
