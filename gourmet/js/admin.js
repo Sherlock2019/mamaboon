@@ -103,7 +103,7 @@
     },
     croisiere() {
       const c = { theme: 'azur', fond: '', photos: {}, ...(etat.croisiere || {}) }, CR = typeof CROISIERE !== 'undefined' ? CROISIERE : { sets: [], plats: [], boissons: [], photos: {} };
-      const plats = [...(CR.sets || []), ...(CR.evenements || []), ...CR.plats, ...CR.boissons], TH = [['azur', 'Azur, ciel bleu'], ['marine', 'Marine, bleu nuit'], ['lagon', 'Lagon, turquoise'], ['coucher', 'Coucher de soleil']];
+      const plats = [...(CR.grand || []), ...(CR.sets || []), ...(CR.evenements || []), ...CR.plats, ...CR.boissons], TH = [['azur', 'Azur, ciel bleu'], ['marine', 'Marine, bleu nuit'], ['lagon', 'Lagon, turquoise'], ['coucher', 'Coucher de soleil']];
       cadre(`<h1>Menu Croisière</h1><p>Thème, image de fond et photos de la page <a href="croisiere.html?b=antibes" target="_blank" rel="noopener">Menu Croisière</a> (Antibes). Chaque changement est visible tout de suite sur le site.</p>
         <section class="carte"><h2>Thème</h2><div class="th-choix">${TH.map(([k, v]) => `<label class="th-${k}"><input type="radio" name="th" value="${k}"${c.theme === k ? ' checked' : ''}> ${v}</label>`).join('')}</div></section>
         <section class="carte"><h2>Image de fond</h2><div class="apercu-fond th-${esc(c.theme)}">${c.fond ? `<img src="${esc(c.fond)}" alt="Image de fond actuelle">` : '<em>Aucune image : couleur du thème seule.</em>'}</div>

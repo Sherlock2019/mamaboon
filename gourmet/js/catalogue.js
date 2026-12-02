@@ -491,10 +491,12 @@ const sectionsCarte = () => {
 /* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
-  /* sets for four with champagne: 89 € each (owner, 2 Dec 2026) */
+  /* Grand Apéro Croisière for 10, 249 € (owner, 2 Dec 2026) */
+  grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', 'Le plateau pour 10 personnes, soit 24,90 € par personne, sur précommande : grande salade vietnamienne aux crevettes, à la langouste et au crabe, avec mangue verte, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 249]],
+  /* sets for four with champagne: prawn 80 €, spiny lobster 120 € (owner, 2 Dec 2026) */
   sets: [
-    ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 89],
-    ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', 89]
+    ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 80],
+    ['set-langouste', 'Tapas de Langouste pour quatre', 'Spiny Lobster Tapas for Four', 'Tapas de langouste et Salade Fraîcheur à partager, avec une bouteille de champagne. Sur réservation.', 120]
   ],
   /* marine event menus, mockups for inspiration (owner, 2 Dec 2026): prices to set by the shop */
   evenements: [
@@ -516,7 +518,7 @@ const CROISIERE = {
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* illustration photos supplied by the owner (2 Dec 2026), cropped to one per dish */
-  photos: { 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
+  photos: { 'grand-apero': 'assets/croisiere/photos/set-crevettes.webp', 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
