@@ -337,11 +337,12 @@ const G_CH = {
   b: v => v === true,
   d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
   t: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_HEURE.test(v)) throw 0; return v; },
+  st: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.n(v && typeof v === 'object' ? v[b] : 0, {}); return o; }, /* stocks par boutique */
   l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); }
 };
 const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
 const G_SCH = {
-  ingredients: { id: ['id'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
+  ingredients: { id: ['id'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'] },
   recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'] },
   employes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
@@ -349,7 +350,7 @@ const G_SCH = {
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'] };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }] };
 const G_MAX = { heures: 30000, depenses: 30000 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
@@ -366,17 +367,19 @@ function deduireStock() {
   g.reglages.depuis = maintenant;
   if (!lignes.length) { ecrire(FG, g); return { lignes: 0 }; }
   const recs = (g.recettes || []).map(r => ({ r, mots: (r.mots || '').split(',').map(x => gNorm(x).trim()).filter(Boolean) })).filter(x => x.mots.length && (x.r.lignes || []).length);
-  const portions = {}, inconnus = {};
+  const portions = {}, inconnus = {}, parBout = { sophia: {}, antibes: {} };
   for (const l of lignes) { const n = gNorm(l.p); let best = null, len = 0; for (const x of recs) for (const m of x.mots) if (n.includes(m) && m.length > len) { best = x.r; len = m.length; }
-    if (best) portions[best.id] = (portions[best.id] || 0) + l.q; else inconnus[l.p] = (inconnus[l.p] || 0) + l.q; }
-  const ing = {}; for (const [rid, n] of Object.entries(portions)) { const r = g.recettes.find(x => x.id === rid); for (const [id, q] of Object.entries(gBesoin(g, r.lignes))) ing[id] = (ing[id] || 0) + q * n; }
-  const manque = []; for (const [id, q] of Object.entries(ing)) { const i = g.ingredients.find(x => x.id === id); const reste = i.stock - q; if (reste < 0) manque.push(id); i.stock = Math.max(0, Math.round(reste * 1000) / 1000); ing[id] = Math.round(q * 1000) / 1000; }
-  const mv = { id: 'mv-' + Date.now().toString(36), date: maintenant, ventes: lignes.length, portions, ingredients: ing, inconnus: Object.fromEntries(Object.entries(inconnus).sort((a, b) => b[1] - a[1]).slice(0, 30)), manque };
+    if (best) { const b = l.b === 'antibes' ? 'antibes' : 'sophia'; portions[best.id] = (portions[best.id] || 0) + l.q; parBout[b][best.id] = (parBout[b][best.id] || 0) + l.q; } else inconnus[l.p] = (inconnus[l.p] || 0) + l.q; }
+  const ing = {}, manque = [];
+  for (const [b, P] of Object.entries(parBout)) for (const [rid, n] of Object.entries(P)) { const r = g.recettes.find(x => x.id === rid);
+    for (const [id, q] of Object.entries(gBesoin(g, r.lignes))) { const i = g.ingredients.find(x => x.id === id); i.stocks = i.stocks || { sophia: i.stock || 0, antibes: 0 }; const reste = i.stocks[b] - q * n;
+      if (reste < 0 && !manque.includes(b + ':' + id)) manque.push(b + ':' + id); i.stocks[b] = Math.max(0, Math.round(reste * 1000) / 1000); i.stock = Math.round((i.stocks.sophia + i.stocks.antibes) * 1000) / 1000; ing[id] = Math.round(((ing[id] || 0) + q * n) * 1000) / 1000; } }
+  const mv = { id: 'mv-' + Date.now().toString(36), date: maintenant, ventes: lignes.length, portions, parBoutique: parBout, ingredients: ing, inconnus: Object.fromEntries(Object.entries(inconnus).sort((a, b) => b[1] - a[1]).slice(0, 30)), manque };
   g.mouvements = [mv, ...(g.mouvements || [])].slice(0, 200); ecrire(FG, g); return mv;
 }
 setInterval(() => { try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }, 10 * 60 * 1000).unref();
 const gValider = (sch, o) => { if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; const r = {}; for (const [k, [t, opt = {}]] of Object.entries(sch)) r[k] = G_CH[t](o[k], opt); return r; };
-const gSection = (sec, v, old = {}) => { if (sec === 'reglages') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; const r = { ...old }; for (const [k, [t, opt = {}]] of Object.entries(G_REG)) if (v[k] !== undefined) r[k] = G_CH[t](v[k], opt); if (r.auto && !old.auto) { r.debut = jourParis(Date.now()); r.depuis = new Date().toISOString(); } if (!r.auto) { delete r.debut; delete r.depuis; } return r; } if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => gValider(G_SCH[sec], x)); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
+const gSection = (sec, v, old = {}) => { if (sec === 'reglages') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; const r = { ...old }; for (const [k, [t, opt = {}]] of Object.entries(G_REG)) if (v[k] !== undefined) r[k] = G_CH[t](v[k], opt); if (r.auto && !old.auto) { r.debut = jourParis(Date.now()); r.depuis = new Date().toISOString(); } if (!r.auto) { delete r.debut; delete r.depuis; } return r; } if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => { const r = gValider(G_SCH[sec], x); if (sec === 'ingredients') { if (!x.stocks) r.stocks = { sophia: r.stock, antibes: 0 }; r.stock = Math.round((r.stocks.sophia + r.stocks.antibes) * 1000) / 1000; } return r; }); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */

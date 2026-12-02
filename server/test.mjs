@@ -230,7 +230,9 @@ try {
     z = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'ventes.csv', lignes: L }); t('import', z.b.ajoutees === 2 && z.b.ignorees === 3, z.b);
     z = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'ventes.csv', lignes: L }); t('import twice = duplicates', z.b.ajoutees === 0 && z.b.doublons === 2, z.b);
     { let g = await Gt('/api/admin/gestion'); t('gestion empty', g.s === 200 && g.b.vide === true, g.b);
-      g = await P('/api/admin/gestion/ingredients', { liste: [{ id: 'porc', nom: 'Porc haché', unite: 'g', stock: 5000, prix: 9.5, fournisseur: 'Boucherie', delai: 2, lot: 1000, rendement: 100, boutique: 'sophia' }] }); t('gestion save', g.s === 200 && g.b.ingredients[0].stock === 5000, g.b);
+      g = await P('/api/admin/gestion/ingredients', { liste: [{ id: 'porc', nom: 'Porc haché', unite: 'g', stock: 5000, prix: 9.5, fournisseur: 'Boucherie', delai: 2, lot: 1000, rendement: 100, boutique: 'sophia' }] }); t('gestion save', g.s === 200 && g.b.ingredients[0].stock === 5000 && g.b.ingredients[0].stocks.sophia === 5000, g.b);
+      t('gestion shop stocks', (await P('/api/admin/gestion/ingredients', { liste: [{ id: 'porc', nom: 'Porc', unite: 'g', stocks: { sophia: 300, antibes: 200 }, boutique: 'sophia' }] })).b.ingredients[0].stock === 500);
+      t('gestion bad shop stock', (await P('/api/admin/gestion/ingredients', { liste: [{ id: 'porc', nom: 'Porc', unite: 'g', stocks: { sophia: -1 }, boutique: 'sophia' }] })).s === 400);
       for (const bad of [{ liste: [{ id: 'X Y', nom: 'a', unite: 'g', boutique: 'sophia' }] }, { liste: [{ id: 'a', nom: '', unite: 'g', boutique: 'sophia' }] }, { liste: [{ id: 'a', nom: 'a', unite: 'kg', boutique: 'sophia' }] }, { liste: [{ id: 'a', nom: 'a', unite: 'g', stock: -1, boutique: 'sophia' }] }, { liste: 'x' }, { liste: [{ id: 'a', nom: 'a', unite: 'g', boutique: 'sophia' }, { id: 'a', nom: 'b', unite: 'g', boutique: 'sophia' }] }, { liste: [{ id: 'a', nom: '<b>', unite: 'g', boutique: 'mars' }] }])
         t('gestion bad ' + JSON.stringify(bad).slice(0, 70), (await P('/api/admin/gestion/ingredients', bad)).s === 400);
       g = await P('/api/admin/gestion/recettes', { liste: [{ id: 'nems', nom: 'Nems', prix: 7, lot: 50, parJour: 40, mots: 'nem', lignes: [['porc', 25]] }] }); t('gestion recipe', g.s === 200 && g.b.recettes[0].lignes[0][1] === 25 && g.b.ingredients.length === 1, g.b);
@@ -245,21 +247,21 @@ try {
       t('gestion unknown section', (await P('/api/admin/gestion/secret', { liste: [] })).s === 404);
       { const ck = cookie; cookie = ''; t('gestion closed to public', (await Gt('/api/admin/gestion')).s === 401 && (await P('/api/admin/gestion/depenses', { liste: [] })).s === 401); cookie = ck; }
       { /* automatic stock deduction from sales */
-        await P('/api/admin/gestion/tout', { ingredients: [{ id: 'porc', nom: 'Porc', unite: 'g', stock: 5000, boutique: 'sophia', rendement: 100 }, { id: 'galette', nom: 'Galette', unite: 'piece', stock: 100, boutique: 'sophia', rendement: 100 }],
+        await P('/api/admin/gestion/tout', { ingredients: [{ id: 'porc', nom: 'Porc', unite: 'g', stocks: { sophia: 1000, antibes: 5000 }, boutique: 'sophia', rendement: 100 }, { id: 'galette', nom: 'Galette', unite: 'piece', stocks: { sophia: 50, antibes: 100 }, boutique: 'sophia', rendement: 100 }],
           preparations: [{ id: 'farce', nom: 'Farce', qte: 1000, unite: 'g', lignes: [['porc', 500]] }], recettes: [{ id: 'nems', nom: 'Nems', mots: 'nem', lignes: [['farce', 60], ['galette', 3]] }, { id: 'nemsc', nom: 'Nems cornet', mots: 'nems en cornet', lignes: [['galette', 1]] }] });
         const zl = (p, q, d) => ({ d, p, q, m: 650 * q, cmd: 'Z' + Math.random() });
         let r = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'a.csv', lignes: [zl('3 nems de porc', 2, new Date().toISOString())] }); t('import before activation', r.s === 200);
-        let g = await Gt('/api/admin/gestion'); t('deduction off by default', g.b.ingredients[0].stock === 5000 && !g.b.mouvements, g.b.reglages);
+        let g = await Gt('/api/admin/gestion'); t('deduction off by default', g.b.ingredients[0].stock === 6000 && g.b.ingredients[0].stocks.antibes === 5000 && !g.b.mouvements, g.b.ingredients[0]);
         g = await P('/api/admin/gestion/reglages', { valeur: { auto: true } }); t('deduction on', g.b.reglages.auto === true && /^\d{4}-\d{2}-\d{2}$/.test(g.b.reglages.debut) && g.b.reglages.depuis && g.b.reglages.marge === 10, g.b.reglages);
-        g = await Gt('/api/admin/gestion'); t('earlier import not deducted', g.b.ingredients[0].stock === 5000);
+        g = await Gt('/api/admin/gestion'); t('earlier import not deducted', g.b.ingredients[0].stocks.antibes === 5000);
         await new Promise(z => setTimeout(z, 20));
         r = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'b.csv', lignes: [zl('3 NEMS de porc', 4, new Date().toISOString()), zl('Nems en cornet', 5, new Date().toISOString()), zl('Eau Montcalm', 3, new Date().toISOString()), zl('3 nems de porc', 9, '2020-01-02T12:00:00Z')] });
         g = await Gt('/api/admin/gestion'); const mv = (g.b.mouvements || [])[0] || {};
         /* 4 nems portions × 60 g farce × 500/1000 porc = 120 g; galettes 4×3 + 5×1 = 17; old 2020 line ignored */
-        t('deducted from sales', g.b.ingredients.find(i => i.id === 'porc').stock === 4880 && g.b.ingredients.find(i => i.id === 'galette').stock === 83, g.b.ingredients);
+        t('deducted from the shop that sold', g.b.ingredients.find(i => i.id === 'porc').stocks.antibes === 4880 && g.b.ingredients.find(i => i.id === 'porc').stocks.sophia === 1000 && g.b.ingredients.find(i => i.id === 'porc').stock === 5880 && g.b.ingredients.find(i => i.id === 'galette').stocks.antibes === 83, g.b.ingredients);
         t('longest keyword wins', mv.portions && mv.portions.nems === 4 && mv.portions.nemsc === 5, mv.portions);
         t('unknown products listed', mv.inconnus && mv.inconnus['Eau Montcalm'] === 3, mv.inconnus);
-        g = await Gt('/api/admin/gestion'); t('each sale once', g.b.ingredients.find(i => i.id === 'porc').stock === 4880 && g.b.mouvements.length === 1);
+        g = await Gt('/api/admin/gestion'); t('each sale once', g.b.ingredients.find(i => i.id === 'porc').stocks.antibes === 4880 && g.b.mouvements.length === 1 && g.b.mouvements[0].parBoutique.antibes.nems === 4);
         g = await P('/api/admin/gestion/reglages', { valeur: { marge: 12 } }); t('settings keep auto', g.b.reglages.auto === true && g.b.reglages.marge === 12 && g.b.reglages.depuis);
         g = await P('/api/admin/gestion/reglages', { valeur: { auto: false } }); t('deduction off again', g.b.reglages.auto === false && !g.b.reglages.depuis);
         t('client cannot write movements', (await P('/api/admin/gestion/mouvements', { liste: [] })).s === 404);
