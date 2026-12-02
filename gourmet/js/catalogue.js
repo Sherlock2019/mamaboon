@@ -35,6 +35,8 @@ const BOUTIQUES = {
   }
 };
 
+/* aisles hidden from visitors (owner's request, 2 Dec 2026); their products stay in the catalogue */
+const RAYONS_CACHES = ['coffrets'];
 const RAYONS = [
   { id: 'salee', nom: 'Épicerie salée', sous: { sauces: 'Sauces', condiments: 'Condiments', aides: 'Aides à la cuisine', epices: 'Épices et aromates' }, art: ['bouteille', '#8a3b12', 'Nước mắm'] },
   { id: 'riz', nom: 'Riz et nouilles', sous: { ramen: 'Ramen', riz: 'Riz', nouilles: 'Nouilles et vermicelles', galettes: 'Galettes de riz' }, art: ['nouilles', '#f3e3b5', 'Phở'] },
@@ -486,6 +488,8 @@ const sectionsCarte = () => {
 
 /* Team lunch (Sophia Antipolis). prixHT, min and choix given by MamaBoon (2 Dec 2026).
    livraison: delivery price in € excl. VAT, null until MamaBoon gives it (then "confirmed by the shop"). */
+/* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
+const YACHT_BIENTOT = true;
 /* Removed by the owner on 2 Dec 2026 (duplicate of the team menus). true = show it again. */
 const DEJEUNER_EQUIPE = false;
 const EQUIPE = { boutique: 'sophia', prixHT: 12.5, min: 12, max: 200, livraison: null, choix: [['poulet', 'Poulet Hoï An', '#e8b04a'], ['porc', 'Porc Saïgon', '#b5632e'], ['tofu', 'Tofu Dalat', '#88c013']] };

@@ -242,6 +242,47 @@ Les quatre formules pour 4, 6, 8 ou 10 personnes. Chacun choisit la sienne.=>The
 Composer l’équipe=>Build the team order
 Nous sommes=>We are
 Équipe complète=>Team complete
+Antibes uniquement=>Antibes only
+Bientôt à Antibes : les plats MamaBoon livrés à bord de votre bateau ou prêts à emporter, préparés par la boutique d’Antibes. Préparez déjà votre pré-demande, la boutique vous répond pour la première date.=>Coming soon to Antibes: MamaBoon dishes delivered on board your boat or ready to take away, prepared by the Antibes shop. Send your pre-request now, the shop will reply for the first date.
+Les plats MamaBoon pour l’équipage et les invités, livrés à bord dans les ports d’Antibes ou prêts à emporter. Choisissez, la boutique d’Antibes confirme.=>MamaBoon dishes for the crew and guests, delivered on board in Antibes ports or ready to take away. Choose, the Antibes shop confirms.
+Port Gallice, Juan-les-Pins (Antibes)=>Port Gallice, Juan-les-Pins (Antibes)
+Autre port d’Antibes=>Another port in Antibes
+Les plats MamaBoon livrés à bord, dans les ports d’Antibes=>MamaBoon dishes delivered on board, in Antibes ports
+Menu Yacht, Antibes=>Yacht Menu, Antibes
+Bientôt à Antibes et Juan-les-Pins : les plats MamaBoon livrés à bord de votre bateau ou prêts à emporter. Préparez déjà votre pré-demande, la boutique vous répond pour la première date.=>Coming soon to Antibes and Juan-les-Pins: MamaBoon dishes delivered on board your boat or ready to take away. Send your pre-request now, the shop will reply for the first date.
+Préparer ma pré-demande=>Prepare my pre-request
+Bientôt : livré à bord=>Coming soon: delivered on board
+Les plats MamaBoon livrés à bord, à Antibes et Juan-les-Pins=>MamaBoon dishes delivered on board, in Antibes and Juan-les-Pins
+Boutique d’Antibes=>Antibes shop
+Formules et carte=>Set lunches and menu
+Prix de la carte=>Menu prices
+Découvrir le Menu Yacht=>Discover the Yacht Menu
+Menu Yacht=>Yacht Menu
+Livré à bord=>Delivered on board
+Antibes · Juan-les-Pins=>Antibes · Juan-les-Pins
+Les plats MamaBoon pour l’équipage et les invités, livrés à bord ou prêts à emporter. Choisissez, la boutique confirme.=>MamaBoon dishes for the crew and guests, delivered on board or ready to take away. Choose, the shop confirms.
+Formules=>Set lunches
+Personnes à bord=>People on board
+Livraison à bord=>Delivery on board
+Retrait à la boutique d’Antibes=>Pick up at the Antibes shop
+Port=>Port
+Port Vauban, Antibes=>Port Vauban, Antibes
+Port Gallice, Juan-les-Pins=>Port Gallice, Juan-les-Pins
+Autre port proche=>Another nearby port
+Nom du port=>Port name
+Nom du bateau=>Boat name
+Quai, ponton ou place (facultatif)=>Quay, pontoon or berth (optional)
+Votre nom=>Your name
+Téléphone ou WhatsApp=>Phone or WhatsApp
+Message : allergies, préférences (facultatif)=>Message: allergies, preferences (optional)
+Appeler la boutique d’Antibes=>Call the Antibes shop
+Prix de la carte, TTC. La livraison au port, le minimum de commande, l’heure et les allergènes sont confirmés par la boutique ; la commande est ferme après sa réponse. Votre demande part de votre messagerie : ce site n’en garde rien.=>Menu prices, VAT included. Delivery to the port, minimum order, time and allergens are confirmed by the shop; the order is firm after its reply. Your request is sent from your own e-mail: this site keeps nothing.
+Choisissez au moins un plat.=>Choose at least one dish.
+Indiquez le nombre de personnes.=>Enter the number of people.
+Indiquez le nom du port.=>Enter the port name.
+Indiquez le nom du bateau.=>Enter the boat name.
+Indiquez votre nom.=>Enter your name.
+Indiquez un e-mail ou un téléphone.=>Enter an e-mail or a phone number.
 Nos plats=>Our dishes
 Menu Business=>Business Menu
 Voir toutes nos boutiques=>See all our shops
@@ -810,6 +851,7 @@ Ce site=>This site`;
     [/^Pas possible avec (.+) par personne\.$/, 'Not possible with $1 per person.'],
     [/^(\d+) (boisson|entrée|dessert)s?$/, (m, n, k) => `${n} ${{ boisson: 'drink', entrée: 'starter', dessert: 'dessert' }[k]}${n === '1' ? '' : 's'}`], [/^Plan : marchés près de MamaBoon (.+)$/, 'Map: markets near MamaBoon $1'],
     [/^Économie jusqu’à (.+)$/, 'Save up to $1'], [/^Économie (.+)$/, 'You save $1'],
+    [/^(\d+) articles?$/, (m, n) => `${n} item${n === '1' ? '' : 's'}`],
     [/^(\d+) personnes$/, '$1 people'], [/^encore (\d+) repas à choisir$/, (m, n) => `${n} more to choose`], [/^(\d+) repas de trop$/, '$1 too many'],
     [/^À partir de (\d+) repas$/, 'From $1 meals'], [/^Sophia Antipolis, dès (\d+) repas$/, 'Sophia Antipolis, from $1 meals'], [/^(\d+) repas$/, (m, n) => `${n} meal${n === '1' ? '' : 's'}`], [/^(.+) HT$/, '$1 excl. VAT'], [/^Il manque (\d+) repas \(minimum (\d+)\)$/, '$1 more needed (minimum $2)'], [/^Choisissez au moins (\d+) repas\.$/, 'Choose at least $1 meals.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
     [/^Pas possible avec (.+)\.$/, 'Not possible with $1.'], [/^à partir de (.+)$/, 'from $1'], [/^il manque (.+)$/, '$1 short'], [/^dépasse de (.+)$/, '$1 over'], [/^(\d+) possibles?$/, '$1 possible'], [/^Au-dessus du budget \((\d+)\)$/, 'Over budget ($1)'],
