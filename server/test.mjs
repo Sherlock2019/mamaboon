@@ -56,7 +56,7 @@ try {
   t('login without password set', (await P('/api/admin/login', { motdepasse: 'x' })).s === 401);
   t('bad setup link', (await P('/api/admin/setup', { lien: 'zzz', motdepasse: 'motdepasse-long' })).s === 403);
   const tok = lien().split('lien=')[1];
-  t('short password refused', (await P('/api/admin/setup', { lien: tok, motdepasse: 'court' })).s === 400);
+  t('2-letter password refused', (await P('/api/admin/setup', { lien: tok, motdepasse: 'ab' })).s === 400);
   let r = await P('/api/admin/setup', { lien: tok, motdepasse: 'motdepasse-long' }); t('setup', r.s === 200 && /HttpOnly; SameSite=Strict/.test(r.c), r); const c1 = r.c.split(';')[0];
   t('link works once', (await P('/api/admin/setup', { lien: tok, motdepasse: 'motdepasse-long' })).s === 403);
   t('wrong password', (await P('/api/admin/login', { motdepasse: 'faux' })).s === 401);
@@ -160,7 +160,7 @@ try {
   o2 = await cmd('stripe'); t('unpaid online cannot be sent', (await P('/api/admin/hubrise/envoyer', { id: o2.id })).s === 400);
   etat.hubPanne = '422'; o2 = await cmd('boutique'); const pb = etat.hubPosts; r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('refusal explained, no retry', r.b.envoi?.etat === 'erreur' && /price bad/.test(r.b.envoi.message) && etat.hubPosts === pb + 1, r.b.envoi); etat.hubPanne = '';
   await P('/api/admin/hubrise/deconnecter', { boutique: 'antibes' }); r = await Gt('/api/admin/state'); t('disconnect', etat.revoque === 'hubtok' && !r.b.hubrise.boutiques.antibes.relie && !r.b.hubrise.actif && r.b.hubrise.boutiques.antibes.refs['nuoc-mam'] === '101');
-  { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('weak password cannot redirect orders', (await P('/api/admin/keys/hubrise', { clientId: 'x' })).s === 403 && (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 403); fs.writeFileSync(D + '/settings.json', f0); }
+  { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('old password without flag still works', (await P('/api/admin/keys/hubrise', { clientId: 'hid' })).s === 200); fs.writeFileSync(D + '/settings.json', f0); }
   { const ck = cookie; cookie = ''; t('hubrise closed to public', (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 401); cookie = ck; }
   await P('/api/admin/keys/stripe', { secretKey: 'sk_test_bon' }); }
   /* products */
@@ -245,7 +245,20 @@ try {
     await P('/api/admin/ia/reglage', { fournisseur: 'anthropic', modele: 'claude-sonnet-5-5' }); z = await P('/api/admin/ia', { question: 'Comparez les boutiques', resume: 'x' });
     t('anthropic answer', z.b.texte === 'Réponse Claude' && etat.ia.system.includes('MamaBoon') && etat.ia.messages[0].role === 'user' && etat.ia.max_tokens > 0, z.b);
     await P('/api/admin/keys/openai', { apiKey: 'sk-mauvaise1234567890' }); t('refused key explained', /refusée/.test((await P('/api/admin/ia/modeles', { fournisseur: 'openai' })).b.erreur));
-    { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('weak password: no AI', (await P('/api/admin/ia', { question: 'x' })).s === 403 && (await P('/api/admin/keys/openai', { apiKey: 'sk-bonnecle1234567890' })).s === 403); fs.writeFileSync(D + '/settings.json', f0); } }
+    { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('old password: AI key can be saved', (await P('/api/admin/keys/openai', { apiKey: 'sk-bonnecle1234567890' })).s === 200); fs.writeFileSync(D + '/settings.json', f0); } }
+  /* website audience */
+  { const ev = (b, h = {}) => fetch(U + '/api/suivi', { method: 'POST', headers: { 'content-type': 'text/plain', 'user-agent': 'Mozilla/5.0 Chrome/130', 'x-real-ip': '7.7.7.7', ...h }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+    const corpsOk = { sid: 'abcdefgh12', w: 390, src: 'instagram', lg: 'fr-FR', ev: [{ t: 'view', path: '/index.html' }, { t: 'click', path: '/index.html', x: 100, y: 900, sel: '#tickets>div:nth-of-type(2)>a', ox: 0.5, oy: 0.4, lab: 'Commander sur Zelty', href: 'mamaboon.zelty-order.fr/' }, { t: 'stat', path: '/index.html', dur: 42, dep: 77 }, { t: 'view', path: '/admin.html' }, { t: 'view', path: '/../x' }] };
+    const ck = cookie; cookie = '';
+    t('audience: visit 204', (await ev(corpsOk)).status === 204); const fichier = () => { try { return fs.readdirSync(D + '/suivi').map(n => fs.readFileSync(D + '/suivi/' + n, 'utf8')).join(''); } catch { return ''; } };
+    let txtF = fichier(); t('audience: 3 events, admin page skipped', txtF.trim().split('\n').length === 3, txtF); t('audience: no ip stored', !txtF.includes('7.7.7.7') && !txtF.includes('Chrome/130'));
+    t('audience: bad sid', (await ev({ ...corpsOk, sid: 'x' })).status === 400); t('audience: other origin', (await ev(corpsOk, { origin: 'https://evil.example' })).status === 403); t('audience: not json', (await ev('{')).status === 400);
+    await ev(corpsOk, { 'user-agent': 'Googlebot/2.1' }); t('audience: robots ignored', fichier() === txtF);
+    await ev({ ...corpsOk, ev: [{ t: 'click', path: '/index.html', x: 1, y: 1, sel: '<img onerror=1>', lab: '<b>x</b>' }] }); t('audience: html cleaned', !fichier().includes('<'));
+    t('audience: file private', (fs.statSync(D + '/suivi/' + fs.readdirSync(D + '/suivi')[0]).mode & 0o77) === 0);
+    t('audience report closed to public', (await Gt('/api/admin/suivi')).s === 401);
+    cookie = ck; const n0 = fichier(); await ev(corpsOk, { cookie }); t('audience: owner not counted', fichier() === n0);
+    const r = (await Gt('/api/admin/suivi?jours=7')).b; t('audience report', r.visites === 1 && r.pagesVues === 1 && r.dureeMoy === 42 && r.pages[0].dep === 77 && r.sources[0].k === 'instagram' && r.appareils[0].k === 'mobile' && r.boutons[0].k === 'Commander sur Zelty' && r.clics.length === 2, r); }
   /* newsletter */
   const ins = b => P('/api/inscription', { email: 'A.Client@Mail.fr', prenom: 'Lan', accord: true, ...b }), lu = () => { try { return JSON.parse(fs.readFileSync(D + '/abonnes.json')); } catch { return []; } };
   t('signup', (await ins({})).s === 200 && lu().length === 1 && lu()[0].email === 'a.client@mail.fr'); t('signup twice = one', (await ins({})).s === 200 && lu().length === 1);
@@ -257,9 +270,9 @@ try {
   t('bad unsubscribe changes nothing', (await P('/api/desinscription', { jeton: 'zzz' })).s === 200 && lu().length === 2); await P('/api/desinscription', { jeton: lu()[0].jeton }); t('unsubscribe', lu().length === 1 && lu()[0].email === 'formule@x.fr');
   await P('/api/admin/abonnes/retirer', { email: 'formule@x.fr' }); t('admin removes', lu().length === 0);
   { const ck = cookie; cookie = ''; t('list closed to public', (await Gt('/api/admin/abonnes')).s === 401 && (await Gt('/api/admin/abonnes.csv')).s === 401); cookie = ck; }
-  { const fs0 = JSON.parse(fs.readFileSync(D + '/settings.json')), weak = structuredClone(fs0); delete weak.admin.fort; weak.vente = false; fs.writeFileSync(D + '/settings.json', JSON.stringify(weak)); t('weak password: no list, no csv, no opening', (await Gt('/api/admin/abonnes')).s === 403 && (await Gt('/api/admin/abonnes.csv')).s === 403 && (await P('/api/admin/settings', { vente: true })).s === 403); t('weak password: products still work', (await Gt('/api/admin/state')).s === 200); fs.writeFileSync(D + '/settings.json', JSON.stringify(fs0)); }
+  { const fs0 = JSON.parse(fs.readFileSync(D + '/settings.json')), weak = structuredClone(fs0); delete weak.admin.fort; weak.vente = false; fs.writeFileSync(D + '/settings.json', JSON.stringify(weak)); t('old password: list and opening work', (await Gt('/api/admin/abonnes')).s === 200 && (await P('/api/admin/settings', { vente: true })).s === 200); t('weak password: products still work', (await Gt('/api/admin/state')).s === 200); fs.writeFileSync(D + '/settings.json', JSON.stringify(fs0)); }
   /* sessions, limits */
-  const t2 = lien().split('lien=')[1]; await P('/api/admin/setup', { lien: t2, motdepasse: 'autre-mot-de-passe' }); t('password change ends old sessions', (await Gt('/api/admin/state')).s === 401);
+  const t2 = lien().split('lien=')[1]; t('3-letter password accepted', (await P('/api/admin/setup', { lien: t2, motdepasse: 'abc' })).s === 200); t('password change ends old sessions', (await Gt('/api/admin/state')).s === 401);
   fixe = '9.9.9.9'; let last; for (let i = 0; i < 10; i++) last = await P('/api/admin/login', { motdepasse: 'x' }); t('login limited', last.s === 429);
   fixe = ''; t('big body refused', [413, 429].includes((await P('/api/orders', 'x'.repeat(70000)).catch(() => ({ s: 413 }))).s)); t('bad json', [400, 429].includes((await P('/api/orders', '{')).s));
   t('no server crash', !/TypeError|ReferenceError|SyntaxError/.test(err), err.slice(0, 400));

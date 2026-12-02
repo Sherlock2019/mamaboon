@@ -29,7 +29,7 @@
 
   function connexion(lien) {
     $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir votre mot de passe' : 'Administration'}</h1>
-      <label>Mot de passe${lien ? ' (12 caractères minimum)' : ''}<input type="password" id="mdp" autocomplete="${lien ? 'new-password' : 'current-password'}" required ${lien ? 'minlength="12"' : ''}></label>
+      <label>Mot de passe${lien ? ' (3 caractères minimum)' : ''}<input type="password" id="mdp" autocomplete="${lien ? 'new-password' : 'current-password'}" required ${lien ? 'minlength="3"' : ''}></label>
       ${lien ? '<label>Encore une fois<input type="password" id="mdp2" autocomplete="new-password" required></label>' : ''}<button class="btn vert">${lien ? 'Enregistrer' : 'Se connecter'}</button><p id="msg" role="status"></p><p><a href="index.html">Retour au site</a></p></form>`;
     $('#mdp').focus();
     $('#f').onsubmit = async e => {
@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['commandes', 'Commandes'], ['ventes', 'Ventes'], ['site', 'Site'], ['paiements', 'Paiements'], ['catalogue', 'Produits'], ['inscrits', 'Inscrits'], ['zelty', 'Zelty']].map(([k, v]) => `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -49,6 +49,7 @@
 
   const vues = {
     ventes() { window.mbVentes(); },
+    site() { window.mbSite(); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));
       const ligne = o => `<article class="cmd"><div><b>${esc(o.id)}</b> <span class="pastille ${o.statut}">${STATUTS[o.statut]}</span>${o.test ? ' <span class="pastille test">TEST, pas d’argent réel</span>' : ''}${o.statut === 'annulee' && o.payeLe ? ' <span class="pastille test">Payée : à rembourser</span>' : ''}

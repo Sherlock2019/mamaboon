@@ -895,5 +895,30 @@
     const t = e.target; if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
     e.preventDefault(); location.href = 'admin.html';
   });
+  /* ── audience, without cookies: pages, clicks for the heatmap, active time and scroll depth. Never in a frame or for robots. ── */
+  (function suivi() {
+    if (window.self !== window.top || /bot|crawl|spider|headless/i.test(navigator.userAgent) || location.protocol === 'file:') return;
+    const nouveau = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    let sid = ''; try { sid = sessionStorage.getItem('mbg-sid') || ''; if (!/^[a-z0-9]{8,32}$/.test(sid)) { sid = nouveau(); sessionStorage.setItem('mbg-sid', sid); } } catch { sid = nouveau(); }
+    const chemin = location.pathname === '/' ? '/index.html' : location.pathname, file = [], page = { dur: 0, dep: 0, sale: false }; let actif = Date.now();
+    const envoyer = () => { if (!file.length) return; const c = JSON.stringify({ sid, w: innerWidth, src: SOURCE, lg: navigator.language || '', ev: file.splice(0, 100) }); try { if (navigator.sendBeacon && navigator.sendBeacon('/api/suivi', new Blob([c], { type: 'text/plain' }))) return; } catch { /* fetch below */ } fetch('/api/suivi', { method: 'POST', body: c, keepalive: true, headers: { 'content-type': 'text/plain' } }).catch(() => {}); };
+    const bilan = () => { if (page.sale) { page.sale = false; file.push({ t: 'stat', path: chemin, dur: page.dur, dep: page.dep }); } };
+    const profondeur = () => { const d = Math.min(100, Math.round((scrollY + innerHeight) / Math.max(1, document.documentElement.scrollHeight) * 100)); if (d > page.dep) { page.dep = d; page.sale = true; } };
+    const css = el => { const p = []; let n = el; while (n && n !== document.body && n !== document.documentElement) { if (n.id && /^[A-Za-z][\w-]*$/.test(n.id)) { p.unshift('#' + n.id); return p.join('>'); } const par = n.parentElement; if (!par || p.length >= 25) return ''; const memes = [...par.children].filter(x => x.tagName === n.tagName); p.unshift(n.tagName.toLowerCase() + (memes.length > 1 ? `:nth-of-type(${memes.indexOf(n) + 1})` : '')); n = par; } p.unshift('body'); return p.join('>'); };
+    addEventListener('scroll', () => { actif = Date.now(); profondeur(); }, { passive: true });
+    ['mousemove', 'keydown', 'touchstart', 'wheel'].forEach(n => addEventListener(n, () => { actif = Date.now(); }, { passive: true }));
+    document.addEventListener('click', e => {
+      actif = Date.now(); const t = e.target instanceof Element ? e.target : null; if (!t) return;
+      const el = t.closest('svg') || t, r = el.getBoundingClientRect(), a = t.closest('a,button,summary'), u = v => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+      let href = ''; if (a && a.href) { try { const x = new URL(a.href, location.href); href = x.host === location.host ? x.pathname + x.search + x.hash : x.host + x.pathname; } catch { /* none */ } }
+      file.push({ t: 'click', path: chemin, x: Math.round(e.pageX), y: Math.round(e.pageY), sel: css(el), ox: u((e.clientX - r.left) / r.width), oy: u((e.clientY - r.top) / r.height), lab: a ? (a.getAttribute('aria-label') || a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '', href: href.slice(0, 160) });
+      if (a && a.tagName === 'A') { bilan(); envoyer(); }
+    }, { capture: true, passive: true });
+    setInterval(() => { if (document.visibilityState !== 'visible' || Date.now() - actif > 60000) return; page.dur++; page.sale = true; profondeur(); }, 1000);
+    setInterval(() => { bilan(); envoyer(); }, 20000);
+    const quitter = () => { bilan(); envoyer(); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quitter(); }); addEventListener('pagehide', quitter);
+    file.push({ t: 'view', path: chemin }); envoyer();
+  })();
   demarrer();
 })();

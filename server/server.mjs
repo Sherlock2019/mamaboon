@@ -317,7 +317,7 @@ function exigerAdmin(req, s) {
   let d; try { d = JSON.parse(Buffer.from(t, 'base64url')); } catch { throw new Err(401, 'Connectez-vous.'); }
   if (!(d.exp > Date.now()) || d.v !== (s.admin.v || 0) || !s.admin.hash) throw new Err(401, 'Session expirée, reconnectez-vous.');
 }
-const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.fort, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.hash, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -342,6 +342,52 @@ async function appelIA(s, f, chemin, corpsIA) {
   return b;
 }
 
+/* ── website audience: no cookie, no IP stored; the visitor id is a hash whose salt changes every day ── */
+const DS = path.join(DATA, 'suivi'); fs.mkdirSync(DS, { recursive: true, mode: 0o700 });
+const ROBOTS = /bot|crawl|spider|slurp|headless|preview|scrape|curl|wget|python|go-http|java\/|axios|node-fetch|lighthouse|monitor|uptime|puppeteer/i;
+const visiteur = (ip, ua) => crypto.createHash('sha256').update(crypto.createHmac('sha256', SECRET + ':suivi').update(new Date().toISOString().slice(0, 10)).digest()).update(ip + '|' + ua).digest('base64url').slice(0, 16);
+const cheminSuivi = v => typeof v === 'string' && /^\/[\w./-]{0,120}$/.test(v) && !/^\/(admin|api)/.test(v) && !v.includes('..') ? v : null;
+const court = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n) : '';
+const entier = (v, max) => Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+let nettoyeLe = '';
+function noterSuivi(b, ip, ua) {
+  const sid = typeof b?.sid === 'string' && /^[a-z0-9]{8,32}$/.test(b.sid) ? b.sid : null;
+  if (!sid || !Array.isArray(b.ev) || b.ev.length > 100) throw new Err(400, 'Illisible');
+  const w = entier(b.w, 10000) ?? 0, base = { ts: Date.now(), sid, vid: visiteur(ip, ua), dev: w && w < 700 ? 'mobile' : w && w < 1100 ? 'tablette' : 'ordinateur', w,
+    src: court(b.src, 40).toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'direct', lg: court(b.lg, 12).replace(/[^A-Za-z-]/g, '') || '?' };
+  const l = [], u = v => typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 1000) / 1000 : 0;
+  for (const e of b.ev) {
+    const p = cheminSuivi(e?.path); if (!p) continue;
+    if (e.t === 'view') l.push({ ...base, t: 'view', path: p });
+    else if (e.t === 'click') { const x = entier(e.x, 50000), y = entier(e.y, 300000); if (x === null || y === null) continue; l.push({ ...base, t: 'click', path: p, x, y, sel: typeof e.sel === 'string' && e.sel.length <= 400 && /^[\w#>:(). -]*$/.test(e.sel) ? e.sel : '', ox: u(e.ox), oy: u(e.oy), lab: court(e.lab, 60), href: court(e.href, 160) }); }
+    else if (e.t === 'stat') { const dur = entier(e.dur, 86400), dep = entier(e.dep, 100); if (dur !== null && dep !== null) l.push({ ...base, t: 'stat', path: p, dur, dep }); }
+  }
+  if (l.length) fs.appendFileSync(path.join(DS, new Date().toISOString().slice(0, 7) + '.jsonl'), l.map(x => JSON.stringify(x)).join('\n') + '\n', { mode: 0o600 });
+  /* kept 13 months */
+  const j = new Date().toISOString().slice(0, 10);
+  if (nettoyeLe !== j) { nettoyeLe = j; const lim = new Date(); lim.setUTCMonth(lim.getUTCMonth() - 13); const m = lim.toISOString().slice(0, 7); for (const n of fs.readdirSync(DS)) if (/^\d{4}-\d{2}\.jsonl$/.test(n) && n.slice(0, 7) < m) fs.rmSync(path.join(DS, n), { force: true }); }
+}
+function rapportSuivi(jours) {
+  const auj = jourParis(Date.now()), d0 = new Date(auj + 'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate() - (jours - 1)); const de = d0.toISOString().slice(0, 10);
+  const mois = new Set(); for (let t = Date.parse(de) - 2 * 864e5; t <= Date.now() + 864e5; t += 864e5 * 20) mois.add(new Date(t).toISOString().slice(0, 7)); mois.add(new Date().toISOString().slice(0, 7));
+  const ev = []; for (const m of [...mois].sort()) { let t = ''; try { t = fs.readFileSync(path.join(DS, m + '.jsonl'), 'utf8'); } catch { continue; } for (const l of t.split('\n')) { if (!l) continue; try { const e = JSON.parse(l); if (jourParis(e.ts) >= de) ev.push(e); } catch { /* skip */ } } }
+  const visites = new Map(), vis = new Set(), pages = {}, profond = {}, parJour = {}, boutons = {}, clics = []; let vues = 0;
+  for (const e of ev) {
+    const v = visites.get(e.sid) || visites.set(e.sid, { src: e.src, lg: e.lg, dev: e.dev, vues: 0, dur: {}, jour: jourParis(e.ts) }).get(e.sid);
+    vis.add(jourParis(e.ts) + e.vid);
+    if (e.t === 'view') { v.vues++; vues++; pages[e.path] = (pages[e.path] || 0) + 1; }
+    else if (e.t === 'stat') { const k = e.path; v.dur[k] = Math.max(v.dur[k] || 0, e.dur); profond[k] = profond[k] || {}; profond[k][e.sid] = Math.max(profond[k][e.sid] || 0, e.dep); }
+    else if (e.t === 'click') { clics.push({ path: e.path, dev: e.dev, w: e.w, x: e.x, y: e.y, sel: e.sel, ox: e.ox, oy: e.oy }); const k = e.lab || e.href; if (k) boutons[k] = (boutons[k] || 0) + 1; }
+  }
+  const top = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, n2]) => ({ k, n: n2 }));
+  const par = f => { const o = {}; for (const v of visites.values()) o[f(v)] = (o[f(v)] || 0) + 1; return top(o); };
+  for (const v of visites.values()) parJour[v.jour] = (parJour[v.jour] || 0) + 1;
+  const n = visites.size, durs = [...visites.values()].map(v => Object.values(v.dur).reduce((a, b) => a + b, 0));
+  return { visites: n, visiteurs: vis.size, pagesVues: vues, dureeMoy: n ? durs.reduce((a, b) => a + b, 0) / n : 0, rebond: n ? [...visites.values()].filter(v => v.vues <= 1).length / n : 0, parJour,
+    pages: top(pages, 20).map(p => { const d = Object.values(profond[p.k] || {}); return { ...p, dep: d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : 0 }; }),
+    sources: par(v => v.src), langues: par(v => v.lg), appareils: par(v => v.dev), boutons: top(boutons, 15), clics: clics.slice(-5000) };
+}
+
 /* ── limits ── */
 const seaux = new Map();
 function limite(cle, max, ms) { const t = Date.now(); if (seaux.size > 20000) seaux.clear(); const b = (seaux.get(cle) || []).filter(x => t - x < ms); if (b.length >= max) throw new Err(429, 'Trop de tentatives. Patientez quelques minutes.'); b.push(t); seaux.set(cle, b); }
@@ -360,6 +406,13 @@ async function route(req, res, u) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
     res.writeHead(200, { 'content-type': { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' }[r[1].split('.')[1]], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }); return res.end(d);
+  }
+  if (m === 'POST' && p === '/api/suivi') {
+    const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée');
+    limite('suivi' + ip, 150, 6e5); limite('suivi*', 30000, 36e5);
+    const ua = String(req.headers['user-agent'] || ''); let admin = false; try { exigerAdmin(req, s); admin = true; } catch { /* a visitor */ }
+    if (!ROBOTS.test(ua) && !admin) { let b; try { b = JSON.parse((await corps(req, 40000)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Illisible'); } noterSuivi(b, ip, ua); }
+    res.writeHead(204, { 'cache-control': 'no-store' }); return res.end();
   }
   if (m === 'POST' && p === '/api/inscription') {
     memeSite(req); limite('ins' + ip, 10, 36e5); limite('ins*', 600, 36e5);
@@ -440,7 +493,7 @@ async function route(req, res, u) {
       limite('setup' + ip, 10, 9e5); const b = await lireJson(req);
       const ok = s.admin.lien && s.admin.lienExp > Date.now() && egal(crypto.createHash('sha256').update(String(b.lien)).digest('hex'), s.admin.lien);
       if (!ok) throw new Err(403, 'Ce lien n’est plus valable. Créez-en un nouveau sur le serveur.');
-      if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 12 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 12 caractères minimum.');
+      if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
       const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
       const n = sauver(x => { x.admin = { sel, hash, v: (x.admin.v || 0) + 1, fort: true }; });
       return envoyer({ ok: true }, 200, { 'set-cookie': session(n) });
@@ -454,7 +507,8 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
     exigerAdmin(req, s);
     // customers' data and money need a password of 12+ characters (set with the one-time link)
-    const exigerFort = () => { if (!s.admin.fort) throw new Err(403, 'Choisissez d’abord un mot de passe d’au moins 12 caractères (lien créé par lien-admin.sh).'); };
+    /* owner's choice (2 Dec 2026): any password of 3+ characters unlocks everything; only "no password at all" is refused */
+    const exigerFort = () => { if (!s.admin.hash) throw new Err(403, 'Choisissez d’abord un mot de passe (lien créé par lien-admin.sh).'); };
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {
       exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
@@ -517,6 +571,7 @@ async function route(req, res, u) {
       if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
       try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
     }
+    if (m === 'GET' && p === '/api/admin/suivi') return envoyer(rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))));
     if (m === 'GET' && p === '/api/admin/ventes') {
       const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.');

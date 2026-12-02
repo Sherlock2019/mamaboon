@@ -51,3 +51,6 @@ main.large{max-width:1400px}
   #app .v-resume .v-tab td[data-l]::before{content:attr(data-l);padding:5px 0;border-top:1px solid var(--filet)}#app .v-resume .v-tab td b{padding:5px 0 0;border-top:1px solid var(--filet);text-align:right}#app .v-resume .v-tab td small{grid-column:2;text-align:right;padding-bottom:4px}
 }
 @media(max-width:620px){#app .v-resume .v-tab td[data-l]::before{text-align:left}}
+/* Site: heatmap */
+.heat .v-imp{align-items:center}.h-legende{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--gris)}.h-legende i{display:inline-block;width:90px;height:10px;border-radius:5px;background:linear-gradient(90deg,#ffeda0,#feb24c,#f03b20,#800026)}
+.h-boite{position:relative;overflow:hidden;border:2px solid var(--filet);border-radius:14px;background:#fff;margin-top:8px}.h-boite iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
