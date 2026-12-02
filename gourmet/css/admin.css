@@ -63,3 +63,6 @@ main.large{max-width:1400px}
 @media(max-width:620px){.ia-barre{margin-left:-16px;margin-right:-16px;border-radius:0;padding:8px 12px}.ia-titre{width:100%;font-size:15px}#app .ia-ligne input{min-width:0;flex:1 1 55%}.ia-ouvre{flex:1 0 100%}.ia-panneau{max-height:55vh}}
 .v-export{display:inline-flex;gap:8px;flex-wrap:wrap}.v-export button{min-height:44px;border:2px solid var(--vert);border-radius:10px;background:#fff;padding:8px 14px;font:700 15px var(--titre);color:var(--vert);cursor:pointer}.v-export button:hover{background:var(--vert);color:var(--lime)}
 @media(max-width:620px){.v-export{width:100%}.v-export button{flex:1}}
+/* computer: admin bar + AI bar pinned at the top; phone: only the AI bar */
+@media(min-width:861px){#app>header{position:sticky;top:0;z-index:70}.ia-barre{top:var(--haut-entete,0px)}}
+.v-compta{margin-top:12px}.v-compta .v-tab tr.v-tot td{font-weight:800;border-top:2px solid var(--vert)}.v-compta .rang{margin-top:10px}.v-compta .rang button:not(.btn){min-height:44px}

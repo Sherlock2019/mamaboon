@@ -121,7 +121,7 @@
         <label>Boutique <select id="v-b"><option value="">Toutes</option>${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${V.bout === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Canal <select id="v-c"><option value="">Tous</option>${Object.entries(CANAUX).map(([k, v]) => `<option value="${k}"${V.canal === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="bascule"><input type="checkbox" id="v-demo"${V.demo ? ' checked' : ''}> Données de démonstration</label>
-        <span class="v-export"><button type="button" id="x-csv">Exporter en CSV</button><button type="button" id="x-compta" title="Taux de TVA par défaut à valider par votre expert-comptable : 10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie">Export comptable</button></span></div>
+        <span class="v-export"><button type="button" id="x-import">Importer un CSV</button><button type="button" id="x-csv">Exporter en CSV</button><button type="button" id="x-compta" title="Taux de TVA par défaut à valider par votre expert-comptable : 10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie">Export comptable</button></span></div>
       <div id="v-corps"><p class="aide">Chargement…</p></div><div id="v-import"></div><div id="v-ia"></div>`);
     $('main').classList.add('large');
     $$('[data-per]').forEach(b => { b.onclick = () => { V.per = b.dataset.per; $$('[data-per]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('.v-dates').hidden = V.per !== 'perso'; if (V.per === 'perso' && !V.de) { V.a = auj(); V.de = plus(V.a, -13); $('#v-de').value = V.de; $('#v-a').value = V.a; } dessiner(); }; });
@@ -129,6 +129,9 @@
     $('#v-b').onchange = e => { V.bout = e.target.value; dessiner(); }; $('#v-c').onchange = e => { V.canal = e.target.value; dessiner(); };
     $('#v-demo').onchange = e => { V.demo = e.target.checked; dessiner(); majIA(); };
     $('#x-csv').onclick = () => exporter(false); $('#x-compta').onclick = () => exporter(true);
+    $('#x-import').onclick = () => { const d = $('.v-imp-bloc'); if (!d) return; d.open = true; d.scrollIntoView({ block: 'start' }); setTimeout(() => $('#i-f') && $('#i-f').focus(), 300); };
+    /* the admin bar and the AI bar stay at the top: the AI bar sits right under the admin bar */
+    const ent = $('#app>header'), haut = () => document.documentElement.style.setProperty('--haut-entete', ent.offsetHeight + 'px'); haut(); if (!window.__mbHaut) { window.__mbHaut = new ResizeObserver(haut); } window.__mbHaut.disconnect(); window.__mbHaut.observe(ent);
     A().action(async () => { if (!V.reel) await charger(); dessiner(); majImport(); majIA(); })();
   }
 
@@ -147,12 +150,17 @@
     V.parBout = parBout;
     const pc = (x, t) => t ? Math.round(x / t * 100) + ' %' : '';
     V.dernier = { de, a, r, p, mn, vendus, zero, cur };
+    setTimeout(() => { if ($('#x-compta2')) { $('#x-compta2').onclick = () => exporter(true); $('#x-csv2').onclick = () => exporter(false); } });
     const vide = !cur.length;
     $('#v-corps').innerHTML = `${V.demo ? '<p class="v-demo">Données de démonstration : ventes inventées pour essayer la page. Rien de réel. Décochez la case pour voir vos vraies ventes.</p>' : ''}
       <p class="aide">Du ${new Date(de + 'T12:00:00Z').toLocaleDateString('fr-FR')} au ${new Date(a + 'T12:00:00Z').toLocaleDateString('fr-FR')}${V.bout ? ', ' + BOUT[V.bout] : ''}${V.canal ? ', ' + CANAUX[V.canal] : ''}. Montants TTC.</p>
       ${vide ? `<section class="carte"><h2>Aucune vente sur cette période</h2><p>${V.demo ? 'Essayez une autre période.' : 'Le site n’a pas encore de commande payée ou à payer en boutique sur cette période. Importez les ventes Zelty et Uber Eats ci-dessous, ou cochez « Données de démonstration » pour voir la page remplie.'}</p></section>` : `
       <div class="v-kpi"><div><span>Chiffre d’affaires</span><b>${eur(r.ca)}</b>${delta(r.ca, p.ca)}</div><div><span>Commandes</span><b>${nbf(r.n)}</b>${delta(r.n, p.n)}</div><div><span>Panier moyen</span><b>${eur(r.panier)}</b>${delta(r.panier, p.panier)}</div><div><span>Articles vendus</span><b>${nbf(r.art)}</b>${delta(r.art, p.art)}</div></div>
       <section class="carte v-resume"><h2>Ventes par boutique</h2><div class="v-defile"><table class="v-tab"><thead><tr><th>Boutique</th>${RESUME.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${parBout.map(b => `<tr${b.k ? '' : ' class="v-tot"'}><td>${esc(b.nom)}</td>${b.v.map((x, i) => `<td data-l="${RESUME[i][1]}"><b>${eur(x.ca)}</b><small>${x.n} cmd</small></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="aide">${V.canal ? CANAUX[V.canal] + ' seulement. ' : 'Tous les canaux. '}Semaine du lundi à aujourd’hui ; « Depuis le début » = depuis la première vente enregistrée.</p></section>
+      ${(() => { const t = { 5.5: 0, 10: 0, 20: 0 }; for (const x of cur) t[TAUX(x)] += x.m; const lig = [5.5, 10, 20].map(k => { const ht = Math.round(t[k] / (1 + k / 100)); return { k, ttc: t[k], ht, tva: t[k] - ht }; }), T = lig.reduce((a, x) => ({ ttc: a.ttc + x.ttc, ht: a.ht + x.ht, tva: a.tva + x.tva }), { ttc: 0, ht: 0, tva: 0 });
+        return `<section class="carte v-compta" id="v-compta"><h2>Comptabilité</h2><div class="v-defile"><table class="v-tab"><thead><tr><th>Taux de TVA</th><th>CA TTC</th><th>Base HT</th><th>TVA</th></tr></thead><tbody>${lig.map(x => `<tr><td>${String(x.k).replace('.', ',')} %</td><td>${eur(x.ttc)}</td><td>${eur(x.ht)}</td><td>${eur(x.tva)}</td></tr>`).join('')}<tr class="v-tot"><td>Total</td><td>${eur(T.ttc)}</td><td>${eur(T.ht)}</td><td>${eur(T.tva)}</td></tr></tbody></table></div>
+          <p class="aide">Période, boutique et canal choisis au-dessus. Taux par défaut à valider par votre expert-comptable : 10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie. Le journal arrondit au centime jour par jour.</p>
+          <div class="rang"><button type="button" class="btn vert" id="x-compta2">Télécharger le journal des ventes (CSV)</button><button type="button" id="x-csv2">Toutes les lignes (CSV)</button></div></section>`; })()}
       <div class="v-grille">
         <section class="carte"><h2>Ce qui se vend le plus</h2>${barres(vendus.slice(0, 10).map((x, i) => ({ ...x, col: RANG(i / 19) })), x => x.q, x => `${nbf(x.q)} · ${eur(x.m)}`, x => x.col)}</section>
         <section class="carte"><h2>Ce qui se vend le moins</h2>${barres(flop.map((x, i) => ({ ...x, col: RANG((10 + i) / 19) })), x => x.q, x => x.q ? `${nbf(x.q)} · ${eur(x.m)}` : 'aucune vente', x => x.col)}<p class="aide">Du plus vendu au moins vendu ; en bas, les plats de la carte sans aucune vente.</p></section>
