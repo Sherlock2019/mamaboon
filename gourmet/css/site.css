@@ -756,3 +756,8 @@ html[data-bande=lime] .barre{background:var(--lime)!important;border-bottom:0}
 .yt-groupe li[data-y="cr-grand-apero"] .eqm-img{max-width:560px!important;width:100%!important}
 .yt-groupe li[data-y="cr-grand-apero"] .eqm-nom{max-width:720px}.yt-groupe li[data-y="cr-grand-apero"] .c-qte{justify-self:center!important;grid-column:auto!important}
 @media(max-width:620px){.yt-slide{flex-basis:78%!important}}
+/* title above the painted frame (owner, 3 Dec 2026): the painting shows with no text over it */
+.yt-entete{margin:clamp(30px,4vw,56px) var(--marge) 0;color:var(--encre,#14281d)}
+.yt-entete .eq-lieu span{color:#0b2545}.yt-entete h2{color:#0b2545}.yt-entete p{color:#14281d;max-width:900px}
+#yacht-titre + #yacht{margin-top:clamp(26px,3vw,40px)!important}
+.yacht.a-fond > .yt-slider:first-child{margin-top:clamp(150px,26vw,380px)}
