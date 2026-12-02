@@ -501,11 +501,13 @@ const CROISIERE = {
     ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
     ['planche', 'Planche Croisière pour deux', 'Harbour Sharing Platter', '6 nems maison au porc et 2 mini Salades Fraîcheur aux crevettes ou au poulpe, selon l’arrivage.', 29],
     ['boon', 'Boon du Port', 'Harbour Noodle Bowl', 'Vermicelles, légumes, herbes, cacahuètes, 2 nems au porc et l’arrivage du jour.', 21],
+    /* mockup (owner, 2 Dec 2026): price to confirm */
+    ['bobun', 'Bò bún Croisière', 'Bo Bun Bowl', 'Vermicelles, bœuf mariné à la citronnelle, nems coupés, crudités, herbes fraîches, cacahuètes et échalotes frites.', null],
     ['box', 'Yacht Box pour six', 'Takeaway Sharing Box', '3 Planches Croisière à emporter, sauces à part. Sur précommande.', 87]
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* closest real MamaBoon photos, shown as illustrations; the sets wait for the owner's painting */
-  photos: { apero: 'assets/traiteur/nems.webp', 'apero-sa': 'assets/traiteur/nems.webp', planche: 'assets/traiteur/nems.webp', boon: 'assets/traiteur/boon-saigon-photo.webp', box: 'assets/traiteur/nems.webp', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
+  photos: { apero: 'assets/croisiere/tapas.svg', 'apero-sa': 'assets/croisiere/tapas.svg', planche: 'assets/croisiere/tapas.svg', boon: 'assets/traiteur/boon-saigon-photo.webp', bobun: 'assets/croisiere/bobun.svg', box: 'assets/croisiere/tapas.svg', 'set-crevettes': 'assets/croisiere/tapas.svg', mule: 'assets/traiteur/cocktails.webp', virgin: 'assets/traiteur/mocktails.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
