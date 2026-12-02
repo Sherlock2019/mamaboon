@@ -492,7 +492,7 @@ const sectionsCarte = () => {
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
   /* Grand Apéro Croisière for 10, 249 € (owner, 2 Dec 2026) */
-  grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', 'Le plateau pour 10 personnes, soit 24,90 € par personne, sur précommande : grande salade vietnamienne aux crevettes, à la langouste et au crabe, avec mangue verte, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 249]],
+  grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', '24,90 € par personne, sur précommande : grande salade de papaye aux crevettes, langouste et crabe, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 249]],
   /* sets for four with champagne: prawn 80 €, spiny lobster 120 € (owner, 2 Dec 2026) */
   sets: [
     ['set-crevettes', 'Set Crevettes & Coriandre pour quatre', 'Prawn & Coriander Set for Four', 'Salade de crevettes à la coriandre et tapas MamaBoon à partager, avec une bouteille de champagne.', 80],
@@ -508,9 +508,13 @@ const CROISIERE = {
     ['ev-halong', 'Escale Baie d’Halong', 'Ha Long Bay Stopover', 'Le voyage au Vietnam sans quitter le port : nems, gỏi cuốn, Boon Hanoï, Cơm Baie d’Halong et café glacé vietnamien.', null]
   ],
   plats: [
+    /* owner's "Planches et formules" table, 2 Dec 2026 */
+    ['escale', 'Planche Escale pour deux', 'Port of Call Platter for Two', '4 nems au porc, 2 rouleaux frais au tofu et 1 mini bánh mì coupé en deux.', 26.9],
+    ['saigon-antibes', 'Planche Saïgon–Antibes pour deux', 'Saigon–Antibes Platter for Two', '4 nems au porc, 2 rouleaux frais aux crevettes et 1 petite salade de crevettes.', 32.9],
+    ['planche', 'Planche Croisière pour deux', 'Harbour Sharing Platter', '6 nems au porc et 2 mini-salades aux crevettes ou au poulpe.', 29],
+    ['salade-papaye', 'Salade de papaye pour quatre', 'Papaya Salad for Four', 'Salade de papaye verte aux crevettes, à la langouste et au crabe, herbes fraîches, cacahuètes et échalotes frites.', 40],
     ['apero', 'Apéro Croisière pour deux', 'Aperitif for Two', 'La planche et 2 Saïgon Mules.', 49],
     ['apero-sa', 'Apéro Croisière pour deux, sans alcool', 'Alcohol-free Aperitif for Two', 'La planche et 2 Virgin Saïgon Mules.', 43],
-    ['planche', 'Planche Croisière pour deux', 'Harbour Sharing Platter', '6 nems maison au porc et 2 mini Salades Fraîcheur aux crevettes ou au poulpe, selon l’arrivage.', 29],
     ['boon', 'Boon du Port', 'Harbour Noodle Bowl', 'Vermicelles, légumes, herbes, cacahuètes, 2 nems au porc et l’arrivage du jour.', 21],
     /* Bò bún Croisière: 16 € (owner, 2 Dec 2026) */
     ['bobun', 'Bò bún Croisière', 'Bo Bun Bowl', 'Vermicelles, bœuf mariné à la citronnelle, nems coupés, crudités, herbes fraîches, cacahuètes et échalotes frites.', 16],
@@ -518,7 +522,7 @@ const CROISIERE = {
   ],
   boissons: [['mule', 'Saïgon Mule', '', 'Vodka, ginger beer et citron vert.', 10], ['virgin', 'Virgin Saïgon Mule', '', 'Ginger beer sans alcool, citron vert et concombre.', 7]],
   /* illustration photos supplied by the owner (2 Dec 2026), cropped to one per dish */
-  photos: { 'grand-apero': 'assets/croisiere/photos/set-crevettes.webp', 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
+  photos: { escale: 'assets/croisiere/photos/ev-back.webp', 'saigon-antibes': 'assets/croisiere/photos/planche.webp', 'salade-papaye': 'assets/croisiere/photos/boon.webp', 'grand-apero': 'assets/croisiere/photos/set-crevettes.webp', 'ev-bapteme': 'assets/croisiere/photos/ev-bapteme.webp', 'ev-sunset': 'assets/croisiere/photos/ev-sunset.webp', 'ev-back': 'assets/croisiere/photos/ev-back.webp', 'ev-regate': 'assets/croisiere/photos/ev-regate.webp', 'ev-capitaine': 'assets/croisiere/photos/ev-capitaine.webp', 'ev-halong': 'assets/croisiere/photos/ev-halong.webp', 'apero': 'assets/croisiere/photos/apero.webp', 'apero-sa': 'assets/croisiere/photos/apero-sa.webp', 'planche': 'assets/croisiere/photos/planche.webp', 'boon': 'assets/croisiere/photos/boon.webp', 'bobun': 'assets/croisiere/photos/bobun.webp', 'box': 'assets/croisiere/photos/box.webp', 'set-crevettes': 'assets/croisiere/photos/set-crevettes.webp', 'set-langouste': 'assets/croisiere/photos/set-langouste.webp', 'mule': 'assets/croisiere/photos/mule.webp', 'virgin': 'assets/croisiere/photos/virgin.webp' },
   supplements: [['huitres', '3 huîtres, selon l’arrivage'], ['langouste', 'Langouste, sur réservation']]
 };
 /* Menu Yacht announced as coming soon (2 Dec 2026): false = open, removes every "Bientôt" */
