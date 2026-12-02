@@ -656,3 +656,5 @@ html:has(.m-cats){scroll-padding-top:calc(var(--menu-h,0px) + 78px)!important}.m
 @media(min-width:861px){.m-cats a.m-rec{margin:0 12px 14px 0!important}}
 #menu li.market-menu>a{background:#f7c934!important;color:#032F17!important;border-radius:10px;padding-left:14px!important;padding-right:14px!important}
 #menu li.market-menu>a .bientot{background:#032F17!important;color:#f7c934!important}
+/* owner 2 Dec 2026: compact top bar (Où nous trouver + app next to the flags), hours bigger and darker */
+@media(min-width:861px){.barre{gap:8px 14px!important}.barre .ou-top,.barre .app{margin-left:0!important}.barre #horaires{margin-left:auto!important;font-size:17px;font-weight:700;color:#032F17}}
