@@ -183,3 +183,20 @@ main.large{max-width:1400px}
 .db-fig{margin:0;border:1.5px solid var(--filet);border-radius:14px;padding:10px 12px;background:#fff}.db-fig figcaption{font-weight:800;color:#032F17;font-size:15px}
 .db-fig svg{width:100%;height:auto;display:block}.db-fig .ax{font-size:10.5px;fill:#5b6b60;font-family:inherit}.db-fig .base{stroke:#c9d3c2;stroke-width:1}.db-fig rect:hover{opacity:.8}
 .db-leg{display:flex;gap:14px;margin:4px 0 2px;font-size:12.5px;color:#4b5b50}.db-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* Atelier: stock per dish (3 Dec 2026) */
+.pl-tab td small{display:block}
+.pl-tab input[type=number]{width:5.5em}
+.pl-st{display:inline-flex;gap:.35em;align-items:center;font-weight:700;padding:.1em .55em;border-radius:999px;border:1px solid currentColor}
+.pl-st.ok{color:#1d6b2f}.pl-st.orange{color:#9a5a00}.pl-st.rouge{color:#b3261e}
+.pl-formule{margin:14px 0}.pl-formule li{margin:.35em 0}
+.pl-on{display:flex;gap:.5em;align-items:center;margin-top:14px}
+#plats h3{margin-top:18px}
+.pl-tab .pl-rub th{background:var(--creme,#f3f6e4);text-align:left;font-size:1.02rem;padding-top:12px}
+.pl-tab .pl-rub small{display:inline;font-weight:400;margin-left:.5em}
+.pl-tab .pl-ajout form{gap:8px;flex-wrap:wrap}.pl-tab .pl-ajout input[name=nom]{min-width:16em;flex:1}.pl-tab .pl-ajout input[name=prix]{width:8em}
+.pl-tab .pl-x{font-size:.85rem;display:block;margin-top:2px}
+.pl-tab .pl-sans td{opacity:.9}
+.pl-edit{margin-top:12px;border-top:1px dashed #c9cfb8;padding-top:10px}.pl-edit h4{margin:0 0 6px}.pl-edit input[name=lot]{width:5em}
+.pl-imp{margin:8px 0 10px;padding:8px 12px;border:1px solid #d7dcc4;border-radius:10px;background:#fbfcf5}.pl-imp summary{cursor:pointer;font-weight:700}
+.pl-imp textarea{width:100%;margin:8px 0;font:inherit}.pl-imp input[name=pour]{width:5em}
+.pl-edit tr.g-manque td small{display:block}

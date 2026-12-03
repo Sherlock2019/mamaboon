@@ -107,7 +107,9 @@
     <div class="bas"><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'} ${p.plat ? '' : `<span>${p.format}</span>`}</p>
     ${!p.prix ? `<a class="plus" href="${lienProduit(p)}">Voir</a>` : vendable(p.id) ? `<button class="plus" data-ajout="${p.id}" aria-label="Ajouter ${esc(p.nom)} au panier">Ajouter</button>` : '<button class="plus" disabled>Bientôt</button>'}</div></article>`;
   const noteDemo = () => MARCHE_OUVERT ? '' : '<p class="note">MamaBoon Market ouvre en février 2027. Références et prix à confirmer d’ici là.</p>';
-  const lienZelty = (txt, cls = 'btn lime') => `<a class="${cls}" data-zelty href="${shop().zelty}" target="_blank" rel="noopener">${txt}</a>`;
+  /* online ordering link per shop: set in admin « Caisse & plateformes », else the shop's built-in link (owner, 3 Dec 2026) */
+  const lienCmd = b => { const k = typeof b === 'string' ? b : Object.keys(BOUTIQUES).find(x => BOUTIQUES[x] === b); return ((CONFIG.caisse || {}).liens || {})[k] || (BOUTIQUES[k] || {}).zelty || '#'; };
+  const lienZelty = (txt, cls = 'btn lime') => `<a class="${cls}" data-zelty href="${lienCmd(shop())}" target="_blank" rel="noopener">${txt}</a>`;
   const traiteurOn = TRAITEUR_ACTIF || params.get('apercu') === 'traiteur';
   const plan = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('MamaBoon ' + shop().adresse);
   const tel = () => 'tel:' + shop().tel.replace(/\s/g, '');
@@ -118,11 +120,11 @@
     const f = PHOTOS_AUSSI[i]; return f ? 'assets/' + (f.includes('.') ? f : f + '.webp') : '';
   };
   const btnAjout = (ids, cls = 'btn vert') => `<button class="${cls}" data-ajout="${ids}">Ajouter au panier</button>`;
-  const platLigne = p => `<li id="plat-${p.id}" class="plat${p.indispo ? ' off' : ''}">${photoPlat(p) ? `<img src="${photoPlat(p)}" alt="">` : ''}<div><h3>${p.nom}${p.vegetal ? ' <span class="feuille" title="Végétal ou végétarien">végé</span>' : ''}</h3><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'}${p.indispo ? ' <span class="indispo">Indisponible en ligne</span>' : ''}</p><p>${p.desc}</p>${p.allergenes ? `<p class="allergenes">Allergènes : ${p.allergenes}</p>` : ''}${p.prix ? btnAjout(p.id, 'plus') : lienZelty('Commander sur Zelty', 'plus')}</div></li>`;
+  const platLigne = p => `<li id="plat-${p.id}" class="plat${p.indispo ? ' off' : ''}">${photoPlat(p) ? `<img src="${photoPlat(p)}" alt="">` : ''}<div><h3>${p.nom}${p.vegetal ? ' <span class="feuille" title="Végétal ou végétarien">végé</span>' : ''}</h3><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'}${p.indispo ? ' <span class="indispo">Indisponible en ligne</span>' : ''}</p><p>${p.desc}</p>${p.allergenes ? `<p class="allergenes">Allergènes : ${p.allergenes}</p>` : ''}${p.prix ? btnAjout(p.id, 'plus') : lienZelty('Commander en ligne', 'plus')}</div></li>`;
 
 
   /* ── Traiteur Gourmet: dish carousel + Ticket Resto Menu ── */
-  const carteTraiteur = d => `<li class="t-carte"><img src="${d.photo}" alt="${esc(d.nom)}"><div><h3>${d.nom}</h3><p>${d.desc}</p><p class="prix">${d.prix ? euro(d.prix) : '<span>Prix en boutique</span>'}</p>${d.id ? btnAjout(d.id) : lienZelty('Commander sur Zelty', 'btn vert')}</div></li>`;
+  const carteTraiteur = d => `<li class="t-carte"><img src="${d.photo}" alt="${esc(d.nom)}"><div><h3>${d.nom}</h3><p>${d.desc}</p><p class="prix">${d.prix ? euro(d.prix) : '<span>Prix en boutique</span>'}</p>${d.id ? btnAjout(d.id) : lienZelty('Commander en ligne', 'btn vert')}</div></li>`;
   const formules = () => { const l = FORMULES.filter(m => m.choix.length); return boutique === 'sophia' ? [...l].sort((x, y) => (y.cle === 'banhmi') - (x.cle === 'banhmi')) : l; };
   const platCarte = id => CARTE.flatMap(s => s.plats).find(p => p.id === id);
   const photosDe = c => c.ids[0] === MENU_BANH_BAO.id ? (MENU_BANH_BAO.photo ? `<span><img src="${esc(MENU_BANH_BAO.photo)}" alt=""></span>` : `<span>${dessin('bao', '#fffaf0')}</span>`) : c.ids.map(id => `<span><img src="${photoPlat(platCarte(id))}" alt=""></span>`).join('');
@@ -560,7 +562,7 @@
       boutique = e.target.value; ecrire('boutique', boutique); document.body.dataset.boutique = boutique; cadrer();
       $('#horaires').textContent = shop().horaires;
       $('#tel').textContent = shop().tel; $('#tel').href = 'tel:' + shop().tel.replace(/\s/g, '');
-      $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+      $$('[data-zelty]').forEach(a => { a.href = lienCmd(shop()); });
       $$('[data-teltxt]').forEach(a => { a.textContent = shop().tel; });
       $$('[data-tel]').forEach(a => { a.href = tel(); });
     $$('[data-plan]').forEach(a => { a.href = plan(); });
@@ -589,7 +591,7 @@
   const surZelty = id => id === 't-bieres' || CARTE.some(s => s.id !== 'aussi' && s.plats.some(p => p.id === id && p.prix && !p.horsZelty));
   const routeZelty = () => {
     const ids = Object.keys(panier), absents = ids.filter(id => !surZelty(id)), noms = absents.map(id => produit(id).nom).join(', ');
-    return `${lienZelty('Commander sur Zelty', 'btn lime')}<p class="petit">Zelty s’ouvre dans un nouvel onglet : choisissez-y les mêmes plats, puis payez sur Zelty. Gardez cette page comme liste.</p>${absents.length ? `<p class="petit absents">Pas disponible sur Zelty d’après sa carte du 29 novembre : <b>${noms}</b></p>` : ''}`;
+    return `${lienZelty('Commander en ligne', 'btn lime')}<p class="petit">La commande en ligne s’ouvre dans un nouvel onglet : choisissez-y les mêmes plats, puis payez. Gardez cette page comme liste.</p>${absents.length ? `<p class="petit absents">Pas disponible en commande en ligne d’après la carte du 29 novembre : <b>${noms}</b></p>` : ''}`;
   };
   const HEURES = { antibes: [['11:30', '15:30'], ['17:30', '21:00']], sophia: [['09:00', '17:00']] };
   const heures = (b = boutique) => HEURES[b].flatMap(([a, b]) => { const m = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), l = []; for (let x = m(a); x <= m(b); x += 15) l.push(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); return l; });
@@ -606,7 +608,7 @@
   const carteOuverte = () => CONFIG.methodes.some(m => m !== 'boutique');
   const choixReception = () => `<h2 class="liv">Retrait en boutique</h2>${formulaire()}${livraison()}`;
   /* sales closed: same block, the order goes through Zelty until our card payment opens */
-  const choixFerme = () => `<h2 class="liv">Retrait en boutique</h2><button class="btn lime" id="payer-carte" disabled>Payer par carte</button><p class="petit">Le paiement par carte sur ce site ouvre bientôt. En attendant, commandez sur Zelty.</p>${routeZelty()}${livraison()}<button class="btn contour" id="copier">Copier ma liste</button>`;
+  const choixFerme = () => `<h2 class="liv">Retrait en boutique</h2><button class="btn lime" id="payer-carte" disabled>Payer par carte</button><p class="petit">Le paiement par carte sur ce site ouvre bientôt. En attendant, commandez en ligne.</p>${routeZelty()}${livraison()}<button class="btn contour" id="copier">Copier ma liste</button>`;
   const formulaire = () => Object.keys(panier).some(id => !enVente(id)) ? '<p class="petit">Un article du panier n’est pas encore en vente. Retirez-le pour commander.</p>' : `<form id="caisse"><h2>Vos coordonnées</h2>
     <label>Nom<input name="nom" required maxlength="80" autocomplete="name" value="${esc(saisie.nom || '')}"></label>
     <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(saisie.email || '')}"></label>
@@ -797,7 +799,7 @@
         [['.t-ticket:not(.t-equipe):not(.t-yacht)', 'sophia'], ['.t-equipe', 'sophia'], ['.t-yacht', 'antibes']].forEach(([q, v]) => $$(q).forEach(x => { x.dataset.pour = v; })); lancerMenusEquipe(); lancerCalcEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"],a[href$="#menus-equipe"],a[href$="#calc-equipe"]')) $('.composer-b').open = true; }); }
       $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
       $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Menu Gourmet</a><a data-pour="sophia" href="#tickets">Ticket Resto Menu</a><a data-pour="sophia" href="#menus-equipe">Menus Équipe</a><a data-pour="antibes" href="#yacht">Menu Croisière</a>' + (DEJEUNER_EQUIPE ? '<a href="#equipe">Déjeuner d’équipe</a>' : '') + '<a data-pour="sophia" href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
-      $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+      $$('[data-zelty]').forEach(a => { a.href = lienCmd(shop()); });
       if (petit) {
         $('#contenu').insertAdjacentHTML('afterbegin', (() => { const vue = document.body.dataset.vue || 'traiteur', cur = v => vue === v ? ' aria-current="page"' : '';
           /* owner, 2 Dec 2026: on phones, 2 big menus only (Gourmet + Business at Sophia, Gourmet + Croisière at Antibes) */
@@ -951,11 +953,11 @@
         const ligne = (t, h, x) => `<li><span>${t}</span><a href="${h}"${/^https/.test(h) ? ' target="_blank" rel="noopener"' : ''}>${x}</a></li>`;
         const seule = Object.hasOwn(BOUTIQUES, params.get('b') || '') ? params.get('b') : '';
         $('#boutiques').classList.toggle('seule', !!seule);
-        $('#boutiques').innerHTML = Object.entries(BOUTIQUES).filter(([k]) => !seule || k === seule).map(([k, b]) => `<article class="lieu" id="lieu-${k}"><iframe title="Plan Google Maps, ${b.nom}" src="https://www.google.com/maps?q=${encodeURIComponent('MamaBoon ' + b.adresse)}&hl=${LANGUE}&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="lieu-corps"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><ul>${ligne('Téléphone', 'tel:' + b.tel.replace(/\s/g, ''), b.tel)}${CONTACT.whatsapp ? ligne('WhatsApp', 'https://wa.me/' + CONTACT.whatsapp, '+' + CONTACT.whatsapp) : ''}${ligne('E-mail', 'mailto:' + CONTACT.email, CONTACT.email)}${ligne('Emploi', 'mailto:' + CONTACT.emploi, CONTACT.emploi)}</ul><div class="actions"><a class="btn vert" href="${b.zelty}" target="_blank" rel="noopener">Commander sur Zelty</a><a class="btn contour-vert" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></div></article>`).join('') + (seule ? '<p class="toutes"><a class="btn contour-vert" href="boutiques.html">Voir toutes nos boutiques</a></p>' : '');
+        $('#boutiques').innerHTML = Object.entries(BOUTIQUES).filter(([k]) => !seule || k === seule).map(([k, b]) => `<article class="lieu" id="lieu-${k}"><iframe title="Plan Google Maps, ${b.nom}" src="https://www.google.com/maps?q=${encodeURIComponent('MamaBoon ' + b.adresse)}&hl=${LANGUE}&z=16&output=embed" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="lieu-corps"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><ul>${ligne('Téléphone', 'tel:' + b.tel.replace(/\s/g, ''), b.tel)}${CONTACT.whatsapp ? ligne('WhatsApp', 'https://wa.me/' + CONTACT.whatsapp, '+' + CONTACT.whatsapp) : ''}${ligne('E-mail', 'mailto:' + CONTACT.email, CONTACT.email)}${ligne('Emploi', 'mailto:' + CONTACT.emploi, CONTACT.emploi)}</ul><div class="actions"><a class="btn vert" href="${lienCmd(b)}" target="_blank" rel="noopener">Commander en ligne</a><a class="btn contour-vert" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></div></article>`).join('') + (seule ? '<p class="toutes"><a class="btn contour-vert" href="boutiques.html">Voir toutes nos boutiques</a></p>' : '');
         if (/^#lieu-\w+$/.test(location.hash) && $(location.hash)) $(location.hash).scrollIntoView();
         return;
       }
-      $('#boutiques').innerHTML = Object.entries(BOUTIQUES).map(([k, b]) => `<article class="enseigne boutique"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><p><a href="tel:${b.tel.replace(/\s/g, '')}">${b.tel}</a></p><div class="actions"><a class="btn lime" href="${b.zelty}" target="_blank" rel="noopener">Commander à ${b.nom}</a><a class="btn contour" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></article>`).join('');
+      $('#boutiques').innerHTML = Object.entries(BOUTIQUES).map(([k, b]) => `<article class="enseigne boutique"><h2>${b.nom}</h2><p>${b.adresse}</p><p>${b.horaires}</p><p><a href="tel:${b.tel.replace(/\s/g, '')}">${b.tel}</a></p><div class="actions"><a class="btn lime" href="${lienCmd(b)}" target="_blank" rel="noopener">Commander à ${b.nom}</a><a class="btn contour" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('MamaBoon ' + b.adresse)}" target="_blank" rel="noopener">Itinéraire</a></div></article>`).join('');
     },
     /* one menu created in the admin (owner, 3 Dec 2026): menu.html?m=<id> */
     menu() {
@@ -1089,7 +1091,7 @@
     { const ici = page === 'trattoria' ? (document.body.dataset.vue || 'traiteur') : '', VERS = { tickets: 'business', composer: 'business', 'menus-equipe': 'business', 'calc-equipe': 'business', equipe: 'business', yacht: 'croisiere', 'la-carte': 'traiteur', sauts: 'traiteur' }, FIC = { traiteur: 'index.html', business: 'business.html', croisiere: 'croisiere.html' };
       $$('a[href]').forEach(a => { const h = a.getAttribute('href'), m = h.match(/^(?:index\.html)?#([\w-]+)$/); if (!m) return; const v = VERS[m[1]] || (h.startsWith('index.html') ? 'traiteur' : null); if (v) a.setAttribute('href', v === ici ? '#' + m[1] : FIC[v] + '#' + m[1]); }); }
     if (page === 'accueil') pages.boutiques();
-    $$('[data-zelty]').forEach(a => { a.href = shop().zelty; });
+    $$('[data-zelty]').forEach(a => { a.href = lienCmd(shop()); });
     $$('[data-tel]').forEach(a => { a.href = tel(); });
     $$('[data-plan]').forEach(a => { a.href = plan(); });
     if (LANGUE === 'en') EN.activer();

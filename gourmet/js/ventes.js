@@ -1,5 +1,5 @@
 /* MamaBoon Gourmet — admin "Ventes": what sells, what does not, by channel, shop, hour, day and origin.
-   Data: the site's own orders + CSV files exported from Zelty or Uber Eats, or clearly labelled demo data.
+   Data: the site's own orders + CSV files exported from the till or delivery platforms, or clearly labelled demo data.
    The AI analyst receives only the totals shown here (never a customer's name, e-mail or phone). */
 (() => {
   const A = () => window.MB_ADMIN;
@@ -14,7 +14,8 @@
   const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
   const norm = s => String(s).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const prep = x => { if (x.j) return x; x.j = fJ.format(new Date(x.d)); x.h = Number(fH.format(new Date(x.d))) % 24; x.w = (new Date(x.j + 'T12:00:00Z').getUTCDay() + 6) % 7; return x; };
-  const CANAUX = { site: 'Site MamaBoon', zelty: 'Zelty (caisse, click & collect)', uber: 'Uber Eats', autre: 'Autre' };
+  /* channels, neutral for any client (owner, 3 Dec 2026): any till or delivery platform; old 'zelty' imports keep their name */
+  const CANAUX = { site: 'Site web', zelty: 'Zelty', lightspeed: 'Lightspeed', sumup: 'SumUp / Tiller', square: 'Square', innovorder: 'Innovorder', caisse: 'Autre caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', autre: 'Autre' };
   const BOUT = { antibes: 'Antibes', sophia: 'Sophia Antipolis' };
   const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   const PERIODES = [['1', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['trimestre', 'Ce trimestre'], ['annee', 'Cette année'], ['debut', 'Depuis le début'], ['3', '3 jours'], ['7', '7 jours'], ['30', '30 jours'], ['perso', 'Dates']];
@@ -106,7 +107,7 @@
      identity = fixed validated palette (channels, origins). Every bar keeps its printed label and value. */
   const mix = (a, b, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * (1 - t) + parseInt(b.slice(1 + i, 3 + i), 16) * t).toString(16).padStart(2, '0')).join('');
   const RANG = t => t < 0.5 ? mix('#1e8e3e', '#1f5fc4', t * 2) : mix('#1f5fc4', '#c62828', (t - 0.5) * 2), CHAUD = t => t < 0.5 ? mix('#fed27a', '#f47230', t * 2) : mix('#f47230', '#9b1c1c', (t - 0.5) * 2);
-  const COUL_CANAL = { site: '#f47230', zelty: '#257de0', uber: '#00b894', autre: '#f2a600' };
+  const COUL_CANAL = { site: '#f47230', zelty: '#257de0', uber: '#00b894', deliveroo: '#ee7fac', lightspeed: '#008a17', sumup: '#6a4ce2', square: '#8c8c8c', innovorder: '#8c8c8c', caisse: '#8c8c8c', autre: '#f2a600' };
   const coulSrc = k => ({ google: '#257de0', direct: '#8c8c8c', instagram: '#ee7fac', facebook: '#6a4ce2', 'mamaboon.fr': '#f47230' })[k] || (/^qr/.test(k) ? '#f2a600' : '#00b894');
   const barres = (rows, val, lib, coul = () => 'var(--vert2)') => { const max = Math.max(1, ...rows.map(val)); return rows.length ? `<ul class="vb-l">${rows.map(r => `<li title="${esc(r.nom + ' : ' + lib(r))}"><span class="vb-nom">${esc(r.nom)}</span><span class="vb-barre"><i style="width:${(val(r) / max * 100).toFixed(1)}%;background:${coul(r, val(r) / max)}"></i></span><span class="vb-val">${esc(lib(r))}</span></li>`).join('')}</ul>` : '<p class="aide">Aucune vente sur la période.</p>'; };
   const colonnes = (vals, noms, fmt, etiquettes = true) => { const max = Math.max(1, ...vals), pas = Math.ceil(vals.length / 16); return `<div class="vb-cols" style="--n:${vals.length}" role="img" aria-label="${esc(noms.map((x, i) => x + ' ' + fmt(vals[i])).join(', '))}">${vals.map((v, i) => `<div class="vb-col" title="${esc(noms[i] + ' : ' + fmt(v))}"><span class="vb-v">${etiquettes && v ? esc(fmt(v)) : ''}</span><i style="height:${(v / max * 100).toFixed(1)}%;background:${CHAUD(v / max)}"></i><span class="vb-x">${i % pas ? '' : esc(noms[i])}</span></div>`).join('')}</div>`; };
@@ -154,7 +155,7 @@
     const vide = !cur.length;
     $('#v-corps').innerHTML = `${V.demo ? '<p class="v-demo">Données de démonstration : ventes inventées pour essayer la page. Rien de réel. Décochez la case pour voir vos vraies ventes.</p>' : ''}
       <p class="aide">Du ${new Date(de + 'T12:00:00Z').toLocaleDateString('fr-FR')} au ${new Date(a + 'T12:00:00Z').toLocaleDateString('fr-FR')}${V.bout ? ', ' + BOUT[V.bout] : ''}${V.canal ? ', ' + CANAUX[V.canal] : ''}. Montants TTC.</p>
-      ${vide ? `<section class="carte"><h2>Aucune vente sur cette période</h2><p>${V.demo ? 'Essayez une autre période.' : 'Le site n’a pas encore de commande payée ou à payer en boutique sur cette période. Importez les ventes Zelty et Uber Eats ci-dessous, ou cochez « Données de démonstration » pour voir la page remplie.'}</p></section>` : `
+      ${vide ? `<section class="carte"><h2>Aucune vente sur cette période</h2><p>${V.demo ? 'Essayez une autre période.' : 'Le site n’a pas encore de commande payée ou à payer en boutique sur cette période. Importez les ventes de votre caisse et des plateformes (Uber Eats, Deliveroo…) ci-dessous, ou cochez « Données de démonstration » pour voir la page remplie.'}</p></section>` : `
       <div class="v-kpi"><div><span>Chiffre d’affaires</span><b>${eur(r.ca)}</b>${delta(r.ca, p.ca)}</div><div><span>Commandes</span><b>${nbf(r.n)}</b>${delta(r.n, p.n)}</div><div><span>Panier moyen</span><b>${eur(r.panier)}</b>${delta(r.panier, p.panier)}</div><div><span>Articles vendus</span><b>${nbf(r.art)}</b>${delta(r.art, p.art)}</div></div>
       <section class="carte v-resume"><h2>Ventes par boutique</h2><div class="v-defile"><table class="v-tab"><thead><tr><th>Boutique</th>${RESUME.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${parBout.map(b => `<tr${b.k ? '' : ' class="v-tot"'}><td>${esc(b.nom)}</td>${b.v.map((x, i) => `<td data-l="${RESUME[i][1]}"><b>${eur(x.ca)}</b><small>${x.n} cmd</small></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="aide">${V.canal ? CANAUX[V.canal] + ' seulement. ' : 'Tous les canaux. '}Semaine du lundi à aujourd’hui ; « Depuis le début » = depuis la première vente enregistrée.</p></section>
       ${(() => { const t = { 5.5: 0, 10: 0, 20: 0 }; for (const x of cur) t[TAUX(x)] += x.m; const lig = [5.5, 10, 20].map(k => { const ht = Math.round(t[k] / (1 + k / 100)); return { k, ttc: t[k], ht, tva: t[k] - ht }; }), T = lig.reduce((a, x) => ({ ttc: a.ttc + x.ttc, ht: a.ht + x.ht, tva: a.tva + x.tva }), { ttc: 0, ht: 0, tva: 0 });
@@ -164,9 +165,9 @@
       <div class="v-grille">
         <section class="carte"><h2>Ce qui se vend le plus</h2>${barres(vendus.slice(0, 10).map((x, i) => ({ ...x, col: RANG(i / 19) })), x => x.q, x => `${nbf(x.q)} · ${eur(x.m)}`, x => x.col)}</section>
         <section class="carte"><h2>Ce qui se vend le moins</h2>${barres(flop.map((x, i) => ({ ...x, col: RANG((10 + i) / 19) })), x => x.q, x => x.q ? `${nbf(x.q)} · ${eur(x.m)}` : 'aucune vente', x => x.col)}<p class="aide">Du plus vendu au moins vendu ; en bas, les plats de la carte sans aucune vente.</p></section>
-        <section class="carte"><h2>Menus et formules</h2><table class="v-tab"><thead><tr><th>Menu</th><th>Vendus</th><th>Période précédente</th></tr></thead><tbody>${Object.entries(mn.t).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbf(v)}</td><td>${nbf(menus(prev).t[k])}</td></tr>`).join('')}<tr><td>Mama Mango Coco à 3,50 € avec une formule</td><td>${nbf(mn.mango)}${mn.formules ? ` (${pc(mn.mango, mn.formules)} des formules)` : ''}</td><td>${nbf(menus(prev).mango)}</td></tr></tbody></table><p class="aide">Formules du site estimées : un plat de la formule et une eau dans la même commande. Pour Zelty et Uber Eats, comptées si le fichier importé porte le nom du menu.</p></section>
-        <section class="carte"><h2>Canaux de vente</h2>${barres(Object.entries(r.canaux).map(([k, v]) => ({ k, nom: CANAUX[k] || k, m: v.m, n: v.cmds.size })).sort((x, y) => y.m - x.m), x => x.m, x => `${eur(x.m)} · ${pc(x.m, r.ca)} · ${x.n} cmd`, x => COUL_CANAL[x.k] || '#8c8c8c')}<p class="aide">${Object.keys(r.canaux).length < 2 && !V.demo ? 'Importez les fichiers Zelty et Uber Eats pour comparer les canaux.' : 'Part du chiffre d’affaires et nombre de commandes.'}</p></section>
-        <section class="carte"><h2>D’où viennent les clients du site</h2>${barres(Object.entries(r.src).map(([k, v]) => ({ k, nom: k === 'direct' ? 'Accès direct ou inconnu' : k, n: v.size })).sort((x, y) => y.n - x.n), x => x.n, x => `${x.n} cmd`, x => coulSrc(x.k))}<p class="aide">Commandes du site seulement : Zelty et Uber Eats ne donnent pas la provenance. Pour un QR code partenaire, utilisez un lien comme <code>${esc(location.origin)}/?src=qr-hotel-nom</code>.${Object.keys(r.lg).length ? ` Langue des commandes : ${Object.entries(r.lg).map(([k, v]) => `${k.toUpperCase()} ${v.size}`).join(', ')}.` : ''}</p></section>
+        <section class="carte"><h2>Menus et formules</h2><table class="v-tab"><thead><tr><th>Menu</th><th>Vendus</th><th>Période précédente</th></tr></thead><tbody>${Object.entries(mn.t).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${nbf(v)}</td><td>${nbf(menus(prev).t[k])}</td></tr>`).join('')}<tr><td>Mama Mango Coco à 3,50 € avec une formule</td><td>${nbf(mn.mango)}${mn.formules ? ` (${pc(mn.mango, mn.formules)} des formules)` : ''}</td><td>${nbf(menus(prev).mango)}</td></tr></tbody></table><p class="aide">Formules du site estimées : un plat de la formule et une eau dans la même commande. Pour les ventes importées (caisse, plateformes), comptées si le fichier importé porte le nom du menu.</p></section>
+        <section class="carte"><h2>Canaux de vente</h2>${barres(Object.entries(r.canaux).map(([k, v]) => ({ k, nom: CANAUX[k] || k, m: v.m, n: v.cmds.size })).sort((x, y) => y.m - x.m), x => x.m, x => `${eur(x.m)} · ${pc(x.m, r.ca)} · ${x.n} cmd`, x => COUL_CANAL[x.k] || '#8c8c8c')}<p class="aide">${Object.keys(r.canaux).length < 2 && !V.demo ? 'Importez les fichiers de votre caisse et des plateformes pour comparer les canaux.' : 'Part du chiffre d’affaires et nombre de commandes.'}</p></section>
+        <section class="carte"><h2>D’où viennent les clients du site</h2>${barres(Object.entries(r.src).map(([k, v]) => ({ k, nom: k === 'direct' ? 'Accès direct ou inconnu' : k, n: v.size })).sort((x, y) => y.n - x.n), x => x.n, x => `${x.n} cmd`, x => coulSrc(x.k))}<p class="aide">Commandes du site seulement : les caisses et les plateformes ne donnent pas la provenance. Pour un QR code partenaire, utilisez un lien comme <code>${esc(location.origin)}/?src=qr-hotel-nom</code>.${Object.keys(r.lg).length ? ` Langue des commandes : ${Object.entries(r.lg).map(([k, v]) => `${k.toUpperCase()} ${v.size}`).join(', ')}.` : ''}</p></section>
         <section class="carte"><h2>Boutiques</h2><table class="v-tab"><thead><tr><th>Boutique</th><th>CA</th><th>Commandes</th><th>Panier moyen</th></tr></thead><tbody>${Object.entries(r.bout).map(([k, v]) => `<tr><td>${esc(BOUT[k] || k)}</td><td>${eur(v.m)}</td><td>${v.cmds.size}</td><td>${eur(Math.round(v.m / v.cmds.size))}</td></tr>`).join('')}</tbody></table></section>
         <section class="carte"><h2>Chiffre d’affaires par heure</h2>${colonnes(r.h.slice(9, 23), Array.from({ length: 14 }, (_, i) => i + 9 + 'h'), court)}</section>
         <section class="carte"><h2>Chiffre d’affaires par jour de la semaine</h2>${colonnes(r.w, JOURS, court)}</section>
@@ -198,7 +199,7 @@
     A().dire('Export comptable téléchargé. Taux de TVA par défaut (10 % plats et boissons sans alcool, 20 % alcool, 5,5 % épicerie) : à valider par votre expert-comptable.');
   }
 
-  /* ── import of Zelty / Uber Eats CSV exports ── */
+  /* ── import of any till or platform CSV, with column matching and a saved preset per channel ── */
   const lireCsv = t => {
     t = t.replace(/^﻿/, ''); const l1 = t.split(/\r?\n/)[0] || '', sep = [';', ',', '\t'].map(s => [s, l1.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
     const rows = []; let row = [], f = '', q = false;
@@ -236,28 +237,31 @@
     }
     return { ok, ko };
   };
+  /* saved column preset of the chosen channel, matched by header name */
+  const modele = () => { const c = V.csv; if (!c) return; V.presets = V.presets || ((A().etat && A().etat()) || {}).presetsImport || {}; const P = V.presets[c.canal]; c.modele = false; if (!P) return;
+    let n = 0; for (const [k, h] of Object.entries(P)) { const i = c.rows[0].findIndex(x => String(x).trim() === h); if (i >= 0) { c.map[k] = i; n++; } } c.modele = n > 0; };
   function majImport() {
     const z = $('#v-import'); if (!z) return;
     const c = V.csv, res = convertir();
-    z.innerHTML = `<details class="carte v-imp-bloc"${V.imports.length && !c ? '' : ' open'}><summary><h2>Importer des ventes Zelty ou Uber Eats</h2></summary>
-      <p class="aide">Exportez les ventes en fichier CSV depuis le back-office Zelty ou depuis Uber Eats Manager (rapports), puis choisissez-le ici. Une ligne par article vendu donne le meilleur résultat (date, article, quantité, montant). Nous n’avons pas encore vu vos fichiers : vérifiez l’aperçu avant d’importer. Les doublons sont ignorés.</p>
-      <div class="v-imp"><label>Canal <select id="i-c">${['zelty', 'uber', 'autre'].map(k => `<option value="${k}"${c?.canal === k ? ' selected' : ''}>${CANAUX[k]}</option>`).join('')}</select></label>
+    z.innerHTML = `<details class="carte v-imp-bloc"${V.imports.length && !c ? '' : ' open'}><summary><h2>Importer des ventes (caisse ou plateforme)</h2></summary>
+      <p class="aide">Exportez les ventes en fichier CSV depuis le back-office de votre caisse (Zelty, Lightspeed, SumUp…) ou d’une plateforme (Uber Eats, Deliveroo), puis choisissez-le ici. Associez les colonnes une fois : le modèle est gardé pour ce canal. Une ligne par article vendu donne le meilleur résultat (date, article, quantité, montant). Nous n’avons pas encore vu vos fichiers : vérifiez l’aperçu avant d’importer. Les doublons sont ignorés.</p>
+      <div class="v-imp"><label>Canal <select id="i-c">${Object.keys(CANAUX).filter(k => k !== 'site').map(k => `<option value="${k}"${c?.canal === k ? ' selected' : ''}>${CANAUX[k]}</option>`).join('')}</select></label>
         <label>Boutique <select id="i-b">${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${c?.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Fichier CSV <input type="file" id="i-f" accept=".csv,.txt,text/csv,text/plain"></label></div>
-      ${c ? `<h3>${esc(c.nom)} : ${c.rows.length - 1} lignes</h3><div class="v-map">${CHAMPS.map(([k, t]) => `<label>${t}<select data-map="${k}"><option value="">${k === 'heure' || k === 'cmd' || k === 'qte' ? 'Aucune' : 'Choisir'}</option>${c.rows[0].map((h, i) => `<option value="${i}"${String(c.map[k]) === String(i) ? ' selected' : ''}>${esc(h || 'Colonne ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}
+      ${c ? `<h3>${esc(c.nom)} : ${c.rows.length - 1} lignes</h3>${c.modele ? `<p class="ok">Modèle enregistré pour ${esc(CANAUX[c.canal] || c.canal)} appliqué : vérifiez l’aperçu.</p>` : ''}<div class="v-map">${CHAMPS.map(([k, t]) => `<label>${t}<select data-map="${k}"><option value="">${k === 'heure' || k === 'cmd' || k === 'qte' ? 'Aucune' : 'Choisir'}</option>${c.rows[0].map((h, i) => `<option value="${i}"${String(c.map[k]) === String(i) ? ' selected' : ''}>${esc(h || 'Colonne ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}
         <label>Le montant est<select id="i-u"><option value="0">le total de la ligne</option><option value="1"${c.unitaire ? ' selected' : ''}>le prix d’un article</option></select></label></div>
         <div class="v-apercu"><table class="v-tab"><thead><tr><th>Date</th><th>Article</th><th>Qté</th><th>Montant</th><th>Commande</th></tr></thead><tbody>${res.ok.slice(0, 6).map(x => `<tr><td>${new Date(x.d).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(x.p)}</td><td>${nbf(x.q)}</td><td>${eur(x.m)}</td><td>${esc(x.cmd)}</td></tr>`).join('')}</tbody></table></div>
         <p class="${res.ko ? 'ko' : 'ok'}">${res.ok.length} ligne(s) lisible(s)${res.ko ? `, ${res.ko} illisible(s) ignorée(s) : vérifiez les colonnes` : ''}.</p>
         <div class="rang"><button type="button" class="btn vert" id="i-go"${res.ok.length ? '' : ' disabled'}>Importer ${res.ok.length} ligne(s)</button><button type="button" id="i-annule">Annuler</button></div>` : ''}
       ${V.imports.length ? `<h3>Fichiers importés</h3><ul class="v-imports">${V.imports.map(i => `<li><span><b>${esc(i.fichier)}</b> · ${esc(CANAUX[i.canal] || i.canal)} · ${esc(BOUT[i.boutique] || i.boutique)} · ${i.nb} lignes · ${new Date(i.le).toLocaleDateString('fr-FR')}</span><button type="button" data-sup="${esc(i.id)}">Retirer</button></li>`).join('')}</ul>` : ''}</details>`;
     const garder = () => { if (V.csv) { V.csv.canal = $('#i-c').value; V.csv.boutique = $('#i-b').value; } };
-    $('#i-c').onchange = $('#i-b').onchange = garder;
+    $('#i-c').onchange = () => { garder(); if (V.csv) { modele(); majImport(); } }; $('#i-b').onchange = garder;
     $('#i-f').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       if (f.size > 8e6) return A().dire('Fichier trop grand (8 Mo maximum) : découpez-le.', false);
       const rows = lireCsv(await f.text()); if (rows.length < 2) return A().dire('Fichier vide ou illisible.', false);
       const map = {}, pris = new Set(); for (const [k, , re] of [CHAMPS[1], CHAMPS[0], ...CHAMPS.slice(2)]) { const i = rows[0].findIndex((h, n) => !pris.has(n) && re.test(h.trim())); map[k] = i >= 0 ? i : ''; if (i >= 0) pris.add(i); }
-      V.csv = { nom: f.name, rows, map, unitaire: false, canal: $('#i-c').value, boutique: $('#i-b').value }; majImport();
+      V.csv = { nom: f.name, rows, map, unitaire: false, canal: $('#i-c').value, boutique: $('#i-b').value }; modele(); majImport();
     };
     $$('[data-map]').forEach(s => { s.onchange = () => { garder(); V.csv.map[s.dataset.map] = s.value; majImport(); }; });
     if ($('#i-u')) $('#i-u').onchange = e => { garder(); V.csv.unitaire = e.target.value === '1'; majImport(); };
@@ -265,6 +269,8 @@
     if ($('#i-go')) $('#i-go').onclick = A().action(async () => {
       garder(); const l = convertir().ok; if (l.length > 20000) return A().dire('Plus de 20 000 lignes : découpez le fichier.', false);
       $('#i-go').disabled = true; const r = await A().api('ventes/import', { canal: V.csv.canal, boutique: V.csv.boutique, fichier: V.csv.nom, lignes: l });
+      /* keep this column choice as the channel's preset for the next file */
+      { const pr = Object.fromEntries(Object.entries(V.csv.map).filter(([, i]) => i !== '' && i !== undefined).map(([k, i]) => [k, String(V.csv.rows[0][Number(i)] || '').trim().slice(0, 80)]).filter(([, h]) => h)); try { const e = await A().api('settings', { presetsImport: { [V.csv.canal]: pr } }); V.presets = e.presetsImport || V.presets; } catch { /* preset not saved: the import itself worked */ } }
       V.csv = null; await charger(); dessiner(); majImport(); A().dire(`${r.ajoutees} ligne(s) importée(s)${r.doublons ? `, ${r.doublons} déjà présente(s)` : ''}${r.ignorees ? `, ${r.ignorees} refusée(s)` : ''}.`);
     });
     $$('[data-sup]').forEach(b => { b.onclick = A().action(async () => { if (!confirm('Retirer ce fichier et ses ventes ?')) return; await A().api('ventes/retirer', { id: b.dataset.sup }); await charger(); dessiner(); majImport(); A().dire('Fichier retiré.'); }); });

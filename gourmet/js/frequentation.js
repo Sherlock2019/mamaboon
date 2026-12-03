@@ -55,7 +55,7 @@
       langues: part([['fr-FR', 0.71], ['en-GB', 0.09], ['en-US', 0.06], ['it-IT', 0.05], ['de-DE', 0.04], ['es-ES', 0.02], ['ru-RU', 0.02], ['vi-VN', 0.01]]),
       appareils: part([['mobile', 0.68], ['ordinateur', 0.28], ['tablette', 0.04]]),
       pays: part([['FR', 0.78], ['IT', 0.05], ['GB', 0.04], ['DE', 0.03], ['US', 0.03], ['BE', 0.02], ['CH', 0.02], ['VN', 0.01], ['RU', 0.01], ['NL', 0.01]]), exclus: [],
-      boutons: part([['Commander sur Zelty', 0.21], ['Ajouter au panier', 0.19], ['Idées de Recettes', 0.12], ['Livraison sur Uber Eats', 0.09], ['Menus Équipe', 0.07], ['Où nous trouver', 0.07], ['Télécharger l’app MamaBoon', 0.05], ['À Sophia Antipolis', 0.04], ['Composer mon repas', 0.04]]).map(x => ({ ...x, href: '' })),
+      boutons: part([['Commander en ligne', 0.21], ['Ajouter au panier', 0.19], ['Idées de Recettes', 0.12], ['Livraison sur Uber Eats', 0.09], ['Menus Équipe', 0.07], ['Où nous trouver', 0.07], ['Télécharger l’app MamaBoon', 0.05], ['À Sophia Antipolis', 0.04], ['Composer mon repas', 0.04]]).map(x => ({ ...x, href: '' })),
       clics: [] };
   };
 

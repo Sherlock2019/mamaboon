@@ -8,6 +8,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import dns from 'node:dns/promises';
+import https from 'node:https';
+import net from 'node:net';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -343,6 +346,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
   if (/^\/api\/admin\/ventes(\/import|\/retirer)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/ventes$/.test(p)) return ['ventes', ...GESTION];
+  if (p === '/api/admin/ia/fiche' || p === '/api/admin/recette-url') return ['stock', 'atelier'];
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
   if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
@@ -354,11 +358,15 @@ const droitsRoute = (m, p) => {
   if (p === '/api/admin/settings') return 'settings';
   return 'admin';
 };
-const SETTINGS_SECTION = { croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
+/* till and platforms, neutral for any client (owner, 3 Dec 2026): MamaBoon keeps Zelty selected */
+const CAISSES = ['Zelty', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder', 'Autre'];
+const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse', 'uber', 'deliveroo', 'autre'];
+const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
+const SETTINGS_SECTION = { caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  croisiere: s.croisiere, franchise: s.franchise || {}, menus: s.menus || [], remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, franchise: s.franchise || {}, menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -396,7 +404,7 @@ const G_SCH = {
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], atelier: ['e', { l: ['sophia', 'antibes'] }] };
 const G_MAX = { heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
@@ -432,7 +440,33 @@ const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Euro
 const lignesSite = () => toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
-const IA_SYS = 'Tu es l’analyste des ventes de MamaBoon, traiteur vietnamien avec deux boutiques (Antibes et Sophia Antipolis) et trois canaux (site MamaBoon, caisse Zelty, Uber Eats). Réponds dans la langue de la question, court et concret : d’abord les constats chiffrés, puis 2 à 4 actions à tester avec la façon de mesurer le résultat. Utilise uniquement les données fournies ; si une donnée manque, dis-le et dis quoi importer. Si les données sont marquées démonstration, rappelle qu’elles sont fictives. Ne juge jamais des personnes ou des employés. Montants en euros TTC.';
+/* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),
+   3 redirects at most (each one checked again), 10 s, 3 MB; only the schema.org Recipe data (name, servings, ingredient lines) is returned ── */
+const ipPrivee = ip => { if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127); }
+  const x = ip.toLowerCase(); if (x.startsWith('::ffff:')) return ipPrivee(x.slice(7)); return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x); };
+const lirePage = async (adr, sauts = 0) => {
+  let u; try { u = new URL(adr); } catch { throw new Err(400, 'Adresse invalide.'); }
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) throw new Err(400, 'Adresse https:// d’un site public uniquement.');
+  if (net.isIP(u.hostname.replace(/^\[|\]$/g, ''))) throw new Err(400, 'Donnez l’adresse du site, pas une adresse IP.');
+  let a; try { a = await dns.lookup(u.hostname); } catch { throw new Err(400, 'Site introuvable.'); }
+  if (ipPrivee(a.address)) throw new Err(400, 'Adresse non autorisée.');
+  return new Promise((ok, ko) => {
+    const rq = https.get(u, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; recipe-import)', accept: 'text/html,application/xhtml+xml' }, timeout: 10000,
+      lookup: (h, o, cb) => (o && o.all ? cb(null, [{ address: a.address, family: a.family }]) : cb(null, a.address, a.family)) }, rs => {
+      if ([301, 302, 303, 307, 308].includes(rs.statusCode) && rs.headers.location) { rs.resume(); if (sauts >= 3) return ko(new Err(400, 'Trop de redirections.')); return lirePage(new URL(rs.headers.location, u).href, sauts + 1).then(ok, ko); }
+      if (rs.statusCode !== 200) { rs.resume(); return ko(new Err(400, `Le site a répondu ${rs.statusCode}.`)); }
+      let n = 0; const m = []; rs.on('data', c => { n += c.length; if (n > 3e6) { rq.destroy(); ko(new Err(400, 'Page trop lourde.')); } else m.push(c); });
+      rs.on('end', () => ok(Buffer.concat(m).toString('utf8'))); rs.on('error', () => ko(new Err(400, 'Page inaccessible.'))); });
+    rq.on('timeout', () => rq.destroy()); rq.on('error', e => ko(e instanceof Err ? e : new Err(400, 'Page inaccessible ou trop lente.'))); }); };
+const recetteDepuisUrl = async adr => { const h = await lirePage(adr.trim().slice(0, 500)), L = [];
+  const visite = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(visite); if ([].concat(o['@type'] || []).includes('Recipe')) L.push(o); if (o['@graph']) visite(o['@graph']); };
+  for (const m of h.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { visite(JSON.parse(m[1])); } catch { /* not JSON: ignored */ } }
+  const r = L.find(x => Array.isArray(x.recipeIngredient) && x.recipeIngredient.length);
+  if (!r) throw new Err(422, 'Aucune recette lisible sur cette page (pas de données « Recipe »). Copiez la liste des ingrédients dans la zone de texte.');
+  const propre = s => String(s).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&#8217;/g, '’').replace(/&quot;|&#8221;|&#8220;/g, '"').replace(/&nbsp;|&#160;/g, ' ').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  const y = [].concat(r.recipeYield || []).map(x => parseInt(String(x), 10)).find(x => x > 0);
+  return { nom: propre(r.name || '').slice(0, 120), portions: y && y <= 1000 ? y : null, lignes: r.recipeIngredient.slice(0, 80).map(x => propre(x).slice(0, 160)).filter(Boolean), source: new URL(adr).hostname }; };
+const IA_SYS ='Tu es l’analyste des ventes de MamaBoon, traiteur vietnamien avec deux boutiques (Antibes et Sophia Antipolis) et trois canaux (site MamaBoon, caisse Zelty, Uber Eats). Réponds dans la langue de la question, court et concret : d’abord les constats chiffrés, puis 2 à 4 actions à tester avec la façon de mesurer le résultat. Utilise uniquement les données fournies ; si une donnée manque, dis-le et dis quoi importer. Si les données sont marquées démonstration, rappelle qu’elles sont fictives. Ne juge jamais des personnes ou des employés. Montants en euros TTC.';
 async function appelIA(s, f, chemin, corpsIA) {
   const cleIA = k(f, 'apiKey', s); if (!cleIA) throw new Err(400, 'Enregistrez d’abord la clé.');
   const h = f === 'openai' ? { authorization: 'Bearer ' + cleIA } : { 'x-api-key': cleIA, 'anthropic-version': '2023-06-01' };
@@ -508,7 +542,7 @@ async function route(req, res, u) {
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, menus: (s.menus || []).filter(mn => mn.publie) });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -541,7 +575,7 @@ async function route(req, res, u) {
     return envoyer({ ok: true });
   }
   if (m === 'POST' && p === '/api/orders') {
-    if (ZELTY) throw new Err(403, 'Les commandes se font sur Zelty.');
+    if (ZELTY) throw new Err(403, 'Les commandes se font sur la caisse de la boutique.');
     memeSite(req); limite('cmd' + ip, 20, 6e5);
     const o = nouvelleCommande(await lireJson(req), s);
     if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique'); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
@@ -709,7 +743,13 @@ async function route(req, res, u) {
       if (b.croisiere?.plats !== undefined) { const o = b.croisiere.plats;
         if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 60 || Object.entries(o).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || !v || typeof v !== 'object' || !TXT(v.nom, 100) || !TXT(v.desc, 800) || (v.prix !== undefined && !PRIX(v.prix)) || (v.masque !== undefined && typeof v.masque !== 'boolean')))
           throw new Err(400, 'Plats du Menu Croisière invalides.'); }
+      if (b.caisse !== undefined) { const c = b.caisse, url = v => v === '' || (typeof v === 'string' && v.length <= 300 && /^https:\/\/[^\s<>"]+$/.test(v));
+        if (!c || typeof c !== 'object' || Array.isArray(c) || (c.nom !== undefined && !CAISSES.includes(c.nom)) || (c.liens !== undefined && (!c.liens || typeof c.liens !== 'object' || Object.entries(c.liens).some(([k, v]) => !Object.hasOwn(BOUTIQUES, k) || !url(v))))) throw new Err(400, 'Réglage caisse invalide : liens en https://…'); }
+      if (b.presetsImport !== undefined) { const o = b.presetsImport;
+        if (!o || typeof o !== 'object' || Array.isArray(o) || Object.entries(o).some(([k, v]) => !CANAUX_IMPORT.includes(k) || !v || typeof v !== 'object' || Object.entries(v).some(([c, h]) => !CHAMPS_IMPORT.includes(c) || typeof h !== 'string' || h.length > 80 || /[<>]/.test(h)))) throw new Err(400, 'Modèle d’import invalide.'); }
       const n = sauver(x => {
+        if (b.caisse) x.caisse = { ...(x.caisse || {}), ...b.caisse, liens: { ...((x.caisse || {}).liens || {}), ...(b.caisse.liens || {}) } };
+        if (b.presetsImport) x.presetsImport = { ...(x.presetsImport || {}), ...b.presetsImport };
         if (b.menus) x.menus = b.menus.map(mn => ({ id: mn.id, titre: mn.titre.trim(), accroche: (mn.accroche || '').trim(), boutique: mn.boutique, publie: mn.publie, photo: mn.photo || '', groupes: mn.groupes.map(g => ({ titre: g.titre.trim(), plats: g.plats.map(d => ({ nom: d.nom.trim(), desc: (d.desc || '').trim(), prix: d.prix ?? null, photo: d.photo || '' })) })) }));
         if (b.croisiere?.plats) { x.croisiere = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; x.croisiere.plats = Object.fromEntries(Object.entries(b.croisiere.plats).map(([k, v]) => [k, Object.fromEntries(Object.entries({ nom: v.nom?.trim() || undefined, desc: v.desc?.trim() || undefined, prix: v.prix, masque: v.masque || undefined }).filter(([, y]) => y !== undefined))]).filter(([, v]) => Object.keys(v).length)); }
         if (b.franchise) x.franchise = { ...(x.franchise || {}), ...b.franchise };
@@ -767,7 +807,7 @@ async function route(req, res, u) {
     }
     if (m === 'POST' && p === '/api/admin/ventes/import') {
       const b = await lireJson(req, 4e6);
-      if (!['zelty', 'uber', 'autre'].includes(b.canal)) throw new Err(400, 'Canal inconnu.');
+      if (!CANAUX_IMPORT.includes(b.canal)) throw new Err(400, 'Canal inconnu.');
       if (!Object.hasOwn(BOUTIQUES, b.boutique || '')) throw new Err(400, 'Choisissez une boutique.');
       if (!Array.isArray(b.lignes) || !b.lignes.length || b.lignes.length > 20000) throw new Err(400, 'Entre 1 et 20 000 lignes par fichier : découpez le fichier.');
       const fichier = texte(b.fichier, 120, 'Fichier', false).replace(/[<>"]/g, '') || 'import.csv';
@@ -800,6 +840,22 @@ async function route(req, res, u) {
       if (!['openai', 'anthropic'].includes(b.fournisseur) || typeof b.modele !== 'string' || !/^[\w.:-]{2,80}$/.test(b.modele)) throw new Err(400, 'Choisissez un fournisseur et un modèle.');
       if (!k(b.fournisseur, 'apiKey', s)) throw new Err(400, 'Enregistrez d’abord la clé.');
       sauver(x => { x.ia = { fournisseur: b.fournisseur, modele: b.modele }; }); return envoyer({ ok: true });
+    }
+    /* dish sheet from a recipe web page (schema.org Recipe), public https hosts only (owner, 3 Dec 2026) */
+    if (m === 'POST' && p === '/api/admin/recette-url') {
+      const b = await lireJson(req); limite('recette-url', 60, 36e5); return envoyer(await recetteDepuisUrl(String(b.url || '')));
+    }
+    /* dish sheet written by the AI set in Ventes (same key, model and daily limit as the analyst) */
+    if (m === 'POST' && p === '/api/admin/ia/fiche') {
+      const b = await lireJson(req, 60000), f = s.ia?.fournisseur, mod = s.ia?.modele; if (!f || !mod || !k(f, 'apiKey', s)) throw new Err(400, 'Aucune IA réglée : enregistrez une clé et un modèle dans l’onglet Ventes (Réglages de l’IA), ou utilisez ChatGPT.');
+      const nom = texte(b.nom, 100, 'Plat'), n = Math.min(1000, Math.max(1, Math.round(Number(b.portions) || 10))), desc = texte(b.desc, 600, 'Description', false), ings = typeof b.ingredients === 'string' ? b.ingredients.slice(0, 8000) : '';
+      limite('ia', 80, 864e5);
+      const sys = 'Tu es chef de cuisine vietnamienne et tu écris des fiches techniques de production. Réponds uniquement par une ligne par ingrédient au format « quantité unité ingrédient » (unités : g, ml ou pc), quantités nettes pour le nombre de portions demandé, sans titre, sans étapes ni commentaire.';
+      const q = `Plat : ${nom}${desc ? `\nDescription : ${desc}` : ''}\nNombre de portions : ${n}\nIngrédients de notre stock à utiliser en priorité (même nom) :\n${ings}`;
+      let t = '';
+      if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1200, system: sys, messages: [{ role: 'user', content: q }] }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
+      else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: sys }, { role: 'user', content: q }] }); t = r2.choices?.[0]?.message?.content || ''; }
+      return envoyer({ texte: String(t).slice(0, 8000) });
     }
     if (m === 'POST' && p === '/api/admin/ia') {
       exigerFort(); const b = await lireJson(req, 200000);

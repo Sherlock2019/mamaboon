@@ -98,7 +98,7 @@
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'reglages'] : secs)) corps[k] = d[k];
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, atelier: d.reglages.atelier || 'sophia' };
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: !!d.reglages.plats, atelier: d.reglages.atelier || 'sophia' };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -312,7 +312,7 @@
       ${kpi([['Valeur du stock', eur(valeur), G.d.ingredients.length + ' ingrédients'], ['À commander', String(Q.filter(x => x.statut === 'rouge').length), 'stock ≤ délai de livraison', Q.some(x => x.statut === 'rouge') ? 'g-neg' : ''], ['À surveiller', String(Q.filter(x => x.statut === 'orange').length), 'dans les 3 jours suivants'], ['Commandes de la semaine', eur(P.cmds.reduce((t, c) => t + c.total, 0)), P.cmds.length + ' fournisseur(s), HT']])}
       ${(() => { const R0 = G.d.reglages, mv = G.d.mouvements || [], nomR = id => rec(id)?.nom || id, nomI = id => ing(id)?.nom || id, inc = Object.entries(mv[0]?.inconnus || {});
         return `<section class="carte" id="g-auto"><div class="g-tete"><h2>Déduction automatique des ventes</h2><label class="bascule"><input type="checkbox" id="g-auto-on"${R0.auto ? ' checked' : ''}> ${R0.auto ? 'Activée' : 'Désactivée'}</label></div>
-          <p class="aide">${R0.auto ? `Active depuis le ${fr(R0.debut)}. Chaque vente reconnue par les mots-clés d’une recette (site, fichiers Zelty et Uber Eats importés) retire ses ingrédients du stock, une seule fois, préparations et rendement compris. Mise à jour à l’ouverture de l’admin, après chaque import et toutes les 10 minutes${R0.depuis ? ` ; dernière : ${new Date(R0.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Un inventaire remet le stock réel.` : 'Activez pour retirer automatiquement du stock les ingrédients de chaque plat vendu, à partir d’aujourd’hui : l’historique n’est pas déduit.'}</p>
+          <p class="aide">${R0.auto ? `Active depuis le ${fr(R0.debut)}. Chaque vente reconnue par les mots-clés d’une recette (site, fichiers de la caisse et des plateformes importés) retire ses ingrédients du stock, une seule fois, préparations et rendement compris. Mise à jour à l’ouverture de l’admin, après chaque import et toutes les 10 minutes${R0.depuis ? ` ; dernière : ${new Date(R0.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Un inventaire remet le stock réel.` : 'Activez pour retirer automatiquement du stock les ingrédients de chaque plat vendu, à partir d’aujourd’hui : l’historique n’est pas déduit.'}</p>
           ${mv.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Quand</th><th>Ventes</th><th>Portions déduites</th><th>Ingrédients retirés</th></tr></thead><tbody>${mv.slice(0, 6).map(x => `<tr><td>${new Date(x.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${x.ventes}</td><td>${Object.entries(x.portions || {}).map(([k, n]) => `${esc(nomR(k))} × ${nb(n, 0)}`).join(', ') || '–'}</td><td>${Object.entries(x.ingredients || {}).slice(0, 6).map(([k, q]) => `${esc(nomI(k))} ${qte(q, ing(k)?.unite || 'g')}`).join(', ')}${Object.keys(x.ingredients || {}).length > 6 ? '…' : ''}${(x.manque || []).length ? `<small class="down">Stock épuisé : ${x.manque.map(k => esc(nomI(k))).join(', ')}, faites un inventaire</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
           ${inc.length ? `<p class="aide"><b>Vendus mais non reconnus</b> (dernière mise à jour) : ${inc.slice(0, 12).map(([p, n]) => `${esc(p)} (${nb(n, 0)})`).join(', ')}. Ajoutez un mot-clé dans la recette correspondante, ou ignorez les boissons et produits sans recette.</p>` : ''}</section>`; })()}
       <section class="carte" id="g-prod"><h2>Je veux produire…</h2><p class="aide">Indiquez le nombre de portions : la liste d’achats se calcule avec la marge de sécurité et les lots du fournisseur.</p>
@@ -494,7 +494,7 @@
     const aPayer = G.d.depenses.filter(d => !d.paye).sort((a, b) => (a.echeance || a.date).localeCompare(b.echeance || b.date)), ttc = d => d.ht * (1 + (d.tva || 0) / 100);
     const r = x => B.v.ht ? x / B.v.ht : NaN, fc = r(B.achats), ms = r(B.salaires), loy = r(B.dep.filter(d => d.cat === 'loyer').reduce((t, d) => t + d.ht, 0));
     const conseils = [], enCours = m === mois(auj()), partiel = enCours && +auj().slice(8) < 25;
-    if (B.v.demo) conseils.push(['jaune', 'Chiffre d’affaires de démonstration : importez vos ventes Zelty et Uber Eats dans l’onglet Ventes pour des chiffres réels.']);
+    if (B.v.demo) conseils.push(['jaune', 'Chiffre d’affaires de démonstration : importez les ventes de votre caisse et des plateformes dans l’onglet Ventes pour des chiffres réels.']);
     if (partiel) conseils.push(['jaune', `Mois en cours (${+auj().slice(8)} jour(s)) : le loyer et les factures du mois sont déjà comptés alors que les ventes ne le sont qu’en partie. Les ratios seront fiables en fin de mois ; choisissez le mois dernier pour une vue complète.`]);
     else if (fc > 0.33) conseils.push(['rouge', `Food cost à ${pc(fc)} (objectif 28 à 32 %) : vérifiez les plats au food cost le plus élevé dans Stock, les pertes et les prix fournisseurs.`]);
     else if (B.v.ht) conseils.push(['vert', `Food cost à ${pc(fc)} : dans la cible.`]);
@@ -552,6 +552,204 @@
   const stockAt = i => (i.stocks || {})[AT()] || 0;
   const coutLot = l => { const r = rec(l.recette); return r ? cout1(r) * l.qte : 0; };
   const valeurPertesMois = m => G.d.ecarts.filter(e => mois(e.jour) === m).reduce((t, e) => t + (e.valeur || 0), 0);
+  /* ═════════ STOCK PER DISH (owner, 3 Dec 2026): batch sheet of each dish, portions ready and makeable, days of cover,
+     anti-waste batches (never more than sells before the use-by date), refill order to the supplier pack. Rules only.
+     Shipped switched off: visible with ?apercu=plats until the owner ticks "show to everyone". */
+  const platsVisible = () => !!G.d.reglages.plats || /[?&]apercu=plats\b/.test(location.search);
+  const ficheN = () => G.ficheN || 10, couvJ = () => G.couvJ || 3;
+  const motsPlat = r => [norm(r.nom), ...(r.mots || '').split(',').map(norm)].map(s => s.trim()).filter(s => s.length >= 3);
+  const dansLeMenu = (r, nom) => { const n = norm(nom || ''); return n.length >= 3 && motsPlat(r).some(k => n.includes(k) || k.includes(n)); };
+  const pretDe = r => G.d.lots.filter(l => l.recette === r.id && l.statut === 'produit' && (!l.dlc || l.dlc >= auj())).reduce((t, l) => t + Math.max(0, (l.qte || 0) - (l.envois || []).reduce((s, e) => s + e[1], 0)), 0);
+  /* location = the shop whose stock, forecast and menus are shown (atelier shop by default); ready lots are counted at the atelier */
+  const LIEUX = { sophia: 'Sophia Antipolis', antibes: 'Antibes', deux: 'Les deux boutiques' };
+  const lieu = () => G.platsLieu || AT();
+  const stockL = i => { const x = i.stocks || { sophia: i.stock || 0, antibes: 0 }; return lieu() === 'deux' ? (x.sophia || 0) + (x.antibes || 0) : (x[lieu()] || 0); };
+  const platsCalc = () => { const b0 = lieu(), R = avecShop(b0, rythme), jours = [...Array(7)].map((_, k) => plus(auj(), k + 1)), m = marge();
+    return G.d.recettes.map(r => { const D = jours.reduce((t, j) => t + prevoir(R, r, j, b0), 0) / 7, b = besoin1(r.lignes); let P = Infinity, lim = null;
+      for (const [id, q] of Object.entries(b)) { const i = ing(id); if (!i || !(q > 0)) continue; const n = Math.floor(stockL(i) * (1 - m) / q + 1e-9); if (n < P) { P = n; lim = i; } }
+      if (!Number.isFinite(P)) P = 0; const pret = b0 === AT() || b0 === 'deux' ? pretDe(r) : 0, C = Math.max(1, r.conservation || 1), H = Math.min(couvJ(), C), N = r.lot > 0 ? r.lot : 20;
+      const F = Math.ceil(Math.max(0, D * H - pret) / N - 1e-9), J = D > 0 ? (pret + P) / D : Infinity;
+      return { r, D, b, P: Math.max(0, P), lim, pret, C, H, N, F, J }; }); };
+  /* refill = what the chosen batches need, + safety margin, − atelier stock, rounded up to the supplier pack */
+  const commandePlats = (L, choix) => { const bes = {}; for (const x of L) { const f = choix[x.r.id] ?? x.F; if (!(f > 0)) continue; for (const [id, q] of Object.entries(x.b)) bes[id] = (bes[id] || 0) + q * f * x.N; }
+    return Object.entries(bes).map(([id, q]) => { const i = ing(id); if (!i) return null; const s = stockL(i), manque = q * (1 + marge()) - s, a = manque > 0 ? arrondiLot(manque, i) : 0; return { i, q, s, a, cout: a * prixU(i) }; })
+      .filter(Boolean).sort((a, b) => b.cout - a.cout || a.i.nom.localeCompare(b.i.nom)); };
+  /* the owner's menus (Menus tab), read from the admin state so both tabs always edit the same list */
+  const tousMenus = () => ((A().etat && A().etat()) || {}).menus || [];
+  /* the site's carte (catalogue.js), drinks bought in and the dish of the day left out; read-only here (edited in Produits) */
+  const carteSite = () => typeof CARTE === 'undefined' ? null : { id: 'carte', titre: 'Carte du site', boutique: 'deux', lecture: true,
+    groupes: [...CARTE.filter(c => !['boissons', 'jour'].includes(c.id)).map(c => ({ titre: c.nom, plats: c.plats.map(d => ({ nom: d.nom, prix: d.prix, desc: d.desc })) })),
+      /* counter / Gourmet page dishes not on the carte, when a baseline sheet exists for them (combos and resale drinks have none) */
+      { titre: 'Comptoir et page Gourmet', plats: (typeof TRAITEUR === 'undefined' ? [] : TRAITEUR).filter((d, k, l) => FICHES()[norm(d.nom)] && !CARTE.some(c => c.plats.some(x => norm(x.nom) === norm(d.nom))) && l.findIndex(y => norm(y.nom) === norm(d.nom)) === k).map(d => ({ nom: d.nom, prix: d.prix, desc: d.desc })) }].filter(g => g.plats.length) };
+  const descCarte = nom => { const c = carteSite(); return c ? (c.groupes.flatMap(g => g.plats).find(d => norm(d.nom) === norm(nom)) || {}).desc : ''; };
+  const menusAtelier = () => [...(carteSite() ? [carteSite()] : []), ...tousMenus().filter(mn => lieu() === 'deux' || mn.boutique === 'deux' || mn.boutique === lieu())];
+  const recDuPlat = nom => G.d.recettes.find(r => norm(r.nom) === norm(nom)) || G.d.recettes.find(r => dansLeMenu(r, nom));
+  /* baseline sheets (fiches.js): proposals for 10 portions, missing ingredients / bases created with price 0 */
+  const FICHES = () => { const F = window.MB_FICHES; if (!F) return {}; return G.fichesIdx = G.fichesIdx || Object.fromEntries(F.plats.map(([nom, conservation, mots, lignes, note]) => [norm(nom), { nom, conservation, mots, lignes, note: note || '' }])); };
+  const assurerRefs = (lignes, prof = 0) => { const F = window.MB_FICHES; if (!F || prof > 4) return; for (const [ref] of lignes) { if (ing(ref) || prepa(ref)) continue;
+      const i = F.ingredients.find(x => x[0] === ref); if (i) { G.d.ingredients.push({ id: i[0], nom: i[1], unite: i[2], stock: 0, stocks: { sophia: 0, antibes: 0 }, prix: 0, fournisseur: '', delai: 2, lot: 0, rendement: i[3], dlc: '', boutique: 'sophia' }); continue; }
+      const p = F.preparations.find(x => x[0] === ref); if (p) { assurerRefs(p[4], prof + 1); G.d.preparations.push({ id: p[0], nom: p[1], unite: p[2], qte: p[3], lignes: p[4].map(l => [...l]) }); } } };
+  const creerFichesCarte = async () => { const c = carteSite(); if (!c) return; const manquants = c.groupes.flatMap(g => g.plats).filter(d => !G.d.recettes.some(r => norm(r.nom) === norm(d.nom)) && FICHES()[norm(d.nom)]);
+    if (!manquants.length) return A().dire('Tous les plats de la carte ont déjà une fiche.');
+    if (!confirm(`Créer ${manquants.length} fiche(s) de base pour la carte (10 portions, propositions à vérifier par la cuisine) ?\nLes ingrédients manquants seront ajoutés au stock avec un prix à 0, à compléter.`)) return;
+    for (const d of manquants) { const P = FICHES()[norm(d.nom)]; assurerRefs(P.lignes);
+      G.d.recettes.push({ id: uid('rec'), nom: d.nom.slice(0, 80), prix: Number.isFinite(d.prix) ? d.prix : 0, lot: 10, parJour: 0, mots: P.mots, conservation: P.conservation, lignes: P.lignes.map(([ref, q]) => [ref, +(q / 10).toFixed(4)]) }); }
+    await sauver('ingredients', 'preparations', 'recettes'); rendre(); A().dire(`${manquants.length} fiche(s) créée(s). Vérifiez chaque fiche avec la cuisine et saisissez le prix des nouveaux ingrédients (onglet Stock).`); };
+  /* ── dish sheet import: recipe text, list, CSV / Excel paste or .xlsx file; ChatGPT prompt; AI slot (BoonOS.brancher('fiche', fn)) ── */
+  const UNITES = [[/^(kg|kgs|kilos?|kilogrammes?)$/, 'g', 1000], [/^(g|gr|grs|grammes?)$/, 'g', 1], [/^(l|litres?)$/, 'ml', 1000], [/^dl$/, 'ml', 100], [/^cl$/, 'ml', 10], [/^ml$/, 'ml', 1],
+    [/^(pc|pcs|pieces?|p|u|unites?|x|feuilles?|galettes?)$/, 'piece', 1], [/^(lb|lbs|pounds?)$/, 'g', 453.6], [/^(oz|ounces?)$/, 'g', 28.35], [/^(cups?|c|tasses?)$/, 'ml', 240],
+    [/^(tbsp|tbs|tablespoons?|cs|cas)$/, 'ml', 15], [/^(tsp|teaspoons?|cc|cac)$/, 'ml', 5],
+    [/^(heads?|bunch(es)?|packs?|packets?|cloves?|cans?|handfuls?|pinch(es)?|bottes?|sachets?|paquets?|boites?|gousses?|poignees?|pincees?|tetes?|bouquets?)$/, '?', 1]];
+  const unite = w => UNITES.find(([re]) => re.test(norm(w || '').replace(/\.$/, '')));
+  const nombre = s => { s = String(s).replace(/,/g, '.'); const f = s.match(/^(\d+)\/(\d+)$/); if (f) return f[1] / f[2]; const r = s.split(/\s*[-–à]\s*/).map(parseFloat).filter(Number.isFinite); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : NaN; };
+  /* English recipe sites: common ingredient names to our French names, before matching */
+  const EN = [[/pork belly/, 'poitrine de porc'], [/ground pork|minced pork|\bpork\b/, 'porc'], [/shrimp|prawn/, 'crevettes'], [/rice paper|spring roll wrapper|banh trang/, 'galettes de riz'],
+    [/rice noodle|rice vermicelli|vermicelli noodle|banh hoi|\bbun\b/, 'vermicelles de riz'], [/lettuce/, 'salade'], [/\bmint\b|cilantro|coriander|basil|perilla|chives|\bherbs?\b/, 'herbes fraiches'],
+    [/carrot/, 'carottes'], [/cucumber/, 'concombres'], [/peanut/, 'cacahuetes'], [/fish sauce/, 'nuoc mam'], [/sugar/, 'sucre'], [/\blimes?\b/, 'citrons verts'], [/garlic/, 'ail'],
+    [/chil[ie]|sambal|sriracha/, 'piments'], [/beef/, 'boeuf'], [/chicken/, 'poulet'], [/\beggs?\b/, 'oeufs'], [/shallot/, 'echalotes'], [/onion/, 'oignons'], [/lemongrass/, 'citronnelle'],
+    [/soy sauce/, 'sauce soja'], [/coconut milk/, 'lait de coco'], [/\btofu\b/, 'tofu'], [/ginger/, 'gingembre'], [/bean sprout/, 'pousses de soja'], [/mayo/, 'mayonnaise'], [/baguette/, 'baguettes'], [/\brice\b/, 'riz'], [/\boil\b/, 'huile']];
+  const traduire = nom => { const n = norm(nom); const t = EN.find(([re]) => re.test(n)); return t ? t[1] : nom; };
+  const SANS = /^(sel|salt|eau|water|poivre|black pepper|pepper)\b/;
+  const VIDES = new Set(['sauce', 'bio', 'frai', 'fraiche', 'sec', 'seche', 'maison', 'fresh', 'dried', 'ground', 'minced', 'green', 'red', 'leaf', 'medium', 'large', 'small', 'avec', 'pour', 'and', 'the']);
+  const motsN = s => norm(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(s|x)$/, '')).filter(w => !VIDES.has(w));
+  const trouverRef = nom => { const n = motsN(nom); if (!n.length) return null; const nj = n.join(' '); let best = null, sc = 0;
+    for (const x of [...G.d.ingredients, ...G.d.preparations]) { const k = motsN(x.nom); if (!k.length) continue; const kj = k.join(' '), com = k.filter(w => n.includes(w)).length;
+      const s = kj === nj ? 100 : nj.includes(kj) ? 60 + kj.length : kj.includes(nj) ? 50 + nj.length : com ? 10 * com + com / k.length : 0; if (s > sc) { sc = s; best = x; } }
+    return best; };
+  const NUM = '(\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?|\\d+\\/\\d+)';
+  const lireLigne = brut => { const l = brut.replace(/^\s*[-•*·–]\s*/, '').trim(); if (!l || l.length > 120 || /\b(minutes?|min|heures?|°)\b/i.test(l)) return null;
+    const cel = l.split(/\t|;/).map(s => s.trim()).filter(Boolean);
+    if (cel.length >= 2) { const iq = cel.findIndex(c => new RegExp('^' + NUM + '\\s*[a-zA-Zéèû.]*$').test(c)); if (iq < 0) return null; const m = cel[iq].match(new RegExp('^' + NUM + '\\s*(.*)$')), nom = cel.find((c, k) => k !== iq && !/^[\d.,]+$/.test(c) && !unite(c));
+      const u = unite(m[2]) || unite(cel.find((c, k) => k !== iq && unite(c)) || ''); return nom ? { nom, q: nombre(m[1]), u, brut: l } : null; }
+    let m = l.match(new RegExp('^' + NUM + '\\s*([a-zA-Zéèû]+\\.?)?\\s+(?:de\\s+|d[\'’]\\s*)?(.+)$'));
+    if (m) { const u = unite(m[2]); return { nom: u ? m[3] : ((m[2] || '') + ' ' + m[3]).trim(), q: nombre(m[1]), u, brut: l }; }
+    m = l.match(new RegExp('^(.+?)\\s*[:=,–-]?\\s+' + NUM + '\\s*([a-zA-Zéèû]+\\.?)?$'));
+    if (m && (!m[3] || unite(m[3]))) return { nom: m[1].replace(/[:=,–-]\s*$/, ''), q: nombre(m[2]), u: unite(m[3]), brut: l };
+    return null; };
+  const lireFiche = txt => { const pour = (txt.match(/pour\s+(\d+)\s*(personnes?|portions?|pers\.?|parts?|couverts?)/i) || [])[1];
+    return { pour: pour ? +pour : null, lignes: txt.split(/\r?\n/).map(lireLigne).filter(x => x && Number.isFinite(x.q) && x.q > 0).map(x => ({ ...x, nom: x.nom.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() })).filter(x => x.nom && !SANS.test(norm(x.nom))) }; };
+  /* minimal .xlsx reader (zip + XML), first sheet only, browser-native inflate */
+  const lireXlsx = async buf => { const v = new DataView(buf), u8 = new Uint8Array(buf); let e = u8.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('Fichier Excel illisible.');
+    const n = v.getUint16(e + 10, true), F = {}; let p = v.getUint32(e + 16, true);
+    for (let k = 0; k < n; k++) { const ln = v.getUint16(p + 28, true); F[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + ln))] = { meth: v.getUint16(p + 10, true), taille: v.getUint32(p + 20, true), off: v.getUint32(p + 42, true) }; p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+    const lire = async nom => { const f = F[nom]; if (!f) return ''; const d = f.off + 30 + v.getUint16(f.off + 26, true) + v.getUint16(f.off + 28, true), b = u8.subarray(d, d + f.taille);
+      return f.meth === 0 ? new TextDecoder().decode(b) : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+    const X = s => new DOMParser().parseFromString(s || '<x/>', 'application/xml'), tx = el => [...el.getElementsByTagName('t')].map(t => t.textContent).join('');
+    const ss = [...X(await lire('xl/sharedStrings.xml')).getElementsByTagName('si')].map(tx), fe = Object.keys(F).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+    if (!fe) throw new Error('Aucune feuille dans ce fichier Excel.');
+    return [...X(await lire(fe)).getElementsByTagName('row')].map(r => [...r.getElementsByTagName('c')].map(c => { const t = c.getAttribute('t'), x = c.getElementsByTagName('v')[0]?.textContent ?? ''; return t === 's' ? ss[+x] || '' : t === 'inlineStr' ? tx(c) : x; }).join('\t')).join('\n'); };
+  const promptGPT = (r, n) => `Tu es chef de cuisine. Donne la fiche technique du plat « ${r.nom} » pour ${n} portions.\nRéponds uniquement par une ligne par ingrédient, au format : quantité unité ingrédient (exemple : 1500 g Vermicelles de riz).\nUnités : g, ml ou pc. Quantités nettes, sans étapes de préparation.\nUtilise autant que possible ces ingrédients de notre stock :\n${[...G.d.ingredients, ...G.d.preparations].map(x => `- ${x.nom} (${UN[x.unite]})`).join('\n')}`;
+  const platsCarte = () => { if (!platsVisible()) return '';
+    const tous = platsCalc(), menus = menusAtelier().map(mn => ({ mn, ids: new Set((mn.groupes || []).flatMap(g => (g.plats || []).map(d => recDuPlat(d.nom)?.id)).filter(Boolean)) }));
+    if (G.platsMenu && G.platsMenu !== 'tous' && G.platsMenu !== 'autres' && !menus.some(x => x.mn.id === G.platsMenu)) G.platsMenu = null;
+    const dans = new Set(menus.flatMap(x => [...x.ids])), sel = G.platsMenu || (menus[0] ? menus[0].mn.id : 'tous'), choixM = menus.find(x => x.mn.id === sel);
+    const L = tous.filter(x => sel === 'tous' || (sel === 'autres' ? !dans.has(x.r.id) : choixM ? choixM.ids.has(x.r.id) : true));
+    const choix = G.platsChoix = G.platsChoix || {}, cmd = commandePlats(L, choix), aCmd = cmd.filter(c => c.a > 0), N0 = ficheN(), total = aCmd.reduce((t, c) => t + c.cout, 0);
+    /* a chosen menu is shown as a copy of it: section, then each dish with its sheet, or a button to create the sheet */
+    const lect = choixM && choixM.mn.lecture, retirer = (gi, di, nom) => lect ? '' : `<button type="button" class="lien pl-x" data-pl-x="${gi}:${di}" aria-label="Retirer ${esc(nom)} du menu">Retirer du menu</button>`;
+    const corps = ligne => choixM ? (choixM.mn.groupes || []).map((g, gi) => `<tr class="pl-rub"><th colspan="6">${esc(g.titre)} <small>${(g.plats || []).length} plat(s)</small></th></tr>${(g.plats || []).map((d, di) => { const r = recDuPlat(d.nom), x = r && tous.find(y => y.r.id === r.id);
+        return x ? ligne(x, d.nom !== x.r.nom ? d.nom : '', retirer(gi, di, d.nom)) : `<tr class="pl-sans"><td><b>${esc(d.nom)}</b><small>pas encore de fiche ingrédients</small>${retirer(gi, di, d.nom)}</td><td colspan="5"><button type="button" class="lien" data-pl-creer="${gi}:${di}">Créer sa fiche (ingrédients pour une fournée)</button></td></tr>`; }).join('')}
+        ${lect ? '' : `<tr class="pl-ajout"><td colspan="6"><form class="rang" data-pl-add="${gi}"><input name="nom" maxlength="100" required list="pl-recs" placeholder="Ajouter un plat à « ${esc(g.titre)} »" aria-label="Plat à ajouter à ${esc(g.titre)}"><input name="prix" type="number" min="0" max="10000" step="0.1" placeholder="Prix TTC €" aria-label="Prix"><button class="btn">Ajouter</button></form></td></tr>`}`).join('')
+      : L.map(x => ligne(x)).join('') || '<tr><td colspan="6">Aucun plat.</td></tr>';
+    const etat = x => !(x.D > 0) ? ['ok', '✓', 'Pas de vente prévue'] : x.J < 1 ? ['rouge', '!', 'Rupture aujourd’hui'] : x.J < couvJ() ? ['orange', '!', 'Épuisé le ' + frc(plus(auj(), Math.floor(x.J)))] : ['ok', '✓', 'Jusqu’au ' + frc(plus(auj(), Math.floor(x.J)))];
+    return `<section class="carte" id="plats"><div class="g-tete"><h2>Menus, plats et stock</h2><div class="rang">
+        <label>Boutique <select id="pl-lieu">${Object.entries(LIEUX).map(([k, v]) => `<option value="${k}"${lieu() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Menu <select id="pl-menu"><option value="tous"${sel === 'tous' ? ' selected' : ''}>Tous les plats</option>${menus.map(x => `<option value="${esc(x.mn.id)}"${sel === x.mn.id ? ' selected' : ''}>${esc(x.mn.titre)}</option>`).join('')}${dans.size && dans.size < G.d.recettes.length ? `<option value="autres"${sel === 'autres' ? ' selected' : ''}>Hors menu</option>` : ''}</select></label>
+        <label>Couvrir <input id="pl-h" type="number" min="1" max="14" step="1" value="${couvJ()}"> jour(s)</label></div></div>
+      ${G.d.reglages.plats ? '' : '<p class="v-demo">Aperçu : cette vue n’est visible qu’avec <code>?apercu=plats</code> dans l’adresse.</p>'}
+      <p class="aide">Boutique › menu › plats. Pour chaque plat : portions prêtes (lots de l’atelier), portions faisables avec le stock de ${LIEUX[lieu()]}, jours avant rupture, et fournées à lancer sans gaspiller. Ajoutez ou retirez des plats d’un menu ici : le menu du site change aussi. Le réassort se recalcule dès que vous changez une fournée.</p>
+      ${lect ? (() => { const n = choixM.mn.groupes.flatMap(g => g.plats).filter(d => !G.d.recettes.some(r => norm(r.nom) === norm(d.nom)) && FICHES()[norm(d.nom)]).length;
+        return `<p class="aide">La carte du site se modifie dans l’onglet <button type="button" class="lien" data-aller="catalogue">Produits</button>.${n ? ` <b>${n} plat(s) sans fiche</b> : <button type="button" class="btn" id="pl-base">Créer les fiches de base (10 portions)</button>` : ' Tous les plats de la carte ont une fiche.'}</p>`; })() : ''}
+      ${menus.length ? '' : `<p class="aide">Aucun menu pour ${LIEUX[lieu()]} : créez-en un dans l’onglet <button type="button" class="lien" data-aller="croisiere">Menus</button>. En attendant, tous les plats (recettes) sont listés.</p>`}
+      <datalist id="pl-recs">${G.d.recettes.map(r => `<option value="${esc(r.nom)}">`).join('')}</datalist>
+      <div class="v-defile"><table class="v-tab pl-tab"><thead><tr><th>Plat</th><th>Prévision / jour</th><th>Prêt (lots)</th><th>Faisable avec le stock</th><th>Autonomie</th><th>Fournées à lancer</th></tr></thead><tbody>${corps((x, alias = '', extra = '') => { const [c, ic, t] = etat(x), f = choix[x.r.id] ?? x.F; return `<tr data-pl="${x.r.id}"><td><b>${esc(alias || x.r.nom)}</b>${alias ? `<small>fiche : ${esc(x.r.nom)}</small>` : ''}<small>fournée de ${nb(x.N, 0)} · se garde ${nb(x.C, 0)} j</small>${(x.r.lignes || []).length ? '' : '<small class="down">ingrédients à saisir (onglet Stock)</small>'}${extra}</td><td>${nb(x.D, 1)}</td><td>${nb(x.pret, 0)}</td><td><b>${nb(x.P, 0)}</b> portion(s)${x.lim ? `<small>limité par ${esc(x.lim.nom)}</small>` : ''}</td>
+        <td><span class="pl-st ${c}"><span aria-hidden="true">${ic}</span> ${Number.isFinite(x.J) ? nb(x.J, 1) + ' j' : '–'}</span><small>${t}</small></td><td><input type="number" min="0" max="100" step="1" data-pl-f="${x.r.id}" value="${f}" aria-label="Fournées de ${esc(x.r.nom)}"> <small>= ${nb(f * x.N, 0)} portions${f !== x.F ? ` · conseillé ${x.F}` : ''}</small></td></tr>`; })}</tbody></table></div>
+      <h3>Réassort à commander</h3>${aCmd.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Ingrédient</th><th>Besoin des fournées</th><th>+ ${nb(marge() * 100, 0)} % sécurité</th><th>En stock</th><th>À commander (lot fournisseur)</th><th>Fournisseur</th><th>Coût HT</th></tr></thead><tbody>${aCmd.map(c => `<tr><td>${esc(c.i.nom)}</td><td>${qte(c.q, c.i.unite)}</td><td>${qte(c.q * (1 + marge()), c.i.unite)}</td><td>${qte(c.s, c.i.unite)}</td><td><b>${qte(c.a, c.i.unite)}</b>${c.i.lot > 0 ? `<small>par ${qte(c.i.lot, c.i.unite)}</small>` : ''}</td><td>${esc(c.i.fournisseur || '–')}<small>délai ${nb(c.i.delai || 0, 0)} j</small></td><td>${eur(c.cout)}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="6">Total</th><th>${eur(total)}</th></tr></tfoot></table></div>`
+        : `<p class="aide" id="pl-rien">${cmd.length ? 'Le stock couvre toutes ces fournées : rien à commander.' : 'Aucune fournée à lancer : rien à commander.'}</p>`}
+      <div class="rang"><button type="button" id="pl-conseil">Revenir aux fournées conseillées</button>${aCmd.length ? '<button type="button" id="pl-imp">Imprimer le bon de réassort</button>' : ''}</div>
+      <details class="pl-formule"><summary>La formule</summary><ul>
+        <li><b>Fiche de fournée</b> : quantité d’un ingrédient = quantité par portion × N portions ÷ rendement (épluchage, cuisson). Les préparations partagées (farce, sauce) sont détaillées jusqu’aux ingrédients.</li>
+        <li><b>Faisable</b> = le plus petit, sur les ingrédients du plat, de ⌊ stock × (1 − marge) ÷ quantité par portion ⌋ ; l’ingrédient qui donne ce minimum est le facteur limitant. Chaque plat est compté seul : des plats qui partagent un ingrédient se partagent aussi ce stock.</li>
+        <li><b>Prévision / jour</b> = moyenne des 7 prochains jours du moteur Prévision (ventes des 4 dernières semaines × saisonnalité × pics, ou votre estimation).</li>
+        <li><b>Autonomie</b> = (prêt + faisable) ÷ prévision par jour.</li>
+        <li><b>Fournées conseillées</b> = ⌈ (prévision par jour × min(jours à couvrir, conservation du plat) − prêt) ÷ taille de fournée ⌉ : on ne produit jamais plus que ce qui se vend avant la DLC.</li>
+        <li><b>À commander</b> = besoin des fournées × (1 + marge) − stock, arrondi au lot du fournisseur.</li></ul></details>
+      <h3>Fiches de fournée</h3><div class="rang"><label>Fiches pour <input id="pl-n" type="number" min="1" max="1000" step="1" value="${N0}"> portions</label><button type="button" class="lien" data-aller="stock">Modifier les recettes (onglet Stock)</button>${menus.length ? '<button type="button" class="lien" data-aller="croisiere">Modifier les menus</button>' : ''}</div>
+      ${L.map(x => { const pr = prepas(x.r.lignes, N0), lig = Object.entries(x.b).map(([id, q]) => ({ i: ing(id), q })).filter(y => y.i);
+        return `<details class="g-rec pl-fiche" data-fiche="${x.r.id}"><summary>Fiche · <b>${esc(x.r.nom)}</b> <small>pour ${nb(N0, 0)} portions · coût ${eur(cout1(x.r) * N0)}${x.r.prix > 0 ? ` · food cost ${nb(cout1(x.r) / (x.r.prix / 1.1) * 100, 0)} %` : ''}</small></summary>
+          <div class="v-defile"><table class="v-tab"><thead><tr><th>Ingrédient</th><th>Par portion</th><th>Pour ${nb(N0, 0)} portions</th><th>Stock ${esc(LIEUX[lieu()])}</th><th>Fiches possibles</th></tr></thead><tbody>${lig.map(y => { const s = stockL(y.i), k = y.q > 0 ? Math.floor(s * (1 - marge()) / (y.q * N0) + 1e-9) : 0; return `<tr class="${k < 1 ? 'g-manque' : ''}"><td>${esc(y.i.nom)}${(y.i.rendement || 100) < 100 ? `<small>rendement ${nb(y.i.rendement, 0)} %</small>` : ''}</td><td>${qte(y.q, y.i.unite)}</td><td><b>${qte(y.q * N0, y.i.unite)}</b></td><td>${qte(s, y.i.unite)}</td><td>${k}</td></tr>`; }).join('')}</tbody></table></div>
+          ${Object.keys(pr).length ? `<p class="aide">Préparations à faire d’abord : ${Object.entries(pr).map(([id, q]) => `${esc(prepa(id).nom)} <b>${qte(q, prepa(id).unite)}</b>`).join(' · ')}</p>` : ''}
+          <form class="pl-edit" data-pl-ed="${x.r.id}"><h4>Modifier la fiche : quantités pour ${nb(N0, 0)} portions</h4><table class="v-tab g-lignes"><tbody>${(x.r.lignes || []).map(([ref, q]) => `<tr><td><select name="ref" aria-label="Ingrédient">${refOpts(ref)}</select></td><td><input name="q" type="number" min="0" step="any" value="${+(q * N0).toFixed(3)}" aria-label="Quantité pour ${nb(N0, 0)} portions"> <small>${uniteRef(ref)}</small></td><td><button type="button" class="lien" data-pl-moins aria-label="Retirer">×</button></td></tr>`).join('')}</tbody></table>
+            <details class="pl-imp"${(x.r.lignes || []).length ? '' : ' open'}><summary>Importer la recette (fichier texte, CSV, Excel) ou la demander à ChatGPT</summary>
+              ${FICHES()[norm(x.r.nom)] ? `<div class="rang"><button type="button" data-pl-prop>Utiliser la fiche de base MamaBoon</button><small>point de départ à tester par la cuisine${FICHES()[norm(x.r.nom)].note ? ` · à confirmer : ${esc(FICHES()[norm(x.r.nom)].note)}` : ''}</small></div>` : ''}
+              <div class="rang pl-url"><label>Adresse d’une recette en ligne <input type="url" name="url" placeholder="https://… (page de recette)" maxlength="500"></label><button type="button" data-pl-url>Importer la page</button></div>
+              <div class="rang"><label>Fichier de recette <input type="file" data-pl-fic accept=".txt,.csv,.tsv,.xlsx,.md,text/plain,text/csv"></label><label>Recette prévue pour <input name="pour" type="number" min="1" max="1000" step="1" value="${N0}"> portions</label></div>
+              <textarea name="txt" rows="5" placeholder="…ou collez la recette ici, une ligne par ingrédient : « 2 kg vermicelles de riz », « Carottes ; 300 ; g », ou un tableau copié d’Excel. « Pour 4 personnes » est reconnu."></textarea>
+              <div class="rang"><button type="button" data-pl-lire>Lire et calculer pour ${nb(N0, 0)} portions</button><button type="button" data-pl-gpt>Copier la demande pour ChatGPT</button><a class="lien" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Ouvrir ChatGPT</a><button type="button" data-pl-ia>Générer avec l’IA</button></div>
+              <p class="aide">Chaque ligne « quantité unité ingrédient » est reconnue (kg→g, l/cl→ml, pièces) et rapprochée de vos ingrédients ; les quantités sont recalculées pour ${nb(N0, 0)} portions. Les lignes non reconnues sont surlignées : choisissez l’ingrédient, vérifiez, puis « Enregistrer la fiche ». ChatGPT : copiez la demande, collez-la dans ChatGPT, puis collez sa réponse ici.</p></details>
+            <div class="rang"><button type="button" data-pl-ligne>Ajouter un ingrédient</button><label>Fournée <input name="lot" type="number" min="1" max="1000" step="1" value="${x.N}"> portions</label><button class="btn vert">Enregistrer la fiche</button></div>
+            <p class="aide">Saisissez les quantités nettes pour ${nb(N0, 0)} portions, comme en cuisine : elles sont enregistrées par portion (÷ ${nb(N0, 0)}). Le rendement de l’ingrédient (épluchage, cuisson) est ajouté pour le besoin brut.</p></form></details>`; }).join('')}
+      <label class="pl-on"><input type="checkbox" id="pl-on"${G.d.reglages.plats ? ' checked' : ''}> Afficher cette vue à tous les utilisateurs de l’Atelier</label></section>`; };
+  const brancherPlats = () => { if (!$('#plats')) return; const L = () => platsCalc();
+    $('#pl-lieu').onchange = e => { G.platsLieu = e.target.value; G.platsMenu = null; G.platsChoix = {}; rendre(); };
+    $('#pl-menu').onchange = e => { G.platsMenu = e.target.value; G.platsChoix = {}; rendre(); };
+    /* add / remove dishes of the chosen menu: same settings call as the Menus tab, admin state refreshed so both tabs agree */
+    const menuCourant = () => tousMenus().find(mn => mn.id === $('#pl-menu').value);
+    const majMenu = async (fn, msg) => { const mn = menuCourant(); if (!mn) return; const copie = structuredClone(mn); if (fn(copie) === false) return;
+      const e = await A().api('settings', { menus: tousMenus().map(x => x.id === copie.id ? copie : x) }); if (A().majEtat) A().majEtat(e); rendre(); A().dire(msg + (copie.publie ? ' Le menu en ligne est à jour.' : ' (menu en brouillon)')); };
+    $$('[data-pl-x]').forEach(b => { b.onclick = A().action(async () => { const [gi, di] = b.dataset.plX.split(':').map(Number);
+      await majMenu(mn => { const d = mn.groupes[gi]?.plats[di]; if (!d) return false; if (mn.groupes[gi].plats.length === 1 && mn.groupes.length === 1) { A().dire('Un menu garde au moins un plat : supprimez le menu dans l’onglet Menus.', false); return false; }
+        if (!confirm(`Retirer « ${d.nom} » du menu « ${mn.titre} » ?${mn.publie ? ' Il disparaît aussi du site.' : ''}`)) return false; mn.groupes[gi].plats.splice(di, 1); if (!mn.groupes[gi].plats.length) mn.groupes.splice(gi, 1); }, 'Plat retiré du menu.'); }); });
+    $$('[data-pl-add]').forEach(f => { f.onsubmit = A().action(async e => { e.preventDefault(); const gi = +f.dataset.plAdd, nom = f.nom.value.trim().replace(/[<>]/g, '').slice(0, 100), px = f.prix.value === '' ? null : Math.min(10000, Math.max(0, +f.prix.value));
+      if (!nom) return; await majMenu(mn => { const g = mn.groupes[gi]; if (!g) return false; if (g.plats.length >= 40) { A().dire('40 plats au plus par rubrique.', false); return false; } g.plats.push({ nom, desc: '', prix: Number.isFinite(px) ? px : null, photo: '' }); }, `« ${nom} » ajouté au menu.${recDuPlat(nom) ? '' : ' Créez sa fiche ingrédients pour suivre son stock.'}`); }); });
+    $$('[data-pl-creer]').forEach(b => { b.onclick = A().action(async () => { const [gi, di] = b.dataset.plCreer.split(':').map(Number), d = menuCourant()?.groupes[gi]?.plats[di]; if (!d) return;
+      const nom = d.nom.slice(0, 80), id = uid('rec'); G.d.recettes.push({ id, nom, prix: Number.isFinite(d.prix) ? d.prix : 0, lot: 10, parJour: 0, mots: norm(nom).slice(0, 120), lignes: [] }); await sauver('recettes');
+      G.platsOuvrir = id; rendre(); A().dire(`Fiche « ${nom} » créée (fournée de 10) : ajoutez ses ingrédients ci-dessous, à la main, par import ou avec ChatGPT.`); }); });
+    /* ingredient sheet edited here, in batch quantities */
+    $$('[data-pl-ed]').forEach(f => { const N0 = ficheN(), tb = f.querySelector('tbody');
+      const brancherL = () => tb.querySelectorAll('[data-pl-moins]').forEach(b => { b.onclick = () => b.closest('tr').remove(); });
+      f.querySelector('[data-pl-ligne]').onclick = () => { if (!G.d.ingredients.length) return A().dire('Ajoutez d’abord des ingrédients dans l’onglet Stock.', false); const tr = document.createElement('tr');
+        tr.innerHTML = `<td><select name="ref" aria-label="Ingrédient">${refOpts(G.d.ingredients[0].id)}</select></td><td><input name="q" type="number" min="0" step="any" value="" aria-label="Quantité pour ${nb(N0, 0)} portions"> <small></small></td><td><button type="button" class="lien" data-pl-moins aria-label="Retirer">×</button></td>`;
+        const maj = () => { tr.querySelector('small').textContent = uniteRef(tr.querySelector('select').value); }; tr.querySelector('select').onchange = maj; maj(); tb.append(tr); brancherL(); tr.querySelector('input').focus(); };
+      brancherL();
+      /* import: parsed lines become rows of the sheet, scaled from "pour" portions to the sheet size; same ingredient = row replaced */
+      const ajouterLignes = txt => { const { pour, lignes } = lireFiche(txt); if (pour) f.pour.value = pour; const k = N0 / Math.max(1, +f.pour.value || N0); let ok = 0, ko = 0;
+        for (const y of lignes) { const tr0 = traduire(y.nom), ref = (tr0 !== y.nom && trouverRef(tr0)) || trouverRef(y.nom), cible = ref ? ref.unite : null, mauvaise = ref && (y.u ? y.u[1] !== cible : cible !== 'piece' && y.q < 20), gml = u => u === 'g' || u === 'ml', q = +(y.q * (y.u && (y.u[1] === cible || (gml(y.u[1]) && gml(cible))) ? y.u[2] : 1) * k).toFixed(3);
+          let tr = ref && [...tb.querySelectorAll('tr')].find(t => t.querySelector('select').value === ref.id); if (!tr) { tr = document.createElement('tr'); tb.append(tr); }
+          tr.className = !ref || mauvaise ? 'g-manque' : ''; tr.innerHTML = `<td><select name="ref" aria-label="Ingrédient">${ref ? '' : '<option value="">— choisir —</option>'}${refOpts(ref ? ref.id : '')}</select>${!ref ? `<small>non reconnu : « ${esc(y.brut)} »</small>` : mauvaise ? `<small>unité à vérifier : « ${esc(y.brut)} »</small>` : ''}</td><td><input name="q" type="number" min="0" step="any" value="${q}" aria-label="Quantité pour ${nb(N0, 0)} portions"> <small>${ref ? UN[cible] : ''}</small></td><td><button type="button" class="lien" data-pl-moins aria-label="Retirer">×</button></td>`;
+          const s = tr.querySelector('select'); s.onchange = () => { tr.querySelector('td:nth-child(2) small').textContent = uniteRef(s.value); tr.className = ''; }; ref && !mauvaise ? ok++ : ko++; }
+        brancherL(); if (!lignes.length) return A().dire('Aucune ligne « quantité + ingrédient » trouvée dans ce texte.', false);
+        A().dire(`${ok} ingrédient(s) reconnu(s)${ko ? `, ${ko} à vérifier (surlignés)` : ''}, calculés pour ${nb(N0, 0)} portions. Vérifiez puis « Enregistrer la fiche ».`, !ko); };
+      f.querySelector('[data-pl-lire]').onclick = () => ajouterLignes(f.txt.value);
+      f.querySelector('[data-pl-fic]').onchange = A().action(async e => { const fi = e.target.files[0]; if (!fi) return; if (fi.size > 2e6) return A().dire('Fichier trop lourd (2 Mo au plus).', false);
+        if (/\.xls$/i.test(fi.name)) return A().dire('Ancien format .xls : enregistrez-le en .xlsx ou .csv depuis Excel.', false);
+        const txt = /\.xlsx$/i.test(fi.name) ? await lireXlsx(await fi.arrayBuffer()) : await fi.text(); f.txt.value = txt.slice(0, 20000); ajouterLignes(f.txt.value); e.target.value = ''; });
+      f.querySelector('[data-pl-gpt]').onclick = async () => { const r = rec(f.dataset.plEd), t = promptGPT(r, N0); f.pour.value = N0;
+        try { await navigator.clipboard.writeText(t); A().dire('Demande copiée : collez-la dans ChatGPT, puis collez sa réponse dans la zone de texte et cliquez « Lire ».'); } catch { f.txt.value = t; f.txt.select(); A().dire('Copiez ce texte (Ctrl+C) dans ChatGPT, puis remplacez-le ici par sa réponse.'); } };
+      /* AI: a plugged engine first (BoonOS.brancher('fiche', fn)), else the AI set in Ventes through the server */
+      f.querySelector('[data-pl-ia]').onclick = A().action(async () => { const r = rec(f.dataset.plEd), liste = [...G.d.ingredients, ...G.d.preparations].map(x => `- ${x.nom} (${UN[x.unite]})`).join('\n'); let t = '';
+        if (IA.fiche) { try { t = await IA.fiche({ nom: r.nom, portions: N0, ingredients: G.d.ingredients.map(i => ({ id: i.id, nom: i.nom, unite: i.unite })), prompt: promptGPT(r, N0) }); } catch { t = ''; } }
+        if (!t) t = (await A().api('ia/fiche', { nom: r.nom.slice(0, 100), portions: N0, desc: (descCarte(r.nom) || '').slice(0, 600), ingredients: liste.slice(0, 8000) })).texte;
+        if (typeof t !== 'string' || !t.trim()) return A().dire('L’IA n’a pas répondu : saisissez ou importez la recette.', false); f.pour.value = N0; f.txt.value = t; ajouterLignes(t); });
+      f.querySelector('[data-pl-url]').onclick = A().action(async () => { const u = f.url.value.trim(); if (!/^https:\/\//i.test(u)) return A().dire('Collez l’adresse complète de la page (https://…).', false);
+        const r = await A().api('recette-url', { url: u }); f.txt.value = `${r.nom || ''}${r.portions ? `\nPour ${r.portions} portions` : ''}\n${r.lignes.join('\n')}`; if (r.portions) f.pour.value = r.portions;
+        ajouterLignes(f.txt.value); if (!r.portions) A().dire(`Recette lue sur ${r.source}, mais le nombre de portions n’est pas indiqué : saisissez-le (« Recette prévue pour ») puis cliquez « Lire ».`, false); });
+      const bProp = f.querySelector('[data-pl-prop]'); if (bProp) bProp.onclick = A().action(async () => { const r = rec(f.dataset.plEd), P = FICHES()[norm(r.nom)]; if (!P) return; assurerRefs(P.lignes); tb.innerHTML = '';
+        for (const [ref, q10] of P.lignes) { const tr = document.createElement('tr'); tr.innerHTML = `<td><select name="ref" aria-label="Ingrédient">${refOpts(ref)}</select></td><td><input name="q" type="number" min="0" step="any" value="${+(q10 * N0 / 10).toFixed(3)}" aria-label="Quantité pour ${nb(N0, 0)} portions"> <small>${uniteRef(ref)}</small></td><td><button type="button" class="lien" data-pl-moins aria-label="Retirer">×</button></td>`; tb.append(tr); }
+        brancherL(); A().dire(`Fiche de base remplie pour ${nb(N0, 0)} portions (${P.lignes.length} lignes). Vérifiez les quantités avec la cuisine, puis « Enregistrer la fiche ». Les nouveaux ingrédients ont un prix à 0 : saisissez-le dans l’onglet Stock.`); });
+      f.onsubmit = A().action(async e => { e.preventDefault(); const r = rec(f.dataset.plEd); if (!r) return;
+        r.lignes = [...tb.querySelectorAll('tr')].map(tr => [tr.querySelector('select').value, (Number(tr.querySelector('input').value) || 0) / N0]).filter(([ref, q]) => q > 0 && (ing(ref) || prepa(ref)));
+        r.lot = Math.min(1000, Math.max(1, Math.round(+f.lot.value) || 10)); G.platsOuvrir = r.id; await sauver('recettes', 'ingredients', 'preparations'); rendre(); A().dire(`Fiche « ${r.nom} » enregistrée : ${r.lignes.length} ingrédient(s), fournée de ${r.lot}.`); }); });
+    if (G.platsOuvrir) { const d = $(`.pl-fiche[data-fiche="${G.platsOuvrir}"]`); G.platsOuvrir = null; if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 0); } }
+    $('#pl-h').onchange = e => { G.couvJ = Math.min(14, Math.max(1, Math.round(+e.target.value) || 3)); G.platsChoix = {}; rendre(); };
+    $('#pl-n').onchange = e => { G.ficheN = Math.min(1000, Math.max(1, Math.round(+e.target.value) || 20)); const o = $$('.pl-fiche[open]').map(d => d.dataset.fiche); rendre(); o.forEach(id => { const d = $(`.pl-fiche[data-fiche="${id}"]`); if (d) d.open = true; }); };
+    $$('[data-pl-f]').forEach(i => { i.onchange = () => { G.platsChoix[i.dataset.plF] = Math.min(100, Math.max(0, Math.round(+i.value) || 0)); rendre(); $(`[data-pl-f="${i.dataset.plF}"]`)?.focus(); }; });
+    $('#pl-conseil').onclick = () => { G.platsChoix = {}; rendre(); };
+    if ($('#pl-base')) $('#pl-base').onclick = A().action(creerFichesCarte);
+    const imp = $('#pl-imp'); if (imp) imp.onclick = () => { const c = commandePlats(L().filter(x => $(`[data-pl="${x.r.id}"]`)), G.platsChoix).filter(x => x.a > 0), par = {};
+      c.forEach(x => (par[x.i.fournisseur || 'Sans fournisseur'] = par[x.i.fournisseur || 'Sans fournisseur'] || []).push(x));
+      imprimer('Bon de réassort', `<h1>Bon de réassort · ${esc(LIEUX[lieu()])} ·${fr(auj())}</h1>${Object.entries(par).map(([f, l]) => `<h2>${esc(f)}</h2><table><tr><th>Ingrédient</th><th>Quantité</th><th>Coût HT</th></tr>${l.map(x => `<tr><td>${esc(x.i.nom)}</td><td>${qte(x.a, x.i.unite)}</td><td>${eur(x.cout)}</td></tr>`).join('')}</table>`).join('')}`); };
+    $('#pl-on').onchange = A().action(async e => { G.d.reglages.plats = e.target.checked; await sauver('reglages'); rendre(); }); };
   const nouvelId = base => { let id = base.slice(0, 36), k = 1; while (G.d.lots.some(l => l.id === id)) id = base.slice(0, 33) + '-' + ++k; return id; };
 
   const atelier = () => {
@@ -567,6 +765,7 @@
         ['À produire le ' + frc(j), nb(nTot, 0) + ' portions', Object.keys(tot).length + ' plat(s), atelier de ' + SHOPS[AT()]],
         ['Lots à DLC proche', String(dlcRisque.length), 'DLC aujourd’hui ou demain', dlcRisque.length ? 'g-neg' : ''],
         ['Pertes et écarts ce mois', eur(pertesM), 'pertes + écarts d’inventaire', pertesM > 0 ? 'g-neg' : '']])}
+      ${platsCarte()}
       ${G.d.reglages.auto ? '<p class="v-demo">La déduction automatique du stock à la vente est active : pour les plats produits ici, l’atelier retire déjà les ingrédients au lancement. Pour ne pas les compter deux fois, utilisez l’un ou l’autre (onglet Stock).</p>' : ''}
       <section class="carte"><div class="g-tete"><h2>Points de distribution</h2><label>Atelier (cuisine centrale) <select id="a-site">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}"${AT() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="aide">Restaurants, points Express, clients traiteur B2B et MamaFridge que l’atelier approvisionne. Les nouveaux canaux s’ajoutent ici quand ils existent.</p>
@@ -599,7 +798,7 @@
   const imprimer = (titre, corps) => { const w = open('', '_blank'); if (!w) return A().dire('Autorisez les fenêtres pour imprimer.', false); w.document.write(`<meta charset="utf-8"><title>${esc(titre)}</title><style>body{font:14px sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border:1px solid #999;padding:6px;text-align:left}.etq{display:inline-block;width:62mm;border:2px solid #000;border-radius:6px;padding:8px;margin:4px;vertical-align:top;font-size:13px}.etq b{font-size:15px}h2{margin:18px 0 4px}</style>${corps}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 
   const brancherAtelier = () => {
-    const j = G.atJour;
+    const j = G.atJour; brancherPlats();
     const lireDest = () => $$('#a-dest tbody tr').map(tr => { const v = n => tr.querySelector(`[name=${n}]`); return { id: tr.dataset.id, nom: v('nom').value.trim() || 'Point', type: v('type').value, boutique: v('boutique').value, actif: v('actif').checked }; });
     $$('#a-dest input, #a-dest select').forEach(i => { i.onchange = A().action(async () => { G.d.destinations = lireDest(); await sauver('destinations'); rendre(); }); });
     $('#a-dest-plus').onclick = A().action(async () => { G.d.destinations = [...lireDest(), { id: uid('pt'), nom: 'Nouveau point', type: 'express', boutique: AT(), actif: true }]; await sauver('destinations'); rendre(); });
