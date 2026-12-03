@@ -29,20 +29,29 @@
   const BOUT_N = { antibes: 'Antibes', sophia: 'Sophia Antipolis', deux: 'Les deux boutiques' };
 
   function connexion(lien) {
-    $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir votre mot de passe' : 'Administration'}</h1>
+    $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir le mot de passe du compte admin' : 'Administration'}</h1>
+      ${lien ? '' : '<label>Nom d’utilisateur<input id="nom" autocomplete="username" required maxlength="30" value="admin" autocapitalize="none" spellcheck="false"></label>'}
       <label>Mot de passe${lien ? ' (3 caractères minimum)' : ''}<input type="password" id="mdp" autocomplete="${lien ? 'new-password' : 'current-password'}" required ${lien ? 'minlength="3"' : ''}></label>
       ${lien ? '<label>Encore une fois<input type="password" id="mdp2" autocomplete="new-password" required></label>' : ''}<button class="btn vert">${lien ? 'Enregistrer' : 'Se connecter'}</button><p id="msg" role="status"></p><p><a href="index.html">Retour au site</a></p></form>`;
     $('#mdp').focus();
     $('#f').onsubmit = async e => {
       e.preventDefault();
       if (lien && $('#mdp').value !== $('#mdp2').value) return dire('Les deux mots de passe sont différents.', false);
-      try { await api(lien ? 'setup' : 'login', lien ? { lien, motdepasse: $('#mdp').value } : { motdepasse: $('#mdp').value }); history.replaceState(null, '', 'admin.html'); demarrer(); } catch (x) { dire(x.message, false); }
+      try { await api(lien ? 'setup' : 'login', lien ? { lien, motdepasse: $('#mdp').value } : { nom: $('#nom').value.trim().toLowerCase(), motdepasse: $('#mdp').value }); history.replaceState(null, '', 'admin.html'); demarrer(); } catch (x) { dire(x.message, false); }
     };
   }
 
+  /* menu order (owner, 3 Dec 2026), following the Boon OS loop: help | steer | produce | offer | sell | people | money | grow | settings.
+     Each person only sees the tabs their account may open. */
+  const MENU = [['guide', 'Mode d’emploi'], ['|'], ['pilotage', 'Boon Brain'], ['|'], ['stock', 'Stock'], ['atelier', 'Atelier'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Menus'], ['|'], ['commandes', 'Commandes'], ['ventes', 'Ventes'], ['|'], ['equipe', 'Équipe'], ['|'], ['compta', 'Comptabilité'], ['|'], ['franchise', 'Franchise'], ['inscrits', 'Inscrits'], ['site', 'Site'], ['|'], ['paiements', 'Paiements'], ['zelty', 'Zelty'], ['utilisateurs', 'Utilisateurs']];
+  const moi = () => (etat && etat.moi) || { role: 'admin', sections: [] };
+  const permis = k => k === 'guide' || k === 'compte' || (k === 'utilisateurs' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k));
+  const ongletsVisibles = () => MENU.filter(([k]) => k === '|' || permis(k)).filter((x, i, l) => x[0] !== '|' || (i > 0 && l[i - 1][0] !== '|' && i < l.length - 1));
+
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['site', 'Site'], ['|'], ['pilotage', 'À faire'], ['commandes', 'Commandes'], ['stock', 'Stock'], ['atelier', 'Atelier'], ['equipe', 'Équipe'], ['|'], ['ventes', 'Ventes'], ['compta', 'Comptabilité'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Menus'], ['franchise', 'Franchise'], ['inscrits', 'Inscrits'], ['|'], ['paiements', 'Paiements'], ['zelty', 'Zelty'], ['|'], ['guide', 'Mode d’emploi']].map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
-      <main><p id="msg" role="status"></p>${contenu}</main>`;
+    if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
+      <main>${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
   };
@@ -53,12 +62,38 @@
     pilotage() { window.mbGestion('pilotage'); },
     stock() { window.mbGestion('stock'); },
     atelier() { window.mbGestion('atelier'); },
+    /* accounts (owner, 3 Dec 2026): admin creates people and chooses which tabs each one may open; checked again on the server */
+    utilisateurs() {
+      cadre('<h1>Utilisateurs</h1><p>Chargement…</p>');
+      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs');
+        const cases = (u, pfx) => `<div class="u-secs">${T.map(([k, v]) => `<label><input type="checkbox" name="${pfx}" value="${k}"${u && (u.role === 'admin' || u.sections.includes(k)) ? ' checked' : ''}${u && u.role === 'admin' ? ' disabled' : ''}> ${v}</label>`).join('')}</div>`;
+        cadre(`<h1>Utilisateurs</h1><p>Chaque personne a son nom d’utilisateur et son mot de passe, et ne voit que les onglets cochés. Un administrateur voit tout et gère les comptes. Le serveur vérifie ces droits à chaque action.</p>
+          <section class="carte"><h2>Comptes (${L.length})</h2>${L.map(u => `<article class="u-l carte-int" data-u="${esc(u.id)}"><div class="u-tete"><b>${esc(u.nom)}</b><span class="pastille ${u.role === 'admin' ? 'payee' : ''}">${u.role === 'admin' ? 'Administrateur' : 'Utilisateur'}</span>${u.actif ? '' : '<span class="pastille annulee">Désactivé</span>'}${u.defaut ? '<span class="pastille">Mot de passe par défaut</span>' : ''}</div>
+            ${cases(u, 'sec-' + u.id)}<div class="rang"><label>Rôle <select data-role><option value="utilisateur"${u.role !== 'admin' ? ' selected' : ''}>Utilisateur</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>Administrateur</option></select></label><button type="button" data-enr>Enregistrer les droits</button><button type="button" data-act>${u.actif ? 'Désactiver' : 'Réactiver'}</button><button type="button" data-mdp>Nouveau mot de passe</button>${u.id === moi().id ? '' : '<button type="button" class="lien" data-suppr>Supprimer</button>'}</div></article>`).join('')}</section>
+          <form class="carte u-form" id="u-f"><h2>Ajouter une personne</h2><div class="rang"><label>Nom d’utilisateur<input name="nom" required maxlength="30" pattern="[a-z0-9][a-z0-9._-]{1,29}" placeholder="ex. linh" autocapitalize="none"></label><label>Mot de passe<input name="mdp" type="password" required minlength="3" autocomplete="new-password"></label><label>Rôle<select name="role"><option value="utilisateur">Utilisateur</option><option value="admin">Administrateur</option></select></label></div>
+            <p class="aide">Onglets autorisés :</p>${cases(null, 'secs')}<button class="btn vert">Créer le compte</button></form>`);
+        const envoi = async corps => { await api('utilisateurs', corps); dire('Enregistré.'); vues.utilisateurs(); };
+        $$('[data-u]').forEach(a => { const id = a.dataset.u, u = L.find(x => x.id === id);
+          a.querySelector('[data-enr]').onclick = action(() => envoi({ action: 'modifier', id, role: a.querySelector('[data-role]').value, sections: $$(`[name="sec-${id}"]:checked`).map(i => i.value) }));
+          a.querySelector('[data-act]').onclick = action(() => envoi({ action: 'modifier', id, actif: !u.actif }));
+          a.querySelector('[data-mdp]').onclick = action(async () => { const m = prompt(`Nouveau mot de passe pour ${u.nom} (3 caractères minimum) :`); if (!m) return; await envoi({ action: 'motdepasse', id, motdepasse: m }); });
+          const s = a.querySelector('[data-suppr]'); if (s) s.onclick = action(async () => { if (!confirm(`Supprimer le compte ${u.nom} ?`)) return; await envoi({ action: 'supprimer', id }); }); });
+        $('#u-f').onsubmit = action(async e => { e.preventDefault(); const f = e.target; await envoi({ action: 'creer', nom: f.nom.value.trim().toLowerCase(), motdepasse: f.mdp.value, role: f.role.value, sections: $$('[name="secs"]:checked').map(i => i.value) }); });
+      })();
+    },
+    compte() {
+      const m = moi();
+      cadre(`<h1>Mon compte</h1><section class="carte"><p>Connecté en tant que <b>${esc(m.nom || '')}</b> (${m.role === 'admin' ? 'administrateur' : 'utilisateur'}).</p>
+        <form id="c-f" class="u-form"><h2>Changer mon mot de passe</h2><div class="rang"><label>Mot de passe actuel<input name="a" type="password" required autocomplete="current-password"></label><label>Nouveau mot de passe<input name="n" type="password" required minlength="3" autocomplete="new-password"></label><label>Encore une fois<input name="n2" type="password" required autocomplete="new-password"></label></div><button class="btn vert">Changer le mot de passe</button></form>
+        <p class="aide">Un mot de passe long (une petite phrase) protège mieux les commandes, les salaires et les clés de paiement.</p></section>`);
+      $('#c-f').onsubmit = action(async e => { e.preventDefault(); const f = e.target; if (f.n.value !== f.n2.value) return dire('Les deux nouveaux mots de passe sont différents.', false); await api('moi/motdepasse', { ancien: f.a.value, nouveau: f.n.value }); await charger(); afficher(); dire('Mot de passe changé.'); });
+    },
     /* "Mode d'emploi" (owner, 3 Dec 2026): for each tab, what it is, the problem it solves, how to use it */
     guide() {
       const G = [
-        ['pilotage', 'À faire · Boon Brain', 'Le cockpit du jour : toutes les alertes des autres onglets réunies, la plus urgente en premier, avec les moteurs Boon OS et vos pics saisonniers.', 'Les informations sont éparpillées (stock, factures, équipe, production) : on oublie une commande ou une facture.', ['Ouvrez-le chaque matin.', 'Traitez les lignes rouges, puis orange, avec « Ouvrir ».', 'Chaque ligne dit quel moteur l’a produite (Prévision, Production, Achats…).', 'En bas : ajoutez vos pics saisonniers (été, Noël…), ils relèvent prévisions, production et achats.']],
+        ['pilotage', 'Boon Brain', 'Comment chaque boutique se porte (CA, achats, salaires, frais, bénéfice ou perte), pourquoi le résultat a changé, puis toutes les alertes des autres onglets, la plus urgente en premier.', 'Savoir tout de suite si une boutique perd de l’argent et pourquoi, sans ouvrir cinq onglets ; ne rien oublier (commande, facture, production).', ['Choisissez la boutique (ou Toutes) et la période : aujourd’hui, cette semaine, ce mois.', 'Lisez « Pourquoi ? » : les plus gros écarts en euros par rapport à la période précédente.', 'Traitez ensuite les alertes rouges puis orange avec « Ouvrir ».', 'Traitez les lignes rouges, puis orange, avec « Ouvrir ».', 'Chaque ligne dit quel moteur l’a produite (Prévision, Production, Achats…).', 'En bas : ajoutez vos pics saisonniers (été, Noël…), ils relèvent prévisions, production et achats.']],
         ['commandes', 'Commandes', 'Les commandes passées sur le site, à préparer ou à encaisser.', 'Ne rater aucune commande web et suivre son statut.', ['La liste se met à jour toutes les 30 secondes.', 'Ouvrez une commande pour voir les articles et le client.', 'Changez son statut quand elle est prête ou remise.']],
-        ['stock', 'Stock', 'Ingrédients, recettes, préparations de base, stock par boutique, fournées de la semaine, bons de commande, inventaire.', 'Savoir quoi commander et quand, et connaître le vrai coût de chaque plat.', ['Saisissez ingrédients (prix, fournisseur, délai) et recettes.', '« Quand acheter » et les bons de commande se calculent avec le moteur Prévision.', '« Commande reçue » ajoute le stock et la facture en Comptabilité.', 'Faites un inventaire : l’écart avec le stock théorique est gardé en euros.', 'Un changement de prix est mémorisé : une hausse de plus de 5 % apparaît dans À faire.']],
+        ['stock', 'Stock', 'Ingrédients, recettes, préparations de base, stock par boutique, fournées de la semaine, bons de commande, inventaire.', 'Savoir quoi commander et quand, et connaître le vrai coût de chaque plat.', ['Saisissez ingrédients (prix, fournisseur, délai) et recettes.', '« Quand acheter » et les bons de commande se calculent avec le moteur Prévision.', '« Commande reçue » ajoute le stock et la facture en Comptabilité.', 'Faites un inventaire : l’écart avec le stock théorique est gardé en euros.', 'Un changement de prix est mémorisé : une hausse de plus de 5 % apparaît dans Boon Brain.']],
         ['atelier', 'Atelier', 'La production centrale (cuisine de Sophia par défaut) pour tous les points : restaurants, et plus tard Express, traiteur B2B, MamaFridge.', 'Produire juste ce qu’il faut pour chaque point, et pouvoir dire d’où vient chaque plat (traçabilité, DLC).', ['Vérifiez la liste des points de distribution.', 'Choisissez le jour, « Remplir depuis les ventes », ajustez.', 'Lisez l’ordre de production (plats, préparations, ingrédients manquants).', '« Lancer la production » crée les lots (numéro, DLC, opérateur) et retire les ingrédients.', 'Imprimez étiquettes et bons de livraison ; déclarez les pertes en bas de page.']],
         ['equipe', 'Équipe', 'Planning de la semaine, masse salariale, CA par heure travaillée, recrutement, fiches salariés.', 'Avoir assez de monde aux heures fortes, sans heures inutiles, et suivre les candidatures.', ['Tapez les horaires dans le planning : tout s’enregistre seul.', 'Ajoutez, retirez ou remplacez quelqu’un pour la semaine.', 'Le tableau « CA par heure travaillée » montre les jours trop chargés en heures.', 'Les salaires estimés passent tout seuls en Comptabilité.']],
         ['ventes', 'Ventes', 'Ce qui se vend : meilleurs et moins bons produits, canaux, boutiques, heures, jours.', 'Décider sur des chiffres (carte, horaires, promotions) et nourrir les prévisions.', ['Importez les exports Zelty ou Uber Eats (CSV).', 'Choisissez la période et la boutique.', 'Ces ventes servent au moteur Prévision, à l’Atelier, au Stock et à la Comptabilité.']],
@@ -70,9 +105,11 @@
         ['site', 'Site', 'La fréquentation du site : visiteurs, pages, d’où ils viennent, pays, appareils, carte des clics.', 'Savoir si le site attire et ce que les visiteurs font.', ['Choisissez la période.', '« Ne plus compter mon adresse » pour ne pas fausser les chiffres.']],
         ['paiements', 'Paiements', 'Les moyens de paiement en ligne et leurs clés.', 'Encaisser sur le site en toute sécurité.', ['Enregistrez les clés du prestataire, vérifiez-les, puis activez le moyen de paiement.']],
         ['zelty', 'Zelty', 'La liaison des commandes du site avec la caisse Zelty (via HubRise).', 'Éviter de ressaisir les commandes web en caisse.', ['Reliez chaque boutique, puis vérifiez qu’une commande test arrive en caisse.']]];
-      cadre(`<h1>Mode d’emploi</h1><p>Pour chaque onglet : ce que c’est, le problème qu’il règle, et comment s’en servir. Le système fonctionne sans IA : chaque calcul suit une règle simple, expliquée dans « À faire · Boon OS · moteurs ».</p>
-        <nav class="guide-sommaire">${G.map(([k, t]) => `<a href="#guide-${k}">${t}</a>`).join('')}</nav>
-        ${G.map(([k, t, quoi, pb, etapes]) => `<section class="carte guide" id="guide-${k}"><div class="g-tete"><h2>${t}</h2><button type="button" data-guide-o="${k}">Ouvrir l’onglet</button></div>
+      G.push(['utilisateurs', 'Utilisateurs', 'Les comptes du back office : un nom d’utilisateur et un mot de passe par personne, et les onglets que chacun peut ouvrir.', 'Donner accès au stock ou au planning sans montrer les salaires, les ventes ou les clés de paiement.', ['« Ajouter une personne » : nom, mot de passe, onglets cochés.', 'Changez les onglets d’un compte puis « Enregistrer les droits » : la personne est déconnectée et retrouve ses nouveaux droits.', 'Désactivez un compte quand quelqu’un part ; chacun change son mot de passe dans « Mon compte ».']]);
+      const rangMenu = k => MENU.findIndex(([x]) => x === k), GV = G.filter(([k]) => permis(k)).sort((a, b) => rangMenu(a[0]) - rangMenu(b[0]));
+      cadre(`<h1>Mode d’emploi</h1><p>Pour chaque onglet : ce que c’est, le problème qu’il règle, et comment s’en servir. Le système fonctionne sans IA : chaque calcul suit une règle simple, expliquée dans « Boon Brain · Boon OS · moteurs ».</p>
+        <nav class="guide-sommaire">${GV.map(([k, t]) => `<a href="#guide-${k}">${t}</a>`).join('')}</nav>
+        ${GV.map(([k, t, quoi, pb, etapes]) => `<section class="carte guide" id="guide-${k}"><div class="g-tete"><h2>${t}</h2><button type="button" data-guide-o="${k}">Ouvrir l’onglet</button></div>
           <dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl></section>`).join('')}`);
       $$('[data-guide-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.guideO; afficher(); scrollTo(0, 0); }; });
     },
@@ -283,9 +320,9 @@
     f.onsubmit = action(async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); etat = await api('produit', { ...d, id: id || undefined, prix: Number(d.prix), photo, vendable: f.vendable.checked, vegetal: f.vegetal.checked, masque: f.masque.checked }); retour(); dire('Produit enregistré. Le site est à jour.'); });
     scrollTo(0, 0);
   }
-  const afficher = () => vues[onglet]();
+  const afficher = () => { if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0]; vues[onglet](); };
   window.MB_ADMIN = { cadre, api, action, dire, etat: () => etat };
-  const charger = async () => { [etat, commandes] = await Promise.all([api('state'), api('orders')]); };
+  const charger = async () => { etat = await api('state'); commandes = permis('commandes') ? await api('orders') : []; };
   async function demarrer() {
     const lien = new URLSearchParams(location.hash.slice(1)).get('lien');
     if (lien) return connexion(lien);
