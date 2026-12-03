@@ -877,3 +877,8 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .barre>.langues{order:-1;margin-left:0!important}
 @media(max-width:620px){.barre .ou-top{display:none!important}.barre label.je-suis{flex:1 1 auto!important;min-width:0}.barre .je-suis select{min-width:0;width:100%;max-width:none!important}}
 @media(max-width:360px){.barre .app .court{display:none!important}.barre .app{padding:4px!important}}
+/* Croisière intro, owner's text (3 Dec 2026) */
+.yt-bientot-a{font-size:.55em;color:#e67e22;font-weight:800;white-space:nowrap;vertical-align:middle}
+.yt-recit{max-width:76ch}.yt-recit p{margin:.55em 0;line-height:1.65;color:#20303a}.yt-recit p:first-child{font-size:1.06em}
+.yt-recit .yt-bientot-p{font-weight:800;color:#0b2545}.yt-prevenir{margin-top:8px;display:inline-flex}
+@media(max-width:620px){.yt-bientot-a{display:block;font-size:.6em;margin-top:4px}}
