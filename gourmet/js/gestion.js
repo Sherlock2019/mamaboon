@@ -89,13 +89,16 @@
     const [g, v] = await Promise.all([A().api('gestion'), A().api(`ventes?de=${plus(auj(), -400)}&a=${auj()}`).catch(() => ({ lignes: [] }))]);
     G.demo = !!g.vide || !!g.reglages?.demo; G.d = g.vide ? DEMO() : { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 }, ...g };
     G.ventes = (v.lignes || []).map(l => ({ ...l, j: fJ.format(new Date(l.d)) }));
+    /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
+    if (!(G.d.destinations || []).length) G.d.destinations = [{ id: 'sophia', nom: 'Sophia Antipolis', type: 'bistro', boutique: 'sophia', actif: true }, { id: 'antibes', nom: 'Antibes', type: 'bistro', boutique: 'antibes', actif: true }];
+    G.d.besoins = G.d.besoins || []; G.d.lots = G.d.lots || []; G.d.ecarts = G.d.ecarts || []; G.d.pics = G.d.pics || [];
     if (g.vide) stockDemo();
     G.d.ingredients.forEach(i => { if (!i.stocks) { i.stocks = { sophia: i.stock || 0, antibes: 0 }; } somme(i); });
   };
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
-    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'reglages'] : secs)) corps[k] = d[k];
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60 };
+    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'reglages'] : secs)) corps[k] = d[k];
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, atelier: d.reglages.atelier || 'sophia' };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -121,14 +124,29 @@
       if (mots.length) for (const l of L) if (mots.some(m => norm(l.p).includes(m))) { n += l.q; jour[jw(l.j)] += l.q; }
       o[r.id] = n > 0 ? { parJour: n / 28, jour: jour.map(x => x / 4), source: 'ventes' } : { parJour: (r.parJour || 0) * part, jour: [1, 1, 1, 1, 1.2, 1.3, 0].map(x => (r.parJour || 0) * part * x), source: 'estimation' }; }
     return o; };
+  /* ═════════ BOON OS · forecast engine (owner, 3 Dec 2026): rules now; an AI can replace it later, the rule stays as fallback ═════════
+     forecast of a day = same-weekday average of the last 4 weeks (rythme) × last year's seasonality × the owner's peaks */
+  let saisonC = new Map();
+  const saisonnalite = (j, b) => { const L = G.ventes || []; if (!L.length) return { k: 1, ok: false };
+    const cle = j + b + L.length; if (saisonC.has(cle)) return saisonC.get(cle);
+    const vieux = L.reduce((m, l) => l.j < m ? l.j : m, '9999'), ly = plus(j, -364), baseFin = plus(auj(), -365), baseDeb = plus(baseFin, -27); let r = { k: 1, ok: false };
+    if (vieux <= baseDeb) { const V = L.filter(l => b === 'deux' || (l.b || 'sophia') === b), som = (a, z) => V.filter(l => l.j >= a && l.j <= z).reduce((t, l) => t + l.q, 0), a = som(plus(ly, -3), plus(ly, 3)) / 7, base = som(baseDeb, baseFin) / 28;
+      if (a > 0 && base > 0) r = { k: Math.min(2.5, Math.max(0.5, a / base)), ok: true }; }
+    saisonC.set(cle, r); return r; };
+  const picsDu = (j, b) => (G.d.pics || []).filter(p => p.debut <= j && j <= p.fin && (p.boutique === 'deux' || b === 'deux' || p.boutique === b));
+  const coefJour = (j, b) => saisonnalite(j, b).k * picsDu(j, b).reduce((k, p) => k * (1 + p.coef / 100), 1);
+  const IA = {}; /* engines handed to an AI later: window.BoonOS.brancher('prevision', fn); fn returns a number or nothing */
+  window.BoonOS = { brancher: (nom, fn) => { IA[nom] = fn; }, debrancher: nom => { delete IA[nom]; }, actifs: () => Object.keys(IA) };
+  const prevoir = (R, r, j, b) => { const regle = R[r.id].jour[jw(j)] * coefJour(j, b);
+    if (IA.prevision) { try { const v = IA.prevision({ recette: r.id, nom: r.nom, jour: j, boutique: b, regle }); if (Number.isFinite(v) && v >= 0) return v; } catch { /* the rule answers */ } } return regle; };
   const consoJour = R => { const c = {}; for (const r of G.d.recettes) for (const [id, q] of Object.entries(besoin1(r.lignes))) c[id] = (c[id] || 0) + q * R[r.id].parJour; return c; };
-  const quandAcheter = () => { const R = rythme(), c = consoJour(R);
-    return G.d.ingredients.map(i => { const u = c[i.id] || 0, cover = u > 0 ? st(i) * (1 - marge()) / u : Infinity, d = i.delai || 0, cmd = Number.isFinite(cover) ? Math.floor(cover - d - 1) : null;
+  const quandAcheter = () => { const R = rythme(), c = consoJour(R), k7 = [1, 2, 3, 4, 5, 6, 7].reduce((t, d) => t + coefJour(plus(auj(), d), G.shop), 0) / 7;
+    return G.d.ingredients.map(i => { const u = (c[i.id] || 0) * k7, cover = u > 0 ? st(i) * (1 - marge()) / u : Infinity, d = i.delai || 0, cmd = Number.isFinite(cover) ? Math.floor(cover - d - 1) : null;
       const statut = !Number.isFinite(cover) ? 'ok' : cover <= d ? 'rouge' : cover <= d + 3 ? 'orange' : 'ok', dlcProche = i.dlc && i.dlc <= plus(auj(), 2);
       return { i, u, cover, cmd: cmd == null ? null : plus(auj(), Math.max(0, cmd)), statut: dlcProche && statut === 'ok' ? 'orange' : statut, dlcProche }; }).sort((a, b) => a.cover - b.cover); };
   /* next 7 days: batches per recipe, then purchase orders per supplier */
   const plan = () => { const R = rythme(), jours = [...Array(7)].map((_, k) => plus(auj(), k + 1)), lots = [], tot = {};
-    for (const j of jours) for (const r of G.d.recettes) { const n = Math.round(R[r.id].jour[jw(j)]); if (n <= 0) continue; tot[r.id] = (tot[r.id] || 0) + n; lots.push({ j, r, n, lots: r.lot > 0 ? Math.ceil(n / r.lot) : 1 }); }
+    for (const j of jours) for (const r of G.d.recettes) { const n = Math.round(prevoir(R, r, j, G.shop)); if (n <= 0) continue; tot[r.id] = (tot[r.id] || 0) + n; lots.push({ j, r, n, lots: r.lot > 0 ? Math.ceil(n / r.lot) : 1 }); }
     const b = besoins(tot), cmds = {};
     for (const [id, q] of Object.entries(b)) { const i = ing(id), manque = q * (1 + marge()) - st(i); if (manque <= 0) continue; const a = arrondiLot(manque, i), f = i.fournisseur || 'Sans fournisseur';
       (cmds[f] = cmds[f] || { f, lignes: [], total: 0, delai: 0 }).lignes.push({ i, besoin: q, a, cout: a * prixU(i) }); cmds[f].total += a * prixU(i); cmds[f].delai = Math.max(cmds[f].delai, i.delai || 0); }
@@ -158,6 +176,44 @@
   const uniteRef = id => { const x = ing(id) || prepa(id); return x ? UN[x.unite] : ''; };
 
   /* ═════════ PILOTAGE ═════════ */
+  /* ═════════ BOON OS · engines and Boon Brain (owner, 3 Dec 2026). Rules only; each engine says where an AI could help later. ═════════ */
+  const MOTEURS = [
+    ['prevision', 'Prévision', 'Ventes', 'Même jour de la semaine, moyenne de 4 semaines (ou votre estimation) × saisonnalité de l’an dernier × vos pics saisonniers', 'Prévision par plat, boutique, jour et heure ; météo, événements, pics de saison'],
+    ['production', 'Production', 'Atelier', 'Somme des besoins de chaque point ; un lot par plat, DLC selon la conservation', 'Quantités optimales selon la prévision et les pertes passées'],
+    ['achats', 'Achats et ruptures', 'Stock', 'Besoin des 7 prochains jours (saisonnalité comprise) + réserve − stock, arrondi au conditionnement ; jours de stock comparés au délai fournisseur', 'Commandes selon la prévision et la fiabilité des fournisseurs'],
+    ['effectifs', 'Effectifs', 'Équipe', 'CA par heure travaillée par jour ; alerte sous 70 % de la moyenne de la boutique', 'Planning recommandé selon la charge prévue'],
+    ['gaspillage', 'Gaspillage', 'Atelier', 'Pertes et écarts d’inventaire en € et en % du CA ; lots à DLC proche ou dépassée', 'Détection de surproduction et de stock dormant'],
+    ['marges', 'Marges', 'Comptabilité', 'Food cost et masse salariale comparés aux objectifs ; hausse de prix fournisseur de plus de 5 % et les plats touchés', 'Explication des écarts de marge'],
+    ['synthese', 'Synthèse', 'À faire', 'Toutes les alertes des autres moteurs, triées par urgence : rouge, orange, jaune', 'Réponses aux questions du dirigeant (« pourquoi Antibes a baissé cette semaine ? »)']];
+  const hausses = () => G.d.ingredients.map(i => { const h = i.historique || []; if (h.length < 2) return null; const [d1, p1] = h[h.length - 1], p0 = h[h.length - 2][1]; if (d1 < plus(auj(), -30) || !(p0 > 0) || p1 <= p0 * 1.05) return null;
+    return { i, pct: (p1 / p0 - 1) * 100, plats: G.d.recettes.filter(r => besoin1(r.lignes)[i.id] && r.prix > 0).map(r => ({ r, fc: cout1(r) / (r.prix / 1.1) })).sort((a, b) => b.fc - a.fc) }; }).filter(Boolean);
+  const brainActions = () => { const out = [], dem = plus(auj(), 1), tot = totauxJour(dem), nTot = Object.values(tot).reduce((a, b) => a + b, 0), faits = new Set(G.d.lots.filter(l => l.jour === dem && l.statut !== 'perdu').map(l => l.recette));
+    if (!nTot) out.push(['Préparer les besoins de demain', `Atelier : « Remplir depuis les ventes » propose les portions de chaque point pour le ${frc(dem)}`, 'atelier', 'jaune', 'Prévision', 'besoins']);
+    else if (Object.keys(tot).some(rid => tot[rid] > 0 && !faits.has(rid))) out.push(['Lancer la production de demain', `${nb(nTot, 0)} portions pour ${pointsActifs().length} point(s), le ${frc(dem)}`, 'atelier', 'orange', 'Production', 'production']);
+    const perim = G.d.lots.filter(l => l.statut === 'produit' && l.dlc && l.dlc < auj()), proches = G.d.lots.filter(l => l.statut === 'produit' && l.dlc && l.dlc >= auj() && l.dlc <= dem);
+    if (perim.length) out.push([`${perim.length} lot(s) à DLC dépassée`, 'Retirez-les et passez-les en « Perdu » dans l’Atelier', 'atelier', 'rouge', 'Gaspillage', 'perimes']);
+    if (proches.length) out.push([`${proches.length} lot(s) à DLC aujourd’hui ou demain`, proches.slice(0, 3).map(l => `${l.id.toUpperCase()} (${esc(rec(l.recette)?.nom || '')})`).join(', ') + ' : à vendre en premier', 'atelier', 'orange', 'Gaspillage', 'dlc']);
+    { const m = mois(auj()), B = bilanMois(m), p = valeurPertesMois(m); if (p > 0 && B.v.ht && p / B.v.ht > 0.02) out.push([`Pertes à ${pc(p / B.v.ht)} du CA ce mois`, `${eur(p)} de pertes et d’écarts : voir les motifs dans l’Atelier`, 'atelier', 'orange', 'Gaspillage', 'pertes']); }
+    for (const x of hausses()) out.push([`${esc(x.i.nom)} : prix +${nb(x.pct, 0)} %`, x.plats.length ? `Food cost : ${x.plats.slice(0, 2).map(p => `${esc(p.r.nom)} ${pc(p.fc)}`).join(', ')}${x.plats.some(p => p.fc > 0.33) ? ' : au-dessus de 33 %, revoir le prix de vente ou le fournisseur' : ''}` : 'Aucun plat ne l’utilise encore', 'stock', x.plats.some(p => p.fc > 0.33) ? 'orange' : 'jaune', 'Marges', 'prix']);
+    const P = prodData(); if (P) { const faibles = []; for (const s of P) { const ca = s.ca.reduce((a, b) => a + b, 0), hh = s.h.reduce((a, b) => a + b, 0); if (!(ca > 0 && hh > 0)) continue; const moy = ca / hh; s.ca.forEach((c, k) => { if (s.h[k] > 2 && c / s.h[k] < moy * 0.7) faibles.push({ s, k, v: c / s.h[k], moy }); }); }
+      faibles.sort((a, b) => a.v / a.moy - b.v / b.moy).slice(0, 2).forEach(f => out.push([`Revoir le planning du ${JOURS[f.k].toLowerCase()} à ${SHOPS[f.s.b]}`, `${eur(f.v)} de CA par heure travaillée contre ${eur(f.moy)} en moyenne (4 semaines)`, 'equipe', 'jaune', 'Effectifs', 'planning'])); }
+    for (const p of (G.d.pics || []).filter(p => p.fin >= auj() && p.debut <= plus(auj(), 14))) out.push([`Pic « ${esc(p.nom)} » ${p.debut <= auj() ? 'en cours' : 'le ' + fr(p.debut)} (${p.coef > 0 ? '+' : ''}${nb(p.coef, 0)} %)`, `${p.boutique === 'deux' ? 'Les deux boutiques' : SHOPS[p.boutique]} : prévisions, production et achats en tiennent compte ; vérifiez le planning et le stock`, 'equipe', 'jaune', 'Prévision', 'pic']);
+    return out; };
+  const boonOs = () => { const s = saisonnalite(plus(auj(), 1), 'deux'), vieux = (G.ventes || []).reduce((m, l) => l.j < m ? l.j : m, '9999');
+    return `<section class="carte"><h2>Boon OS · moteurs</h2><p class="aide">Chaque recommandation de cette page vient d’un moteur à règles simples, sans IA. Le moteur Prévision peut recevoir un module d’IA plus tard : s’il ne répond pas, la règle reprend la main.</p>
+      <div class="b-moteurs">${MOTEURS.map(([k, n, o, r, ia]) => `<article class="b-mot"><div class="b-mot-t"><b>${n}</b><span class="b-onglet">${o}</span>${IA[k] ? '<span class="pastille payee">IA branchée</span>' : '<span class="pastille">Règle</span>'}</div><p><span>Règle utilisée aujourd’hui</span>${r}</p><p class="b-ia"><span>Où l’IA aidera plus tard</span>${ia}</p></article>`).join('')}</div>
+      <p class="aide">Saisonnalité de l’an dernier : ${s.ok ? `<b>active</b> (demain : × ${nb(s.k, 2)})` : `<b>pas encore active</b> : il faut un an de ventes importées${vieux < '9999' ? ` (les plus anciennes datent du ${fr(vieux)})` : ''}. En attendant, vos pics saisonniers ci-dessous s’appliquent.`}</p></section>
+      <section class="carte"><h2>Pics saisonniers</h2><p class="aide">Vos périodes fortes ou creuses connues (été, Noël, Festival de Cannes, vacances scolaires…). Le pourcentage s’applique aux prévisions, à la production de l’Atelier et aux achats de ces jours-là.</p>
+        <div class="v-defile"><table class="v-tab g-edit" id="b-pics"><thead><tr><th>Nom</th><th>Du</th><th>Au</th><th>Boutique</th><th>Effet (%)</th><th></th></tr></thead><tbody>${G.d.pics.map(p => `<tr data-id="${p.id}"><td><input name="nom" maxlength="60" value="${esc(p.nom)}" aria-label="Nom"></td><td><input name="debut" type="date" value="${p.debut}" aria-label="Début"></td><td><input name="fin" type="date" value="${p.fin}" aria-label="Fin"></td><td><select name="boutique">${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${p.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><input name="coef" type="number" min="-90" max="300" step="5" value="${p.coef}" aria-label="Effet en %"></td><td><button type="button" class="lien" data-pic-x="${p.id}">Retirer</button></td></tr>`).join('') || '<tr><td colspan="6">Aucun pic pour l’instant.</td></tr>'}</tbody></table></div>
+        <div class="rang"><button type="button" id="b-pic-plus">Ajouter un pic</button><span class="g-auto">Enregistrement automatique</span></div></section>`; };
+  const brancherPilotage = () => {
+    const lire = () => $$('#b-pics tbody tr[data-id]').map(tr => { const v = n => tr.querySelector(`[name=${n}]`).value; const d = v('debut') || auj(), f = v('fin') || d; return { id: tr.dataset.id, nom: v('nom').trim() || 'Pic', debut: d <= f ? d : f, fin: d <= f ? f : d, boutique: v('boutique'), coef: Math.min(300, Math.max(-90, Math.round(Number(v('coef')) || 0))) }; });
+    $$('#b-pics input, #b-pics select').forEach(i => { i.onchange = A().action(async () => { G.d.pics = lire(); saisonC = new Map(); await sauver('pics'); rendre(); }); });
+    $('#b-pic-plus').onclick = A().action(async () => { G.d.pics = [...lire(), { id: uid('pic'), nom: 'Nouveau pic', debut: auj(), fin: plus(auj(), 7), boutique: 'deux', coef: 20 }]; await sauver('pics'); rendre(); });
+    $$('[data-pic-x]').forEach(b => { b.onclick = A().action(async () => { G.d.pics = lire().filter(p => p.id !== b.dataset.picX); await sauver('pics'); rendre(); }); });
+  };
+  /* the 8 most urgent, plus the first line of every engine not yet shown, so no engine is buried under stock alerts */
+  const visibles = a => { const cle = x => x[5] || x[4], v = a.slice(0, 8), vus = new Set(v.map(cle)); for (const x of a.slice(8)) if (!vus.has(cle(x))) { vus.add(cle(x)); v.push(x); } return a.filter(x => v.includes(x)); };
   const pilotage = () => {
     const debutMois = +auj().slice(8) < 10, m = debutMois ? mois(plus(auj().slice(0, 8) + '01', -1)) : mois(auj()), B = bilanMois(m), Q = ['sophia', 'antibes'].flatMap(b => avecShop(b, () => quandAcheter().map(x => ({ ...x, b })))).sort((a, b) => a.cover - b.cover), rouge = Q.filter(x => x.statut === 'rouge'), orange = Q.filter(x => x.statut === 'orange'), P = avecShop('deux', plan);
     const aPayer = G.d.depenses.filter(d => !d.paye).sort((a, b) => (a.echeance || a.date).localeCompare(b.echeance || b.date)), retard = aPayer.filter(d => (d.echeance || d.date) < auj());
@@ -169,15 +225,19 @@
       ...retard.map(d => [`Payer ${esc(d.libelle)}`, `${eur(d.ht * (1 + d.tva / 100))} TTC, échéance dépassée (${fr(d.echeance || d.date)})`, 'compta', 'rouge']),
       ...vieux.map(c => [`Répondre à ${esc(c.nom)}`, `Candidature ${esc(c.poste)} reçue le ${fr(c.date)}`, 'equipe', 'orange']),
       ...orange.slice(0, 4).map(x => [`Prévoir ${esc(x.i.nom)} · ${SHOPS[x.b]}`, x.dlcProche ? `Date limite le ${fr(x.i.dlc)} : à utiliser en premier` : `Commander avant le ${fr(x.cmd)}`, 'stock', 'orange']),
-      ...aPayer.filter(d => !retard.includes(d)).slice(0, 3).map(d => [`À payer : ${esc(d.libelle)}`, `${eur(d.ht * (1 + d.tva / 100))} TTC le ${fr(d.echeance || d.date)}`, 'compta', 'jaune'])];
+      ...aPayer.filter(d => !retard.includes(d)).slice(0, 3).map(d => [`À payer : ${esc(d.libelle)}`, `${eur(d.ht * (1 + d.tva / 100))} TTC le ${fr(d.echeance || d.date)}`, 'compta', 'jaune']), ...brainActions()]
+      /* Boon Brain: every engine's alerts in one list, most urgent first, each tagged with the engine that raised it */
+      .map(a => a[4] ? a : [...a, { stock: 'Achats et ruptures', compta: 'Comptabilité', equipe: 'Équipe', atelier: 'Production' }[a[2]] || 'Synthèse'])
+      .map((a, k) => [a, k]).sort((x, y) => ({ rouge: 0, orange: 1, jaune: 2 }[x[0][3]] - { rouge: 0, orange: 1, jaune: 2 }[y[0][3]]) || x[1] - y[1]).map(x => x[0]);
     return `<h1>À faire</h1>${bandeau()}<p class="aide">Ce qu’il faut faire aujourd’hui, ${frc(auj())}, à partir des ventes, du stock, de l’équipe et des dépenses. Chiffres de ${nomMois(m)}${debutMois ? ' (dernier mois complet : le mois en cours commence)' : ', mois en cours'}.</p>
       ${kpi([['CA HT · ' + nomMois(m), eur(B.v.ht), B.v.demo ? 'estimation de démonstration' : 'ventes importées'], ['Résultat estimé', eur(B.resultat), 'CA HT − achats − salaires − charges', B.resultat >= 0 ? '' : 'g-neg'],
         ['Food cost', pc(B.v.ht ? B.achats / B.v.ht : NaN), 'achats ÷ CA HT, objectif ≤ 30 %', B.v.ht && B.achats / B.v.ht > 0.33 ? 'g-neg' : ''], ['Masse salariale', pc(B.v.ht ? B.salaires / B.v.ht : NaN), 'objectif ≤ 35 %', B.v.ht && B.salaires / B.v.ht > 0.38 ? 'g-neg' : '']])}
-      <section class="carte"><h2>Aujourd’hui (${actions.length})</h2>${actions.length ? `<ul class="g-actions">${actions.slice(0, 8).map(([t, d, o, c]) => `<li class="g-a-${c}"><div><b>${t}</b><small>${d}</small></div><button type="button" data-aller="${o}">Ouvrir</button></li>`).join('')}</ul>${actions.length > 8 ? `<p><button type="button" class="g-btn" data-aller="stock">Voir les ${actions.length - 8} autres</button></p>` : ''}` : '<p>Rien d’urgent. Bonne journée !</p>'}</section>
+      <section class="carte"><h2>Aujourd’hui (${actions.length})</h2>${actions.length ? `<ul class="g-actions">${(G.toutVoir ? actions : visibles(actions)).map(([t, d, o, c, m]) => `<li class="g-a-${c}"><div><b>${t}</b><small>${d}</small><small class="b-moteur">Boon OS · ${m}</small></div><button type="button" data-aller="${o}">Ouvrir</button></li>`).join('')}</ul>${actions.length > visibles(actions).length && !G.toutVoir ? `<p><button type="button" class="g-btn" id="b-tout">Voir les ${actions.length - visibles(actions).length} autres</button></p>` : ''}` : '<p>Rien d’urgent. Bonne journée !</p>'}</section>
       <div class="v-grille"><section class="carte"><h2>Stock</h2><p><b>${rouge.length}</b> ingrédient(s) à commander, <b>${orange.length}</b> à surveiller. Valeur du stock : <b>${eur(G.d.ingredients.reduce((t, i) => t + i.stock * prixU(i), 0))}</b> (Sophia ${eur(G.d.ingredients.reduce((t, i) => t + (i.stocks?.sophia || 0) * prixU(i), 0))}, Antibes ${eur(G.d.ingredients.reduce((t, i) => t + (i.stocks?.antibes || 0) * prixU(i), 0))}).</p><p>Cette semaine : ${P.lots.length} fournée(s) prévue(s), ${P.cmds.length} bon(s) de commande pour ${eur(P.cmds.reduce((t, c) => t + c.total, 0))} HT.</p><button type="button" class="g-btn" data-aller="stock">Voir le stock</button></section>
       <section class="carte"><h2>Équipe</h2><p><b>${G.d.employes.filter(e => e.actif).length}</b> salarié(s) actif(s), <b>${nb(hSem, 1)} h</b> planifiées cette semaine.</p><p><b>${nouv.length}</b> candidature(s) à traiter, ${G.d.candidatures.filter(c => ['entretien', 'essai', 'offre'].includes(c.etape)).length} en cours.</p><button type="button" class="g-btn" data-aller="equipe">Voir l’équipe</button></section>
       <section class="carte"><h2>Comptabilité</h2><p>TVA estimée du mois : <b>${eur(B.tvaCol - B.tvaDed)}</b> (collectée ${eur(B.tvaCol)} − déductible ${eur(B.tvaDed)}).</p><p><b>${aPayer.length}</b> facture(s) à payer pour ${eur(aPayer.reduce((t, d) => t + d.ht * (1 + d.tva / 100), 0))} TTC.</p><button type="button" class="g-btn" data-aller="compta">Voir la comptabilité</button></section>
-      <section class="carte"><h2>Ventes</h2><p>${(G.ventes || []).length ? `${nb((G.ventes || []).filter(l => l.j >= plus(auj(), -6)).reduce((t, l) => t + l.q, 0), 0)} article(s) vendus ces 7 derniers jours.` : 'Aucune vente importée : le stock et la comptabilité utilisent vos estimations.'}</p><button type="button" class="g-btn" data-aller="ventes">Voir les ventes</button></section></div>`; };
+      <section class="carte"><h2>Ventes</h2><p>${(G.ventes || []).length ? `${nb((G.ventes || []).filter(l => l.j >= plus(auj(), -6)).reduce((t, l) => t + l.q, 0), 0)} article(s) vendus ces 7 derniers jours.` : 'Aucune vente importée : le stock et la comptabilité utilisent vos estimations.'}</p><button type="button" class="g-btn" data-aller="ventes">Voir les ventes</button></section></div>
+      ${boonOs()}`; };
 
   /* ═════════ STOCK ═════════ */
   const stock = () => {
@@ -233,7 +293,9 @@
     $$('[data-prod]').forEach(i => { i.oninput = majProd; });
     $('#g-semaine').onclick = () => { $$('[data-prod]').forEach(i => { i.value = P.tot[i.dataset.prod] || 0; }); majProd(); };
     $('#g-zero').onclick = () => { $$('[data-prod]').forEach(i => { i.value = ''; }); majProd(); };
-    const lireIng = () => $$('#g-ing tbody tr').map(tr => { const v = n => tr.querySelector(`[name=${n}]`).value; return { ...(ing(tr.dataset.id) || { boutique: 'sophia' }), id: tr.dataset.id, nom: v('nom').trim() || 'Sans nom', unite: v('unite'), stocks: { sophia: Math.max(0, Number(v('stockS')) || 0), antibes: Math.max(0, Number(v('stockA')) || 0) }, stock: Math.max(0, Number(v('stockS')) || 0) + Math.max(0, Number(v('stockA')) || 0), prix: Math.max(0, Number(v('prix')) || 0), fournisseur: v('fournisseur').trim(), delai: Math.min(60, Math.max(0, Number(v('delai')) || 0)), lot: Math.max(0, Number(v('lot')) || 0), rendement: Math.min(100, Math.max(1, Number(v('rendement')) || 100)), dlc: v('dlc') }; });
+    /* price history (Boon OS, 3 Dec 2026): each price change is kept with its date, so price rises show up in the margins */
+    const histo = (x, p) => { const h = [...(x?.historique || [])]; if (x && x.prix > 0 && p > 0 && Math.abs(p - x.prix) > 1e-9) { if (!h.length) h.push([plus(auj(), -1), x.prix]); h.push([auj(), p]); } return h.slice(-24); };
+    const lireIng = () => $$('#g-ing tbody tr').map(tr => { const v = n => tr.querySelector(`[name=${n}]`).value; return { ...(ing(tr.dataset.id) || { boutique: 'sophia' }), id: tr.dataset.id, nom: v('nom').trim() || 'Sans nom', unite: v('unite'), stocks: { sophia: Math.max(0, Number(v('stockS')) || 0), antibes: Math.max(0, Number(v('stockA')) || 0) }, stock: Math.max(0, Number(v('stockS')) || 0) + Math.max(0, Number(v('stockA')) || 0), prix: Math.max(0, Number(v('prix')) || 0), fournisseur: v('fournisseur').trim(), delai: Math.min(60, Math.max(0, Number(v('delai')) || 0)), lot: Math.max(0, Number(v('lot')) || 0), rendement: Math.min(100, Math.max(1, Number(v('rendement')) || 100)), dlc: v('dlc'), historique: histo(ing(tr.dataset.id), Math.max(0, Number(v('prix')) || 0)) }; });
     $('#g-ing-ok').onclick = A().action(async () => { G.d.ingredients = lireIng(); await sauver('ingredients'); rendre(); });
     $('#g-ing-plus').onclick = A().action(async () => { G.d.ingredients = lireIng(); G.d.ingredients.push({ id: uid('ing'), nom: 'Nouvel ingrédient', unite: 'g', stock: 0, stocks: { sophia: 0, antibes: 0 }, prix: 0, fournisseur: '', delai: 2, lot: 0, rendement: 100, dlc: '', boutique: 'sophia' }); rendre(); const l = $$('#g-ing tbody tr'); l[l.length - 1].querySelector('input').select(); });
     $$('[data-suppr-ing]').forEach(b => { b.onclick = A().action(async () => { const id = b.dataset.supprIng, u = [...G.d.recettes, ...G.d.preparations].filter(x => (x.lignes || []).some(l => l[0] === id)); if (u.length) return A().dire(`Utilisé dans : ${u.map(x => x.nom).join(', ')}. Retirez-le d’abord de ces recettes.`, false); if (!confirm('Supprimer cet ingrédient ?')) return; G.d.ingredients = lireIng().filter(i => i.id !== id); await sauver('ingredients'); rendre(); }); });
@@ -266,12 +328,30 @@
     $$('[data-inv-shop]').forEach(x => { x.onclick = () => { G.invShop = x.dataset.invShop; inventaire(); }; });
     $('#g-inv-q').oninput = e => { const q = norm(e.target.value); $$('.g-inv label').forEach(l => { l.hidden = q && !l.dataset.n.includes(q); }); };
     $$('[data-inv]').forEach(i => { i.oninput = () => i.closest('label').classList.toggle('g-modif', Number(i.value) !== ing(i.dataset.inv).stocks[b]); });
-    $('#g-inv-ok').onclick = A().action(async () => { $$('[data-inv]').forEach(i => { const x = ing(i.dataset.inv); x.stocks[b] = Math.max(0, Number(i.value) || 0); somme(x); }); await sauver('ingredients'); await window.mbGestion('stock'); A().dire(`Inventaire de ${SHOPS[b]} enregistré.`); });
+    /* the gap between theoretical and counted stock is kept in euros, not silently overwritten (owner's Boon OS document, 3 Dec 2026) */
+    $('#g-inv-ok').onclick = A().action(async () => { let total = 0, n = 0; $$('[data-inv]').forEach(i => { const x = ing(i.dataset.inv), reel = Math.max(0, Number(i.value) || 0), theo = x.stocks[b] || 0, d = Math.round((theo - reel) * 1000) / 1000;
+        if (Math.abs(d) > 0.0005) { const v = Math.round(d * prixU(x) * 100) / 100; total += v; n++; G.d.ecarts.push({ id: uid('e'), jour: auj(), type: 'inventaire', boutique: b, ref: x.id, qte: d, valeur: v, motif: 'Inventaire' }); }
+        x.stocks[b] = reel; somme(x); });
+      await sauver('ingredients', 'ecarts'); await window.mbGestion('stock'); A().dire(`Inventaire de ${SHOPS[b]} enregistré.${n ? ` Écart : ${n} ingrédient(s), ${eur(total)} ${total > 0 ? 'manquant(s)' : 'en plus'} (voir Atelier · Pertes).` : ' Aucun écart.'}`); });
   };
 
   /* ═════════ ÉQUIPE ═════════ */
   /* the Équipe tab shows the figure the Comptabilité tab uses, refreshed after every automatic save (owner, 3 Dec 2026) */
   const lienCompta = () => { const b = bilanMois(mois(auj())); return `Comptabilité de ${nomMois(mois(auj()))}, mise à jour automatiquement : salaires et charges <b>${eur(b.salaires)}</b> ${b.salEstime ? '(estimés depuis ce planning)' : '(montants réels saisis en dépenses)'} · résultat estimé <b class="${b.resultat < 0 ? 'down' : 'up'}">${eur(b.resultat)}</b> <button type="button" class="lien" data-vers-compta>Voir la comptabilité</button>`; };
+  /* sales per hour worked, per shop and weekday, last 4 full weeks: imported sales / planning hours (owner's Boon OS document, 3 Dec 2026) */
+  const prodData = () => {
+    const de = plus(lundi(auj()), -28), a = plus(lundi(auj()), -1), Lv = (G.ventes || []).filter(l => l.j >= de && l.j <= a); if (!Lv.length) return null;
+    return ['sophia', 'antibes'].map(b => { const ca = [0, 0, 0, 0, 0, 0, 0], h = [0, 0, 0, 0, 0, 0, 0];
+      for (const l of Lv) if ((l.b || 'sophia') === b) ca[jw(l.j)] += l.m / 100;
+      for (const x of G.d.heures) { if (x.jour < de || x.jour > a) continue; const e = G.d.employes.find(y => y.id === x.emp); if (!e) continue; const k = e.boutique === b ? 1 : e.boutique === 'deux' ? 0.5 : 0; if (k) h[jw(x.jour)] += heuresSeg(x) * k; }
+      return { b, ca: ca.map(v => v / 4), h: h.map(v => v / 4) }; }); };
+  const productivite = () => {
+    const lignes = prodData();
+    if (!lignes) return `<section class="carte"><h2>CA par heure travaillée</h2><p class="aide">Importez vos ventes (onglet Ventes) : le CA de chaque jour sera divisé par les heures du planning de la boutique, pour comparer jours et boutiques.</p></section>`;
+    const cell = (c, hh) => hh > 0 ? `<b>${eur(c / hh)}</b><small>${eur(c)} · ${nb(hh, 1)} h</small>` : c > 0 ? `<small>${eur(c)} · pas d’heures</small>` : '–';
+    return `<section class="carte"><h2>CA par heure travaillée</h2><p class="aide">Moyenne des 4 dernières semaines complètes : CA TTC du jour ÷ heures du planning de la boutique (les salariés « les deux » comptent pour moitié). Un chiffre bas = trop d’heures pour l’activité, à revoir dans le planning.</p>
+      <div class="v-defile"><table class="v-tab a-prod"><thead><tr><th>Boutique</th>${JOURS.map(x => `<th>${x}</th>`).join('')}<th>Semaine</th></tr></thead><tbody>${lignes.map(x => { const c = x.ca.reduce((s, v) => s + v, 0), hh = x.h.reduce((s, v) => s + v, 0); return `<tr><td><b>${SHOPS[x.b]}</b></td>${x.ca.map((v, i) => `<td>${cell(v, x.h[i])}</td>`).join('')}<td>${cell(c, hh)}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+  };
   const equipe = () => {
     const s0 = G.sem, jours = [...Array(7)].map((_, k) => plus(s0, k)), ch = (G.d.reglages.charges || 0) / 100, actifs = G.d.employes.filter(e => e.actif);
     /* week rows (owner, 3 Dec 2026): who has shifts this week + who was added; an empty week starts from all active staff */
@@ -288,6 +368,7 @@
         <div class="rang g-pl-plus"><select id="g-pl-ajout" aria-label="Ajouter un salarié au planning"><option value="">Ajouter au planning…</option>${horsSem.map(x => `<option value="${x.id}">${esc(x.nom)}${x.actif ? '' : ' (inactif)'}</option>`).join('')}<option value="+">+ Nouveau salarié</option></select></div>
         <p class="erreur" id="g-pl-err" role="alert"></p><div class="rang"><button type="button" class="btn" id="g-pl-ok">Enregistrer le planning</button><span class="g-auto" id="g-pl-etat">Enregistrement automatique à chaque modification</span></div>
         <p class="g-lien-compta">${lienCompta()}</p></section>
+      ${productivite()}
       <section class="carte"><div class="g-tete"><h2>Masse salariale</h2><label>Mois <select id="g-mois">${[...Array(12)].map((_, k) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); const m = d.toISOString().slice(0, 7); return `<option value="${m}"${m === G.moisC ? ' selected' : ''}>${nomMois(m)}</option>`; }).join('')}</select></label></div>
         <div class="v-defile"><table class="v-tab"><thead><tr><th>Salarié</th><th>Heures</th><th>Taux brut</th><th>Brut</th><th>Charges patronales</th><th>Coût total</th></tr></thead><tbody>${P.l.map(x => `<tr><td>${esc(x.e.nom)}</td><td>${nb(x.h, 1)} h</td><td>${eur(x.e.taux)}/h</td><td>${eur(x.brut)}</td><td>${eur(x.charges)}</td><td><b>${eur(x.brut + x.charges)}</b></td></tr>`).join('') || '<tr><td colspan="6">Aucune heure ce mois-ci.</td></tr>'}</tbody><tfoot><tr><th>Total</th><th>${nb(P.l.reduce((t, x) => t + x.h, 0), 1)} h</th><th></th><th>${eur(P.brut)}</th><th>${eur(P.charges)}</th><th>${eur(P.brut + P.charges)}</th></tr></tfoot></table></div>
         <div class="rang"><label>Taux de charges patronales <input type="number" id="g-charges" min="0" max="100" step="1" value="${G.d.reglages.charges || 0}"> %</label><button type="button" id="g-paie-csv">Exporter pour le cabinet de paie (CSV)</button></div><p class="aide">Estimation à partir des heures saisies. Le bulletin de paie officiel reste fait par votre cabinet ou logiciel de paie.</p></section>
@@ -362,6 +443,7 @@
     if (retard.length) conseils.push(['rouge', `${retard.length} facture(s) en retard pour ${eur(retard.reduce((t, d) => t + ttc(d), 0))} TTC.`]);
     if (bientot.length) conseils.push(['orange', `${bientot.length} facture(s) à payer dans les 7 jours : ${eur(bientot.reduce((t, d) => t + ttc(d), 0))} TTC.`]);
     { const tv = B.tvaCol - B.tvaDed; conseils.push(['jaune', tv > 0 ? `TVA estimée du mois : ${eur(tv)}. Mettez-la de côté chaque semaine (environ ${eur(tv / 4)}) pour ne pas être surpris à l’échéance.` : `Crédit de TVA estimé de ${eur(-tv)} ce mois-ci (plus de TVA payée sur les achats que collectée) : il se déduit de la prochaine déclaration ou se rembourse, voyez-le avec votre expert-comptable.`]); }
+    { const p = valeurPertesMois(m); if (p > 0) conseils.push([B.v.ht && p / B.v.ht > 0.02 ? 'orange' : 'jaune', `Pertes et écarts d’inventaire du mois : ${eur(p)}${B.v.ht ? ` (${pc(p / B.v.ht)} du CA)` : ''}, déjà payés dans les achats. Le détail par motif est dans l’onglet Atelier.`]); }
     if (B.salEstime && B.salaires) conseils.push(['jaune', 'Salaires estimés à partir des heures du planning : ajoutez les montants réels (salaires nets et charges) dans les dépenses quand vous recevez les bulletins.']);
     conseils.push(['jaune', 'Chaque début de mois, envoyez l’export comptable (bouton ci-dessous) et les factures à votre expert-comptable.']);
     return `<h1>Comptabilité</h1>${bandeau()}
@@ -394,10 +476,111 @@
     $('#g-print').onclick = () => print();
   };
 
+  /* ═════════ ATELIER / HUB (owner's Boon OS document, 3 Dec 2026, rules only, no AI) ═════════
+     The kitchen of one shop (Sophia by default) produces for every distribution point: needs per point and day,
+     one production order, lots with use-by date and operator, dispatch per point (traceability), losses in euros. */
+  const TYPES = { bistro: 'Bistro (restaurant)', express: 'Express (grab & go)', traiteur: 'Traiteur B2B (lunch boxes)', fridge: 'MamaFridge (frigo)' };
+  const MOTIFS = ['DLC dépassée', 'Surproduction', 'Casse ou chute', 'Erreur de préparation', 'Retour client', 'Autre'];
+  const AT = () => G.d.reglages.atelier || 'sophia';
+  const pointsActifs = () => G.d.destinations.filter(d => d.actif);
+  const besoinDe = (j, did) => Object.fromEntries((G.d.besoins.find(b => b.jour === j && b.dest === did) || { lignes: [] }).lignes);
+  const totauxJour = j => { const t = {}; for (const d of pointsActifs()) for (const [rid, q] of Object.entries(besoinDe(j, d.id))) t[rid] = (t[rid] || 0) + q; return t; };
+  /* preparations to make for a set of dishes (e.g. 3 kg nem filling), deepest shared bases included */
+  const prepas = (lignes, k = 1, acc = {}, prof = 0) => { if (prof > 6) return acc; for (const [ref, q] of lignes || []) { const p = prepa(ref); if (p && p.qte) { acc[ref] = (acc[ref] || 0) + q * k; prepas(p.lignes, k * q / p.qte, acc, prof + 1); } } return acc; };
+  const prepasDe = tot => { const a = {}; for (const [rid, n] of Object.entries(tot)) { const r = rec(rid); if (r && n > 0) prepas(r.lignes, n, a); } return a; };
+  const stockAt = i => (i.stocks || {})[AT()] || 0;
+  const coutLot = l => { const r = rec(l.recette); return r ? cout1(r) * l.qte : 0; };
+  const valeurPertesMois = m => G.d.ecarts.filter(e => mois(e.jour) === m).reduce((t, e) => t + (e.valeur || 0), 0);
+  const nouvelId = base => { let id = base.slice(0, 36), k = 1; while (G.d.lots.some(l => l.id === id)) id = base.slice(0, 33) + '-' + ++k; return id; };
+
+  const atelier = () => {
+    const j = G.atJour = G.atJour || plus(auj(), 1), pts = pointsActifs(), tot = totauxJour(j), nTot = Object.values(tot).reduce((a, b) => a + b, 0);
+    const deja = G.d.lots.filter(l => l.jour === j && l.statut !== 'perdu'), fait = Object.fromEntries(deja.map(l => [l.recette, true]));
+    const aFaire = Object.fromEntries(Object.entries(tot).filter(([rid, n]) => n > 0 && !fait[rid])), bes = besoins(aFaire), pr = prepasDe(aFaire);
+    const manques = Object.entries(bes).map(([id, q]) => ({ i: ing(id), q, s: stockAt(ing(id)) })).filter(x => x.i).sort((a, b) => (b.q - b.s) - (a.q - a.s));
+    const recents = G.d.lots.filter(l => l.jour >= plus(auj(), -14) || l.statut === 'produit').sort((a, b) => b.jour.localeCompare(a.jour) || a.id.localeCompare(b.id));
+    const dlcRisque = G.d.lots.filter(l => l.statut !== 'perdu' && l.dlc && l.dlc <= plus(auj(), 1) && l.dlc >= plus(auj(), -3));
+    const m = mois(auj()), pertesM = valeurPertesMois(m), nomPt = id => (G.d.destinations.find(d => d.id === id) || {}).nom || id;
+    return `<h1>Atelier · production centrale</h1>${bandeau()}
+      ${kpi([['Points de distribution', String(pts.length), Object.entries(TYPES).map(([k, v]) => pts.filter(p => p.type === k).length ? pts.filter(p => p.type === k).length + ' ' + v.split(' ')[0] : '').filter(Boolean).join(' · ') || '—'],
+        ['À produire le ' + frc(j), nb(nTot, 0) + ' portions', Object.keys(tot).length + ' plat(s), atelier de ' + SHOPS[AT()]],
+        ['Lots à DLC proche', String(dlcRisque.length), 'DLC aujourd’hui ou demain', dlcRisque.length ? 'g-neg' : ''],
+        ['Pertes et écarts ce mois', eur(pertesM), 'pertes + écarts d’inventaire', pertesM > 0 ? 'g-neg' : '']])}
+      ${G.d.reglages.auto ? '<p class="v-demo">La déduction automatique du stock à la vente est active : pour les plats produits ici, l’atelier retire déjà les ingrédients au lancement. Pour ne pas les compter deux fois, utilisez l’un ou l’autre (onglet Stock).</p>' : ''}
+      <section class="carte"><div class="g-tete"><h2>Points de distribution</h2><label>Atelier (cuisine centrale) <select id="a-site">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}"${AT() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+        <p class="aide">Restaurants, points Express, clients traiteur B2B et MamaFridge que l’atelier approvisionne. Les nouveaux canaux s’ajoutent ici quand ils existent.</p>
+        <div class="v-defile"><table class="v-tab g-edit" id="a-dest"><thead><tr><th>Nom</th><th>Type</th><th>Boutique de rattachement</th><th>Actif</th><th></th></tr></thead><tbody>${G.d.destinations.map(d => `<tr data-id="${d.id}"><td><input name="nom" maxlength="60" value="${esc(d.nom)}" aria-label="Nom"></td><td><select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${d.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><select name="boutique">${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${d.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><input type="checkbox" name="actif"${d.actif ? ' checked' : ''} aria-label="Actif"></td><td><button type="button" class="lien" data-dest-x="${d.id}">Retirer</button></td></tr>`).join('')}</tbody></table></div>
+        <div class="rang"><button type="button" id="a-dest-plus">Ajouter un point</button><span class="g-auto">Enregistrement automatique</span></div></section>
+      <section class="carte"><div class="g-tete"><h2>Besoins par point</h2><div class="rang"><button type="button" data-aj="-1" aria-label="Jour précédent">‹</button><label>Jour <input type="date" id="a-jour" value="${j}"></label><button type="button" data-aj="1" aria-label="Jour suivant">›</button></div></div>
+        <p class="aide">Portions à livrer à chaque point ce jour-là. « Remplir depuis les ventes » utilise le moteur Prévision de Boon OS : pour chaque restaurant, la moyenne vendue le même jour de la semaine sur 4 semaines (ou votre estimation par plat), × la saisonnalité de l’an dernier, × vos pics saisonniers.</p>
+        <div class="v-defile"><table class="v-tab a-mat"><thead><tr><th>Plat</th>${pts.map(p => `<th>${esc(p.nom)}<small>${TYPES[p.type].split(' ')[0]}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>${G.d.recettes.map(r => `<tr><td><b>${esc(r.nom)}</b>${fait[r.id] ? '<small class="up">lot produit</small>' : ''}</td>${pts.map(p => { const q = besoinDe(j, p.id)[r.id] || ''; return `<td><input type="number" min="0" max="5000" step="1" data-ar="${r.id}" data-ad="${p.id}" value="${q}" aria-label="${esc(r.nom)} pour ${esc(p.nom)}"></td>`; }).join('')}<td><b>${nb(tot[r.id] || 0, 0)}</b></td></tr>`).join('')}</tbody></table></div>
+        <div class="rang"><button type="button" id="a-remplir">Remplir depuis les ventes</button><button type="button" class="lien" id="a-vider">Tout effacer pour ce jour</button></div></section>
+      <section class="carte"><h2>Ordre de production · ${frc(j)} · atelier ${SHOPS[AT()]}</h2>
+        ${Object.keys(aFaire).length ? `<div class="v-grille"><div><h3>Plats</h3><table class="v-tab"><tbody>${Object.entries(aFaire).map(([rid, n]) => `<tr><td>${esc(rec(rid).nom)}</td><td><b>${nb(n, 0)}</b> portions${rec(rid).lot > 0 ? ` <small>(${Math.ceil(n / rec(rid).lot)} fournée(s))</small>` : ''}</td></tr>`).join('')}</tbody></table>
+          <h3>Préparations de base</h3>${Object.keys(pr).length ? `<table class="v-tab"><tbody>${Object.entries(pr).map(([id, q]) => `<tr><td>${esc(prepa(id).nom)}</td><td><b>${qte(q, prepa(id).unite)}</b></td></tr>`).join('')}</tbody></table>` : '<p class="aide">Aucune préparation partagée.</p>'}</div>
+          <div><h3>Ingrédients (stock de l’atelier)</h3><table class="v-tab"><thead><tr><th>Ingrédient</th><th>Besoin</th><th>En stock</th><th>Manque</th></tr></thead><tbody>${manques.map(x => `<tr class="${x.q > x.s ? 'g-manque' : ''}"><td>${esc(x.i.nom)}</td><td>${qte(x.q, x.i.unite)}</td><td>${qte(x.s, x.i.unite)}</td><td>${x.q > x.s ? `<b>${qte(x.q - x.s, x.i.unite)}</b> <small>${esc(x.i.fournisseur || '')}</small>` : '–'}</td></tr>`).join('')}</tbody></table>
+          ${manques.some(x => x.q > x.s) ? '<p class="aide">Les manques sont aussi dans les bons de commande de l’onglet Stock.</p>' : ''}</div></div>
+          <form class="g-form" id="a-lancer-f"><label>Opérateur<input name="op" maxlength="60" placeholder="Prénom"></label><button class="btn vert">Lancer la production (${Object.keys(aFaire).length} lot(s))</button></form>
+          <p class="aide">Crée un lot par plat (numéro, date, DLC selon la durée de conservation du plat, opérateur), retire les ingrédients du stock de l’atelier et prépare les envois selon les besoins.</p>`
+          : `<p>${nTot ? 'Tous les lots de ce jour sont produits.' : 'Aucun besoin saisi pour ce jour : remplissez le tableau ci-dessus.'}</p>`}</section>
+      <section class="carte"><div class="g-tete"><h2>Lots et envois</h2><div class="rang"><button type="button" id="a-bl">Bons de livraison du ${frc(j)}</button><button type="button" id="a-etiq">Étiquettes des lots du ${frc(j)}</button></div></div>
+        <div class="rang"><label>Retrouver un lot <input id="a-trace" placeholder="Numéro de lot ou plat" autocomplete="off"></label></div><div id="a-trace-r" class="a-trace"></div>
+        ${recents.length ? `<div class="v-defile"><table class="v-tab a-lots"><thead><tr><th>Lot</th><th>Plat</th><th>Qté</th><th>Produit</th><th>DLC</th><th>Envois</th><th>Statut</th></tr></thead><tbody>${recents.map(l => { const r = rec(l.recette), env = l.envois.reduce((t, x) => t + x[1], 0); return `<tr data-lot="${l.id}" class="${l.statut !== 'perdu' && l.dlc && l.dlc < auj() ? 'g-manque' : ''}"><td><code>${l.id.toUpperCase()}</code></td><td>${esc(r ? r.nom : l.recette)}</td><td>${nb(l.qte, 0)}</td><td>${fr(l.jour)}${l.operateur ? `<small>${esc(l.operateur)}</small>` : ''}</td><td>${fr(l.dlc)}</td><td>${l.envois.map(([d, q]) => `${esc(nomPt(d))} ${nb(q, 0)}`).join(' · ') || '–'}${Math.abs(env - l.qte) > 0.01 ? `<small class="down">${nb(l.qte - env, 0)} non affecté(s)</small>` : ''}</td><td><select data-lot-st aria-label="Statut du lot">${[['produit', 'Produit'], ['envoye', 'Envoyé'], ['perdu', 'Perdu']].map(([k, v]) => `<option value="${k}"${l.statut === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="aide">Aucun lot pour l’instant.</p>'}</section>
+      <section class="carte"><h2>Pertes et gaspillage</h2><p class="aide">Ce qui part à la poubelle sort du stock et apparaît en euros ici et dans la Comptabilité : le food cost devient réel.</p>
+        <form class="g-form" id="a-perte-f"><label>Quoi<select name="ref"><optgroup label="Lots">${G.d.lots.filter(l => l.statut !== 'perdu').slice(-40).reverse().map(l => `<option value="lot:${l.id}">Lot ${l.id.toUpperCase()} · ${esc(rec(l.recette)?.nom || '')}</option>`).join('')}</optgroup><optgroup label="Ingrédients">${G.d.ingredients.map(i => `<option value="ing:${i.id}">${esc(i.nom)} (${UN[i.unite]})</option>`).join('')}</optgroup></select></label>
+          <label>Quantité<input name="q" type="number" min="0" step="any" required placeholder="portions, g, ml ou pièces"></label><label>Boutique<select name="b">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label>Motif<select name="motif">${MOTIFS.map(x => `<option>${x}</option>`).join('')}</select></label><button class="btn">Enregistrer la perte</button></form>
+        ${(() => { const l = G.d.ecarts.filter(e => e.jour >= plus(auj(), -30)).sort((a, b) => b.jour.localeCompare(a.jour)); return l.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Date</th><th>Type</th><th>Quoi</th><th>Boutique</th><th>Quantité</th><th>Valeur</th><th>Motif</th></tr></thead><tbody>${l.map(e => { const i = ing(e.ref), lt = G.d.lots.find(x => x.id === e.ref); return `<tr><td>${fr(e.jour)}</td><td>${e.type === 'perte' ? 'Perte' : 'Écart d’inventaire'}</td><td>${esc(i ? i.nom : lt ? 'Lot ' + lt.id.toUpperCase() + ' · ' + (rec(lt.recette)?.nom || '') : e.ref)}</td><td>${SHOPS[e.boutique] || ''}</td><td>${i ? qte(e.qte, i.unite) : nb(e.qte, 0) + ' portion(s)'}</td><td class="${e.valeur > 0 ? 'down' : 'up'}">${eur(e.valeur)}</td><td>${esc(e.motif || '')}</td></tr>`; }).join('')}</tbody></table></div><p class="aide">30 derniers jours · ce mois-ci : <b>${eur(pertesM)}</b>. Un écart d’inventaire positif = du stock manquant au comptage.</p>` : '<p class="aide">Aucune perte enregistrée sur 30 jours.</p>'; })()}</section>
+      <section class="carte"><h2>Durée de conservation par plat</h2><p class="aide">Sert à calculer la DLC de chaque lot (jours après la production, 1 par défaut).</p>
+        <div class="a-cons">${G.d.recettes.map(r => `<label>${esc(r.nom)}<input type="number" min="1" max="60" step="1" data-cons="${r.id}" value="${r.conservation || 1}"> j</label>`).join('')}</div></section>`;
+  };
+
+  const imprimer = (titre, corps) => { const w = open('', '_blank'); if (!w) return A().dire('Autorisez les fenêtres pour imprimer.', false); w.document.write(`<meta charset="utf-8"><title>${esc(titre)}</title><style>body{font:14px sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border:1px solid #999;padding:6px;text-align:left}.etq{display:inline-block;width:62mm;border:2px solid #000;border-radius:6px;padding:8px;margin:4px;vertical-align:top;font-size:13px}.etq b{font-size:15px}h2{margin:18px 0 4px}</style>${corps}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
+
+  const brancherAtelier = () => {
+    const j = G.atJour;
+    const lireDest = () => $$('#a-dest tbody tr').map(tr => { const v = n => tr.querySelector(`[name=${n}]`); return { id: tr.dataset.id, nom: v('nom').value.trim() || 'Point', type: v('type').value, boutique: v('boutique').value, actif: v('actif').checked }; });
+    $$('#a-dest input, #a-dest select').forEach(i => { i.onchange = A().action(async () => { G.d.destinations = lireDest(); await sauver('destinations'); rendre(); }); });
+    $('#a-dest-plus').onclick = A().action(async () => { G.d.destinations = [...lireDest(), { id: uid('pt'), nom: 'Nouveau point', type: 'express', boutique: AT(), actif: true }]; await sauver('destinations'); rendre(); });
+    $$('[data-dest-x]').forEach(b => { b.onclick = A().action(async () => { const id = b.dataset.destX; if (G.d.lots.some(l => l.envois.some(e => e[0] === id))) { G.d.destinations = lireDest().map(d => d.id === id ? { ...d, actif: false } : d); await sauver('destinations'); rendre(); return A().dire('Ce point a reçu des lots : il est désactivé (gardé pour la traçabilité).'); } if (!confirm('Retirer ce point ?')) return; G.d.destinations = lireDest().filter(d => d.id !== id); G.d.besoins = G.d.besoins.filter(x => x.dest !== id); await sauver('destinations', 'besoins'); rendre(); }); });
+    $('#a-site').onchange = A().action(async e => { G.d.reglages.atelier = e.target.value; await sauver('reglages'); rendre(); });
+    $('#a-jour').onchange = e => { if (e.target.value) { G.atJour = e.target.value; rendre(); } };
+    $$('[data-aj]').forEach(b => { b.onclick = () => { G.atJour = plus(j, +b.dataset.aj); rendre(); }; });
+    const ecrireBesoins = () => { const par = {}; $$('[data-ar]').forEach(i => { const q = Math.max(0, Math.round(Number(i.value) || 0)); if (q > 0) (par[i.dataset.ad] = par[i.dataset.ad] || []).push([i.dataset.ar, q]); });
+      G.d.besoins = [...G.d.besoins.filter(b => b.jour !== j), ...Object.entries(par).map(([d, l]) => ({ id: ('b' + j.replace(/-/g, '') + '-' + d).slice(0, 40), jour: j, dest: d, lignes: l }))]; };
+    $$('[data-ar]').forEach(i => { i.onchange = A().action(async () => { ecrireBesoins(); await sauver('besoins', 'destinations'); rendre(); $(`[data-ar="${i.dataset.ar}"][data-ad="${i.dataset.ad}"]`)?.focus(); }); });
+    $('#a-remplir').onclick = A().action(async () => { let n = 0; for (const p of pointsActifs()) { if (p.type !== 'bistro' || p.boutique === 'deux') continue; const R = avecShop(p.boutique, rythme);
+        for (const r of G.d.recettes) { const q = Math.round(prevoir(R, r, j, p.boutique)); const i = $(`[data-ar="${r.id}"][data-ad="${p.id}"]`); if (i && q > 0) { i.value = q; n++; } } }
+      if (!n) return A().dire('Pas de ventes ni d’estimation pour remplir ce jour. Saisissez les portions à la main.', false); ecrireBesoins(); await sauver('besoins', 'destinations'); rendre(); A().dire('Besoins remplis depuis les ventes des 4 dernières semaines (restaurants). Ajustez si besoin.'); });
+    $('#a-vider').onclick = A().action(async () => { if (!confirm('Effacer tous les besoins de ce jour ?')) return; G.d.besoins = G.d.besoins.filter(b => b.jour !== j); await sauver('besoins'); rendre(); });
+    const fl = $('#a-lancer-f'); if (fl) fl.onsubmit = A().action(async e => { e.preventDefault(); const tot = totauxJour(j), fait = new Set(G.d.lots.filter(l => l.jour === j && l.statut !== 'perdu').map(l => l.recette)), aFaire = Object.fromEntries(Object.entries(tot).filter(([rid, n]) => n > 0 && !fait.has(rid) && rec(rid)));
+      const bes = besoins(aFaire), courts = Object.entries(bes).filter(([id, q]) => ing(id) && q > stockAt(ing(id)) + 1e-9).map(([id]) => ing(id).nom);
+      if (courts.length && !confirm(`Stock de l’atelier insuffisant pour : ${courts.slice(0, 6).join(', ')}${courts.length > 6 ? '…' : ''}.\nLancer quand même ? (le stock de ces ingrédients passera à 0, pensez à commander)`)) return;
+      const at = AT(); for (const [id, q] of Object.entries(bes)) { const i = ing(id); if (!i) continue; i.stocks = i.stocks || { sophia: 0, antibes: 0 }; i.stocks[at] = Math.max(0, Math.round((i.stocks[at] - q) * 1000) / 1000); somme(i); }
+      const op = fl.op.value.trim(), nouveaux = Object.entries(aFaire).map(([rid, n]) => ({ id: nouvelId('l' + j.slice(2).replace(/-/g, '') + '-' + rid), recette: rid, qte: n, jour: j, dlc: plus(j, Math.max(1, rec(rid).conservation || 1)), operateur: op, envois: pointsActifs().map(p => [p.id, besoinDe(j, p.id)[rid] || 0]).filter(x => x[1] > 0), statut: 'produit', note: '' }));
+      G.d.lots = [...G.d.lots, ...nouveaux]; await sauver('lots', 'ingredients'); rendre(); A().dire(`${nouveaux.length} lot(s) créé(s), ingrédients retirés du stock de l’atelier. Imprimez les étiquettes et les bons de livraison.`); });
+    $$('[data-lot-st]').forEach(s => { s.onchange = A().action(async () => { const l = G.d.lots.find(x => x.id === s.closest('tr').dataset.lot); if (!l) return;
+      if (s.value === 'perdu' && l.statut !== 'perdu') { if (!confirm(`Déclarer le lot ${l.id.toUpperCase()} perdu ? Sa valeur (${eur(coutLot(l))}) sera comptée en pertes.`)) { s.value = l.statut; return; } G.d.ecarts.push({ id: uid('e'), jour: auj(), type: 'perte', boutique: AT(), ref: l.id, qte: l.qte, valeur: Math.round(coutLot(l) * 100) / 100, motif: 'Lot entier' }); }
+      l.statut = s.value; await sauver('lots', 'ecarts'); rendre(); }); });
+    const lotsJour = () => G.d.lots.filter(l => l.jour === j && l.statut !== 'perdu');
+    $('#a-bl').onclick = () => { const L = lotsJour(); if (!L.length) return A().dire('Aucun lot produit ce jour-là.', false);
+      imprimer('Bons de livraison ' + fr(j), pointsActifs().map(p => { const lignes = L.flatMap(l => l.envois.filter(e => e[0] === p.id).map(e => [l, e[1]])); return lignes.length ? `<h2>Bon de livraison · ${esc(p.nom)}</h2><p>Depuis l’atelier de ${SHOPS[AT()]} · ${fr(j)}</p><table><tr><th>Lot</th><th>Plat</th><th>Quantité</th><th>DLC</th><th>Reçu (signature)</th></tr>${lignes.map(([l, q]) => `<tr><td>${l.id.toUpperCase()}</td><td>${esc(rec(l.recette)?.nom || '')}</td><td>${nb(q, 0)}</td><td>${fr(l.dlc)}</td><td></td></tr>`).join('')}</table>` : ''; }).join('') || '<p>Aucun envoi.</p>'); };
+    $('#a-etiq').onclick = () => { const L = lotsJour(); if (!L.length) return A().dire('Aucun lot produit ce jour-là.', false);
+      imprimer('Étiquettes ' + fr(j), L.map(l => `<div class="etq"><b>${esc(rec(l.recette)?.nom || '')}</b><br>Lot ${l.id.toUpperCase()}<br>Produit le ${fr(l.jour)}${l.operateur ? ' par ' + esc(l.operateur) : ''}<br><b>DLC ${fr(l.dlc)}</b><br>MamaBoon · atelier ${SHOPS[AT()]}</div>`).join('')); };
+    $('#a-trace').oninput = e => { const q = norm(e.target.value).trim(), z = $('#a-trace-r'); if (q.length < 2) { z.innerHTML = ''; return; }
+      const L = G.d.lots.filter(l => l.id.includes(q) || norm(rec(l.recette)?.nom || '').includes(q)).slice(-8).reverse();
+      z.innerHTML = L.length ? `<ul>${L.map(l => `<li><b>${l.id.toUpperCase()}</b> · ${esc(rec(l.recette)?.nom || '')} · ${nb(l.qte, 0)} portions produites le ${fr(l.jour)}${l.operateur ? ' par ' + esc(l.operateur) : ''} · DLC ${fr(l.dlc)} → ${l.envois.map(([d, x]) => esc((G.d.destinations.find(p => p.id === d) || {}).nom || d) + ' (' + nb(x, 0) + ')').join(', ') || 'non envoyé'} · ${{ produit: 'produit', envoye: 'envoyé', perdu: 'perdu' }[l.statut]}</li>`).join('')}</ul>` : '<p class="aide">Aucun lot trouvé.</p>'; };
+    $('#a-perte-f').onsubmit = A().action(async e => { e.preventDefault(); const f = e.target, [t, id] = f.ref.value.split(':'), q = Number(f.q.value) || 0, b = f.b.value; if (!(q > 0)) return;
+      if (t === 'ing') { const i = ing(id); i.stocks[b] = Math.max(0, Math.round((i.stocks[b] - q) * 1000) / 1000); somme(i); G.d.ecarts.push({ id: uid('e'), jour: auj(), type: 'perte', boutique: b, ref: id, qte: q, valeur: Math.round(q * prixU(i) * 100) / 100, motif: f.motif.value }); await sauver('ingredients', 'ecarts'); }
+      else { const l = G.d.lots.find(x => x.id === id), r = l && rec(l.recette); if (!l) return; G.d.ecarts.push({ id: uid('e'), jour: auj(), type: 'perte', boutique: b, ref: id, qte: q, valeur: Math.round((r ? cout1(r) : 0) * q * 100) / 100, motif: f.motif.value }); if (q >= l.qte) l.statut = 'perdu'; await sauver('lots', 'ecarts'); }
+      rendre(); A().dire('Perte enregistrée.'); });
+    $$('[data-cons]').forEach(i => { i.onchange = A().action(async () => { const r = rec(i.dataset.cons); r.conservation = Math.min(60, Math.max(1, Math.round(Number(i.value) || 1))); await sauver('recettes'); }); });
+  };
+
   /* ── render ── */
   let vueC = 'pilotage';
   const rendre = () => {
-    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['À faire', pilotage(), () => {}];
+    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['À faire', pilotage(), () => { brancherPilotage(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
     const y = scrollY; $('#g-corps').innerHTML = html; document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
     $$('[data-aller]').forEach(b => { b.onclick = () => { const o = b.dataset.aller; const nav = $(`[data-o="${o}"]`); if (nav) nav.click(); }; });

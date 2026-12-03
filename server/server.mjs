@@ -343,16 +343,23 @@ const G_CH = {
 };
 const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
 const G_SCH = {
-  ingredients: { id: ['id'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
+  ingredients: { id: ['id'], historique: ['l'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'] },
-  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'] },
+  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }] },
+  /* Atelier / Hub (owner's Boon OS document, 3 Dec 2026): distribution points, needs per point and day, production lots and where they went */
+  destinations: { id: ['id'], nom: ['s', { req: 1, max: 60 }], type: ['e', { l: ['bistro', 'express', 'traiteur', 'fridge'] }], boutique: ['e', { l: G_BOUT }], actif: ['b'] },
+  besoins: { id: ['id'], jour: ['d', { req: 1 }], dest: ['id'], lignes: ['l'] },
+  /* Boon OS seasonal peaks set by the owner (e.g. summer +40 %), applied to every forecast */
+  pics: { id: ['id'], nom: ['s', { req: 1, max: 60 }], debut: ['d', { req: 1 }], fin: ['d', { req: 1 }], boutique: ['e', { l: G_BOUT }], coef: ['n', { min: -90, max: 300 }] },
+  ecarts: { id: ['id'], jour: ['d', { req: 1 }], type: ['e', { l: ['perte', 'inventaire'] }], boutique: ['e', { l: G_BOUT }], ref: ['id'], qte: ['n', { min: -1e7, max: 1e7 }], valeur: ['n', { min: -1e7, max: 1e7 }], motif: ['s', { max: 80 }] },
+  lots: { id: ['id'], recette: ['id'], qte: ['n', { min: 0.001, max: 1e5 }], jour: ['d', { req: 1 }], dlc: ['d'], operateur: ['s', { max: 60 }], envois: ['l'], statut: ['e', { l: ['produit', 'envoye', 'perdu'] }], note: ['s', { max: 200 }] },
   employes: { id: ['id'], couleur: ['c'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
   heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }] };
-const G_MAX = { heures: 30000, depenses: 30000 };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
+const G_MAX = { heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
    switched on; site orders after the last run, imported lines when their file arrives after the last run. Each sale once. */
@@ -665,7 +672,7 @@ async function route(req, res, u) {
       const s2 = sauver(x => { const l = (x.suiviExclus || []).filter(e => b.action === 'ajouter' ? e.h !== moi : !e.h.startsWith(b.id)); if (b.action === 'ajouter') l.push({ h: moi, le: new Date().toISOString().slice(0, 10) }); x.suiviExclus = l.slice(-20); });
       return envoyer({ exclus: (s2.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
     if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); return envoyer(gestion() || { vide: true }); }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|reglages|tout)$/))) {
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
       try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
