@@ -43,6 +43,13 @@ window.MB_FICHES = {
     ['bo-kho', 'Bò kho (bœuf, carottes et sauce)', 'g', 2300, [['boeuf-mijoter', 1400], ['carottes', 700], ['citronnelle', 60], ['oignons', 200], ['ail', 30], ['cinq-epices', 10], ['nuoc-mam', 80], ['sucre', 40], ['huile', 60]]],
     ['bouillon-pho', 'Bouillon de phở', 'ml', 10000, [['os-boeuf', 5000], ['oignons', 600], ['gingembre', 200], ['epices-pho', 40], ['nuoc-mam', 150], ['sucre', 60]]],
     ['riz-coco', 'Riz au lait de coco', 'g', 1000, [['riz-rond', 250], ['lait-coco', 750], ['sucre', 80]]]],
+  /* public reference recipes collected by the owner (3 Dec 2026), shown on each dish sheet */
+  sources: (() => { const nems = ['Hungry Huy · chả giò (nems)', 'https://www.hungryhuy.com/vietnamese-spring-rolls-egg-rolls-recipe-cach-lam-cha-gio-nem-ran/'],
+      poulet = ['RecipeTin Eats · poulet citronnelle et vermicelles', 'https://www.recipetineats.com/vietnamese-chicken-noodle-bowl/'], porc = ['Vicky Pham · porc rôti croustillant (thịt heo quay)', 'https://vickypham.com/blog/crispy-oven-roasted-pork-belly-thit-heo-quay/'];
+    return { '3 nems de porc': nems, '3 nems végétaliens': nems, 'Nems en cornet': nems, 'Pâté chaud': ['Hungry Huy · pâté chaud', 'https://www.hungryhuy.com/pate-chaud/'],
+      'Cơm Baie Halong': ['Hungry Huy · bò kho', 'https://www.hungryhuy.com/bo-kho-recipe-vietnamese-beef-stew/'], 'Boon Hoï An, poulet à la citronnelle': poulet, 'Bánh mì Hoï An, poulet': poulet, 'Cơm Hoï An, poulet bio': poulet, 'Cơm Sadec': poulet, 'Poulet mariné': poulet,
+      'Boon Saïgon, porc bio croustillant': porc, 'Bánh mì Saïgon, porc': porc, 'Phở': ['Viet World Kitchen · phở bò', 'https://www.vietworldkitchen.com/blog/2008/10/pho-beef-noodle-soup.html'],
+      'Mama Mango Coco': ['The Woks of Life · mango sago', 'https://thewoksoflife.com/mango-sago/'] }; })(),
   /* Production Manager: ESTIMATED minutes per batch [hands-on, waiting (cooking, marinating, resting)] until the kitchen enters its own.
      Bases by id (one batch = the quantity the base makes); dishes by name (one batch = the dish's batch size, assembly and service). */
   temps: {

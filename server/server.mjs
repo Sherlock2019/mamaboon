@@ -336,7 +336,7 @@ function exigerAdmin(req, s) {
   return u;
 }
 /* which tabs an admin API route belongs to (any one of them is enough); null = every signed-in user */
-const SECTIONS_GESTION = { ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier'], ecarts: ['atelier', 'stock'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
+const SECTIONS_GESTION = { fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier'], ecarts: ['atelier', 'stock'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
 const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta'];
 const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
@@ -355,7 +355,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/keys\/(openai|anthropic)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/(keys|test)\//.test(p)) return ['paiements'];
   if (/^\/api\/admin\/(lot|produit)$/.test(p)) return ['catalogue'];
-  if (p === '/api/admin/photo') return ['catalogue', 'croisiere', 'franchise', 'stock'];
+  if (p === '/api/admin/photo') return ['catalogue', 'croisiere', 'franchise', 'stock', 'atelier'];
   if (p === '/api/admin/settings') return 'settings';
   return 'admin';
 };
@@ -385,6 +385,7 @@ const G_CH = {
   c: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw 0; return v.toLowerCase(); }, /* planning colour (owner, 3 Dec 2026) */
   d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
   t: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_HEURE.test(v)) throw 0; return v; },
+  ph: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !(/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(v) || /^assets\/[\w/-]{1,120}\.(webp|jpg|jpeg|png)$/.test(v))) throw 0; return v; }, /* dish photo: uploaded or site asset */
   st: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.n(v && typeof v === 'object' ? v[b] : 0, {}); return o; }, /* stocks par boutique */
   l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); }
 };
@@ -392,7 +393,12 @@ const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
 const G_SCH = {
   ingredients: { id: ['id'], historique: ['l'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
-  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
+  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }], photo: ['ph'] },
+  /* suppliers (owner, 3 Dec 2026): contact, delivery delay and days, backup supplier and plan B */
+  fournisseurs: { id: ['id'], nom: ['s', { req: 1, max: 80 }], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], delai: ['n', { max: 60 }], jours: ['s', { max: 60 }], secours: ['s', { max: 80 }], plan: ['s', { max: 400 }], note: ['s', { max: 400 }] },
+  /* clock-in / clock-out and cash counts (Boon Brain phase 2, owner, 3 Dec 2026) */
+  pointages: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], entree: ['t', { req: 1 }], sortie: ['t'] },
+  caisses: { id: ['id'], jour: ['d', { req: 1 }], boutique: ['e', { l: ['sophia', 'antibes'] }], fond: ['n', { max: 1e5 }], especes: ['n', { max: 1e6 }], compte: ['n', { max: 1e6 }], par: ['s', { max: 60 }], note: ['s', { max: 200 }] },
   /* Atelier / Hub (owner's Boon OS document, 3 Dec 2026): distribution points, needs per point and day, production lots and where they went */
   destinations: { id: ['id'], nom: ['s', { req: 1, max: 60 }], type: ['e', { l: ['bistro', 'express', 'traiteur', 'fridge'] }], boutique: ['e', { l: G_BOUT }], actif: ['b'] },
   besoins: { id: ['id'], jour: ['d', { req: 1 }], dest: ['id'], lignes: ['l'] },
@@ -405,8 +411,8 @@ const G_SCH = {
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], atelier: ['e', { l: ['sophia', 'antibes'] }] };
-const G_MAX = { heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], seuilCaisse: ['n', { max: 1000 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
+const G_MAX = { pointages: 30000, caisses: 30000, fournisseurs: 200, heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
    switched on; site orders after the last run, imported lines when their file arrives after the last run. Each sale once. */
@@ -793,7 +799,7 @@ async function route(req, res, u) {
     if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); const g = gestion(); if (!g) return envoyer({ vide: true });
       /* people without Équipe/Comptabilité/Tableau de bord do not receive salaries and hours; without Comptabilité/Stock/Tableau de bord, no bills */
       const v = { ...g }; if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|reglages|tout)$/))) {
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|fournisseurs|pointages|caisses|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
       try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin'])) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }

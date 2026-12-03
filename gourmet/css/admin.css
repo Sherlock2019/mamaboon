@@ -216,4 +216,40 @@ main.large{max-width:1400px}
 .pm-conseils li{margin:.3em 0}
 .pm-ia{white-space:pre-wrap;background:#fbfcf5;border:1px solid #d7dcc4;border-radius:10px;padding:10px 14px;margin-top:8px}
 #pm-k{width:5em}
-@media (max-width:760px){.pm-ligne{grid-template-columns:5.5em 1fr}.pm-t b{font-size:.65rem}}
+@media (max-width:760px){.pm-ligne{grid-template-columns:5.5em 1fr}.pm-t b{font-size:.65rem}}/* Atelier, simple view (3 Dec 2026) */
+.at-nav{position:sticky;top:var(--haut-entete,0px);z-index:5;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;padding:8px 0;background:var(--fond,#f0f5df)}
+.at-nav a{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #c9cfb8;font-weight:700;font-size:.88rem;text-decoration:none;color:inherit}
+.at-nav a:hover{background:#e7f0c7}
+.at-s,.at-h,.at-outils,.pl-fiche{scroll-margin-top:160px}
+.at-h{margin:26px 0 8px}
+.at-btq{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.at-b{border:1px solid #dfe3cf;border-radius:12px;padding:12px 14px;background:#fbfcf5}
+.at-b h3{margin:0 0 8px}.at-b h4{margin:10px 0 4px;font-size:.95rem}
+.at-chiffres{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.at-chiffres div{border-radius:10px;padding:8px 10px;background:#fff;border:1px solid #e3e7d3}
+.at-chiffres b{display:block;font-size:1.35rem}.at-chiffres span{font-size:.85rem}
+.at-chiffres .mal{border-color:#b3261e;background:#fdf1f0}.at-chiffres .mal b{color:#b3261e}
+.at-chiffres .att{border-color:#9a5a00;background:#fff6e8}.at-chiffres .att b{color:#9a5a00}
+.at-chiffres .bien b{color:#1d6b2f}
+.at-l{list-style:none;margin:0;padding:0}.at-l li{padding:6px 0;border-bottom:1px solid #eceedf;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.at-l li small{flex-basis:100%;color:#5b6150}.at-b .ok{color:#1d6b2f;font-weight:700}
+.at-inv{margin-top:12px}
+.pl-nom{font-weight:700;text-align:left}
+.pl-fiche>summary{display:flex;gap:10px;align-items:center;cursor:pointer}
+.pl-mini{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:#e7ebd8}
+.pl-fiche-tete{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:16px;margin:10px 0}
+.pl-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}
+.pl-photo em{display:grid;place-items:center;aspect-ratio:4/3;background:#eef1e3;border-radius:10px}
+.pl-photo .depot{display:inline-block;margin-top:6px}
+.pl-plat{margin:4px 0}.pl-sans{padding:8px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pl-rub-t{margin:18px 0 4px;padding:6px 10px;background:#f3f6e4;border-radius:8px}
+.pl-ajout{margin:6px 0 10px;gap:8px}.pl-ajout input[name=nom]{min-width:16em;flex:1}.pl-ajout input[name=prix]{width:8em}
+.pl-edit .rang input[name=nom]{min-width:14em}
+.pl-choix{font-weight:700}
+.lien.rouge{color:#b3261e}
+.at-outils{margin-top:22px}.at-outils>summary{cursor:pointer;font-weight:700;font-size:1.1rem;padding:10px 0}
+@media (max-width:760px){.pl-fiche-tete{grid-template-columns:1fr}.at-chiffres b{font-size:1.1rem}}
+/* clock-in, cash count, suppliers (3 Dec 2026) */
+.g-pt input[type=time]{width:7.2em}.pt-seg{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;white-space:nowrap}
+.g-fourn input{min-width:6em;width:100%}.g-fourn td{vertical-align:top}.g-fourn td:nth-child(2){min-width:16em;max-width:24em}.g-fourn td small{display:block;white-space:normal;overflow-wrap:anywhere}
+.g-fourn td:nth-child(3) input{width:4.5em;min-width:0}
