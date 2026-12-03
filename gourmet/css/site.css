@@ -822,3 +822,11 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .deliv-ent{flex-direction:column;align-items:center;gap:3px;padding:6px 10px;font-size:15px}.deliv-ent small{font-size:9.5px;padding:2px 5px}
 @media(min-width:861px) and (max-width:1500px){.uber-ent{padding:8px 10px!important;font-size:14px!important}.deliv-ent{padding:5px 8px;font-size:13px}.deliv-ent small{font-size:8.5px}}
 @media(min-width:861px) and (max-width:1340px){a:has(> img.ga){display:none!important}}
+/* menus created in the admin (owner, 3 Dec 2026): menu.html?m=<id> */
+.mp-brouillon{margin:12px var(--marge) 0;padding:10px 14px;border-radius:12px;background:#fff3c4;color:#5a4300;font-weight:700}
+.mp-tete h1{margin:.2em 0}.mp-tete p{max-width:70ch}
+.mp-plats{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.mp-plat{background:#fff;border:2px solid var(--filet,#e4ecd9);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.mp-plat img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.mp-plat div{padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mp-plat h3{margin:0;font-size:18px}.mp-plat p{margin:0;color:#3f4f45;line-height:1.5}.mp-plat b{margin-top:auto;font-size:17px;color:var(--vert)}
+.mp-cmd .actions{display:flex;flex-wrap:wrap;gap:10px}

@@ -321,7 +321,7 @@ function exigerAdmin(req, s) {
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.hash, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  croisiere: s.croisiere, franchise: s.franchise || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, franchise: s.franchise || {}, menus: s.menus || [], remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -463,7 +463,7 @@ async function route(req, res, u) {
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, menus: (s.menus || []).filter(mn => mn.publie) });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -613,7 +613,20 @@ async function route(req, res, u) {
         if (!f || typeof f !== 'object' || Array.isArray(f) || (f.actif !== undefined && typeof f.actif !== 'boolean') || !S(f.titre, 80) || !S(f.accroche, 240) || !S(f.intro, 1200) || !S(f.question, 240) || !S(f.bouton, 40) || !S(f.email, 120) || (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email))
           || (f.atouts !== undefined && (!Array.isArray(f.atouts) || f.atouts.length > 4 || f.atouts.some(a => !Array.isArray(a) || a.length !== 2 || !S(a[0], 80) || !S(a[1], 800))))
           || [f.apports, f.delais].some(l => l !== undefined && (!Array.isArray(l) || l.length > 8 || l.some(a => !a || !S(a, 60))))) throw new Err(400, 'Réglage Franchise invalide.'); }
+      /* Menus tab (owner, 3 Dec 2026): menus created by the owner, and changes to the Croisière dishes (name, price, description, hidden) */
+      const TXT = (v, n, req) => (v === undefined && !req) || (typeof v === 'string' && v.length <= n && !/[<>\u0000-\u0008]/.test(v) && (!req || v.trim()));
+      const PRIX = v => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10000);
+      const IMG = v => v === undefined || v === '' || IMG_UP.test(String(v)) || /^assets\/[\w/-]{1,120}\.(webp|jpg|png)$/.test(String(v));
+      if (b.menus !== undefined) { const l = b.menus;
+        if (!Array.isArray(l) || l.length > 20 || new Set(l.map(x => x && x.id)).size !== l.length || l.some(mn => !mn || typeof mn !== 'object' || !/^m-[a-z0-9]{4,20}$/.test(mn.id) || !TXT(mn.titre, 80, true) || !TXT(mn.accroche, 400) || !['antibes', 'sophia', 'deux'].includes(mn.boutique) || typeof mn.publie !== 'boolean' || !IMG(mn.photo)
+          || !Array.isArray(mn.groupes) || mn.groupes.length > 12 || mn.groupes.some(g => !g || !TXT(g.titre, 80, true) || !Array.isArray(g.plats) || g.plats.length > 40 || g.plats.some(d => !d || !TXT(d.nom, 100, true) || !TXT(d.desc, 600) || !PRIX(d.prix) || !IMG(d.photo)))))
+          throw new Err(400, 'Menu invalide : vérifiez les titres, les noms de plats et les prix.'); }
+      if (b.croisiere?.plats !== undefined) { const o = b.croisiere.plats;
+        if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 60 || Object.entries(o).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || !v || typeof v !== 'object' || !TXT(v.nom, 100) || !TXT(v.desc, 800) || (v.prix !== undefined && !PRIX(v.prix)) || (v.masque !== undefined && typeof v.masque !== 'boolean')))
+          throw new Err(400, 'Plats du Menu Croisière invalides.'); }
       const n = sauver(x => {
+        if (b.menus) x.menus = b.menus.map(mn => ({ id: mn.id, titre: mn.titre.trim(), accroche: (mn.accroche || '').trim(), boutique: mn.boutique, publie: mn.publie, photo: mn.photo || '', groupes: mn.groupes.map(g => ({ titre: g.titre.trim(), plats: g.plats.map(d => ({ nom: d.nom.trim(), desc: (d.desc || '').trim(), prix: d.prix ?? null, photo: d.photo || '' })) })) }));
+        if (b.croisiere?.plats) { x.croisiere = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; x.croisiere.plats = Object.fromEntries(Object.entries(b.croisiere.plats).map(([k, v]) => [k, Object.fromEntries(Object.entries({ nom: v.nom?.trim() || undefined, desc: v.desc?.trim() || undefined, prix: v.prix, masque: v.masque || undefined }).filter(([, y]) => y !== undefined))]).filter(([, v]) => Object.keys(v).length)); }
         if (b.franchise) x.franchise = { ...(x.franchise || {}), ...b.franchise };
         if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.bande !== undefined) c.bande = b.croisiere.bande; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;

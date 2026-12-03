@@ -25,7 +25,8 @@
     mollie: ['https://my.mollie.com/dashboard/developers/api-keys', 'Mollie reçoit l’adresse du webhook automatiquement.']
   };
   const STATUTS = { attente: 'Paiement en attente', a_payer: 'À payer en boutique', payee: 'Payée', prete: 'Prête', retiree: 'Retirée', annulee: 'Annulée' };
-  let etat, commandes = [], onglet = 'pilotage';
+  let etat, commandes = [], onglet = 'pilotage', menuEd = null, brouillon = null;
+  const BOUT_N = { antibes: 'Antibes', sophia: 'Sophia Antipolis', deux: 'Les deux boutiques' };
 
   function connexion(lien) {
     $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir votre mot de passe' : 'Administration'}</h1>
@@ -42,7 +43,7 @@
   const cadre = contenu => {
     $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['site', 'Site'], ['paiements', 'Paiements'], ['zelty', 'Zelty'], ['|'], ['pilotage', 'À faire'], ['commandes', 'Commandes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['|'], ['ventes', 'Ventes'], ['compta', 'Comptabilité'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Menus'], ['franchise', 'Franchise'], ['inscrits', 'Inscrits']].map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
-    $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
+    $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
   };
   const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
@@ -105,10 +106,61 @@
       if (etat.fort) action(async () => { const l = await api('abonnes'); if (!$('#liste-ins')) return; $('#liste-ins').innerHTML = l.length ? `<table class="frais">${l.map(x => `<tr><td>${esc(x.email)}</td><td>${esc(x.prenom)}</td><td>${esc(x.langue)}</td><td>${esc(x.le.slice(0, 10))}</td><td><button class="lien" data-ret="${esc(x.email)}">Retirer</button></td></tr>`).join('')}</table>` : '<p>Personne pour l’instant.</p>';
         $$('[data-ret]').forEach(b => { b.onclick = action(async () => { if (!confirm('Retirer cette adresse ?')) return; await api('abonnes/retirer', { email: b.dataset.ret }); await charger(); afficher(); }); }); })();
     },
+    /* "Menus" tab (owner, 3 Dec 2026): the built-in Menu Croisière and the menus the owner creates (draft until published) */
     croisiere() {
-      const c = { theme: 'azur', fond: '', bande: '', photos: {}, ...(etat.croisiere || {}) }, CR = typeof CROISIERE !== 'undefined' ? CROISIERE : { sets: [], plats: [], boissons: [], photos: {} };
+      if (menuEd === 'croisiere') return vues.menuCroisiere();
+      if (menuEd) return vues.menuPerso();
+      const L = etat.menus || [], nbP = mn => mn.groupes.reduce((t, g) => t + g.plats.length, 0);
+      cadre(`<h1>Menus</h1><p>Chaque menu a sa page sur le site. Un nouveau menu reste en <b>brouillon</b> (visible seulement par vous, avec « Aperçu ») jusqu’à ce que vous cochiez « Publié ».</p>
+        <section class="carte"><div class="mn-liste">
+          <article class="mn-l"><div><b>⚓ Menu Croisière</b><small>Antibes · plats, prix, thème, image de fond et photos</small></div><span class="pastille payee">En ligne</span><div class="rang"><a class="lien" href="croisiere.html?b=antibes" target="_blank" rel="noopener">Voir</a><button type="button" class="btn" data-mn="croisiere">Modifier</button></div></article>
+          ${L.map(mn => `<article class="mn-l"><div><b>${esc(mn.titre)}</b><small>${esc(BOUT_N[mn.boutique] || '')} · ${nbP(mn)} plat(s) · ${mn.groupes.length} rubrique(s)</small></div><span class="pastille ${mn.publie ? 'payee' : ''}">${mn.publie ? 'Publié' : 'Brouillon'}</span><div class="rang"><a class="lien" href="menu.html?m=${esc(mn.id)}${mn.publie ? '' : '&apercu=1'}" target="_blank" rel="noopener">${mn.publie ? 'Voir' : 'Aperçu'}</a><button type="button" class="btn" data-mn="${esc(mn.id)}">Modifier</button></div></article>`).join('')}
+        </div><div class="rang"><button type="button" class="btn vert" id="mn-cree">Créer un menu</button></div></section>`);
+      $$('[data-mn]').forEach(b => { b.onclick = () => { menuEd = b.dataset.mn; brouillon = null; afficher(); scrollTo(0, 0); }; });
+      $('#mn-cree').onclick = action(async () => { const id = 'm-' + Date.now().toString(36); etat = await api('settings', { menus: [...L, { id, titre: 'Nouveau menu', accroche: '', boutique: 'deux', publie: false, photo: '', groupes: [{ titre: 'Nos plats', plats: [{ nom: 'Premier plat', desc: '', prix: null, photo: '' }] }] }] }); menuEd = id; brouillon = null; afficher(); dire('Menu créé en brouillon : il n’apparaît pas sur le site avant « Publié ».'); });
+    },
+    menuPerso() {
+      const L = etat.menus || []; if (!brouillon || brouillon.id !== menuEd) { const x = L.find(mn => mn.id === menuEd); if (!x) { menuEd = null; return vues.croisiere(); } brouillon = JSON.parse(JSON.stringify(x)); }
+      const mn = brouillon, prixV = p => p === null || p === undefined ? '' : String(p);
+      cadre(`<p><button type="button" class="lien" id="mn-retour">← Tous les menus</button></p><h1>${esc(mn.titre)}</h1>
+        <form id="mn-f" class="carte mn-form" novalidate>
+          <div class="mn-tete"><label>Titre du menu<input name="titre" maxlength="80" required value="${esc(mn.titre)}"></label>
+            <label>Boutique<select name="boutique">${Object.entries(BOUT_N).map(([k, v]) => `<option value="${k}"${mn.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+            <label class="mn-oui"><input type="checkbox" name="publie"${mn.publie ? ' checked' : ''}> Publié sur le site</label></div>
+          <label>Présentation (facultatif)<textarea name="accroche" rows="2" maxlength="400">${esc(mn.accroche)}</textarea></label>
+          ${mn.groupes.map((g, gi) => `<fieldset class="mn-groupe" data-g="${gi}"><legend><input name="g-titre" maxlength="80" value="${esc(g.titre)}" aria-label="Titre de la rubrique ${gi + 1}"></legend>
+            ${g.plats.map((d, di) => `<div class="mn-plat" data-d="${di}"><span class="mn-ph">${d.photo ? `<img src="${esc(d.photo)}" alt="">` : '<em>photo</em>'}</span>
+              <div class="mn-ch"><input name="d-nom" maxlength="100" placeholder="Nom du plat" value="${esc(d.nom)}" aria-label="Nom du plat"><input name="d-prix" type="number" min="0" max="10000" step="0.1" placeholder="Prix €" title="Vide : « Prix sur demande »" value="${prixV(d.prix)}" aria-label="Prix"><textarea name="d-desc" rows="2" maxlength="600" placeholder="Description" aria-label="Description">${esc(d.desc)}</textarea></div>
+              <div class="mn-act"><label class="depot petit">Photo<input type="file" data-ph accept="image/jpeg,image/png,image/webp"></label>${d.photo ? '<button type="button" class="lien" data-ph-x>Retirer la photo</button>' : ''}<button type="button" class="lien" data-d-x>Supprimer le plat</button></div></div>`).join('')}
+            <div class="rang"><button type="button" data-d-plus>+ Ajouter un plat</button><button type="button" class="lien" data-g-x>Supprimer la rubrique</button></div></fieldset>`).join('')}
+          <div class="rang"><button type="button" id="mn-g-plus">+ Ajouter une rubrique</button></div>
+          <p class="erreur" id="mn-err" role="alert"></p>
+          <div class="rang"><button class="btn vert">Enregistrer</button><a class="lien" href="menu.html?m=${esc(mn.id)}&apercu=1" target="_blank" rel="noopener">Aperçu sur le site</a><button type="button" class="lien" id="mn-suppr">Supprimer ce menu</button></div>
+          <p class="aide">Les changements ne sont visibles sur le site qu’après « Enregistrer ». Prix TTC en euros ; laissez vide pour « Prix sur demande ».</p></form>`);
+      const f = $('#mn-f');
+      const lire = () => { mn.titre = f.titre.value.trim(); mn.boutique = f.boutique.value; mn.publie = f.publie.checked; mn.accroche = f.accroche.value.trim();
+        mn.groupes = $$('.mn-groupe').map(fs => ({ titre: fs.querySelector('[name=g-titre]').value.trim(), plats: [...fs.querySelectorAll('.mn-plat')].map(r => { const v = n => r.querySelector(`[name=${n}]`).value.trim(), g = mn.groupes[+fs.dataset.g], old = g && g.plats[+r.dataset.d]; return { nom: v('d-nom'), desc: v('d-desc'), prix: v('d-prix') === '' ? null : Math.round(Number(v('d-prix')) * 100) / 100, photo: old ? old.photo : '' }; }) })); };
+      const redessiner = () => { lire(); vues.menuPerso(); };
+      $('#mn-retour').onclick = () => { if (JSON.stringify((lire(), mn)) !== JSON.stringify(L.find(x => x.id === mn.id)) && !confirm('Quitter sans enregistrer les changements ?')) return; menuEd = null; brouillon = null; afficher(); };
+      $$('[data-d-plus]').forEach(b => { b.onclick = () => { lire(); mn.groupes[+b.closest('.mn-groupe').dataset.g].plats.push({ nom: '', desc: '', prix: null, photo: '' }); vues.menuPerso(); }; });
+      $$('[data-d-x]').forEach(b => { b.onclick = () => { lire(); mn.groupes[+b.closest('.mn-groupe').dataset.g].plats.splice(+b.closest('.mn-plat').dataset.d, 1); vues.menuPerso(); }; });
+      $$('[data-g-x]').forEach(b => { b.onclick = () => { if (!confirm('Supprimer cette rubrique et ses plats ?')) return; lire(); mn.groupes.splice(+b.closest('.mn-groupe').dataset.g, 1); vues.menuPerso(); }; });
+      $('#mn-g-plus').onclick = () => { lire(); mn.groupes.push({ titre: 'Nouvelle rubrique', plats: [{ nom: '', desc: '', prix: null, photo: '' }] }); vues.menuPerso(); };
+      $$('[data-ph]').forEach(i => { i.onchange = action(async () => { const fi = i.files[0]; if (!fi) return; dire('Envoi de la photo…'); const u = await envoyerPhoto(fi); lire(); mn.groupes[+i.closest('.mn-groupe').dataset.g].plats[+i.closest('.mn-plat').dataset.d].photo = u; vues.menuPerso(); dire('Photo ajoutée : cliquez sur « Enregistrer ».'); }); });
+      $$('[data-ph-x]').forEach(b => { b.onclick = () => { lire(); mn.groupes[+b.closest('.mn-groupe').dataset.g].plats[+b.closest('.mn-plat').dataset.d].photo = ''; vues.menuPerso(); }; });
+      f.onsubmit = action(async e => { e.preventDefault(); lire(); mn.groupes = mn.groupes.map(g => ({ ...g, plats: g.plats.filter(d => d.nom) })).filter(g => g.titre || g.plats.length);
+        const err = !mn.titre ? 'Donnez un titre au menu.' : mn.groupes.some(g => !g.titre) ? 'Donnez un titre à chaque rubrique.' : mn.groupes.some(g => g.plats.some(d => d.prix !== null && !(d.prix >= 0 && d.prix <= 10000))) ? 'Un prix est invalide.' : '';
+        $('#mn-err').textContent = err; if (err) return;
+        etat = await api('settings', { menus: L.map(x => x.id === mn.id ? mn : x) }); brouillon = null; afficher(); dire(mn.publie ? 'Enregistré : le menu est en ligne.' : 'Enregistré en brouillon (pas encore sur le site).'); });
+      $('#mn-suppr').onclick = action(async () => { if (!confirm(`Supprimer le menu « ${mn.titre} » ? Cette action est définitive.`)) return; etat = await api('settings', { menus: L.filter(x => x.id !== mn.id) }); menuEd = null; brouillon = null; afficher(); dire('Menu supprimé.'); });
+    },
+    menuCroisiere() {
+      const c = { theme: 'azur', fond: '', bande: '', photos: {}, plats: {}, ...(etat.croisiere || {}) }, CR = typeof CROISIERE !== 'undefined' ? CROISIERE : { sets: [], plats: [], boissons: [], photos: {} };
       const plats = [...(CR.grand || []), ...(CR.sets || []), ...(CR.fete || []), ...(CR.evenements || []), ...CR.plats, ...CR.boissons], TH = [['azur', 'Azur, ciel bleu'], ['marine', 'Marine, bleu nuit'], ['lagon', 'Lagon, turquoise'], ['coucher', 'Coucher de soleil']];
-      cadre(`<h1>Menu Croisière</h1><p>Thème, image de fond et photos de la page <a href="croisiere.html?b=antibes" target="_blank" rel="noopener">Menu Croisière</a> (Antibes). Chaque changement est visible tout de suite sur le site.</p>
+      cadre(`<p><button type="button" class="lien" id="mn-retour">← Tous les menus</button></p><h1>Menu Croisière</h1><p>Plats, prix, thème, image de fond et photos de la page <a href="croisiere.html?b=antibes" target="_blank" rel="noopener">Menu Croisière</a> (Antibes). Chaque changement est visible tout de suite sur le site.</p>
+        <section class="carte"><h2>Plats et prix</h2><form id="cr-plats"><div class="v-defile"><table class="v-tab mn-cr"><thead><tr><th>Plat</th><th>Prix TTC €</th><th>Description</th><th>Masquer</th></tr></thead><tbody>${plats.map(([id, nom, , desc, prix]) => { const o = c.plats[id] || {}; return `<tr data-id="${esc(id)}"><td><input name="nom" maxlength="100" value="${esc(o.nom || nom)}" aria-label="Nom"></td><td><input name="prix" type="number" min="0" max="10000" step="0.1" value="${o.prix !== undefined && o.prix !== null ? o.prix : prix ?? ''}" placeholder="sur demande" aria-label="Prix"></td><td><textarea name="desc" rows="2" maxlength="800" aria-label="Description">${esc(o.desc || desc)}</textarea></td><td><input type="checkbox" name="masque"${o.masque ? ' checked' : ''} aria-label="Masquer ce plat"></td></tr>`; }).join('')}</tbody></table></div>
+          <div class="rang"><button class="btn vert">Enregistrer les plats</button><button type="button" class="lien" id="cr-plats-def">Tout remettre par défaut</button></div><p class="aide">Prix vide : « Prix sur demande ». Un plat masqué disparaît du site (il reste ici).</p></form></section>
+        <section class="carte"><h2>Thème</h2><div class="th-choix">${TH.map(([k, v]) => `<label class="th-${k}"><input type="radio" name="th" value="${k}"${c.theme === k ? ' checked' : ''}> ${v}</label>`).join('')}</div></section>
         <section class="carte"><h2>Thème</h2><div class="th-choix">${TH.map(([k, v]) => `<label class="th-${k}"><input type="radio" name="th" value="${k}"${c.theme === k ? ' checked' : ''}> ${v}</label>`).join('')}</div></section>
         <section class="carte"><h2>Image de fond</h2><div class="apercu-fond th-${esc(c.theme)}">${c.fond ? `<img src="${esc(c.fond)}" alt="Image de fond actuelle">` : '<em>Aucune image : couleur du thème seule.</em>'}</div>
           <div class="rang"><label class="depot">Choisir une image (tableau, photo)<input type="file" id="cr-fond" accept="image/jpeg,image/png,image/webp"></label>${c.fond ? '<button type="button" class="lien" id="cr-sansfond">Retirer l’image</button>' : ''}</div>
@@ -119,6 +171,13 @@
         <section class="carte"><h2>Photos des plats</h2><div class="grille-prod">${plats.map(([id, nom]) => { const ph = c.photos[id] || (CR.photos || {})[id] || ''; return `<div class="prod"><span class="img">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : '<em>sans photo</em>'}</span><b>${esc(nom)}</b><span class="pastille ${c.photos[id] ? 'payee' : ''}">${c.photos[id] ? 'Votre photo' : 'Photo par défaut'}</span><label class="depot">Changer la photo<input type="file" data-crp="${esc(id)}" accept="image/jpeg,image/png,image/webp"></label>${c.photos[id] ? `<button type="button" class="lien" data-crx="${esc(id)}">Remettre par défaut</button>` : ''}</div>`; }).join('')}</div>
           <p class="aide">Par exemple vos photos Instagram : crevettes, Saint-Jacques, assiette apéro, nems aux crevettes. Enregistrez la photo depuis Instagram sur votre téléphone ou ordinateur, puis choisissez-la ici.</p></section>`);
       const reg = async cr => { etat = await api('settings', { croisiere: cr }); afficher(); dire('Enregistré.'); };
+      $('#mn-retour').onclick = () => { menuEd = null; afficher(); };
+      $('#cr-plats').onsubmit = action(async e => { e.preventDefault(); const o = {};
+        $$('#cr-plats tbody tr').forEach(tr => { const id = tr.dataset.id, d = plats.find(x => x[0] === id), v = n => tr.querySelector(`[name=${n}]`), x = {}, p = v('prix').value.trim();
+          if (v('nom').value.trim() && v('nom').value.trim() !== d[1]) x.nom = v('nom').value.trim(); if (v('desc').value.trim() && v('desc').value.trim() !== d[3]) x.desc = v('desc').value.trim();
+          const pn = p === '' ? null : Math.round(Number(p) * 100) / 100; if (pn !== (d[4] ?? null)) x.prix = pn; if (v('masque').checked) x.masque = true; if (Object.keys(x).length) o[id] = x; });
+        await reg({ plats: o }); });
+      $('#cr-plats-def').onclick = action(async () => { if (!confirm('Remettre tous les noms, prix et descriptions du Menu Croisière par défaut ?')) return; await reg({ plats: {} }); });
       $$('[name=th]').forEach(i => { i.onchange = action(() => reg({ theme: i.value })); });
       $('#cr-fond').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; dire('Envoi de l’image…'); await reg({ fond: await envoyerPhoto(f, 1800) }); });
       $('#cr-bande').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; dire('Envoi de l’image…'); await reg({ bande: await envoyerPhoto(f, 2000) }); });

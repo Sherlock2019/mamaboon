@@ -132,3 +132,14 @@ main.large{max-width:1400px}
 @media(min-width:761px){#app>header nav{flex-wrap:nowrap;gap:2px}#app>header nav button{padding:9px 10px;font-size:15px;white-space:nowrap}#app>header nav .sep{margin:8px 3px}#app>header img{width:150px;height:auto}}
 @media(min-width:761px) and (max-width:1380px){#app>header nav{flex-wrap:wrap;min-width:0;flex:1;row-gap:4px}#app>header nav button{font-size:14px;padding:7px 8px}}
 @media(min-width:761px){#app>header{flex-wrap:nowrap}#sortir{white-space:nowrap;font-size:14px;flex:none}}
+/* Menus tab (owner, 3 Dec 2026) */
+.mn-liste{display:grid;gap:10px}.mn-l{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px;border:1.5px solid var(--filet);border-radius:14px;background:#fff}
+.mn-l>div:first-child{flex:1;min-width:200px;display:grid;gap:2px}.mn-l small{color:#4b5b50}
+.mn-form{display:grid;gap:14px}.mn-form label{display:grid;gap:5px;font-weight:700}.mn-tete{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end}.mn-form label.mn-oui{display:flex;align-items:center;gap:8px;padding-bottom:10px}
+.mn-form input:not([type=checkbox]):not([type=file]),.mn-form select,.mn-form textarea,.mn-cr input:not([type=checkbox]),.mn-cr textarea{border:1.5px solid var(--filet);border-radius:10px;padding:8px 10px;font:15px/1.4 inherit;font-family:inherit;width:100%;background:#fff}
+.mn-groupe{border:1.5px solid var(--filet);border-radius:14px;padding:12px;display:grid;gap:10px}.mn-groupe legend{padding:0 6px;width:min(420px,90%)}.mn-groupe legend input{font-weight:800!important}
+.mn-plat{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px;border-radius:12px;background:#f6faf1}
+.mn-ph{width:88px;height:88px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#e5ecdc;color:#6b7b70;font-size:13px}.mn-ph img{width:100%;height:100%;object-fit:cover}
+.mn-ch{display:grid;grid-template-columns:minmax(0,2fr) minmax(110px,1fr);gap:8px}.mn-ch textarea{grid-column:1/-1}.mn-act{display:grid;gap:6px;justify-items:start}
+.mn-cr td{vertical-align:top}.mn-cr td:nth-child(2) input{max-width:110px}.mn-cr td:nth-child(3){min-width:320px}
+@media(max-width:700px){.mn-tete{grid-template-columns:1fr}.mn-plat{grid-template-columns:64px minmax(0,1fr)}.mn-ph{width:64px;height:64px}.mn-act{grid-column:1/-1;grid-auto-flow:column;justify-content:start}.mn-ch{grid-template-columns:1fr}}
