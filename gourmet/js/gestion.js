@@ -92,14 +92,14 @@
     /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
     if (!(G.d.destinations || []).length) G.d.destinations = [{ id: 'sophia', nom: 'Sophia Antipolis', type: 'bistro', boutique: 'sophia', actif: true }, { id: 'antibes', nom: 'Antibes', type: 'bistro', boutique: 'antibes', actif: true }];
     G.d.besoins = G.d.besoins || []; G.d.lots = G.d.lots || []; G.d.ecarts = G.d.ecarts || []; G.d.pics = G.d.pics || [];
-    G.d.fournisseurs = G.d.fournisseurs || []; G.d.pointages = G.d.pointages || []; G.d.caisses = G.d.caisses || [];
+    G.d.fournisseurs = G.d.fournisseurs || []; G.d.pointages = G.d.pointages || []; G.d.caisses = G.d.caisses || []; G.d.comptesPlats = G.d.comptesPlats || []; G.d.commandes = G.d.commandes || [];
     if (g.vide) stockDemo();
     G.d.ingredients.forEach(i => { if (!i.stocks) { i.stocks = { sophia: i.stock || 0, antibes: 0 }; } somme(i); });
   };
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
-    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'reglages'] : secs)) corps[k] = d[k];
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: d.reglages.plats !== false, nouveau: !!d.reglages.nouveau, seuilCaisse: d.reglages.seuilCaisse ?? 5, atelier: d.reglages.atelier || 'sophia' };
+    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'reglages'] : secs)) corps[k] = d[k];
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: d.reglages.plats !== false, nouveau: !!d.reglages.nouveau, seuilCaisse: d.reglages.seuilCaisse ?? 5, margePlats: d.reglages.margePlats ?? 5, atelier: d.reglages.atelier || 'sophia' };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -203,6 +203,8 @@
     const P = prodData(); if (P) { const faibles = []; for (const s of P) { const ca = s.ca.reduce((a, b) => a + b, 0), hh = s.h.reduce((a, b) => a + b, 0); if (!(ca > 0 && hh > 0)) continue; const moy = ca / hh; s.ca.forEach((c, k) => { if (s.h[k] > 2 && c / s.h[k] < moy * 0.7) faibles.push({ s, k, v: c / s.h[k], moy }); }); }
       faibles.sort((a, b) => a.v / a.moy - b.v / b.moy).slice(0, 2).forEach(f => out.push([`Revoir le planning du ${JOURS[f.k].toLowerCase()} à ${SHOPS[f.s.b]}`, `${eur(f.v)} de CA par heure travaillée contre ${eur(f.moy)} en moyenne (4 semaines)`, 'equipe', 'jaune', 'Effectifs', 'planning'])); }
     for (const p of (G.d.pics || []).filter(p => p.fin >= auj() && p.debut <= plus(auj(), 14))) out.push([`Pic « ${esc(p.nom)} » ${p.debut <= auj() ? 'en cours' : 'le ' + fr(p.debut)} (${p.coef > 0 ? '+' : ''}${nb(p.coef, 0)} %)`, `${p.boutique === 'deux' ? 'Les deux boutiques' : SHOPS[p.boutique]} : prévisions, production et achats en tiennent compte ; vérifiez le planning et le stock`, 'equipe', 'jaune', 'Prévision', 'pic']);
+    if (platsVisible()) { const R = reaprov().flatMap(x => x.lieux.filter(l => l.jours != null && l.jours < 1 && l.moy > 0).map(l => `${x.r.nom} à ${BTQ[l.b]} (${nb(l.jours, 1)} j)`));
+      if (R.length) out.unshift([`${R.length} plat(s) bientôt en rupture`, R.slice(0, 4).join(', ') + ' : « Commander » dans l’Atelier (section 1)', 'atelier', 'rouge', 'Production', 'rupture']); }
     return [...alarmesNouveau(), ...out]; };
   const boonOs = () => { const s = saisonnalite(plus(auj(), 1), 'deux'), vieux = (G.ventes || []).reduce((m, l) => l.j < m ? l.j : m, '9999');
     return `<section class="carte"><h2>Boon OS · moteurs</h2><p class="aide">Chaque recommandation de cette page vient d’un moteur à règles simples, sans IA. Le moteur Prévision peut recevoir un module d’IA plus tard : s’il ne répond pas, la règle reprend la main.</p>
@@ -655,8 +657,8 @@
   const pretDe = r => G.d.lots.filter(l => l.recette === r.id && l.statut === 'produit' && (!l.dlc || l.dlc >= auj())).reduce((t, l) => t + Math.max(0, (l.qte || 0) - (l.envois || []).reduce((s, e) => s + e[1], 0)), 0);
   /* location = the shop whose stock, forecast and menus are shown (atelier shop by default); ready lots are counted at the atelier */
   const LIEUX = { sophia: 'Sophia Antipolis', antibes: 'Antibes', deux: 'Les deux boutiques' };
-  const lieu = () => G.platsLieu || AT();
-  const stockL = i => { const x = i.stocks || { sophia: i.stock || 0, antibes: 0 }; return lieu() === 'deux' ? (x.sophia || 0) + (x.antibes || 0) : (x[lieu()] || 0); };
+  const lieu = () => G.platsLieu || 'deux';
+  const stockL = i => ((i.stocks || {}).sophia || 0) + ((i.stocks || {}).antibes || 0); /* central stock: all ingredients are at the atelier */
   const platsCalc = () => [...memo('pc:' + lieu() + ':' + couvJ(), platsCalc0)];
   const platsCalc0 = () => { const b0 = lieu(), R = avecShop(b0, rythme), jours = [...Array(7)].map((_, k) => plus(auj(), k + 1)), m = marge();
     return G.d.recettes.map(r => { const D = jours.reduce((t, j) => t + prevoir(R, r, j, b0), 0) / 7, b = besoin1(r.lignes); let P = Infinity, lim = null;
@@ -776,14 +778,122 @@
       if (mots.length) for (const l of V) if (mots.some(m => norm(l.p).includes(m))) q[ix(l.j)] += l.q; return { r, q }; }).filter(x => x.q.some(v => v > 0)).sort((a, c) => c.q[2] - a.q[2]);
     const tot = [0, 0, 0, 0]; for (const l of V) tot[ix(l.j)] += l.q;
     const tend = (a, c) => !c ? '' : a > c * 1.1 ? '<span class="up">▲</span>' : a < c * 0.9 ? '<span class="down">▼</span>' : '<span>=</span>';
-    return `<section class="carte at-s" id="at-ventes"><div class="g-tete"><h2>5 · Ventes par semaine</h2><label>Boutique <select id="at-v-b">${Object.entries({ deux: 'Les deux', ...BTQ }).map(([k, v]) => `<option value="${k}"${b === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    return `<section class="carte at-s" id="at-ventes"><div class="g-tete"><h2>4 · Ventes par semaine</h2><label>Boutique <select id="at-v-b">${Object.entries({ deux: 'Les deux', ...BTQ }).map(([k, v]) => `<option value="${k}"${b === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <p class="aide">Portions vendues du lundi au dimanche (site, caisse et plateformes importées), rapprochées des plats par leurs mots-clés. ▲▼ : la semaine dernière par rapport à la précédente.</p>
       ${lignes.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Plat</th>${sem.map((s, k) => `<th>${k === 3 ? 'Cette semaine<small>en cours</small>' : 'Sem. du ' + frc(s)}</th>`).join('')}<th>Tendance</th></tr></thead><tbody>${lignes.map(x => `<tr><td><button type="button" class="lien" data-pl-voir="${x.r.id}">${esc(x.r.nom)}</button></td>${x.q.map(v => `<td>${nb(v, 0)}</td>`).join('')}<td>${tend(x.q[2], x.q[1])}</td></tr>`).join('')}</tbody>
         <tfoot><tr><th>Toutes les ventes</th>${tot.map(v => `<th>${nb(v, 0)}</th>`).join('')}<th>${tend(tot[2], tot[1])}</th></tr></tfoot></table></div>` : '<p class="aide">Pas encore de ventes sur ces 4 semaines : importez-les dans l’onglet Ventes.</p>'}</section>`; };
+  /* ═════════ DISH STOCK AND REFILL (owner, 3 Dec 2026). The shops hold DISHES, the atelier (Sophia) holds ALL ingredients.
+     Per dish and location: portions on the shelf, sales per day, days left. Refill = expected sales from tomorrow until the
+     next restock (days to cover, capped by the dish's shelf life) + 5 %, minus what will still be on the shelf tonight.
+     Kitchen total = sum of the locations − portions ready at the atelier. "Commander" plans tomorrow's production per location
+     and creates the supplier orders for every ingredient of these portions (bases included), against the central stock,
+     what is already ordered and what other planned production will use. ═════════ */
+  const centrale = i => ((i.stocks || {}).sophia || 0) + ((i.stocks || {}).antibes || 0);
+  const margePl = () => (G.d.reglages.margePlats ?? 5) / 100;
+  const motsVente = r => { const m = (r.mots || '').split(',').map(norm).map(s => s.trim()).filter(Boolean); return m.length ? m : [norm(r.nom)]; };
+  const destBoutique = id => (G.d.destinations.find(d => d.id === id) || {}).boutique;
+  const vendu = (r, b, depuis, inclus) => { const m = motsVente(r); return (G.ventes || []).filter(l => (l.b || 'sophia') === b && (inclus ? l.j >= depuis : l.j > depuis) && m.some(k => norm(l.p).includes(k))).reduce((t, l) => t + l.q, 0); };
+  const moyJour = (r, b) => ((avecShop(b, rythme) || {})[r.id] || {}).parJour || 0;
+  const ventesPrevues = (r, b, de, n) => { const R = avecShop(b, rythme); if (!R[r.id]) return 0; let t = 0; for (let k = 0; k < n; k++) t += prevoir(R, r, plus(de, k), b); return t; };
+  /* share of today's sales still to come (shops open about 11:00-21:00, Paris time) */
+  const resteAujourdhui = () => { const h = +new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).slice(0, 2); return h < 11 ? 1 : h >= 21 ? 0 : (21 - h) / 10; };
+  const DEMO_J = [0.4, 2.6, 1.2, 3.5, 0.8, 2.1, 4.2, 1.6, 0.3, 2.9];
+  /* portions on the shelf: last evening count + portions delivered by the atelier since − sold since − lost since (demo: an example stock) */
+  const stockPlat = (r, b) => memo('sp:' + r.id + ':' + b, () => {
+    const C = G.d.comptesPlats.filter(c => c.recette === r.id && c.boutique === b).sort((x, y) => y.jour.localeCompare(x.jour))[0], d0 = C ? C.jour : '';
+    const env = G.d.lots.filter(l => l.recette === r.id && l.statut !== 'perdu' && (!d0 || l.jour > d0)).flatMap(l => (l.envois || []).filter(([d]) => destBoutique(d) === b).map(([, q]) => ({ j: l.jour, q })));
+    const livre = env.reduce((t, x) => t + x.q, 0);
+    if (!C && !livre) { if (!G.demo) return { q: null, src: 'à compter' }; const k = G.d.recettes.indexOf(r); return { q: Math.round(moyJour(r, b) * DEMO_J[(k + (b === 'antibes' ? 3 : 0)) % DEMO_J.length]), src: 'exemple (démo)' }; }
+    const debut = C ? d0 : env.map(x => x.j).sort()[0];
+    const perdu = G.d.ecarts.filter(e => e.type === 'perte' && e.boutique === b && (!d0 || e.jour > d0)).filter(e => { const l = G.d.lots.find(x => x.id === e.ref); return l && l.recette === r.id; }).reduce((t, e) => t + e.qte, 0);
+    return { q: Math.max(0, Math.round((C ? C.qte : 0) + livre - vendu(r, b, debut, !C) - perdu)), src: C ? 'compté le ' + fr(d0) : 'livré − vendu' }; });
+  const reaprovTous = () => memo('reap:' + couvJ() + ':' + margePl(), () => { const dem = plus(auj(), 1), f0 = resteAujourdhui();
+    return G.d.recettes.map(r => { const N = r.lot > 0 ? r.lot : 10, H = Math.min(couvJ(), Math.max(1, r.conservation || 1));
+      const lieux = Object.keys(BTQ).map(b => { const s = stockPlat(r, b), moy = moyJour(r, b), soir = Math.max(0, (s.q || 0) - ventesPrevues(r, b, auj(), 1) * f0), prev = ventesPrevues(r, b, dem, H);
+        return { b, s, moy, prev, jours: moy > 0 && s.q != null ? s.q / moy : null, besoin: Math.max(0, Math.ceil(prev * (1 + margePl()) - soir - 1e-9)) }; });
+      const pret = pretDe(r), total = lieux.reduce((t, x) => t + x.besoin, 0), produire = Math.max(0, total - pret);
+      const faitDem = G.d.lots.some(l => l.jour === dem && l.recette === r.id && l.statut !== 'perdu'), planifie = faitDem ? 0 : G.d.besoins.filter(x => x.jour === dem).reduce((t, x) => t + ((x.lignes.find(l => l[0] === r.id) || [0, 0])[1]), 0);
+      return { r, N, H, lieux, pret, total, produire, planifie, aFaire: produire > planifie, F: produire > 0 ? Math.ceil(produire / N - 1e-9) : 0, jmin: Math.min(...lieux.map(x => x.jours ?? Infinity)), vend: lieux.some(x => x.moy > 0) }; }); });
+  const reaprov = () => reaprovTous().filter(x => x.vend || x.lieux.some(l => (l.s.q || 0) > 0)).sort((a, b) => a.jmin - b.jmin);
+  /* ingredients available for new production: central stock + orders on their way − what the other planned production will use */
+  const dispoIngredients = sauf => { const d = {}; for (const i of G.d.ingredients) d[i.id] = centrale(i);
+    for (const c of G.d.commandes) if (c.statut === 'envoyee') for (const [id, q] of c.lignes) d[id] = (d[id] || 0) + q;
+    const res = {}; for (const B of G.d.besoins.filter(x => x.jour >= auj())) { const faits = new Set(G.d.lots.filter(l => l.jour === B.jour && l.statut !== 'perdu').map(l => l.recette)); for (const [rid, q] of B.lignes) if (!sauf.includes(rid) && !faits.has(rid)) res[rid] = (res[rid] || 0) + q; }
+    for (const [id, q] of Object.entries(besoins(res))) d[id] = (d[id] || 0) - q; return d; };
+  const totalCmd = c => c.lignes.reduce((t, [id, q]) => t + (ing(id) ? q * prixU(ing(id)) : 0), 0);
+  const commander = async rids => { const R = reaprovTous().filter(x => rids.includes(x.r.id) && x.produire > 0);
+    if (!R.length) return A().dire('Rien à commander : le stock des boutiques couvre les ventes prévues.');
+    const dem = plus(auj(), 1), pts = pointsActifs();
+    /* 1. tomorrow's production per location (needs per point); ready portions go first to the most urgent location */
+    for (const x of R) { let pret = x.pret; const L = x.lieux.slice().sort((a, b) => (a.jours ?? 0) - (b.jours ?? 0));
+      for (const l of L) { const pris = Math.min(pret, l.besoin); pret -= pris; const n = l.besoin - pris, p = pts.find(q => q.boutique === l.b && q.type === 'bistro') || pts.find(q => q.boutique === l.b); if (!p) continue;
+        let B = G.d.besoins.find(y => y.jour === dem && y.dest === p.id); if (!B) { B = { id: ('b' + dem.replace(/-/g, '') + '-' + p.id).slice(0, 40), jour: dem, dest: p.id, lignes: [] }; G.d.besoins.push(B); }
+        B.lignes = B.lignes.filter(([rid]) => rid !== x.r.id); if (n > 0) B.lignes.push([x.r.id, n]); } }
+    /* 2. every ingredient of these portions, against what is available, rounded to the supplier's pack, one order per supplier */
+    const dispo = dispoIngredients(rids), parF = {};
+    for (const [id, q] of Object.entries(besoins(Object.fromEntries(R.map(x => [x.r.id, x.produire]))))) { const i = ing(id); if (!i) continue; const manque = q - (dispo[id] || 0); if (manque <= 1e-9) continue;
+      (parF[i.fournisseur || ''] = parF[i.fournisseur || ''] || []).push([id, arrondiLot(manque, i)]); }
+    const src = R.map(x => `${x.r.nom} ${x.produire}`).join(', ').slice(0, 200), nouvelles = Object.entries(parF).map(([f, lignes]) => ({ id: uid('cmd'), jour: auj(), fournisseur: f, lignes, statut: 'envoyee', recue: '', source: src }));
+    G.d.commandes.push(...nouvelles); await sauver('besoins', 'commandes'); rendre();
+    A().dire(`Production de demain planifiée : ${R.map(x => `${x.r.nom} ${x.produire} portions`).join(' · ')} (section 5). ${nouvelles.length ? `${nouvelles.length} commande(s) fournisseur créée(s) : ${nouvelles.map(c => `${c.fournisseur || 'sans fournisseur'} ${eur(totalCmd(c))}`).join(', ')}.` : 'Le stock central couvre tous les ingrédients : aucune commande nécessaire.'}`); };
+  const puce = (j, H) => j == null ? '<span class="pl-st"><span aria-hidden="true">?</span> à compter</span>' : `<span class="pl-st ${j < 1 ? 'rouge' : j < H ? 'orange' : 'ok'}"><span aria-hidden="true">${j < H ? '!' : '✓'}</span> ${nb(j, 1)} j</span>`;
+  const secReaprov = () => { if (!platsVisible()) return ''; const { menus, sel, choixM, lect } = modelePlats(), T = Object.fromEntries(reaprovTous().map(x => [x.r.id, x])), cpt = !!G.compter;
+    const ligne = x => `<tr data-pl="${x.r.id}"><td><button type="button" class="lien pl-nom" data-pl-voir="${x.r.id}">${esc(x.r.nom)}</button><small>se garde ${nb(Math.max(1, x.r.conservation || 1), 0)} j · fournée de ${nb(x.N, 0)}</small></td>
+      ${x.lieux.map(l => `<td>${cpt ? `<input type="number" min="0" max="100000" step="1" data-cpt="${x.r.id}:${l.b}" value="${l.s.q ?? ''}" aria-label="${esc(x.r.nom)} : portions à ${BTQ[l.b]}">` : `<b>${l.s.q == null ? '?' : nb(l.s.q, 0)}</b> portion(s) ${puce(l.jours, x.H)}<small>${nb(l.moy, 1)} vendus / jour · ${esc(l.s.src)}</small>`}</td>`).join('')}
+      <td>${nb(x.pret, 0)}</td><td>${x.produire > 0 ? `<b>${nb(x.produire, 0)}</b> portions<small>${x.lieux.map(l => `${BTQ[l.b].split(' ')[0]} ${nb(l.besoin, 0)}`).join(' + ')}${x.pret ? ` − prêt ${nb(x.pret, 0)}` : ''} · ${x.F} fournée(s)</small>` : '<span class="ok">✓ couvert</span>'}${x.planifie > 0 ? `<small class="up">✓ planifié pour demain : ${nb(x.planifie, 0)} portions</small>` : ''}</td>
+      <td>${x.aFaire ? `<button type="button" class="btn" data-cmd="${x.r.id}">Commander</button>` : x.planifie > 0 ? `<button type="button" class="lien" data-cmd="${x.r.id}">Recalculer</button>` : ''}</td></tr>`;
+    const sans = (d, gi, di) => `<tr class="pl-sans"><td><b>${esc(d.nom)}</b><small>pas encore de fiche ingrédients</small></td><td colspan="5"><button type="button" class="lien" data-pl-creer="${gi}:${di}">Créer sa fiche${FICHES()[norm(d.nom)] ? ' (fiche de base MamaBoon)' : ''}</button></td></tr>`;
+    const lignes = choixM ? (choixM.mn.groupes || []).map((g, gi) => `<tr class="pl-rub"><th colspan="6">${esc(g.titre)} <small>${(g.plats || []).length} plat(s)</small></th></tr>${(g.plats || []).map((d, di) => { const r = recDuPlat(d.nom, lect); return r && T[r.id] ? ligne(T[r.id]) : sans(d, gi, di); }).join('')}`).join('')
+      : reaprov().map(ligne).join('') || '<tr><td colspan="6">Aucun plat vendu ni en stock.</td></tr>';
+    const aCmd = (choixM ? [...new Set((choixM.mn.groupes || []).flatMap(g => (g.plats || []).map(d => recDuPlat(d.nom, lect)?.id)).filter(Boolean))].map(id => T[id]) : reaprov()).filter(x => x && x.aFaire);
+    return `<section class="carte at-s" id="plats"><div class="g-tete"><h2>1 · Stock des plats et réassort</h2><div class="rang">
+        <label>Menu <select id="pl-menu"><option value="tous"${sel === 'tous' ? ' selected' : ''}>Tous les plats vendus</option>${menus.map(m => `<option value="${esc(m.mn.id)}"${sel === m.mn.id ? ' selected' : ''}>${esc(m.mn.titre)}</option>`).join('')}</select></label>
+        <label>Couvrir <input id="pl-h" type="number" min="1" max="14" step="1" value="${couvJ()}"> jour(s)</label><label>Marge <input id="pl-marge" type="number" min="0" max="50" step="1" value="${nb(margePl() * 100, 0)}"> %</label></div></div>
+      ${platsActif() ? '' : '<p class="v-demo">Aperçu : cette vue est désactivée pour les utilisateurs ; visible ici avec <code>?apercu=plats</code>.</p>'}
+      <p class="aide">Les boutiques ont des plats, l’atelier a les ingrédients. Pour chaque plat : portions en rayon à Sophia et à Antibes, ventes par jour, jours restants ; « À produire » = ventes prévues jusqu’au prochain réassort (${couvJ()} j au plus, jamais au-delà de la conservation) + ${nb(margePl() * 100, 0)} %, moins ce qui restera ce soir, pour toutes les boutiques, moins ce qui est prêt à l’atelier. « Commander » planifie la production de demain et commande aux fournisseurs tous les ingrédients nécessaires.</p>
+      <div class="rang">${aCmd.length ? `<button type="button" class="btn vert" id="pl-tout">Tout commander (${aCmd.length} plat(s), ${nb(aCmd.reduce((t, x) => t + x.produire, 0), 0)} portions)</button>` : '<span class="ok">✓ Tous les plats sont couverts.</span>'}${cpt ? '<button type="button" class="btn" id="pl-cpt-ok">Enregistrer le comptage</button><button type="button" class="lien" id="pl-compter">Annuler</button>' : '<button type="button" id="pl-compter">Compter les plats en rayon</button>'}</div>
+      <div class="v-defile"><table class="v-tab pl-tab"><thead><tr><th>Plat</th>${Object.values(BTQ).map(n => `<th>${n}</th>`).join('')}<th>Prêt à l’atelier</th><th>À produire</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <details class="pl-formule"><summary>La formule</summary><ul>
+        <li><b>En rayon</b> = dernier comptage du soir + portions livrées par l’atelier depuis − portions vendues depuis − pertes. Sans comptage : livré − vendu. « Compter les plats en rayon » remet les compteurs à jour.</li>
+        <li><b>Jours restants</b> = portions en rayon ÷ ventes moyennes par jour de la boutique (4 dernières semaines, ou votre estimation).</li>
+        <li><b>Besoin d’une boutique</b> = ventes prévues de demain sur ${couvJ()} jour(s) (moins si le plat se garde moins longtemps) × (1 + ${nb(margePl() * 100, 0)} %) − portions qui resteront ce soir (en rayon − ventes encore prévues aujourd’hui).</li>
+        <li><b>À produire</b> = somme des boutiques − portions déjà prêtes à l’atelier (envoyées d’abord à la boutique la plus urgente).</li>
+        <li><b>Commander</b> : ingrédients des portions à produire (préparations comprises, rendement compris) − stock central − commandes déjà en route + ce que la production déjà prévue va utiliser, arrondi au lot du fournisseur ; une commande par fournisseur.</li></ul></details></section>`; };
+  /* section 2: supplier orders on their way, received (stock + invoice) or cancelled */
+  const secCommandes = () => { if (!platsVisible()) return ''; const L = G.d.commandes.filter(c => c.statut === 'envoyee').sort((a, b) => b.jour.localeCompare(a.jour)), H = G.d.commandes.filter(c => c.statut !== 'envoyee').sort((a, b) => (b.recue || b.jour).localeCompare(a.recue || a.jour)).slice(0, 8);
+    const delai = c => Math.max(0, ...c.lignes.map(([id]) => (ing(id) || {}).delai || 0));
+    return `<section class="carte at-s" id="at-cmd"><h2>2 · Commandes fournisseurs</h2>
+      ${L.length ? L.map(c => `<details class="g-cmd" open><summary><b>${esc(c.fournisseur || 'Sans fournisseur')}</b><span>${eur(totalCmd(c))} HT · commandé le ${fr(c.jour)} · livraison prévue le ${frc(plus(c.jour, delai(c)))}</span></summary>
+        <p class="aide">Pour : ${esc(c.source)}</p><table class="v-tab"><tbody>${c.lignes.map(([id, q]) => { const i = ing(id); return `<tr><td>${esc(i ? i.nom : id)}</td><td><b>${i ? qte(q, i.unite) : nb(q, 2)}</b></td><td>${i ? eur(q * prixU(i)) : ''}</td></tr>`; }).join('')}</tbody></table>
+        <div class="rang"><button type="button" data-co-print="${c.id}">Imprimer / envoyer</button><button type="button" class="btn vert" data-co-recu="${c.id}">Reçue : ajouter au stock de l’atelier</button><button type="button" class="lien" data-co-x="${c.id}">Annuler</button></div></details>`).join('') : '<p class="ok">✓ Aucune commande en cours.</p>'}
+      ${H.length ? `<details><summary>Dernières commandes reçues ou annulées</summary><ul class="at-l">${H.map(c => `<li><b>${esc(c.fournisseur || 'Sans fournisseur')}</b> · ${eur(totalCmd(c))} HT<small>${c.statut === 'recue' ? 'reçue le ' + fr(c.recue) : 'annulée'} · commandée le ${fr(c.jour)}</small></li>`).join('')}</ul></details>` : ''}</section>`; };
+  /* section 3: what to sell or use before its use-by date: lots in the shops and at the atelier, ingredients at the atelier */
+  const secDlc2 = () => { if (!platsVisible()) return ''; const lots = lotsAVendre(), ings = G.d.ingredients.filter(i => centrale(i) > 0 && i.dlc && i.dlc <= plus(auj(), 2)).sort((a, b) => a.dlc.localeCompare(b.dlc));
+    const li = x => `<li><b>${esc(x.r ? x.r.nom : x.l.recette)}</b> · ${nb(x.q, 0)} portion(s)<span class="pl-st ${x.l.dlc < auj() ? 'rouge' : 'orange'}"><span aria-hidden="true">!</span> DLC ${x.l.dlc === auj() ? 'aujourd’hui' : x.l.dlc < auj() ? 'dépassée' : 'demain'}</span><small>lot ${esc(x.l.id.toUpperCase())} · ${esc(x.ou)}${x.l.dlc < auj() ? ' · à retirer (perte)' : ' · à proposer en premier ou en promotion'}</small></li>`;
+    return `<section class="carte at-s" id="at-dlc"><h2>3 · À vendre avant la date limite</h2><div class="at-btq">${Object.keys(BTQ).map(b => `<article class="at-b"><h3>${BTQ[b]}</h3>${(lots[b] || []).length ? `<ul class="at-l">${lots[b].map(li).join('')}</ul>` : '<p class="ok">✓ Aucun plat à écouler en urgence.</p>'}</article>`).join('')}
+      <article class="at-b"><h3>Atelier (ingrédients)</h3>${ings.length ? `<ul class="at-l">${ings.map(i => `<li><b>${esc(i.nom)}</b> · ${qte(centrale(i), i.unite)}<span class="pl-st ${i.dlc < auj() ? 'rouge' : 'orange'}"><span aria-hidden="true">!</span> DLC ${frc(i.dlc)}</span><small>à utiliser en priorité dans la production</small></li>`).join('')}</ul>` : '<p class="ok">✓ Aucun ingrédient à date courte.</p>'}</article></div></section>`; };
+  const brancherReaprov = () => { if (!$('#plats')) return;
+    $$('[data-cmd]').forEach(b => { b.onclick = A().action(() => commander([b.dataset.cmd])); });
+    if ($('#pl-tout')) $('#pl-tout').onclick = A().action(async () => { const ids = $$('.btn[data-cmd]').map(b => b.dataset.cmd); if (!confirm(`Commander ${ids.length} plat(s) : production de demain et commandes fournisseurs ?`)) return; await commander(ids); });
+    if ($('#pl-marge')) $('#pl-marge').onchange = A().action(async e => { G.d.reglages.margePlats = Math.min(50, Math.max(0, Math.round(+e.target.value) || 0)); await sauver('reglages'); rendre(); });
+    if ($('#pl-compter')) $('#pl-compter').onclick = () => { G.compter = !G.compter; rendre(); };
+    if ($('#pl-cpt-ok')) $('#pl-cpt-ok').onclick = A().action(async () => { const j = auj(); let n = 0;
+      for (const i of $$('[data-cpt]')) { if (i.value === '') continue; const [rid, b] = i.dataset.cpt.split(':'), q = Math.max(0, Math.round(+i.value) || 0);
+        G.d.comptesPlats = G.d.comptesPlats.filter(c => !(c.jour === j && c.boutique === b && c.recette === rid)); G.d.comptesPlats.push({ id: uid('cp'), jour: j, boutique: b, recette: rid, qte: q }); n++; }
+      G.compter = false; await sauver('comptesPlats'); rendre(); A().dire(`${n} comptage(s) enregistré(s) pour ce soir : le stock en rayon repart de ces chiffres.`); });
+    $$('[data-co-recu]').forEach(b => { b.onclick = A().action(async () => { const c = G.d.commandes.find(x => x.id === b.dataset.coRecu); if (!c) return; const t = totalCmd(c), at = AT();
+      if (!confirm(`Ajouter cette commande au stock de l’atelier et enregistrer la dépense de ${eur(t)} HT ?`)) return;
+      for (const [id, q] of c.lignes) { const i = ing(id); if (!i) continue; i.stocks = i.stocks || { sophia: 0, antibes: 0 }; i.stocks[at] = Math.round(((i.stocks[at] || 0) + q) * 1000) / 1000; somme(i); }
+      c.statut = 'recue'; c.recue = auj();
+      G.d.depenses.push({ id: uid('dep'), date: auj(), cat: 'achats', libelle: 'Commande ' + (c.fournisseur || 'sans fournisseur'), fournisseur: c.fournisseur || '', ht: Math.round(t * 100) / 100, tva: 5.5, paye: false, echeance: plus(auj(), 30), boutique: at });
+      await sauver('ingredients', 'commandes', 'depenses'); rendre(); A().dire('Commande reçue : stock de l’atelier mis à jour, facture ajoutée à la comptabilité.'); }); });
+    $$('[data-co-x]').forEach(b => { b.onclick = A().action(async () => { const c = G.d.commandes.find(x => x.id === b.dataset.coX); if (!c || !confirm('Annuler cette commande ?')) return; c.statut = 'annulee'; await sauver('commandes'); rendre(); }); });
+    $$('[data-co-print]').forEach(b => { b.onclick = () => { const c = G.d.commandes.find(x => x.id === b.dataset.coPrint); if (!c) return; const f = G.d.fournisseurs.find(x => x.nom === c.fournisseur) || {};
+      imprimer('Bon de commande', `<h1>Bon de commande · MamaBoon atelier ${esc(SHOPS[AT()])}</h1><p><b>${esc(c.fournisseur || 'Fournisseur')}</b>${f.tel ? ' · ' + esc(f.tel) : ''}${f.email ? ' · ' + esc(f.email) : ''}<br>Date : ${fr(c.jour)}</p><table><tr><th>Ingrédient</th><th>Quantité</th><th>Prix HT</th></tr>${c.lignes.map(([id, q]) => { const i = ing(id); return `<tr><td>${esc(i ? i.nom : id)}</td><td>${i ? qte(q, i.unite) : nb(q, 2)}</td><td>${i ? eur(q * prixU(i)) : ''}</td></tr>`; }).join('')}<tr><th colspan="2">Total HT</th><th>${eur(totalCmd(c))}</th></tr></table>`); }; }); };
   /* one choice of shop and menu, shared by section 4 (status) and section 7 (dish sheets); the site carte matches exact names only */
   const modelePlats = () => { const tous = platsCalc(), menus = menusAtelier().map(mn => ({ mn, ids: new Set((mn.groupes || []).flatMap(g => (g.plats || []).map(d => recDuPlat(d.nom, mn.lecture)?.id)).filter(Boolean)) }));
     if (G.platsMenu && G.platsMenu !== 'tous' && G.platsMenu !== 'autres' && !menus.some(x => x.mn.id === G.platsMenu)) G.platsMenu = null;
-    const dans = new Set(menus.flatMap(x => [...x.ids])), sel = G.platsMenu || (menus[0] ? menus[0].mn.id : 'tous'), choixM = menus.find(x => x.mn.id === sel);
+    const dans = new Set(menus.flatMap(x => [...x.ids])), sel = G.platsMenu || 'tous', choixM = menus.find(x => x.mn.id === sel);
     const L = tous.filter(x => sel === 'tous' || (sel === 'autres' ? !dans.has(x.r.id) : choixM ? choixM.ids.has(x.r.id) : true));
     return { tous, menus, dans, sel, choixM, L, lect: !!(choixM && choixM.mn.lecture) }; };
   const platsCarte = () => { if (!platsVisible()) return '';
@@ -820,7 +930,7 @@
       <div class="pl-fiche-tete"><div class="pl-photo">${ph ? `<img src="${esc(ph)}" alt="${esc(x.r.nom)}" loading="lazy">` : '<em>Pas de photo</em>'}<label class="depot">Changer la photo<input type="file" data-pl-photo="${x.r.id}" accept="image/jpeg,image/png,image/webp"></label>${x.r.photo ? `<button type="button" class="lien" data-pl-sansphoto="${x.r.id}">Photo du site</button>` : ''}</div>
         <div class="pl-infos">${P && P.source ? `<p>Recette de référence : <a href="${esc(P.source[1])}" target="_blank" rel="noopener noreferrer">${esc(P.source[0])}</a></p>` : ''}${P && P.note ? `<p class="aide">À confirmer : ${esc(P.note)}</p>` : ''}
           <p><label>Se garde <input type="number" min="1" max="60" step="1" data-cons="${x.r.id}" value="${x.r.conservation || 1}"> jour(s)</label> · fournée de ${nb(x.N, 0)} · ${x.D > 0 ? `${nb(x.D, 1)} vendus / jour prévus` : 'pas de vente prévue'}</p></div></div>
-      <div class="v-defile"><table class="v-tab"><thead><tr><th>Ingrédient</th><th>Par portion</th><th>Pour ${nb(N0, 0)} portions</th><th>Stock ${esc(LIEUX[lieu()])}</th><th>Fiches possibles</th></tr></thead><tbody>${lig.map(y => { const s = stockL(y.i), k = y.q > 0 ? Math.floor(s * (1 - marge()) / (y.q * N0) + 1e-9) : 0; return `<tr class="${k < 1 ? 'g-manque' : ''}"><td>${esc(y.i.nom)}${(y.i.rendement || 100) < 100 ? `<small>rendement ${nb(y.i.rendement, 0)} %</small>` : ''}</td><td>${qte(y.q, y.i.unite)}</td><td><b>${qte(y.q * N0, y.i.unite)}</b></td><td>${qte(s, y.i.unite)}</td><td>${k}</td></tr>`; }).join('') || '<tr><td colspan="5">Aucun ingrédient : ajoutez-les ci-dessous ou importez la recette.</td></tr>'}</tbody></table></div>
+      <div class="v-defile"><table class="v-tab"><thead><tr><th>Ingrédient</th><th>Par portion</th><th>Pour ${nb(N0, 0)} portions</th><th>Stock atelier</th><th>Fiches possibles</th></tr></thead><tbody>${lig.map(y => { const s = stockL(y.i), k = y.q > 0 ? Math.floor(s * (1 - marge()) / (y.q * N0) + 1e-9) : 0; return `<tr class="${k < 1 ? 'g-manque' : ''}"><td>${esc(y.i.nom)}${(y.i.rendement || 100) < 100 ? `<small>rendement ${nb(y.i.rendement, 0)} %</small>` : ''}</td><td>${qte(y.q, y.i.unite)}</td><td><b>${qte(y.q * N0, y.i.unite)}</b></td><td>${qte(s, y.i.unite)}</td><td>${k}</td></tr>`; }).join('') || '<tr><td colspan="5">Aucun ingrédient : ajoutez-les ci-dessous ou importez la recette.</td></tr>'}</tbody></table></div>
       ${Object.keys(pr).length ? `<p class="aide">Préparations à faire d’abord : ${Object.entries(pr).map(([id, q]) => `${esc(prepa(id).nom)} <b>${qte(q, prepa(id).unite)}</b>`).join(' · ')}</p>` : ''}
       <form class="pl-edit" data-pl-ed="${x.r.id}"><h4>Modifier la fiche</h4><div class="rang"><label>Nom <input name="nom" maxlength="80" required value="${esc(x.r.nom)}"></label><label>Prix TTC (€) <input name="prix" type="number" min="0" max="10000" step="0.01" value="${x.r.prix || ''}"></label><label>Fournée <input name="lot" type="number" min="1" max="1000" step="1" value="${x.N}"> portions</label></div>
         <p class="aide">Ingrédients et quantités nettes pour ${nb(N0, 0)} portions (enregistrées par portion).</p>
@@ -842,16 +952,16 @@
         return r ? une(r, retirer(gi, di, d.nom)) : `<div class="pl-plat pl-sans"><b>${esc(d.nom)}</b> <small>pas encore de fiche</small> <button type="button" class="btn" data-pl-creer="${gi}:${di}">Créer sa fiche${FICHES()[norm(d.nom)] ? ' (fiche de base MamaBoon)' : ''}</button>${retirer(gi, di, d.nom)}</div>`; }).join('')}
         ${lect ? '' : `<form class="rang pl-ajout" data-pl-add="${gi}"><input name="nom" maxlength="100" required list="pl-recs" placeholder="Ajouter un plat à « ${esc(g.titre)} »" aria-label="Plat à ajouter à ${esc(g.titre)}"><input name="prix" type="number" min="0" max="10000" step="0.1" placeholder="Prix TTC €" aria-label="Prix"><button class="btn">Ajouter</button></form>`}`).join('')
       : L.map(x => une(x.r)).join('') || '<p class="aide">Aucune fiche.</p>';
-    return `<section class="carte at-s" id="fiches"><div class="g-tete"><h2>7 · Menus et fiches des plats</h2><div class="rang"><span class="pl-choix">${esc(LIEUX[lieu()])} · ${esc(choixM ? choixM.mn.titre : sel === 'autres' ? 'Hors menu' : 'Tous les plats')}</span><button type="button" class="lien" data-at-haut>changer (section 4)</button></div></div>
+    return `<section class="carte at-s" id="fiches"><div class="g-tete"><h2>6 · Menus et fiches des plats</h2><div class="rang"><span class="pl-choix">${esc(choixM ? choixM.mn.titre : sel === 'autres' ? 'Hors menu' : 'Tous les plats')}</span><button type="button" class="lien" data-at-haut>changer de menu (section 1)</button></div></div>
       <p class="aide">Chaque plat a sa fiche : photo, recette de référence, ingrédients et quantités pour ${nb(N0, 0)} portions, durée de conservation. Tout se modifie ici. ${lect ? 'La carte du site (noms, prix, photos sur le site) se modifie dans l’onglet <button type="button" class="lien" data-aller="croisiere">Menus</button>, « Menu Gourmet ».' : choixM ? 'Ajoutez ou retirez des plats de ce menu ici : le menu du site change aussi.' : ''}</p>
       ${carteManque ? `<p class="v-demo">${carteManque} plat(s) de la carte sans fiche : <button type="button" class="btn" id="pl-base">Créer les fiches de base (10 portions)</button></p>` : ''}
       <div class="rang"><label>Fiches pour <input id="pl-n" type="number" min="1" max="1000" step="1" value="${N0}"> portions</label><button type="button" id="pl-nouvelle">Nouvelle fiche (plat hors menu)</button><button type="button" class="lien" data-aller="croisiere">Gérer les menus</button></div>
       <datalist id="pl-recs">${G.d.recettes.map(r => `<option value="${esc(r.nom)}">`).join('')}</datalist>
       ${corps}
-      <label class="pl-on"><input type="checkbox" id="pl-on"${platsActif() ? ' checked' : ''}> Afficher les sections 4 et 7 et le Production Manager à tous les utilisateurs de l’Atelier</label></section>`; };
+      <label class="pl-on"><input type="checkbox" id="pl-on"${platsActif() ? ' checked' : ''}> Afficher le réassort des plats, les commandes, les fiches et le Production Manager à tous les utilisateurs de l’Atelier</label></section>`; };
   const brancherPlats = () => { if (!$('#plats')) return; const L = () => platsCalc();
-    $('#pl-lieu').onchange = e => { G.platsLieu = e.target.value; G.platsMenu = null; G.platsChoix = {}; rendre(); };
-    $('#pl-menu').onchange = e => { G.platsMenu = e.target.value; G.platsChoix = {}; rendre(); };
+    if ($('#pl-lieu')) $('#pl-lieu').onchange = e => { G.platsLieu = e.target.value; G.platsMenu = null; G.platsChoix = {}; rendre(); };
+    if ($('#pl-menu')) $('#pl-menu').onchange = e => { G.platsMenu = e.target.value; G.platsChoix = {}; rendre(); };
     /* add / remove dishes of the chosen menu: same settings call as the Menus tab, admin state refreshed so both tabs agree */
     const menuCourant = () => menusAtelier().find(mn => mn.id === $('#pl-menu').value);
     const majMenu = async (fn, msg) => { const mn = tousMenus().find(m => m.id === $('#pl-menu').value); if (!mn) return; const copie = structuredClone(mn); if (fn(copie) === false) return;
@@ -920,15 +1030,15 @@
         const nom = f.nom.value.trim().replace(/[<>]/g, '').slice(0, 80); if (nom && nom !== r.nom) { if (!r.mots) r.mots = norm(nom).slice(0, 120); r.nom = nom; }
         if (f.prix.value !== '') r.prix = Math.min(10000, Math.max(0, +f.prix.value || 0)); await sauver('recettes', 'ingredients', 'preparations'); rendre(); A().dire(`Fiche « ${r.nom} » enregistrée : ${r.lignes.length} ingrédient(s), fournée de ${r.lot}.`); }); });
     if (G.platsOuvrir) { const d = $(`.pl-fiche[data-fiche="${G.platsOuvrir}"]`); G.fichesOuvertes.add(G.platsOuvrir); G.platsOuvrir = null; if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start', behavior: 'instant' }), 0); } }
-    $('#pl-h').onchange = e => { G.couvJ = Math.min(14, Math.max(1, Math.round(+e.target.value) || 3)); G.platsChoix = {}; rendre(); };
-    $('#pl-n').onchange = e => { G.ficheN = Math.min(1000, Math.max(1, Math.round(+e.target.value) || 20)); const o = $$('.pl-fiche[open]').map(d => d.dataset.fiche); rendre(); o.forEach(id => { const d = $(`.pl-fiche[data-fiche="${id}"]`); if (d) d.open = true; }); };
+    if ($('#pl-h')) $('#pl-h').onchange = e => { G.couvJ = Math.min(14, Math.max(1, Math.round(+e.target.value) || 3)); G.platsChoix = {}; rendre(); };
+    if ($('#pl-n')) $('#pl-n').onchange = e => { G.ficheN = Math.min(1000, Math.max(1, Math.round(+e.target.value) || 20)); const o = $$('.pl-fiche[open]').map(d => d.dataset.fiche); rendre(); o.forEach(id => { const d = $(`.pl-fiche[data-fiche="${id}"]`); if (d) d.open = true; }); };
     $$('[data-pl-f]').forEach(i => { i.onchange = () => { G.platsChoix[i.dataset.plF] = Math.min(100, Math.max(0, Math.round(+i.value) || 0)); rendre(); $(`[data-pl-f="${i.dataset.plF}"]`)?.focus(); }; });
-    $('#pl-conseil').onclick = () => { G.platsChoix = {}; rendre(); };
+    if ($('#pl-conseil')) $('#pl-conseil').onclick = () => { G.platsChoix = {}; rendre(); };
     if ($('#pl-base')) $('#pl-base').onclick = A().action(creerFichesCarte);
     const imp = $('#pl-imp'); if (imp) imp.onclick = () => { const c = commandePlats(L().filter(x => $(`[data-pl="${x.r.id}"]`)), G.platsChoix).filter(x => x.a > 0), par = {};
       c.forEach(x => (par[x.i.fournisseur || 'Sans fournisseur'] = par[x.i.fournisseur || 'Sans fournisseur'] || []).push(x));
       imprimer('Bon de réassort', `<h1>Bon de réassort · ${esc(LIEUX[lieu()])} ·${fr(auj())}</h1>${Object.entries(par).map(([f, l]) => `<h2>${esc(f)}</h2><table><tr><th>Ingrédient</th><th>Quantité</th><th>Coût HT</th></tr>${l.map(x => `<tr><td>${esc(x.i.nom)}</td><td>${qte(x.a, x.i.unite)}</td><td>${eur(x.cout)}</td></tr>`).join('')}</table>`).join('')}`); };
-    $('#pl-on').onchange = A().action(async e => { G.d.reglages.plats = e.target.checked; await sauver('reglages'); rendre(); }); };
+    if ($('#pl-on')) $('#pl-on').onchange = A().action(async e => { G.d.reglages.plats = e.target.checked; await sauver('reglages'); rendre(); }); };
   const nouvelId = base => { let id = base.slice(0, 36), k = 1; while (G.d.lots.some(l => l.id === id)) id = base.slice(0, 33) + '-' + ++k; return id; };
 
   /* ═════════ PRODUCTION MANAGER (owner, 3 Dec 2026). Rules, no AI needed; an AI can review the plan (optional button).
@@ -1033,13 +1143,14 @@
     const recents = G.d.lots.filter(l => l.jour >= plus(auj(), -14) || l.statut === 'produit').sort((a, b) => b.jour.localeCompare(a.jour) || a.id.localeCompare(b.id));
     const dlcRisque = G.d.lots.filter(l => l.statut !== 'perdu' && l.dlc && l.dlc <= plus(auj(), 1) && l.dlc >= plus(auj(), -3));
     const m = mois(auj()), pertesM = valeurPertesMois(m), nomPt = id => (G.d.destinations.find(d => d.id === id) || {}).nom || id;
-    const E = platsVisible() ? etatBoutiques() : null;
+    const E = platsVisible();
     return `<h1>Atelier</h1>${bandeau()}
-      <nav class="at-nav" aria-label="Sections de l’Atelier">${[['at-stock', '1 Stock'], ['at-rupture', '2 Ruptures'], ['at-dlc', '3 À vendre'], ['plats', '4 Plats'], ['at-ventes', '5 Ventes'], ['at-planning', '6 Planning'], ['fiches', '7 Fiches'], ['at-outils', '8 Outils']].filter(([id]) => E || ['at-planning', 'at-outils'].includes(id)).map(([id, t]) => `<a href="#${id}" data-at-va="${id}">${t}</a>`).join('')}</nav>
-      ${E ? secStock(E) + secRupture(E) + secDlc(E) : ''}
-      ${platsCarte()}
+      <nav class="at-nav" aria-label="Sections de l’Atelier">${[['plats', '1 Plats et réassort'], ['at-cmd', '2 Commandes'], ['at-dlc', '3 À vendre'], ['at-ventes', '4 Ventes'], ['at-planning', '5 Planning'], ['fiches', '6 Fiches'], ['at-outils', '7 Outils']].filter(([id]) => E || ['at-planning', 'at-outils'].includes(id)).map(([id, t]) => `<a href="#${id}" data-at-va="${id}">${t}</a>`).join('')}</nav>
+      ${secReaprov()}
+      ${secCommandes()}
+      ${secDlc2()}
       ${E ? secVentes() : ''}
-      <h2 class="at-h" id="at-planning">6 · Planning de la cuisine</h2>
+      <h2 class="at-h" id="at-planning">5 · Planning de la cuisine</h2>
       ${G.d.reglages.auto ? '<p class="v-demo">La déduction automatique du stock à la vente est active : pour les plats produits ici, l’atelier retire déjà les ingrédients au lancement. Pour ne pas les compter deux fois, utilisez l’un ou l’autre (onglet Stock).</p>' : ''}
       <section class="carte"><div class="g-tete"><h2>Besoins par point</h2><div class="rang"><button type="button" data-aj="-1" aria-label="Jour précédent">‹</button><label>Jour <input type="date" id="a-jour" value="${j}"></label><button type="button" data-aj="1" aria-label="Jour suivant">›</button></div></div>
         <p class="aide">Portions à livrer à chaque point ce jour-là. « Remplir depuis les ventes » utilise le moteur Prévision de Boon OS : pour chaque restaurant, la moyenne vendue le même jour de la semaine sur 4 semaines (ou votre estimation par plat), × la saisonnalité de l’an dernier, × vos pics saisonniers.</p>
@@ -1055,7 +1166,7 @@
           : `<p>${nTot ? 'Tous les lots de ce jour sont produits.' : 'Aucun besoin saisi pour ce jour : remplissez le tableau ci-dessus.'}</p>`}</section>
       ${prodCarte(j, aFaire)}
       ${fichesCarte()}
-      <details class="at-outils" id="at-outils"${G.outils ? ' open' : ''}><summary>8 · Autres outils : points de distribution, lots et envois, pertes <small>${pts.length} point(s) · pertes du mois ${eur(pertesM)}</small></summary>
+      <details class="at-outils" id="at-outils"${G.outils ? ' open' : ''}><summary>7 · Autres outils : points de distribution, lots et envois, pertes <small>${pts.length} point(s) · pertes du mois ${eur(pertesM)}</small></summary>
       <section class="carte"><div class="g-tete"><h2>Points de distribution</h2><label>Atelier (cuisine centrale) <select id="a-site">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}"${AT() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="aide">Restaurants, points Express, clients traiteur B2B et MamaFridge que l’atelier approvisionne. Les nouveaux canaux s’ajoutent ici quand ils existent.</p>
         <div class="v-defile"><table class="v-tab g-edit" id="a-dest"><thead><tr><th>Nom</th><th>Type</th><th>Boutique de rattachement</th><th>Actif</th><th></th></tr></thead><tbody>${G.d.destinations.map(d => `<tr data-id="${d.id}"><td><input name="nom" maxlength="60" value="${esc(d.nom)}" aria-label="Nom"></td><td><select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${d.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><select name="boutique">${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${d.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><input type="checkbox" name="actif"${d.actif ? ' checked' : ''} aria-label="Actif"></td><td><button type="button" class="lien" data-dest-x="${d.id}">Retirer</button></td></tr>`).join('')}</tbody></table></div>
@@ -1073,7 +1184,7 @@
   const imprimer = (titre, corps) => { const w = open('', '_blank'); if (!w) return A().dire('Autorisez les fenêtres pour imprimer.', false); w.document.write(`<meta charset="utf-8"><title>${esc(titre)}</title><style>body{font:14px sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border:1px solid #999;padding:6px;text-align:left}.etq{display:inline-block;width:62mm;border:2px solid #000;border-radius:6px;padding:8px;margin:4px;vertical-align:top;font-size:13px}.etq b{font-size:15px}h2{margin:18px 0 4px}</style>${corps}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 
   const brancherAtelier = () => {
-    const j = G.atJour; brancherPlats(); brancherProd(j);
+    const j = G.atJour; brancherPlats(); brancherReaprov(); brancherProd(j);
     const o = $('.at-outils'); if (o) o.ontoggle = () => { G.outils = o.open; };
     if ($('#at-v-b')) $('#at-v-b').onchange = e => { G.ventesLieu = e.target.value; rendre(); };
     $$('[data-at-va]').forEach(a => { a.onclick = e => { e.preventDefault(); const c = $('#' + a.dataset.atVa); if (!c) return; if (c.tagName === 'DETAILS') { c.open = true; G.outils = true; } c.scrollIntoView({ block: 'start' }); }; });
@@ -1092,9 +1203,9 @@
       if (!n) return A().dire('Pas de ventes ni d’estimation pour remplir ce jour. Saisissez les portions à la main.', false); ecrireBesoins(); await sauver('besoins', 'destinations'); rendre(); A().dire('Besoins remplis depuis les ventes des 4 dernières semaines (restaurants). Ajustez si besoin.'); });
     $('#a-vider').onclick = A().action(async () => { if (!confirm('Effacer tous les besoins de ce jour ?')) return; G.d.besoins = G.d.besoins.filter(b => b.jour !== j); await sauver('besoins'); rendre(); });
     const fl = $('#a-lancer-f'); if (fl) fl.onsubmit = A().action(async e => { e.preventDefault(); const tot = totauxJour(j), fait = new Set(G.d.lots.filter(l => l.jour === j && l.statut !== 'perdu').map(l => l.recette)), aFaire = Object.fromEntries(Object.entries(tot).filter(([rid, n]) => n > 0 && !fait.has(rid) && rec(rid)));
-      const bes = besoins(aFaire), courts = Object.entries(bes).filter(([id, q]) => ing(id) && q > stockAt(ing(id)) + 1e-9).map(([id]) => ing(id).nom);
+      const bes = besoins(aFaire), courts = Object.entries(bes).filter(([id, q]) => ing(id) && q > centrale(ing(id)) + 1e-9).map(([id]) => ing(id).nom);
       if (courts.length && !confirm(`Stock de l’atelier insuffisant pour : ${courts.slice(0, 6).join(', ')}${courts.length > 6 ? '…' : ''}.\nLancer quand même ? (le stock de ces ingrédients passera à 0, pensez à commander)`)) return;
-      const at = AT(); for (const [id, q] of Object.entries(bes)) { const i = ing(id); if (!i) continue; i.stocks = i.stocks || { sophia: 0, antibes: 0 }; i.stocks[at] = Math.max(0, Math.round((i.stocks[at] - q) * 1000) / 1000); somme(i); }
+      const at = AT(); for (const [id, q] of Object.entries(bes)) { const i = ing(id); if (!i) continue; i.stocks = i.stocks || { sophia: 0, antibes: 0 }; let reste = q; for (const b of [at, ...Object.keys(BTQ).filter(x => x !== at)]) { const pris = Math.min(reste, i.stocks[b] || 0); i.stocks[b] = Math.round(((i.stocks[b] || 0) - pris) * 1000) / 1000; reste -= pris; } somme(i); }
       const op = fl.op.value.trim(), nouveaux = Object.entries(aFaire).map(([rid, n]) => ({ id: nouvelId('l' + j.slice(2).replace(/-/g, '') + '-' + rid), recette: rid, qte: n, jour: j, dlc: plus(j, Math.max(1, rec(rid).conservation || 1)), operateur: op, envois: pointsActifs().map(p => [p.id, besoinDe(j, p.id)[rid] || 0]).filter(x => x[1] > 0), statut: 'produit', note: '' }));
       G.d.lots = [...G.d.lots, ...nouveaux]; await sauver('lots', 'ingredients'); rendre(); A().dire(`${nouveaux.length} lot(s) créé(s), ingrédients retirés du stock de l’atelier. Imprimez les étiquettes et les bons de livraison.`); });
     $$('[data-lot-st]').forEach(s => { s.onchange = A().action(async () => { const l = G.d.lots.find(x => x.id === s.closest('tr').dataset.lot); if (!l) return;
