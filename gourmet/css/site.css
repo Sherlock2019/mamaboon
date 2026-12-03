@@ -812,3 +812,13 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .rj-franchise .rj-accroche{font:700 clamp(17px,1.6vw,20px)/1.45 var(--titre);color:var(--vert);max-width:62ch}
 .rj-franchise > p{max-width:72ch}.rj-atouts p{line-height:1.55}
 .rj-form .rj-aide{display:block;font-weight:400;font-size:14px;color:#4b5b50;margin:2px 0 6px}
+/* Deliveroo soon, next to Uber Eats (owner, 3 Dec 2026): a text badge, not their logo; becomes a link when the shop is live */
+.deliv-ent{display:inline-flex;align-items:center;gap:7px;background:#00ccbc;color:#fff;border-radius:12px;padding:10px 14px;font:800 17px/1 var(--titre);letter-spacing:-.01em;white-space:nowrap;cursor:default}
+.deliv-ent small{background:#fff;color:#007a70;border-radius:6px;padding:3px 6px;font:800 11px/1 var(--texte)}#pied .deliv-ent{display:none!important}
+@media(max-width:620px){.deliv-ent{padding:7px 8px;font-size:12.5px;border-radius:9px;gap:4px}.deliv-ent small{font-size:9px;padding:2px 4px}}
+@media(max-width:420px){.deliv-ent{font-size:11px;padding:6px 6px}.deliv-ent small{display:none}}
+@media(max-width:620px){.deliv-ent{display:inline-flex!important}}
+/* compact badge so the search box keeps its width */
+.deliv-ent{flex-direction:column;align-items:center;gap:3px;padding:6px 10px;font-size:15px}.deliv-ent small{font-size:9.5px;padding:2px 5px}
+@media(min-width:861px) and (max-width:1500px){.uber-ent{padding:8px 10px!important;font-size:14px!important}.deliv-ent{padding:5px 8px;font-size:13px}.deliv-ent small{font-size:8.5px}}
+@media(min-width:861px) and (max-width:1340px){a:has(> img.ga){display:none!important}}

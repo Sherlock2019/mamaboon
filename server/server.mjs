@@ -402,6 +402,11 @@ async function appelIA(s, f, chemin, corpsIA) {
 /* ── website audience: no cookie, no IP stored; the visitor id is a hash whose salt changes every day ── */
 const DS = path.join(DATA, 'suivi'); fs.mkdirSync(DS, { recursive: true, mode: 0o700 });
 const ROBOTS = /bot|crawl|spider|slurp|headless|preview|scrape|curl|wget|python|go-http|java\/|axios|node-fetch|lighthouse|monitor|uptime|puppeteer/i;
+/* visitor country from the browser time zone (no IP lookup); table built from the tz database zone.tab (owner asked for a visitor map, 3 Dec 2026) */
+const TZ_PAYS = (() => { try { return JSON.parse(fs.readFileSync(new URL('./tz-pays.json', import.meta.url), 'utf8')); } catch { return {}; } })();
+const paysDe = (tz, lg) => TZ_PAYS[typeof tz === 'string' ? tz.slice(0, 60) : ''] || ((/^[a-z]{2}-([A-Z]{2})$/.exec(typeof lg === 'string' ? lg : '') || [])[1]) || '?';
+/* addresses the owner chose not to count: kept only as a salted hash, never the address itself */
+const hashIp = ip => crypto.createHmac('sha256', SECRET + ':exclus').update(String(ip)).digest('base64url').slice(0, 22);
 const visiteur = (ip, ua) => crypto.createHash('sha256').update(crypto.createHmac('sha256', SECRET + ':suivi').update(new Date().toISOString().slice(0, 10)).digest()).update(ip + '|' + ua).digest('base64url').slice(0, 16);
 const cheminSuivi = v => typeof v === 'string' && /^\/[\w./-]{0,120}$/.test(v) && !/^\/(admin|api)/.test(v) && !v.includes('..') ? v : null;
 const court = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n) : '';
@@ -411,7 +416,7 @@ function noterSuivi(b, ip, ua) {
   const sid = typeof b?.sid === 'string' && /^[a-z0-9]{8,32}$/.test(b.sid) ? b.sid : null;
   if (!sid || !Array.isArray(b.ev) || b.ev.length > 100) throw new Err(400, 'Illisible');
   const w = entier(b.w, 10000) ?? 0, base = { ts: Date.now(), sid, vid: visiteur(ip, ua), dev: w && w < 700 ? 'mobile' : w && w < 1100 ? 'tablette' : 'ordinateur', w,
-    src: court(b.src, 40).toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'direct', lg: court(b.lg, 12).replace(/[^A-Za-z-]/g, '') || '?' };
+    src: court(b.src, 40).toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'direct', lg: court(b.lg, 12).replace(/[^A-Za-z-]/g, '') || '?', pays: paysDe(b.tz, court(b.lg, 12)) };
   const l = [], u = v => typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 1000) / 1000 : 0;
   for (const e of b.ev) {
     const p = cheminSuivi(e?.path); if (!p) continue;
@@ -430,7 +435,7 @@ function rapportSuivi(jours) {
   const ev = []; for (const m of [...mois].sort()) { let t = ''; try { t = fs.readFileSync(path.join(DS, m + '.jsonl'), 'utf8'); } catch { continue; } for (const l of t.split('\n')) { if (!l) continue; try { const e = JSON.parse(l); if (jourParis(e.ts) >= de) ev.push(e); } catch { /* skip */ } } }
   const visites = new Map(), vis = new Set(), pages = {}, profond = {}, parJour = {}, boutons = {}, clics = []; let vues = 0;
   for (const e of ev) {
-    const v = visites.get(e.sid) || visites.set(e.sid, { src: e.src, lg: e.lg, dev: e.dev, vues: 0, dur: {}, jour: jourParis(e.ts) }).get(e.sid);
+    const v = visites.get(e.sid) || visites.set(e.sid, { src: e.src, lg: e.lg, dev: e.dev, pays: e.pays || '?', vues: 0, dur: {}, jour: jourParis(e.ts) }).get(e.sid);
     vis.add(jourParis(e.ts) + e.vid);
     if (e.t === 'view') { v.vues++; vues++; pages[e.path] = (pages[e.path] || 0) + 1; }
     else if (e.t === 'stat') { const k = e.path; v.dur[k] = Math.max(v.dur[k] || 0, e.dur); profond[k] = profond[k] || {}; profond[k][e.sid] = Math.max(profond[k][e.sid] || 0, e.dep); }
@@ -442,7 +447,7 @@ function rapportSuivi(jours) {
   const n = visites.size, durs = [...visites.values()].map(v => Object.values(v.dur).reduce((a, b) => a + b, 0));
   return { visites: n, visiteurs: vis.size, pagesVues: vues, dureeMoy: n ? durs.reduce((a, b) => a + b, 0) / n : 0, rebond: n ? [...visites.values()].filter(v => v.vues <= 1).length / n : 0, parJour,
     pages: top(pages, 20).map(p => { const d = Object.values(profond[p.k] || {}); return { ...p, dep: d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : 0 }; }),
-    sources: par(v => v.src), langues: par(v => v.lg), appareils: par(v => v.dev), boutons: top(boutons, 15), clics: clics.slice(-5000) };
+    sources: par(v => v.src), langues: par(v => v.lg), appareils: par(v => v.dev), pays: (() => { const o = {}; for (const v of visites.values()) o[v.pays] = (o[v.pays] || 0) + 1; return top(o, 250); })(), boutons: top(boutons, 15), clics: clics.slice(-5000) };
 }
 
 /* ── limits ── */
@@ -468,6 +473,7 @@ async function route(req, res, u) {
     const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée');
     limite('suivi' + ip, 150, 6e5); limite('suivi*', 30000, 36e5);
     const ua = String(req.headers['user-agent'] || ''); let admin = false; try { exigerAdmin(req, s); admin = true; } catch { /* a visitor */ }
+    if (!admin && (s.suiviExclus || []).length && s.suiviExclus.some(x => x.h === hashIp(ip))) admin = true; /* an address the owner excluded */
     if (!ROBOTS.test(ua) && !admin) { let b; try { b = JSON.parse((await corps(req, 40000)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Illisible'); } noterSuivi(b, ip, ua); }
     res.writeHead(204, { 'cache-control': 'no-store' }); return res.end();
   }
@@ -637,7 +643,14 @@ async function route(req, res, u) {
       if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
       try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
     }
-    if (m === 'GET' && p === '/api/admin/suivi') return envoyer(rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))));
+    if (m === 'GET' && p === '/api/admin/suivi') { const moi = hashIp(ip); return envoyer({ ...rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))), exclus: (s.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
+    /* "don't count my address" and "erase the recorded visits" (owner, 3 Dec 2026) */
+    if (m === 'POST' && p === '/api/admin/suivi/exclus') {
+      const b = await lireJson(req), moi = hashIp(ip);
+      if (b.action === 'effacer') { for (const n of fs.readdirSync(DS)) if (/^\d{4}-\d{2}\.jsonl$/.test(n)) fs.rmSync(path.join(DS, n), { force: true }); return envoyer({ ok: true }); }
+      if (!['ajouter', 'retirer'].includes(b.action) || (b.action === 'retirer' && (typeof b.id !== 'string' || !/^[\w-]{8}$/.test(b.id)))) throw new Err(400, 'Demande illisible');
+      const s2 = sauver(x => { const l = (x.suiviExclus || []).filter(e => b.action === 'ajouter' ? e.h !== moi : !e.h.startsWith(b.id)); if (b.action === 'ajouter') l.push({ h: moi, le: new Date().toISOString().slice(0, 10) }); x.suiviExclus = l.slice(-20); });
+      return envoyer({ exclus: (s2.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
     if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); return envoyer(gestion() || { vide: true }); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };

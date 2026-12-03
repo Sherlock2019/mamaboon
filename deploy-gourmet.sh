@@ -27,7 +27,7 @@ $SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
 set -e
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
 tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
-mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $A/; cp $N/js/catalogue.js $A/; rm -rf $T
+mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $A/; rm -rf $T
 chown -R root:root $N $A; chmod -R a+rX $N $A
 [ -d /var/lib/mamaboon ] && { mkdir -p /root/mamaboon-backups; tar -C /var/lib -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon; ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --; }
 NOW=$(grep -oP 'server 127\.0\.0\.1:\K899[34]' $S | head -1 || true); NEW=$([ "$NOW" = 8993 ] && echo 8994 || echo 8993)

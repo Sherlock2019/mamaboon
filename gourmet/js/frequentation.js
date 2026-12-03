@@ -14,7 +14,30 @@
   const coulDev = k => ({ mobile: '#f47230', ordinateur: '#257de0', tablette: '#00b894' })[k] || '#8c8c8c';
   const mix = (a, b, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * (1 - t) + parseInt(b.slice(1 + i, 3 + i), 16) * t).toString(16).padStart(2, '0')).join('');
   const bleu = t => mix('#84b9f3', '#0e3d7e', t);
-  const S = { jours: '30', demo: false, data: null, page: '/index.html', dev: 'ordinateur' };
+  const S = { jours: '30', demo: false, data: null, page: '/index.html', dev: 'ordinateur', zone: 'europe' };
+  /* visitor map (owner, 3 Dec 2026): countries from the browser time zone, outlines from Natural Earth (public domain), drawn as SVG */
+  const nomsPays = (() => { try { return new Intl.DisplayNames(['fr'], { type: 'region' }); } catch { return null; } })();
+  const nomPays = k => { if (k === '?') return 'Pays inconnu'; try { return (nomsPays && nomsPays.of(k)) || MONDE?.pays[k]?.n || k; } catch { return MONDE?.pays[k]?.n || k; } };
+  const nomSrc = k => k === 'direct' ? 'accès direct' : k;
+  let MONDE = null;
+  const ZONES = { europe: '455 70 160 100', monde: '0 20 1000 400' };
+  async function carteMonde(d) {
+    const z = $('#f-carte'); if (!z) return;
+    try { MONDE = MONDE || await (await fetch('assets/carte-monde.json')).json(); } catch { z.innerHTML = '<p class="aide">Carte indisponible.</p>'; return; }
+    const n = Object.fromEntries((d.pays || []).map(x => [x.k, x.n])), max = Math.max(1, ...Object.values(n));
+    z.innerHTML = `<svg viewBox="${ZONES[S.zone]}" role="img" aria-label="Carte des visiteurs par pays">${Object.entries(MONDE.pays).map(([k, p]) => { const v = n[k] || 0; return `<path d="${p.d}" fill="${v ? bleu(Math.log(1 + v) / Math.log(1 + max)) : '#dfe6d7'}"${v ? ' class="f-vu"' : ''}><title>${esc(nomPays(k))} : ${v} visite${v > 1 ? 's' : ''}</title></path>`; }).join('')}</svg>`;
+  }
+  function exclusions(d) {
+    const z = $('#f-exclus'); if (!z) return; const l = d.exclus || [], moi = l.some(x => x.moi);
+    if (d.demo) { z.innerHTML = ''; return; }
+    z.innerHTML = `<span>${moi ? '✓ Votre adresse actuelle n’est pas comptée.' : 'Votre adresse actuelle est comptée quand vous n’êtes pas connecté (téléphone, autre navigateur).'}</span>
+      ${moi ? '' : '<button type="button" id="f-moi">Ne plus compter mon adresse</button>'}${l.length ? ` <small>${l.length} adresse(s) exclue(s) : ${l.map(x => `ajoutée le ${x.le.split('-').reverse().join('/')}${x.moi ? ' (la vôtre)' : ''} <button type="button" class="lien" data-ex="${esc(x.id)}">retirer</button>`).join(' · ')}</small>` : ''}
+      <button type="button" class="lien" id="f-effacer">Effacer les visites enregistrées</button>`;
+    const maj = r => { S.data.exclus = r.exclus; exclusions(S.data); };
+    if ($('#f-moi')) $('#f-moi').onclick = A().action(async () => { maj(await A().api('suivi/exclus', { action: 'ajouter' })); A().dire('Votre adresse n’est plus comptée. Elle peut changer (box, 4G) : refaites-le si besoin.'); });
+    $$('[data-ex]').forEach(b => { b.onclick = A().action(async () => maj(await A().api('suivi/exclus', { action: 'retirer', id: b.dataset.ex }))); });
+    $('#f-effacer').onclick = A().action(async () => { if (!confirm('Effacer toutes les visites et tous les clics enregistrés jusqu’ici ? Cette action est définitive.')) return; await A().api('suivi/exclus', { action: 'effacer' }); await charger(); dessiner(); A().dire('Visites effacées.'); });
+  }
   const LAYOUTS = { ordinateur: { w: 1366, devs: ['ordinateur', 'tablette'], nom: 'Ordinateur' }, mobile: { w: 390, devs: ['mobile'], nom: 'Mobile' } };
   const HAUT = 680, RES = 0.5, RAYON = 40;
   const STOPS = [[0, [255, 237, 160]], [0.35, [254, 178, 76]], [0.7, [240, 59, 32]], [1, [128, 0, 38]]];
@@ -31,6 +54,7 @@
       sources: part([['google', 0.41], ['direct', 0.29], ['instagram', 0.13], ['facebook', 0.05], ['qr-hotels', 0.05], ['mamaboon.fr', 0.07]]),
       langues: part([['fr-FR', 0.71], ['en-GB', 0.09], ['en-US', 0.06], ['it-IT', 0.05], ['de-DE', 0.04], ['es-ES', 0.02], ['ru-RU', 0.02], ['vi-VN', 0.01]]),
       appareils: part([['mobile', 0.68], ['ordinateur', 0.28], ['tablette', 0.04]]),
+      pays: part([['FR', 0.78], ['IT', 0.05], ['GB', 0.04], ['DE', 0.03], ['US', 0.03], ['BE', 0.02], ['CH', 0.02], ['VN', 0.01], ['RU', 0.01], ['NL', 0.01]]), exclus: [],
       boutons: part([['Commander sur Zelty', 0.21], ['Ajouter au panier', 0.19], ['Idées de Recettes', 0.12], ['Livraison sur Uber Eats', 0.09], ['Menus Équipe', 0.07], ['Où nous trouver', 0.07], ['Télécharger l’app MamaBoon', 0.05], ['À Sophia Antipolis', 0.04], ['Composer mon repas', 0.04]]).map(x => ({ ...x, href: '' })),
       clics: [] };
   };
@@ -44,6 +68,7 @@
       <div class="v-filtres" role="group" aria-label="Filtres"><div class="v-per">${PER.map(([k, t]) => `<button type="button" data-fj="${k}" aria-pressed="${S.jours === k}">${t}</button>`).join('')}</div>
         <label class="bascule"><input type="checkbox" id="f-demo"${S.demo ? ' checked' : ''}> Données de démonstration</label></div>
       <p class="aide">Mesure interne sans cookie : l’adresse IP n’est pas enregistrée, l’identifiant de visiteur change chaque jour. Vos visites ne sont pas comptées quand vous êtes connecté à l’administration.</p>
+      <div class="f-exclus" id="f-exclus"></div>
       <div id="f-corps"><p class="aide">Chargement…</p></div>`);
     $('main').classList.add('large');
     $$('[data-fj]').forEach(b => { b.onclick = A().action(async () => { S.jours = b.dataset.fj; $$('[data-fj]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (!S.demo) await charger(); dessiner(); }); });
@@ -59,8 +84,11 @@
     if (!pagesHeat.includes(S.page)) S.page = pagesHeat[0];
     $('#f-corps').innerHTML = `${d.demo ? '<p class="v-demo">Données de démonstration : visites et clics inventés pour essayer la page. Décochez la case pour voir les vraies visites.</p>' : ''}
       ${!d.visites && !d.demo ? '<section class="carte"><h2>Pas encore de visite enregistrée sur cette période</h2><p>Le comptage a commencé avec cette version du site. Revenez plus tard, ou cochez « Données de démonstration » pour voir la page remplie.</p></section>' : ''}
-      <div class="v-kpi"><div><span>Visiteurs</span><b>${nbf(d.visiteurs)}</b><small>comptés par jour</small></div><div><span>Visites</span><b>${nbf(d.visites)}</b><small>${d.visites ? nbf(d.pagesVues / d.visites) + ' pages par visite' : ''}</small></div><div><span>Pages vues</span><b>${nbf(d.pagesVues)}</b><small>${d.visites ? Math.round(d.rebond * 100) + ' % repartent après 1 page' : ''}</small></div><div><span>Temps moyen par visite</span><b>${duree(d.dureeMoy || 0)}</b><small>temps actif sur la page</small></div></div>
+      <div class="v-kpi"><div><span>Visiteurs</span><b>${nbf(d.visiteurs)}</b><small>comptés par jour${(d.sources || []).length ? ' · surtout ' + esc(nomSrc(d.sources[0].k)) : ''}${(d.pays || []).filter(x => x.k !== '?').length ? ' · ' + esc(nomPays(d.pays.filter(x => x.k !== '?')[0].k)) + ' en tête' : ''}</small></div><div><span>Visites</span><b>${nbf(d.visites)}</b><small>${d.visites ? nbf(d.pagesVues / d.visites) + ' pages par visite' : ''}${d.visites && (d.appareils || []).length ? ' · ' + d.appareils.map(x => `${x.k === 'mobile' ? '📱' : x.k === 'tablette' ? '📟' : '💻'} ${Math.round(x.n / d.visites * 100)} % ${esc(x.k)}`).join(' · ') : ''}</small></div><div><span>Pages vues</span><b>${nbf(d.pagesVues)}</b><small>${d.visites ? Math.round(d.rebond * 100) + ' % repartent après 1 page' : ''}</small></div><div><span>Temps moyen par visite</span><b>${duree(d.dureeMoy || 0)}</b><small>temps actif sur la page</small></div></div>
       <section class="carte"><h2>Visites ${n > 62 ? 'par semaine' : 'par jour'}</h2>${(() => { if (n <= 62) return colonnes(jours.map(j => d.parJour[j] || 0), jours.map(j => j.slice(8) + '/' + j.slice(5, 7)), bleu); const sem = []; for (let i = 0; i < jours.length; i += 7) sem.push([jours[i], jours.slice(i, i + 7).reduce((a, j) => a + (d.parJour[j] || 0), 0)]); return colonnes(sem.map(x => x[1]), sem.map(x => x[0].slice(8) + '/' + x[0].slice(5, 7)), bleu); })()}</section>
+      <section class="carte f-monde"><div class="f-m-tete"><h2>Carte des visiteurs</h2><span class="v-per" role="group" aria-label="Zone"><button type="button" data-zone="europe" aria-pressed="${S.zone === 'europe'}">Europe</button><button type="button" data-zone="monde" aria-pressed="${S.zone === 'monde'}">Monde</button></span></div>
+        <div class="f-m-grille"><div class="f-m-carte" id="f-carte"><p class="aide">Chargement de la carte…</p></div><div>${barres((d.pays || []).slice(0, 12).map(x => ({ nom: nomPays(x.k), n: x.n })), (r, t) => bleu(t))}</div></div>
+        <p class="aide">Pays d’après le fuseau horaire du navigateur (sans adresse IP) : la ville n’est pas connue. Fond de carte Natural Earth (domaine public).</p></section>
       <section class="carte heat"><h2>Carte des clics</h2><p class="aide">Où les visiteurs cliquent, dessiné sur la vraie page. Plus la couleur est chaude, plus il y a de clics.</p>
         <div class="v-imp"><label>Page<select id="h-page">${pagesHeat.map(p => `<option value="${esc(p)}"${p === S.page ? ' selected' : ''}>${esc(nomPage(p))}</option>`).join('')}</select></label>
           <span class="v-per" role="group" aria-label="Écran">${Object.entries(LAYOUTS).map(([k, l]) => `<button type="button" data-dev="${k}" aria-pressed="${S.dev === k}">${l.nom}</button>`).join('')}</span>
@@ -74,6 +102,8 @@
         <section class="carte"><h2>Langue du navigateur</h2>${barres((d.langues || []).map(x => ({ nom: x.k, n: x.n })), (r, t) => bleu(t))}</section>
         <section class="carte"><h2>Appareils</h2>${barres((d.appareils || []).map(x => ({ nom: x.k, k: x.k, n: x.n })), r => coulDev(r.k))}</section>
       </div>`;
+    $$('[data-zone]').forEach(b => { b.onclick = () => { S.zone = b.dataset.zone; $$('[data-zone]').forEach(x => x.setAttribute('aria-pressed', x === b)); carteMonde(d); }; });
+    carteMonde(d); exclusions(d);
     $('#h-page').onchange = e => { S.page = e.target.value; dessiner(); };
     $$('[data-dev]').forEach(b => { b.onclick = () => { S.dev = b.dataset.dev; dessiner(); }; });
     carte(d);
