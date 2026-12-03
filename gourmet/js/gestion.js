@@ -752,6 +752,100 @@
     $('#pl-on').onchange = A().action(async e => { G.d.reglages.plats = e.target.checked; await sauver('reglages'); rendre(); }); };
   const nouvelId = base => { let id = base.slice(0, 36), k = 1; while (G.d.lots.some(l => l.id === id)) id = base.slice(0, 33) + '-' + ++k; return id; };
 
+  /* ═════════ PRODUCTION MANAGER (owner, 3 Dec 2026). Rules, no AI needed; an AI can review the plan (optional button).
+     1. consolidate: each shared base is made once for all dishes of the day, in whole batches
+     2. schedule on the cooks of the day: when a cook is free, the ready task with the longest remaining chain goes first;
+        waiting time (cooking, marinating, resting) does not hold the cook, who moves on to the next task
+     3. cost: ingredients + hands-on minutes × average hourly cost with employer charges
+     4. compare with cooking dish by dish (each dish makes its own bases): minutes and set-ups saved ═════════ */
+  const SETUP = 10; /* minutes to set up and clean a station, per task */
+  const tempsDe = (x, type) => { const T = (window.MB_FICHES && window.MB_FICHES.temps) || {};
+    if (x.minutes > 0) return { a: x.minutes, w: x.attente || 0, src: 'saisi' };
+    const n = norm(x.nom), lib = T[x.id] || T[n] || (type === 'rec' ? T[Object.keys(T).find(k => /^[a-z ]+$/.test(k) && k.length > 2 && n.startsWith(k + ' ')) || ''] : null);
+    return lib ? { a: lib[0], w: lib[1] || 0, src: 'estimé' } : { a: type === 'prep' ? 20 : 15, w: 0, src: 'par défaut' }; };
+  const equipeDu = j => { const ids = new Set(G.d.heures.filter(h => h.jour === j).map(h => h.emp)); return G.d.employes.filter(e => e.actif !== false && ids.has(e.id) && (e.boutique === AT() || e.boutique === 'deux')); };
+  const tauxCharge = () => { const l = G.d.employes.filter(e => e.actif !== false && e.taux > 0 && (e.boutique === AT() || e.boutique === 'deux')); return (l.length ? l.reduce((s, e) => s + e.taux, 0) / l.length : 13) * (1 + (G.d.reglages.charges || 0) / 100); };
+  /* a task of many batches is split between cooks (each part pays its own set-up) when that shortens it: parts ≈ 90 min of work at least */
+  const tachesProd = (aFaire, separe, K, seuil = 90) => { const G_ = {}, surplus = [];
+    const ajouter = (gid, o, n, parFournee) => { const m = Number.isFinite(seuil) ? Math.max(1, Math.min(n, K, Math.floor(parFournee * n / seuil))) : 1; G_[gid] = [];
+      for (let i = 0, reste = n; i < m; i++) { const k = Math.ceil(reste / (m - i)); reste -= k;
+        G_[gid].push({ ...o, nTot: n, id: m > 1 ? gid + '#' + (i + 1) : gid, groupe: gid, a: parFournee * k + SETUP, detail: m > 1 ? `${k} fournée(s) sur ${n} · partie ${i + 1}/${m}` : o.detail }); } };
+    const base = (pid, q, suffixe, pr) => { const p = prepa(pid); if (!p) return; const n = Math.max(1, Math.ceil(q / p.qte - 1e-9)), t = tempsDe(p, 'prep');
+      ajouter('p:' + pid + suffixe, { ref: pid, type: 'prep', nom: p.nom, detail: `${n} fournée(s) · ${qte(q, p.unite)}`, w: t.w, src: t.src, depsG: (p.lignes || []).map(([r]) => r).filter(r => pr[r]).map(r => 'p:' + r + suffixe) }, n, t.a);
+      const reste = n * p.qte - q; if (!separe && reste > p.qte * 0.05) surplus.push({ p, reste }); };
+    const plat = (rid, n, suffixe, pr) => { const r = rec(rid), N = r.lot > 0 ? r.lot : 10, k = Math.ceil(n / N - 1e-9), t = tempsDe(r, 'rec');
+      ajouter('r:' + rid + suffixe, { ref: rid, type: 'rec', nom: r.nom, detail: `${nb(n, 0)} portions · ${k} fournée(s)`, w: t.w, src: t.src, depsG: (r.lignes || []).map(([x]) => x).filter(x => pr[x]).map(x => 'p:' + x + suffixe) }, k, t.a); };
+    const L = Object.entries(aFaire).filter(([rid, n]) => rec(rid) && n > 0);
+    if (separe) for (const [rid, n] of L) { const pr = prepas(rec(rid).lignes, n), s = '@' + rid; for (const [pid, q] of Object.entries(pr)) base(pid, q, s, pr); plat(rid, n, s, pr); }
+    else { const pr = prepasDe(Object.fromEntries(L)); for (const [pid, q] of Object.entries(pr)) base(pid, q, '', pr); for (const [rid, n] of L) plat(rid, n, '', pr); }
+    const T = {}; for (const parts of Object.values(G_)) for (const x of parts) T[x.id] = { ...x, deps: x.depsG.flatMap(g => (G_[g] || []).map(y => y.id)) };
+    return { T, surplus, groupes: G_ }; };
+  const ordonnancer = (T, K) => { const L = Object.values(T), memo = {}, succ = {}; L.forEach(t => t.deps.forEach(d => (succ[d] = succ[d] || []).push(t)));
+    const rang = t => memo[t.id] ?? (memo[t.id] = t.a + t.w + Math.max(0, ...(succ[t.id] || []).map(rang)));
+    const libre = Array(Math.max(1, K)).fill(0), fait = {}, ordre = [];
+    while (ordre.length < L.length) { const c = libre.indexOf(Math.min(...libre)), prets = L.filter(t => !fait[t.id] && t.deps.every(d => fait[d])).map(t => ({ t, pret: Math.max(0, ...t.deps.map(d => fait[d].fin)) }));
+      if (!prets.length) break; const dispo = prets.filter(x => x.pret <= libre[c] + 1e-9), x = (dispo.length ? dispo : prets.filter(y => y.pret === Math.min(...prets.map(z => z.pret)))).sort((a, b) => rang(b.t) - rang(a.t))[0];
+      const deb = Math.max(x.pret, libre[c]), finA = deb + x.t.a; libre[c] = finA; fait[x.t.id] = { ...x.t, cuisinier: c, deb, finA, fin: finA + x.t.w, rang: rang(x.t) }; ordre.push(fait[x.t.id]); }
+    return { ordre, fin: Math.max(0, ...ordre.map(x => x.fin)), actif: L.reduce((s, t) => s + t.a, 0), n: L.length }; };
+  /* strategies tried: no split, parts of ≥ 90 min, parts of ≥ 45 min; kept: earliest end, then least work */
+  const planProd = (aFaire, K) => { const essais = [Infinity, 90, 45].map(seuil => { const g = tachesProd(aFaire, false, K, seuil); return { seuil, g, P: ordonnancer(g.T, K) }; })
+      .sort((a, b) => a.P.fin - b.P.fin || a.P.actif - b.P.actif), { g, P, seuil } = essais[0], s = tachesProd(aFaire, true, K, seuil), S = ordonnancer(s.T, K);
+    const ing_ = Object.entries(aFaire).reduce((t, [rid, n]) => t + (rec(rid) ? cout1(rec(rid)) * n : 0), 0), mo = P.actif / 60 * tauxCharge(), port = Object.values(aFaire).reduce((a, b) => a + b, 0);
+    return { ...P, S, surplus: g.surplus, ing: ing_, mo, port, partages: Object.entries(g.groupes).filter(([gid, parts]) => parts[0].type === 'prep' && new Set(Object.values(g.T).filter(u => u.type === 'rec' && u.depsG.includes(gid)).map(u => u.groupe)).size >= 2)
+      .map(([gid, parts]) => ({ nom: parts[0].nom, detail: parts.length > 1 ? `${parts[0].nTot} fournée(s), en ${parts.length} parties` : parts[0].detail, plats: new Set(Object.values(g.T).filter(u => u.type === 'rec' && u.depsG.includes(gid)).map(u => u.groupe)).size })),
+      decoupes: Object.values(g.groupes).filter(parts => parts.length > 1).map(parts => ({ nom: parts[0].nom, n: parts.length })) }; };
+  const hhmm = (debut, m) => { const [h, mi] = debut.split(':').map(Number), x = Math.round(h * 60 + mi + m); return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  const duree = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`;
+  const prodCarte = (j, besoinsJour) => { if (!platsVisible()) return '';
+    const src = G.prodSrc || (Object.keys(besoinsJour).length ? 'besoins' : 'prevision'), R = src === 'prevision' ? avecShop('deux', rythme) : null;
+    const aFaire = src === 'besoins' ? besoinsJour : Object.fromEntries(G.d.recettes.map(r => [r.id, Math.round(prevoir(R, r, j, 'deux'))]).filter(([, n]) => n > 0));
+    const eq = equipeDu(j), K = G.prodK || Math.max(1, eq.length || 2), debut = G.prodDebut || '07:00';
+    const tete = `<div class="g-tete"><h2>Production Manager · ${frc(j)}</h2><div class="rang"><label>Base <select id="pm-src"><option value="besoins"${src === 'besoins' ? ' selected' : ''}>Besoins saisis</option><option value="prevision"${src === 'prevision' ? ' selected' : ''}>Prévision des ventes</option></select></label>
+      <label>Cuisiniers <input id="pm-k" type="number" min="1" max="20" step="1" value="${K}"></label><label>Début <input id="pm-debut" type="time" value="${debut}"></label></div></div>`;
+    if (!Object.keys(aFaire).length) return `<section class="carte" id="pm">${tete}<p class="aide">Rien à produire ce jour-là : saisissez les besoins par point ou choisissez « Prévision des ventes ».</p></section>`;
+    const P = planProd(aFaire, K), gagne = Math.max(0, P.S.fin - P.fin), coutT = P.ing + P.mo, estimes = [...new Map(P.ordre.filter(t => t.src !== 'saisi').map(t => [t.type + t.ref, t])).values()];
+    const noms = [...Array(K)].map((_, c) => eq[c] ? esc(eq[c].nom.replace(/\s*\(démo\)/, '')) : `Cuisinier ${c + 1}`), pct = m => (m / P.fin * 100).toFixed(2);
+    const conseils = [];
+    const longs = P.ordre.filter(t => t.w >= 60).sort((a, b) => a.deb - b.deb).slice(0, 3); if (longs.length) conseils.push(`Lancez d’abord ${longs.map(t => `<b>${esc(t.nom)}</b> (${duree(t.w)} d’attente)`).join(', ')} : pendant l’attente, l’équipe avance le reste.`);
+    P.partages.slice(0, 4).forEach(t => conseils.push(`<b>${esc(t.nom)}</b> : une seule session pour ${t.plats} plats (${esc(t.detail)}).`));
+    P.decoupes.slice(0, 3).forEach(x => conseils.push(`<b>${esc(x.nom)}</b> : partagé entre ${x.n} cuisiniers pour finir plus tôt.`));
+    P.surplus.slice(0, 3).forEach(x => conseils.push(`Fournée entière de <b>${esc(x.p.nom)}</b> : il restera ${qte(x.reste, x.p.unite)}, à utiliser demain ou à réduire.`));
+    const charge = noms.map((_, c) => P.ordre.filter(t => t.cuisinier === c).reduce((s, t) => s + t.a, 0)); if (K > 1 && Math.max(...charge) > 1.5 * Math.min(...charge)) conseils.push(`Charge inégale (${charge.map(duree).join(' / ')}) : les tâches restantes dépendent d’une préparation ; préparez-la plus tôt la veille si possible.`);
+    if (P.fin > 8 * 60) conseils.push(`La production dépasse 8 h : ajoutez un cuisinier ou préparez les bases longues la veille.`);
+    if (estimes.length) conseils.push(`${estimes.length} temps sont des estimations : saisissez vos temps réels ci-dessous pour un plan exact.`);
+    G.prodDernier = { P, noms: noms.map(n => n.replace(/&[^;]+;/g, '')), debut, K, coutT };
+    const graduations = [...Array(Math.ceil(P.fin / 60) + 1)].map((_, h) => h * 60).filter(m => m <= P.fin).map(m => `<span style="left:${pct(m)}%">${hhmm(debut, m)}</span>`).join('');
+    return `<section class="carte" id="pm">${tete}
+      <p class="aide">Les bases communes à plusieurs plats sont faites une seule fois pour toute la journée, puis l’ordre des tâches est calculé pour finir au plus tôt : à chaque cuisinier libre, la tâche prête dont la chaîne est la plus longue ; pendant une cuisson ou une marinade, le cuisinier passe à la suite. ${eq.length ? `Équipe du jour à ${SHOPS[AT()]} : ${eq.map(e => esc(e.nom)).join(', ')}.` : 'Aucun planning ce jour-là dans l’onglet Équipe : nombre de cuisiniers à saisir.'}</p>
+      ${kpi([['Fin de production', hhmm(debut, P.fin), `${duree(P.fin)} · ${K} cuisinier(s)`], ['Travail en cuisine', duree(P.actif), `${P.n} tâches · ${nb(P.port, 0)} portions`],
+        ['Coût du jour', eur(coutT), `ingrédients ${eur(P.ing)} + main-d’œuvre ${eur(P.mo)} · ${eur(coutT / Math.max(1, P.port))}/portion`], ['Gagné vs plat par plat', duree(Math.max(0, P.S.actif - P.actif)) + ' de travail', `${Math.max(0, P.S.n - P.n)} mise(s) en place évitée(s) · ${gagne > 0 ? `fin ${duree(gagne)} plus tôt` : 'même heure de fin (la chaîne la plus longue décide)'} · ${eur(Math.max(0, P.S.actif - P.actif) / 60 * tauxCharge())} économisés`]])}
+      <div class="pm-gantt" role="img" aria-label="Planning de production par cuisinier">${noms.map((nm, c) => `<div class="pm-ligne"><span class="pm-qui">${nm}</span><div class="pm-piste">${P.ordre.filter(t => t.cuisinier === c).map(t => `<i class="pm-t ${t.type}" style="left:${pct(t.deb)}%;width:${pct(t.a)}%" title="${hhmm(debut, t.deb)}–${hhmm(debut, t.finA)} · ${esc(t.nom)} · ${esc(t.detail)}"><b>${esc(t.nom)}</b></i>${t.w ? `<i class="pm-w" style="left:${pct(t.finA)}%;width:${pct(t.w)}%" title="Attente ${duree(t.w)} (cuisson, repos) : ${esc(t.nom)}, jusqu’à ${hhmm(debut, t.fin)}"></i>` : ''}`).join('')}</div></div>`).join('')}
+        <div class="pm-ligne pm-heures"><span></span><div class="pm-piste">${graduations}</div></div></div>
+      <p class="pm-legende"><i class="pm-t prep"></i> base <i class="pm-t rec"></i> plat (assemblage, cuisson, service) <i class="pm-w"></i> attente sans cuisinier</p>
+      ${conseils.length ? `<h3>Conseils</h3><ul class="pm-conseils">${conseils.map(c => `<li>${c}</li>`).join('')}</ul>` : ''}
+      <details class="pm-ordre"><summary>Ordre des tâches (${P.n})</summary><div class="v-defile"><table class="v-tab"><thead><tr><th>Début</th><th>Fin</th><th>Qui</th><th>Tâche</th><th>Quantité</th><th>Attente</th></tr></thead><tbody>${P.ordre.slice().sort((a, b) => a.deb - b.deb).map(t => `<tr><td>${hhmm(debut, t.deb)}</td><td>${hhmm(debut, t.fin)}</td><td>${noms[t.cuisinier]}</td><td>${t.type === 'prep' ? 'Base · ' : ''}<b>${esc(t.nom)}</b>${t.src !== 'saisi' ? `<small>temps ${t.src}</small>` : ''}</td><td>${esc(t.detail)}</td><td>${t.w ? duree(t.w) : '–'}</td></tr>`).join('')}</tbody></table></div>
+        <div class="rang"><button type="button" id="pm-imp">Imprimer la feuille de production</button></div></details>
+      <details class="pm-temps"${estimes.length && G.prodTempsOuvert ? ' open' : ''}><summary>Temps par fournée (minutes) : ${estimes.length ? `${estimes.length} à vérifier` : 'tous saisis'}</summary>
+        <p class="aide">Travail = temps où un cuisinier est occupé pour une fournée ; attente = cuisson, marinade ou repos sans cuisinier. ${SETUP} min de mise en place et de nettoyage sont ajoutées par tâche.</p>
+        <form id="pm-tf"><div class="v-defile"><table class="v-tab"><thead><tr><th>Base ou plat</th><th>Fournée</th><th>Travail</th><th>Attente</th><th>Source</th></tr></thead><tbody>${[...new Map(P.ordre.map(t => [t.type + t.ref, t])).values()].sort((a, b) => (a.type === b.type ? a.nom.localeCompare(b.nom) : a.type === 'prep' ? -1 : 1)).map(t => { const x = t.type === 'prep' ? prepa(t.ref) : rec(t.ref), tp = tempsDe(x, t.type);
+          return `<tr data-pm-t="${t.type}:${t.ref}"><td>${t.type === 'prep' ? 'Base · ' : ''}${esc(x.nom)}</td><td>${t.type === 'prep' ? qte(x.qte, x.unite) : nb(x.lot > 0 ? x.lot : 10, 0) + ' portions'}</td><td><input name="a" type="number" min="1" max="1440" step="1" value="${tp.a}" aria-label="Minutes de travail"></td><td><input name="w" type="number" min="0" max="2880" step="5" value="${tp.w}" aria-label="Minutes d’attente"></td><td class="${tp.src === 'saisi' ? 'up' : ''}">${tp.src}</td></tr>`; }).join('')}</tbody></table></div>
+        <button class="btn vert">Enregistrer les temps</button></form></details>
+      <div class="rang"><button type="button" id="pm-ia">Demander l’avis de l’IA</button><small>facultatif : envoie ce plan (plats, quantités, temps, équipe) à l’IA réglée dans l’onglet Ventes</small></div><div id="pm-ia-r" class="pm-ia" hidden></div></section>`; };
+  const brancherProd = j => { if (!$('#pm')) return;
+    $('#pm-src').onchange = e => { G.prodSrc = e.target.value; rendre(); };
+    $('#pm-k').onchange = e => { G.prodK = Math.min(20, Math.max(1, Math.round(+e.target.value) || 1)); rendre(); };
+    $('#pm-debut').onchange = e => { if (/^\d\d:\d\d$/.test(e.target.value)) { G.prodDebut = e.target.value; rendre(); } };
+    const tf = $('#pm-tf'); if (tf) tf.onsubmit = A().action(async e => { e.preventDefault(); let n = 0;
+      $$('[data-pm-t]').forEach(tr => { const [type, ref] = tr.dataset.pmT.split(':'), x = type === 'prep' ? prepa(ref) : rec(ref), a = Math.round(+tr.querySelector('[name=a]').value), w = Math.round(+tr.querySelector('[name=w]').value);
+        if (!x || !(a > 0)) return; x.minutes = Math.min(1440, a); x.attente = Math.min(2880, Math.max(0, w || 0)); n++; });
+      G.prodTempsOuvert = true; await sauver('preparations', 'recettes'); rendre(); A().dire(`${n} temps enregistrés : le plan est recalculé.`); });
+    /* print sheet and AI summary come from the computed plan (the task table may be folded) */
+    const lignesPlan = () => { const D = G.prodDernier; return D ? D.P.ordre.slice().sort((a, b) => a.deb - b.deb).map(t => [hhmm(D.debut, t.deb), hhmm(D.debut, t.fin), D.noms[t.cuisinier], (t.type === 'prep' ? 'Base · ' : '') + t.nom, t.detail, t.w ? duree(t.w) : '–']) : []; };
+    const imp = $('#pm-imp'); if (imp) imp.onclick = () => { const rows = lignesPlan().map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+      imprimer('Feuille de production', `<h1>Feuille de production · ${esc(frc(j))} · atelier ${esc(SHOPS[AT()])}</h1><table><tr><th>Début</th><th>Fin</th><th>Qui</th><th>Tâche</th><th>Quantité</th><th>Attente</th></tr>${rows}</table>`); };
+    $('#pm-ia').onclick = A().action(async () => { const D = G.prodDernier; if (!D) return; const P = D.P;
+      const resume = `Atelier ${SHOPS[AT()]}, ${frc(j)}, ${D.K} cuisinier(s), début ${D.debut}. Fin ${hhmm(D.debut, P.fin)} (${duree(P.fin)}), travail ${duree(P.actif)}, ${nb(P.port, 0)} portions, coût ${eur(D.coutT)} (ingrédients ${eur(P.ing)}, main-d’œuvre ${eur(P.mo)}). Plat par plat : fin ${duree(P.S.fin)}, ${P.S.n} tâches.\nTâches (début | fin | qui | tâche | quantité | attente) :\n${lignesPlan().map(l => l.join(' | ')).join('\n')}`;
+      const r = await A().api('ia/production', { resume: resume.slice(0, 12000) }), box = $('#pm-ia-r'); box.hidden = false; box.textContent = r.texte || 'Pas de réponse.'; }); };
   const atelier = () => {
     const j = G.atJour = G.atJour || plus(auj(), 1), pts = pointsActifs(), tot = totauxJour(j), nTot = Object.values(tot).reduce((a, b) => a + b, 0);
     const deja = G.d.lots.filter(l => l.jour === j && l.statut !== 'perdu'), fait = Object.fromEntries(deja.map(l => [l.recette, true]));
@@ -783,6 +877,7 @@
           <form class="g-form" id="a-lancer-f"><label>Opérateur<input name="op" maxlength="60" placeholder="Prénom"></label><button class="btn vert">Lancer la production (${Object.keys(aFaire).length} lot(s))</button></form>
           <p class="aide">Crée un lot par plat (numéro, date, DLC selon la durée de conservation du plat, opérateur), retire les ingrédients du stock de l’atelier et prépare les envois selon les besoins.</p>`
           : `<p>${nTot ? 'Tous les lots de ce jour sont produits.' : 'Aucun besoin saisi pour ce jour : remplissez le tableau ci-dessus.'}</p>`}</section>
+      ${prodCarte(j, aFaire)}
       <section class="carte"><div class="g-tete"><h2>Lots et envois</h2><div class="rang"><button type="button" id="a-bl">Bons de livraison du ${frc(j)}</button><button type="button" id="a-etiq">Étiquettes des lots du ${frc(j)}</button></div></div>
         <div class="rang"><label>Retrouver un lot <input id="a-trace" placeholder="Numéro de lot ou plat" autocomplete="off"></label></div><div id="a-trace-r" class="a-trace"></div>
         ${recents.length ? `<div class="v-defile"><table class="v-tab a-lots"><thead><tr><th>Lot</th><th>Plat</th><th>Qté</th><th>Produit</th><th>DLC</th><th>Envois</th><th>Statut</th></tr></thead><tbody>${recents.map(l => { const r = rec(l.recette), env = l.envois.reduce((t, x) => t + x[1], 0); return `<tr data-lot="${l.id}" class="${l.statut !== 'perdu' && l.dlc && l.dlc < auj() ? 'g-manque' : ''}"><td><code>${l.id.toUpperCase()}</code></td><td>${esc(r ? r.nom : l.recette)}</td><td>${nb(l.qte, 0)}</td><td>${fr(l.jour)}${l.operateur ? `<small>${esc(l.operateur)}</small>` : ''}</td><td>${fr(l.dlc)}</td><td>${l.envois.map(([d, q]) => `${esc(nomPt(d))} ${nb(q, 0)}`).join(' · ') || '–'}${Math.abs(env - l.qte) > 0.01 ? `<small class="down">${nb(l.qte - env, 0)} non affecté(s)</small>` : ''}</td><td><select data-lot-st aria-label="Statut du lot">${[['produit', 'Produit'], ['envoye', 'Envoyé'], ['perdu', 'Perdu']].map(([k, v]) => `<option value="${k}"${l.statut === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="aide">Aucun lot pour l’instant.</p>'}</section>
@@ -798,7 +893,7 @@
   const imprimer = (titre, corps) => { const w = open('', '_blank'); if (!w) return A().dire('Autorisez les fenêtres pour imprimer.', false); w.document.write(`<meta charset="utf-8"><title>${esc(titre)}</title><style>body{font:14px sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border:1px solid #999;padding:6px;text-align:left}.etq{display:inline-block;width:62mm;border:2px solid #000;border-radius:6px;padding:8px;margin:4px;vertical-align:top;font-size:13px}.etq b{font-size:15px}h2{margin:18px 0 4px}</style>${corps}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 
   const brancherAtelier = () => {
-    const j = G.atJour; brancherPlats();
+    const j = G.atJour; brancherPlats(); brancherProd(j);
     const lireDest = () => $$('#a-dest tbody tr').map(tr => { const v = n => tr.querySelector(`[name=${n}]`); return { id: tr.dataset.id, nom: v('nom').value.trim() || 'Point', type: v('type').value, boutique: v('boutique').value, actif: v('actif').checked }; });
     $$('#a-dest input, #a-dest select').forEach(i => { i.onchange = A().action(async () => { G.d.destinations = lireDest(); await sauver('destinations'); rendre(); }); });
     $('#a-dest-plus').onclick = A().action(async () => { G.d.destinations = [...lireDest(), { id: uid('pt'), nom: 'Nouveau point', type: 'express', boutique: AT(), actif: true }]; await sauver('destinations'); rendre(); });

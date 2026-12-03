@@ -43,6 +43,15 @@ window.MB_FICHES = {
     ['bo-kho', 'Bò kho (bœuf, carottes et sauce)', 'g', 2300, [['boeuf-mijoter', 1400], ['carottes', 700], ['citronnelle', 60], ['oignons', 200], ['ail', 30], ['cinq-epices', 10], ['nuoc-mam', 80], ['sucre', 40], ['huile', 60]]],
     ['bouillon-pho', 'Bouillon de phở', 'ml', 10000, [['os-boeuf', 5000], ['oignons', 600], ['gingembre', 200], ['epices-pho', 40], ['nuoc-mam', 150], ['sucre', 60]]],
     ['riz-coco', 'Riz au lait de coco', 'g', 1000, [['riz-rond', 250], ['lait-coco', 750], ['sucre', 80]]]],
+  /* Production Manager: ESTIMATED minutes per batch [hands-on, waiting (cooking, marinating, resting)] until the kitchen enters its own.
+     Bases by id (one batch = the quantity the base makes); dishes by name (one batch = the dish's batch size, assembly and service). */
+  temps: {
+    'riz-cuit': [10, 25], 'vermicelles-cuites': [10, 10], 'nouilles-pho-cuites': [10, 10], 'nouilles-cuites': [10, 10], 'tapioca-cuit': [10, 30], crudites: [25, 0],
+    'nem-porc': [75, 0], 'nem-tofu': [75, 0], 'farce-nem': [30, 0], 'nuoc-cham': [10, 0], 'sauce-vege': [10, 0], 'sauce-riz': [10, 0], 'sauce-maison': [10, 0], pickles: [20, 60],
+    'boeuf-citronnelle': [20, 120], 'poulet-marine': [20, 120], 'porc-croustillant': [20, 150], 'porc-laque-cuit': [20, 120], 'bo-kho': [30, 150], 'bouillon-pho': [30, 360], 'riz-coco': [10, 40],
+    '3 nems de porc': [25, 0], '3 nems vegetaliens': [25, 0], 'nems en cornet': [25, 0], 'pate chaud': [30, 25], 'salade fraicheur': [15, 0], 'phở': [15, 0], 'pho': [15, 0], 'mama yuzu': [30, 240],
+    'mama mango coco': [15, 0], 'mama riz coco': [10, 0], 'glaces artisanales': [5, 0], 'glaces givres': [5, 0], 'cafe viet glace': [15, 0], 'bubble tea': [15, 0], 'virgin mojito': [10, 0], 'virgin sunrise': [10, 0], cocktails: [10, 0],
+    boon: [20, 0], 'banh mi': [15, 0], com: [12, 0] },
   /* [dish name exactly as on the site, shelf life (days), sales keywords, lines for 10 portions, point to confirm] */
   plats: [
     ['3 nems de porc', 2, 'nems de porc, nems porc', [['nem-porc', 30], ['nuoc-cham', 300]], ''],

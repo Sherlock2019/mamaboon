@@ -347,6 +347,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/ventes(\/import|\/retirer)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/ventes$/.test(p)) return ['ventes', ...GESTION];
   if (p === '/api/admin/ia/fiche' || p === '/api/admin/recette-url') return ['stock', 'atelier'];
+  if (p === '/api/admin/ia/production') return ['atelier'];
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
   if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
@@ -390,8 +391,8 @@ const G_CH = {
 const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
 const G_SCH = {
   ingredients: { id: ['id'], historique: ['l'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
-  preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'] },
-  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }] },
+  preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
+  recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
   /* Atelier / Hub (owner's Boon OS document, 3 Dec 2026): distribution points, needs per point and day, production lots and where they went */
   destinations: { id: ['id'], nom: ['s', { req: 1, max: 60 }], type: ['e', { l: ['bistro', 'express', 'traiteur', 'fridge'] }], boutique: ['e', { l: G_BOUT }], actif: ['b'] },
   besoins: { id: ['id'], jour: ['d', { req: 1 }], dest: ['id'], lignes: ['l'] },
@@ -855,6 +856,16 @@ async function route(req, res, u) {
       let t = '';
       if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1200, system: sys, messages: [{ role: 'user', content: q }] }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
       else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: sys }, { role: 'user', content: q }] }); t = r2.choices?.[0]?.message?.content || ''; }
+      return envoyer({ texte: String(t).slice(0, 8000) });
+    }
+    /* Production Manager: optional review of the day's plan by the AI set in Ventes */
+    if (m === 'POST' && p === '/api/admin/ia/production') {
+      const b = await lireJson(req, 60000), f = s.ia?.fournisseur, mod = s.ia?.modele; if (!f || !mod || !k(f, 'apiKey', s)) throw new Err(400, 'Aucune IA réglée : enregistrez une clé et un modèle dans l’onglet Ventes (Réglages de l’IA). Le plan ci-dessus fonctionne sans IA.');
+      const resume = texte(b.resume, 12000, 'Plan'); limite('ia', 80, 864e5);
+      const sys = 'Tu es chef de production d’une cuisine centrale vietnamienne (MamaBoon). On te donne le plan du jour calculé par des règles : tâches, durées, attentes, cuisiniers, coûts. Propose au plus 6 améliorations concrètes pour finir plus tôt et dépenser moins (ordre, regroupements, préparations la veille, taille des fournées, répartition), chacune avec le gain estimé. Réponds en français, en liste courte, sans répéter le plan.';
+      let t = '';
+      if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1200, system: sys, messages: [{ role: 'user', content: resume }] }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
+      else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: sys }, { role: 'user', content: resume }] }); t = r2.choices?.[0]?.message?.content || ''; }
       return envoyer({ texte: String(t).slice(0, 8000) });
     }
     if (m === 'POST' && p === '/api/admin/ia') {
