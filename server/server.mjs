@@ -53,7 +53,7 @@ const F = path.join(DATA, 'settings.json');
 const FA = path.join(DATA, 'abonnes.json');
 const abonnes = () => { try { return JSON.parse(fs.readFileSync(FA, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
-const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', photos: {} }, v: 1 };
+const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', bande: '', photos: {} }, v: 1 };
 const CR_THEMES = ['azur', 'marine', 'lagon', 'coucher'], IMG_UP = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/;
 const reglages = () => { try { return { ...structuredClone(DEFAUT), ...JSON.parse(fs.readFileSync(F, 'utf8')) }; } catch (e) { if (e.code === 'ENOENT') return structuredClone(DEFAUT); throw e; } };
 const sauver = fn => { const s = reglages(); fn(s); ecrire(F, s); return s; };
@@ -600,10 +600,10 @@ async function route(req, res, u) {
       const b = await lireJson(req);
       if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
       if (b.croisiere !== undefined) { const c = b.croisiere;
-        if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond)))
+        if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond))) || (c.bande !== undefined && c.bande !== '' && c.bande !== 'off' && !IMG_UP.test(String(c.bande)))
           || (c.photos !== undefined && (!c.photos || typeof c.photos !== 'object' || Array.isArray(c.photos) || Object.keys(c.photos).length > 30 || Object.entries(c.photos).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || (v !== '' && !IMG_UP.test(String(v))))))) throw new Err(400, 'Réglage Menu Yacht Club invalide.'); }
       const n = sauver(x => {
-        if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
+        if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.bande !== undefined) c.bande = b.croisiere.bande; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
         if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;

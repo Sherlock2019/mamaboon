@@ -795,3 +795,16 @@ html[data-bande=lime] .barre{background:var(--lime)!important;border-bottom:0}
 /* pill like Où nous trouver */
 .yt-entete .eq-lieu .yt-route,.yt-entete .eq-lieu .yt-route span{color:#073b1e!important;text-transform:none!important;letter-spacing:0!important;border:0!important;font:800 15px/1.2 var(--titre)}
 .yt-entete .yt-route span::before{content:none!important}
+
+/* drinks above Menu Yacht Club, 'Envie de plus ?' Menu Gourmet under it (owner, 3 Dec 2026) */
+.detente{margin-bottom:8px}
+.traiteur.encore{margin-top:28px}
+.traiteur.encore h2 .encore-q{display:block;font-size:.62em;color:#5a8f1c;letter-spacing:.01em;margin-bottom:2px}
+
+#d-pause{display:grid;place-items:center}#d-pause svg{width:22px}
+@media (max-width:620px){.traiteur #d-prec,.traiteur #d-suiv{display:none!important}}
+
+/* sky blue top band (owner, 3 Dec 2026); ?bande=creme | lime | vert to compare */
+html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px solid #9ccbec}
+/* painting in the frame a bit transparent (owner, 3 Dec 2026) */
+.yacht.a-fond{background:linear-gradient(180deg,rgba(255,255,255,.35) 0,rgba(255,255,255,.35) 22vw,rgba(26,111,191,.6) 29vw,#1a6fbf 35vw,#2a86d4 70%,#3a95dc 100%),var(--yt-fond) center top/100% auto no-repeat,#1a6fbf!important}
