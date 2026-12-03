@@ -270,3 +270,26 @@ main.large{max-width:1400px}
 .g-pt input[type=time]{width:7.2em}.pt-seg{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;white-space:nowrap}
 .g-fourn input{min-width:6em;width:100%}.g-fourn td{vertical-align:top}.g-fourn td:nth-child(2){min-width:16em;max-width:24em}.g-fourn td small{display:block;white-space:normal;overflow-wrap:anywhere}
 .g-fourn td:nth-child(3) input{width:4.5em;min-width:0}
+
+/* Mode d’emploi folded at the top of each tab (owner, 3 Dec 2026) */
+.guide-tab{margin:0 0 14px;padding:10px 16px}
+.guide-tab>summary{cursor:pointer}
+.guide-tab>summary small{display:block;color:#5a6150;font-weight:400;margin-top:2px}
+.guide-tab dl{display:grid;grid-template-columns:170px 1fr;gap:8px 16px;margin:12px 0 4px}
+.guide-tab dt{font-weight:700}
+.guide-tab dd{margin:0}
+@media (max-width:760px){.guide-tab dl{grid-template-columns:1fr}}
+
+/* Boon Brain week table + calendar, Atelier stock vs minimum (owner, 3 Dec 2026) */
+.db-sem{margin:14px 0}
+.db-cal{align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.db-semt td,.db-semt th{white-space:nowrap}
+.db-futur td{color:#8a917f}
+#at-min-etat .at-b table{width:100%}
+
+/* dish column never squeezed (owner screenshot 3 Dec 2026: "Bánh mì" one letter per line) */
+.pl-tab td:first-child,.pl-tab th:first-child{min-width:190px}
+.pl-tab td:first-child .pl-nom{white-space:normal;word-break:normal;overflow-wrap:normal}
+.pl-tab td small{white-space:normal}
+.pl-tab td:nth-child(5){min-width:220px;max-width:340px}
+#at-min-etat .at-b{min-width:0;overflow-x:auto}
