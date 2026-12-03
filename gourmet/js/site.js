@@ -911,7 +911,7 @@
       }
       if (/^#(menus-equipe|calc-equipe)$/.test(location.hash) && $('.composer-b')) $('.composer-b').open = true;
       /* one page per kind of menu (owner, 2 Dec 2026); the Traiteur Gourmet carousel is the only shared part */
-      { const vue = document.body.dataset.vue || 'traiteur', garder = { traiteur: ['#traiteur', '.trat-hero', '#sauts', '#carte', '.coeur'], business: ['#traiteur', '#tickets', '.coeur'], croisiere: ['#traiteur', '#yacht', '.coeur'] }[vue] || [];
+      { const vue = document.body.dataset.vue || 'traiteur', garder = { traiteur: ['#traiteur', '.trat-hero', '#sauts', '#carte', '.coeur'], business: ['#tickets', '.coeur'] /* no Menu Gourmet slider on Menu Business (owner, 4 Dec 2026) */, croisiere: ['#traiteur', '#yacht', '.coeur'] }[vue] || [];
         [...$('#contenu').children].forEach(x => { if (!garder.some(q => x.matches(q))) x.remove(); });
         if (vue === 'business' && $('.composer-b')) $('.composer-b').open = true;
         /* title above the painted frame, in the white space (owner, 3 Dec 2026) */
