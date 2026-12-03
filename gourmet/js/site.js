@@ -344,10 +344,17 @@
       const VITESSE = 32; /* pixels per second */
       const film = t => { const dt = t0 ? Math.min(t - t0, 100) : 0; t0 = t; const r = piste.getBoundingClientRect();
         if (arret || survol || document.hidden || t < attente || r.bottom < 0 || r.top > innerHeight) pos = piste.scrollLeft;
-        else { pos += VITESSE * dt / 1000; const b = boucle(); if (b > 0 && pos >= b) pos -= b; piste.scrollLeft = pos; }
+        else { pos += VITESSE * dt / 1000; const b = boucle(); if (b > 0 && pos >= b) pos -= b; piste.scrollLeft = pos; ecrit = piste.scrollLeft; }
         requestAnimationFrame(film); };
       requestAnimationFrame(film);
-      sl.addEventListener('pointerenter', () => { survol = true; }); sl.addEventListener('pointerleave', () => { survol = false; }); sl.addEventListener('focusin', () => { survol = true; }); sl.addEventListener('focusout', () => { survol = false; }); piste.addEventListener('touchstart', () => { survol = true; }, { passive: true }); piste.addEventListener('touchend', () => { setTimeout(() => { survol = false; }, 4000); }, { passive: true });
+      /* manual scrolling wins (owner: "manually scrollable is glitchy", 3 Dec 2026): any scroll the film did not make pauses it for 3 s,
+         hover pauses only for a real mouse (a finger drag fires pointerleave at once), a finger on the strip pauses until 3 s after it lifts */
+      let ecrit = -1, doigt = false;
+      piste.addEventListener('scroll', () => { if (doigt || Math.abs(piste.scrollLeft - ecrit) > 2) attente = Math.max(attente, performance.now() + 3000); }, { passive: true });
+      sl.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') survol = true; }); sl.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') survol = false; });
+      sl.addEventListener('focusin', () => { survol = true; }); sl.addEventListener('focusout', () => { survol = false; });
+      piste.addEventListener('touchstart', () => { doigt = true; attente = performance.now() + 864e5; }, { passive: true });
+      const lacher = () => { doigt = false; attente = performance.now() + 3000; }; piste.addEventListener('touchend', lacher, { passive: true }); piste.addEventListener('touchcancel', lacher, { passive: true });
       sl.querySelectorAll('[data-sl]').forEach(b => { b.onclick = () => aller(+b.dataset.sl); });
       bp.onclick = () => { arret = !arret; bp.setAttribute('aria-pressed', String(arret)); bp.textContent = arret ? '▶' : '❚❚'; bp.setAttribute('aria-label', arret ? 'Reprendre le défilement' : 'Mettre en pause'); };
       sl.querySelectorAll('[data-voir]').forEach(b => { b.onclick = () => { const li = $(`#yt li[data-y="${b.dataset.voir}"]`); if (!li) return; const d = li.closest('details'); if (d) d.open = true; li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.classList.remove('yt-vu'); void li.offsetWidth; li.classList.add('yt-vu'); }; }); } }
