@@ -224,6 +224,7 @@ Cocktails|Aperol or elderflower Spritz
 Bacho beers|Craft, 33 cl`;
   const U = `Aller au contenu=>Skip to content
 Ma boutique=>My shop
+Je suis à=>I am in
 Du mardi au samedi, 11h30 à 15h30 et 17h30 à 21h=>Tuesday to Saturday, 11:30am to 3:30pm and 5:30pm to 9pm
 Du lundi au vendredi, 9h à 17h=>Monday to Friday, 9am to 5pm
 Menu=>Menu

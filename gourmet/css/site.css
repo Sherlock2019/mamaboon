@@ -853,3 +853,27 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .yt-bateau{display:inline-flex;align-items:center;gap:8px;background:#0b2545;color:#fff;border-radius:999px;padding:9px 16px;font:800 15px/1.1 var(--titre)}.yt-bateau svg{width:18px;height:18px;flex:none}.yt-bateau:hover{background:#13396b}
 @media(max-width:420px){.yt-bateau{font-size:13px;padding:7px 12px}}
 .fr-visuel{max-width:520px;width:100%;justify-self:center}
+/* floating basket (owner, 3 Dec 2026) */
+.panier-ancre{display:inline-block;width:1px;height:1px;overflow:hidden}
+#lien-panier.flottant{position:fixed;right:22px;bottom:22px;z-index:70;display:inline-flex;align-items:center;gap:10px;background:#032F17;color:#fff;padding:8px 18px 8px 8px;border-radius:999px;border:2px solid var(--lime,#b5d334);box-shadow:0 12px 28px rgba(0,0,0,.35);animation:mb-flotte .25s ease-out}
+#lien-panier.flottant>span{display:flex!important;flex-direction:column;line-height:1.15;color:#fff}#lien-panier.flottant .sous{display:block!important;color:var(--lime,#b5d334)}
+@keyframes mb-flotte{from{transform:translateY(24px);opacity:0}}
+@media(max-width:860px){#lien-panier.flottant{right:12px;bottom:calc(74px + env(safe-area-inset-bottom));padding:6px 14px 6px 6px;font-size:14px}}
+@media (prefers-reduced-motion:reduce){#lien-panier.flottant{animation:none}}
+/* boat delivery pill: sea blue, white letters (owner, 3 Dec 2026) */
+.eq-lieu a.yt-bateau,.yt-bateau{background:#1677c9!important;color:#fff!important;text-transform:none!important;letter-spacing:0!important;border:0!important;text-decoration:none!important}.eq-lieu a.yt-bateau span{color:#fff!important}.eq-lieu a.yt-bateau:hover{background:#0f63ab!important}
+#yt-livraison{scroll-margin-top:calc(var(--menu-h,80px) + 24px)}
+/* 6-7 menu items fit on one row (Boon Market for Antibes + Ouvrez votre MamaBoon, 3 Dec 2026): the owner's 19px menu font
+   stays whenever it fits; the script adds .serre (tighter) only when the row would overflow, .tres-serre if still too long */
+@media(min-width:1271px){#menu>ul.serre{gap:0 16px}#menu>ul.serre>li>a{font-size:16.5px!important}#menu>ul.serre>li>a .bientot{font-size:11px!important;padding:2px 6px}#menu>ul.serre .inscription.grande{font-size:13px!important}
+  #menu>ul.tres-serre{gap:0 11px}#menu>ul.tres-serre>li>a{font-size:15px!important}#menu>ul.tres-serre li.croisiere .ancre{width:16px;height:16px}}
+.eq-lieu a.yt-bateau span{text-transform:none!important;letter-spacing:0!important}
+/* "Je suis à" shop picker, very visible yellow pill with a pin (owner, 3 Dec 2026) */
+.barre label.je-suis{display:inline-flex!important;align-items:center;gap:7px;background:#f7c934;color:#032F17!important;border-radius:999px;padding:4px 5px 4px 11px;font:800 14px/1 var(--titre)!important;box-shadow:0 0 0 3px rgba(247,201,52,.35),0 3px 8px rgba(3,47,23,.18)}
+.je-suis svg{width:19px;height:19px;flex:none;color:#032F17}
+.barre .je-suis select{background:#fff!important;color:#032F17!important;border:2px solid #032F17!important;border-radius:999px!important;padding:4px 26px 4px 10px!important;font:800 14px/1.1 var(--titre)!important;cursor:pointer;outline-offset:2px}
+@media(max-width:620px){.barre label.je-suis{padding:3px 4px 3px 8px;gap:4px}.je-suis span{display:none}.je-suis svg{width:17px;height:17px}.barre .je-suis select{font-size:13px!important;padding:3px 22px 3px 8px!important}}
+/* language flags first in the top band (owner, 3 Dec 2026) */
+.barre>.langues{order:-1;margin-left:0!important}
+@media(max-width:620px){.barre .ou-top{display:none!important}.barre label.je-suis{flex:1 1 auto!important;min-width:0}.barre .je-suis select{min-width:0;width:100%;max-width:none!important}}
+@media(max-width:360px){.barre .app .court{display:none!important}.barre .app{padding:4px!important}}
