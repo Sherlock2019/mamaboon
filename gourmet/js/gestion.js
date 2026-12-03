@@ -98,7 +98,7 @@
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'reglages'] : secs)) corps[k] = d[k];
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: !!d.reglages.plats, atelier: d.reglages.atelier || 'sophia' };
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: d.reglages.plats !== false, atelier: d.reglages.atelier || 'sophia' };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -555,7 +555,9 @@
   /* ═════════ STOCK PER DISH (owner, 3 Dec 2026): batch sheet of each dish, portions ready and makeable, days of cover,
      anti-waste batches (never more than sells before the use-by date), refill order to the supplier pack. Rules only.
      Shipped switched off: visible with ?apercu=plats until the owner ticks "show to everyone". */
-  const platsVisible = () => !!G.d.reglages.plats || /[?&]apercu=plats\b/.test(location.search);
+  /* enabled for everyone by the owner (3 Dec 2026): on unless switched off; ?apercu=plats still shows it when off */
+  const platsActif = () => G.d.reglages.plats !== false;
+  const platsVisible = () => platsActif() || /[?&]apercu=plats\b/.test(location.search);
   const ficheN = () => G.ficheN || 10, couvJ = () => G.couvJ || 3;
   const motsPlat = r => [norm(r.nom), ...(r.mots || '').split(',').map(norm)].map(s => s.trim()).filter(s => s.length >= 3);
   const dansLeMenu = (r, nom) => { const n = norm(nom || ''); return n.length >= 3 && motsPlat(r).some(k => n.includes(k) || k.includes(n)); };
@@ -656,7 +658,7 @@
         <label>Boutique <select id="pl-lieu">${Object.entries(LIEUX).map(([k, v]) => `<option value="${k}"${lieu() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Menu <select id="pl-menu"><option value="tous"${sel === 'tous' ? ' selected' : ''}>Tous les plats</option>${menus.map(x => `<option value="${esc(x.mn.id)}"${sel === x.mn.id ? ' selected' : ''}>${esc(x.mn.titre)}</option>`).join('')}${dans.size && dans.size < G.d.recettes.length ? `<option value="autres"${sel === 'autres' ? ' selected' : ''}>Hors menu</option>` : ''}</select></label>
         <label>Couvrir <input id="pl-h" type="number" min="1" max="14" step="1" value="${couvJ()}"> jour(s)</label></div></div>
-      ${G.d.reglages.plats ? '' : '<p class="v-demo">Aperçu : cette vue n’est visible qu’avec <code>?apercu=plats</code> dans l’adresse.</p>'}
+      ${platsActif() ? '' : '<p class="v-demo">Aperçu : cette vue est désactivée pour les utilisateurs ; visible ici avec <code>?apercu=plats</code>.</p>'}
       <p class="aide">Boutique › menu › plats. Pour chaque plat : portions prêtes (lots de l’atelier), portions faisables avec le stock de ${LIEUX[lieu()]}, jours avant rupture, et fournées à lancer sans gaspiller. Ajoutez ou retirez des plats d’un menu ici : le menu du site change aussi. Le réassort se recalcule dès que vous changez une fournée.</p>
       ${lect ? (() => { const n = choixM.mn.groupes.flatMap(g => g.plats).filter(d => !G.d.recettes.some(r => norm(r.nom) === norm(d.nom)) && FICHES()[norm(d.nom)]).length;
         return `<p class="aide">La carte du site se modifie dans l’onglet <button type="button" class="lien" data-aller="catalogue">Produits</button>.${n ? ` <b>${n} plat(s) sans fiche</b> : <button type="button" class="btn" id="pl-base">Créer les fiches de base (10 portions)</button>` : ' Tous les plats de la carte ont une fiche.'}</p>`; })() : ''}
@@ -689,7 +691,7 @@
               <p class="aide">Chaque ligne « quantité unité ingrédient » est reconnue (kg→g, l/cl→ml, pièces) et rapprochée de vos ingrédients ; les quantités sont recalculées pour ${nb(N0, 0)} portions. Les lignes non reconnues sont surlignées : choisissez l’ingrédient, vérifiez, puis « Enregistrer la fiche ». ChatGPT : copiez la demande, collez-la dans ChatGPT, puis collez sa réponse ici.</p></details>
             <div class="rang"><button type="button" data-pl-ligne>Ajouter un ingrédient</button><label>Fournée <input name="lot" type="number" min="1" max="1000" step="1" value="${x.N}"> portions</label><button class="btn vert">Enregistrer la fiche</button></div>
             <p class="aide">Saisissez les quantités nettes pour ${nb(N0, 0)} portions, comme en cuisine : elles sont enregistrées par portion (÷ ${nb(N0, 0)}). Le rendement de l’ingrédient (épluchage, cuisson) est ajouté pour le besoin brut.</p></form></details>`; }).join('')}
-      <label class="pl-on"><input type="checkbox" id="pl-on"${G.d.reglages.plats ? ' checked' : ''}> Afficher cette vue à tous les utilisateurs de l’Atelier</label></section>`; };
+      <label class="pl-on"><input type="checkbox" id="pl-on"${platsActif() ? ' checked' : ''}> Afficher « Menus, plats et stock » et « Production Manager » à tous les utilisateurs de l’Atelier</label></section>`; };
   const brancherPlats = () => { if (!$('#plats')) return; const L = () => platsCalc();
     $('#pl-lieu').onchange = e => { G.platsLieu = e.target.value; G.platsMenu = null; G.platsChoix = {}; rendre(); };
     $('#pl-menu').onchange = e => { G.platsMenu = e.target.value; G.platsChoix = {}; rendre(); };
