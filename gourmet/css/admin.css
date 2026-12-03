@@ -220,6 +220,23 @@ main.large{max-width:1400px}
 .at-nav{position:sticky;top:var(--haut-entete,0px);z-index:5;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;padding:8px 0;background:var(--fond,#f0f5df)}
 .at-nav a{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #c9cfb8;font-weight:700;font-size:.88rem;text-decoration:none;color:inherit}
 .at-nav a:hover{background:#e7f0c7}
+/* Atelier "Aujourd'hui" tiles + basket + folded blocks (owner: simpler Atelier, 3 Dec 2026) */
+.at-res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.at-tuile{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:14px;background:#fff;border:2px solid #c9cfb8;text-decoration:none;color:inherit;min-width:0}
+.at-tuile b{font-size:2rem;line-height:1}
+.at-tuile span{font-weight:700}
+.at-tuile small{color:#5a6150;overflow-wrap:anywhere}
+.at-tuile:hover{background:#f7fbe9}
+.at-tuile.rouge{border-color:#c0392b}.at-tuile.rouge b{color:#c0392b}
+.at-tuile.orange{border-color:#d9822b}.at-tuile.orange b{color:#b9651a}
+.at-tuile.jaune{border-color:#d8b42a}
+.at-tuile.ok b{color:#2e7d32}
+@media (max-width:760px){.at-res{grid-template-columns:repeat(2,minmax(0,1fr))}.at-tuile b{font-size:1.6rem}}
+.at-plie>summary{cursor:pointer;padding:4px 0}
+.at-plie>summary small{display:block;color:#5a6150;font-weight:400}
+.g-panier{border:2px solid #d9822b}
+.at-min{border:1px solid #d8ddc8;border-radius:12px;padding:12px 14px;margin:8px 0 16px;background:#fbfcf6}
+.g-tete.at-h{margin-top:18px}
 .at-s,.at-h,.at-outils,.pl-fiche{scroll-margin-top:160px}
 .at-h{margin:26px 0 8px}
 .at-btq{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}

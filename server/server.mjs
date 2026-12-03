@@ -386,6 +386,7 @@ const G_CH = {
   d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
   t: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_HEURE.test(v)) throw 0; return v; },
   ph: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !(/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(v) || /^assets\/[\w/-]{1,120}\.(webp|jpg|jpeg|png)$/.test(v))) throw 0; return v; }, /* dish photo: uploaded or site asset */
+  u: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || v.length > 300 || !/^https:\/\/[^\s<>"'`\\]+$/.test(v)) throw 0; return v; }, /* https link (supplier payment page) */
   st: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.n(v && typeof v === 'object' ? v[b] : 0, {}); return o; }, /* stocks par boutique */
   l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); }
 };
@@ -395,10 +396,10 @@ const G_SCH = {
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
   recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }], photo: ['ph'] },
   /* suppliers (owner, 3 Dec 2026): contact, delivery delay and days, backup supplier and plan B */
-  fournisseurs: { id: ['id'], nom: ['s', { req: 1, max: 80 }], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], delai: ['n', { max: 60 }], jours: ['s', { max: 60 }], secours: ['s', { max: 80 }], plan: ['s', { max: 400 }], note: ['s', { max: 400 }] },
+  fournisseurs: { id: ['id'], nom: ['s', { req: 1, max: 80 }], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], delai: ['n', { max: 60 }], jours: ['s', { max: 60 }], secours: ['s', { max: 80 }], plan: ['s', { max: 400 }], note: ['s', { max: 400 }], lienPaiement: ['u'] },
   /* dish stock per location (evening count of portions on the shelf) and supplier orders made by "Commander" (owner, 3 Dec 2026) */
   comptesPlats: { id: ['id'], jour: ['d', { req: 1 }], boutique: ['e', { l: ['sophia', 'antibes'] }], recette: ['id'], qte: ['n', { max: 1e5 }] },
-  commandes: { id: ['id'], jour: ['d', { req: 1 }], fournisseur: ['s', { max: 80 }], lignes: ['l'], statut: ['e', { l: ['envoyee', 'recue', 'annulee'] }], recue: ['d'], source: ['s', { max: 200 }] },
+  commandes: { id: ['id'], jour: ['d', { req: 1 }], fournisseur: ['s', { max: 80 }], lignes: ['l'], statut: ['e', { l: ['panier', 'envoyee', 'recue', 'annulee'] }], recue: ['d'], source: ['s', { max: 200 }], confirme: ['d'], par: ['s', { max: 30 }], paiement: ['eo', { l: ['carte', 'virement', 'livraison'] }], paye: ['d'] },
   /* clock-in / clock-out and cash counts (Boon Brain phase 2, owner, 3 Dec 2026) */
   pointages: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], entree: ['t', { req: 1 }], sortie: ['t'] },
   caisses: { id: ['id'], jour: ['d', { req: 1 }], boutique: ['e', { l: ['sophia', 'antibes'] }], fond: ['n', { max: 1e5 }], especes: ['n', { max: 1e6 }], compte: ['n', { max: 1e6 }], par: ['s', { max: 60 }], note: ['s', { max: 200 }] },
@@ -414,7 +415,7 @@ const G_SCH = {
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], seuilCaisse: ['n', { max: 1000 }], margePlats: ['n', { max: 50 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], modulesOff: ['b'], seuilCaisse: ['n', { max: 1000 }], margePlats: ['n', { max: 50 }], joursBoutique: ['n', { max: 30 }], joursAtelier: ['n', { max: 30 }], stockMin: ['b'], atelier: ['e', { l: ['sophia', 'antibes'] }] };
 const G_MAX = { comptesPlats: 30000, commandes: 5000, pointages: 30000, caisses: 30000, fournisseurs: 200, heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
@@ -442,6 +443,15 @@ function deduireStock() {
   g.mouvements = [mv, ...(g.mouvements || [])].slice(0, 200); ecrire(FG, g); return mv;
 }
 setInterval(() => { try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }, 10 * 60 * 1000).unref();
+/* order basket (owner, 3 Dec 2026): staff put supplier orders in the basket; only an admin confirms, cancels or records a payment.
+   Staff may add, edit or remove basket orders and mark a confirmed order as received; any other change is refused. */
+const gardeCommandes = (moi, nv, old) => { if (moi.role === 'admin') return; const refus = () => { throw new Err(403, 'Seul un administrateur peut confirmer, annuler ou payer une commande fournisseur.'); };
+  const nrm = c => { try { return gValider(G_SCH.commandes, c); } catch { return c; } }, O = new Map(old.map(c => [c.id, nrm(c)])), N = new Set(nv.map(c => c.id)), J = JSON.stringify, libre = c => c.statut === 'panier' && !c.confirme && !c.paye && !c.paiement && !c.par;
+  for (const c of nv) { const o = O.get(c.id);
+    if (!o || o.statut === 'panier') { if (!libre(c)) refus(); continue; }
+    if (o.statut === 'envoyee' && c.statut === 'recue') { if (J({ ...c, statut: '', recue: '' }) !== J({ ...o, statut: '', recue: '' })) refus(); continue; }
+    if (J(c) !== J(o)) refus(); }
+  for (const o of O.values()) if (!N.has(o.id) && o.statut !== 'panier') refus(); };
 const gValider = (sch, o) => { if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; const r = {}; for (const [k, [t, opt = {}]] of Object.entries(sch)) r[k] = G_CH[t](o[k], opt); return r; };
 const gSection = (sec, v, old = {}) => { if (sec === 'reglages') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; const r = { ...old }; for (const [k, [t, opt = {}]] of Object.entries(G_REG)) if (v[k] !== undefined) r[k] = G_CH[t](v[k], opt); if (r.auto && !old.auto) { r.debut = jourParis(Date.now()); r.depuis = new Date().toISOString(); } if (!r.auto) { delete r.debut; delete r.depuis; } return r; } if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => { const r = gValider(G_SCH[sec], x); if (sec === 'ingredients') { if (!x.stocks) r.stocks = { sophia: r.stock, antibes: 0 }; r.stock = Math.round((r.stocks.sophia + r.stocks.antibes) * 1000) / 1000; } return r; }); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
@@ -804,7 +814,8 @@ async function route(req, res, u) {
       const v = { ...g }; if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|fournisseurs|pointages|caisses|comptesPlats|commandes|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
-      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin'])) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
+      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin'])) n[k] = gSection(k, b[k], g[k] || {}); if (n.commandes) gardeCommandes(moi, n.commandes, g.commandes || []); Object.assign(g, n); }
+        else { const v = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); if (sec === 'commandes') gardeCommandes(moi, v, g.commandes || []); g[sec] = v; } }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
       g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(g);
     }
