@@ -311,14 +311,51 @@ const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.te
 /* ── admin session ── */
 const scrypt = (m, sel) => new Promise((ok, ko) => crypto.scrypt(m, sel, 64, { N: 32768, r: 8, p: 1, maxmem: 96 * 1024 * 1024 }, (e, d) => e ? ko(e) : ok(d.toString('base64'))));
 const cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
-const session = s => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + 8 * 36e5, v: s.admin.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer(t)}`, 8 * 3600); };
+/* user accounts (owner, 3 Dec 2026): a login name + password per person, and the admin tabs each one may open.
+   "admin" has every tab and manages the accounts. The first account is admin / dzien (owner's choice), flagged to be changed. */
+const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'paiements', 'zelty'];
+const NOM_U = /^[a-z0-9][a-z0-9._-]{1,29}$/;
+async function comptes(s) {
+  if ((s.utilisateurs || []).length) return s.utilisateurs;
+  const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt('dzien', sel);
+  return sauver(x => { if (!(x.utilisateurs || []).length) x.utilisateurs = [{ id: 'admin', nom: 'admin', sel, hash, role: 'admin', sections: SECTIONS, actif: true, v: 1, defaut: true }]; }).utilisateurs;
+}
+const peut = (u, sec) => !!u && (u.role === 'admin' || (u.sections || []).includes(sec));
+const peutUn = (u, l) => l.some(x => peut(u, x));
+const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut });
+const session = (s, u) => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + 8 * 36e5, u: u.id, v: u.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer(t)}`, 8 * 3600); };
 function exigerAdmin(req, s) {
   const c = (req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(COOKIE + '=')), [t, sig] = (c ? c.slice(COOKIE.length + 1) : '').split('.');
   if (!t || !sig || !egal(sig, signer(t))) throw new Err(401, 'Connectez-vous.');
   let d; try { d = JSON.parse(Buffer.from(t, 'base64url')); } catch { throw new Err(401, 'Connectez-vous.'); }
-  if (!(d.exp > Date.now()) || d.v !== (s.admin.v || 0) || !s.admin.hash) throw new Err(401, 'Session expirée, reconnectez-vous.');
+  const u = (s.utilisateurs || []).find(x => x.id === d.u);
+  if (!(d.exp > Date.now()) || !u || u.actif === false || d.v !== (u.v || 0)) throw new Err(401, 'Session expirée, reconnectez-vous.');
+  return u;
 }
-const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.hash, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+/* which tabs an admin API route belongs to (any one of them is enough); null = every signed-in user */
+const SECTIONS_GESTION = { ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier'], ecarts: ['atelier', 'stock'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
+const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta'];
+const droitsRoute = (m, p) => {
+  if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
+  if (/^\/api\/admin\/utilisateurs/.test(p)) return 'admin';
+  if (/^\/api\/admin\/orders/.test(p)) return ['commandes'];
+  if (p === '/api/admin/gestion') return GESTION;
+  if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
+  if (/^\/api\/admin\/ventes(\/import|\/retirer)$/.test(p)) return ['ventes'];
+  if (/^\/api\/admin\/ventes$/.test(p)) return ['ventes', ...GESTION];
+  if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
+  if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
+  if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
+  if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
+  if (/^\/api\/admin\/keys\/(openai|anthropic)$/.test(p)) return ['ventes'];
+  if (/^\/api\/admin\/(keys|test)\//.test(p)) return ['paiements'];
+  if (/^\/api\/admin\/(lot|produit)$/.test(p)) return ['catalogue'];
+  if (p === '/api/admin/photo') return ['catalogue', 'croisiere', 'franchise', 'stock'];
+  if (p === '/api/admin/settings') return 'settings';
+  return 'admin';
+};
+const SETTINGS_SECTION = { croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
+const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   croisiere: s.croisiere, franchise: s.franchise || {}, menus: s.menus || [], remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -334,6 +371,7 @@ const G_CH = {
   id: v => { if (typeof v !== 'string' || !G_ID.test(v)) throw 0; return v; },
   n: (v, o) => { if (v === '' || v == null) { if (o.req) throw 0; return 0; } const x = Number(v); if (typeof v === 'boolean' || !Number.isFinite(x) || x < (o.min ?? 0) || x > (o.max ?? 1e9)) throw 0; return Math.round(x * 1000) / 1000; },
   e: (v, o) => { if (!o.l.includes(v)) throw 0; return v; },
+  eo: (v, o) => { if (v == null || v === '') return ''; if (!o.l.includes(v)) throw 0; return v; }, /* optional choice (older records have none) */
   b: v => v === true,
   c: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw 0; return v.toLowerCase(); }, /* planning colour (owner, 3 Dec 2026) */
   d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
@@ -356,7 +394,7 @@ const G_SCH = {
   employes: { id: ['id'], couleur: ['c'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
   heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
-  depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
+  depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
 const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
 const G_MAX = { heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
@@ -564,21 +602,60 @@ async function route(req, res, u) {
       const ok = s.admin.lien && s.admin.lienExp > Date.now() && egal(crypto.createHash('sha256').update(String(b.lien)).digest('hex'), s.admin.lien);
       if (!ok) throw new Err(403, 'Ce lien n’est plus valable. Créez-en un nouveau sur le serveur.');
       if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
-      const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
-      const n = sauver(x => { x.admin = { sel, hash, v: (x.admin.v || 0) + 1, fort: true }; });
-      return envoyer({ ok: true }, 200, { 'set-cookie': session(n) });
+      /* the one-time link (lien-admin.sh) resets the "admin" account's password */
+      await comptes(s); const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
+      const n = sauver(x => { x.admin = { ...x.admin, lien: '', lienExp: 0 }; x.utilisateurs = x.utilisateurs.map(u => u.id === 'admin' ? { ...u, sel, hash, v: (u.v || 0) + 1, actif: true, defaut: false } : u); });
+      return envoyer({ ok: true }, 200, { 'set-cookie': session(n, n.utilisateurs.find(u => u.id === 'admin')) });
     }
     if (m === 'POST' && p === '/api/admin/login') {
-      limite('login' + ip, 8, 9e5); limite('login*', 60, 9e5); const b = await lireJson(req);
-      const h = await scrypt(String(b.motdepasse || '').slice(0, 200), s.admin.sel || 'x');
-      if (!s.admin.hash || !egal(h, s.admin.hash)) throw new Err(401, s.admin.hash ? 'Mot de passe incorrect.' : 'Aucun mot de passe : utilisez le lien de création.');
-      return envoyer({ ok: true }, 200, { 'set-cookie': session(s) });
+      limite('login' + ip, 8, 9e5); limite('login*', 60, 9e5); const b = await lireJson(req), L = await comptes(s);
+      const nom = String(b.nom || 'admin').trim().toLowerCase().slice(0, 30), u = L.find(x => x.nom === nom && x.actif !== false);
+      const h = await scrypt(String(b.motdepasse || '').slice(0, 200), u ? u.sel : 'x');
+      if (!u || !egal(h, u.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');
+      return envoyer({ ok: true }, 200, { 'set-cookie': session(s, u) });
     }
     if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
-    exigerAdmin(req, s);
+    const moi = exigerAdmin(req, s);
+    /* tab permissions, checked on the server for every admin route (owner, 3 Dec 2026) */
+    { const dr = droitsRoute(m, p), refus = () => { throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.'); };
+      if (dr === 'admin' && moi.role !== 'admin') refus();
+      if (Array.isArray(dr) && !peutUn(moi, dr)) refus();
+      if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
+    /* own account: change one's password (clears the "default password" flag) */
+    if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
+      const b = await lireJson(req), h = await scrypt(String(b.ancien || '').slice(0, 200), moi.sel);
+      if (!egal(h, moi.hash)) throw new Err(400, 'Mot de passe actuel incorrect.');
+      if (typeof b.nouveau !== 'string' || b.nouveau.length < 3 || b.nouveau.length > 200) throw new Err(400, 'Nouveau mot de passe : 3 caractères minimum.');
+      const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.nouveau, sel);
+      const n = sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === moi.id ? { ...u, sel, hash, v: (u.v || 0) + 1, defaut: false } : u); });
+      return envoyer({ ok: true }, 200, { 'set-cookie': session(n, n.utilisateurs.find(u => u.id === moi.id)) });
+    }
+    /* accounts (admin only): create, change tabs, activate, reset password, delete */
+    if (m === 'GET' && p === '/api/admin/utilisateurs') return envoyer(s.utilisateurs.map(vueU));
+    if (m === 'POST' && p === '/api/admin/utilisateurs') {
+      const b = await lireJson(req), L = s.utilisateurs, cible = L.find(u => u.id === b.id), secs = l => Array.isArray(l) ? [...new Set(l.filter(x => SECTIONS.includes(x)))] : null;
+      const admins = l => l.filter(u => u.role === 'admin' && u.actif !== false).length;
+      if (b.action === 'creer') {
+        const nom = String(b.nom || '').trim().toLowerCase(); if (!NOM_U.test(nom)) throw new Err(400, 'Nom : 2 à 30 lettres minuscules, chiffres, point, tiret.'); if (L.some(u => u.nom === nom)) throw new Err(400, 'Ce nom existe déjà.');
+        if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
+        const role = b.role === 'admin' ? 'admin' : 'utilisateur', sections = secs(b.sections) || []; if (role !== 'admin' && !sections.length) throw new Err(400, 'Cochez au moins un onglet.');
+        const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
+        sauver(x => { x.utilisateurs.push({ id: crypto.randomBytes(6).toString('hex'), nom, sel, hash, role, sections: role === 'admin' ? SECTIONS : sections, actif: true, v: 1, defaut: false }); });
+      } else {
+        if (!cible) throw new Err(404, 'Compte introuvable.');
+        if (b.action === 'modifier') { const sections = secs(b.sections), role = b.role === 'admin' ? 'admin' : b.role === 'utilisateur' ? 'utilisateur' : cible.role, actif = typeof b.actif === 'boolean' ? b.actif : cible.actif !== false;
+          const apres = L.map(u => u.id === cible.id ? { ...u, role, actif } : u); if (!admins(apres)) throw new Err(400, 'Il faut garder au moins un administrateur actif.'); if (cible.id === moi.id && (!actif || role !== 'admin')) throw new Err(400, 'Vous ne pouvez pas retirer vos propres droits d’administrateur.');
+          sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === cible.id ? { ...u, role, actif, sections: role === 'admin' ? SECTIONS : (sections || u.sections || []), v: (u.v || 0) + 1 } : u); }); }
+        else if (b.action === 'motdepasse') { if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
+          const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel); sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === cible.id ? { ...u, sel, hash, v: (u.v || 0) + 1, defaut: false } : u); }); }
+        else if (b.action === 'supprimer') { if (cible.id === moi.id) throw new Err(400, 'Vous ne pouvez pas supprimer votre propre compte.'); if (!admins(L.filter(u => u.id !== cible.id))) throw new Err(400, 'Il faut garder au moins un administrateur actif.'); sauver(x => { x.utilisateurs = x.utilisateurs.filter(u => u.id !== cible.id); }); }
+        else throw new Err(400, 'Action inconnue.');
+      }
+      return envoyer(reglages().utilisateurs.map(vueU));
+    }
     // customers' data and money need a password of 12+ characters (set with the one-time link)
     /* owner's choice (2 Dec 2026): any password of 3+ characters unlocks everything; only "no password at all" is refused */
-    const exigerFort = () => { if (!s.admin.hash) throw new Err(403, 'Choisissez d’abord un mot de passe (lien créé par lien-admin.sh).'); };
+    const exigerFort = () => { /* every account has a password; tab rights are checked above */ };
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {
       exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
@@ -608,10 +685,11 @@ async function route(req, res, u) {
       const o = lireCmd(b.id); if (o.methode !== 'boutique' && !o.payeLe) throw new Err(400, 'Cette commande n’est pas payée.');
       const { jeton, ...x } = await envoyerZelty(o.id); return envoyer(x);
     }
-    if (m === 'GET' && p === '/api/admin/state') return envoyer(etatAdmin(s));
+    if (m === 'GET' && p === '/api/admin/state') return envoyer({ ...etatAdmin(s), moi: vueU(moi) });
     if (m === 'GET' && p === '/api/admin/orders') return envoyer(toutes().slice(0, 300).map(({ jeton, ...o }) => o));
     if (m === 'POST' && p === '/api/admin/settings') {
       const b = await lireJson(req);
+      for (const k of Object.keys(b)) if (!SETTINGS_SECTION[k] || !peut(moi, SETTINGS_SECTION[k])) throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.');
       if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
       if (b.croisiere !== undefined) { const c = b.croisiere;
         if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond))) || (c.bande !== undefined && c.bande !== '' && c.bande !== 'off' && !IMG_UP.test(String(c.bande)))
@@ -642,7 +720,7 @@ async function route(req, res, u) {
         for (const c of ['squareMode', 'myposMode']) if (b[c] === 'live' || b[c] === 'sandbox') x[c] = b[c];
         if (b.methode && METHODES.includes(b.methode.id) && typeof b.methode.actif === 'boolean') { if (b.methode.actif && !configure(b.methode.id, x)) throw new Err(400, 'Enregistrez d’abord les clés.'); x.methodes[b.methode.id] = b.methode.actif; }
       });
-      return envoyer(etatAdmin(n));
+      return envoyer({ ...etatAdmin(n), moi: vueU(moi) });
     }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie|openai|anthropic)$/))) {
       const b = await lireJson(req), f = r[1]; if (['hubrise', 'openai', 'anthropic'].includes(f)) exigerFort();
@@ -657,7 +735,7 @@ async function route(req, res, u) {
           if (f === 'anthropic' && !/^sk-ant-[\w-]{16,}$/.test(v)) throw new Err(400, 'Une clé Anthropic commence par sk-ant-.');
           cl[c] = chiffrer(c === 'configPack' ? v.replace(/\s/g, '') : v); } }
         x.keys[f] = cl; if (!configure(f, x)) x.methodes[f] = false; });
-      return envoyer(etatAdmin(n));
+      return envoyer({ ...etatAdmin(n), moi: vueU(moi) });
     }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/test\/(stancer|square|mypos|stripe|paypal|mollie)$/))) {
       if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
@@ -671,10 +749,12 @@ async function route(req, res, u) {
       if (!['ajouter', 'retirer'].includes(b.action) || (b.action === 'retirer' && (typeof b.id !== 'string' || !/^[\w-]{8}$/.test(b.id)))) throw new Err(400, 'Demande illisible');
       const s2 = sauver(x => { const l = (x.suiviExclus || []).filter(e => b.action === 'ajouter' ? e.h !== moi : !e.h.startsWith(b.id)); if (b.action === 'ajouter') l.push({ h: moi, le: new Date().toISOString().slice(0, 10) }); x.suiviExclus = l.slice(-20); });
       return envoyer({ exclus: (s2.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
-    if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); return envoyer(gestion() || { vide: true }); }
+    if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); const g = gestion(); if (!g) return envoyer({ vide: true });
+      /* people without Équipe/Comptabilité/Tableau de bord do not receive salaries and hours; without Comptabilité/Stock/Tableau de bord, no bills */
+      const v = { ...g }; if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
-      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
+      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin'])) n[k] = gSection(k, b[k], g[k] || {}); Object.assign(g, n); } else g[sec] = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
       g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(g);
     }
