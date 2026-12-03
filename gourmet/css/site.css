@@ -830,3 +830,26 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .mp-plat img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.mp-plat div{padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .mp-plat h3{margin:0;font-size:18px}.mp-plat p{margin:0;color:#3f4f45;line-height:1.5}.mp-plat b{margin-top:auto;font-size:17px;color:var(--vert)}
 .mp-cmd .actions{display:flex;flex-wrap:wrap;gap:10px}
+/* "Ouvrez votre MamaBoon" page in MamaBoon colours (owner, 3 Dec 2026): deep green, lime, cream, yellow */
+.fr-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,56px);align-items:center;margin:18px var(--marge) 0;padding:clamp(24px,4vw,56px);background:#032F17;color:#fff;border-radius:28px;border:3px solid var(--lime,#b5d334);overflow:hidden}
+.fr-texte h1{color:#fff;font-size:clamp(30px,4.2vw,56px);line-height:1.05;margin:.15em 0 .35em}.fr-texte>p{color:#e8f2dc;line-height:1.6;max-width:62ch}
+.fr-sur{display:inline-block;margin:0;padding:6px 12px;border-radius:999px;background:#f7c934;color:#032F17;font:800 13px/1 var(--titre);letter-spacing:.04em;text-transform:uppercase}
+.fr-hero .fr-accroche{font:700 clamp(18px,1.7vw,22px)/1.45 var(--titre);color:var(--lime,#b5d334)!important}
+.fr-hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.fr-clair{background:transparent;border:2px solid #fff6d6;color:#fff6d6}.fr-clair:hover{background:#fff6d6;color:#032F17}
+.fr-visuel{position:relative}.fr-photo{width:100%;border-radius:22px;display:block;object-fit:cover;aspect-ratio:4/3.4}
+.fr-mosaique{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;transform:rotate(-2deg)}
+.fr-mosaique img:not(.fr-embleme){width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:18px;border:4px solid #fff6d6;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.fr-mosaique img:nth-child(2),.fr-mosaique img:nth-child(4){transform:translateY(18px)}
+.fr-embleme{position:absolute;left:50%;top:50%;width:clamp(72px,9vw,118px);height:auto;transform:translate(-50%,-50%) rotate(2deg);background:#fff6d6;border-radius:50%;padding:8px;border:4px solid #f7c934;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.fr-blocs{background:#fff6d6;margin-top:34px;padding-top:clamp(28px,4vw,48px);padding-bottom:clamp(28px,4vw,48px)}
+.fr-atouts{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.fr-atouts li{background:#fff;border-radius:22px;padding:22px 22px 24px;border:2px solid #eadfb8;border-top:6px solid var(--lime,#b5d334);min-width:0}
+.fr-num{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#032F17;color:var(--lime,#b5d334);font:800 17px/1 var(--titre)}
+.fr-atouts h2{font-size:clamp(19px,1.6vw,22px);color:#032F17;margin:14px 0 8px;line-height:1.25}.fr-atouts p{margin:0;line-height:1.6;color:#2f3d33}
+.fr-candidature .rj-form{background:#fff;border:3px solid #032F17;box-shadow:8px 8px 0 #f7c934;max-width:980px}
+.rj-vers-fr{background:#032F17;color:#fff;border-radius:24px;margin:30px var(--marge);padding:28px}.rj-vers-fr h2{color:var(--lime,#b5d334)}.rj-vers-fr p{color:#e8f2dc;max-width:70ch}
+@media(max-width:860px){.fr-hero{grid-template-columns:1fr}.fr-visuel{max-width:460px;margin:0 auto 18px;width:100%}}
+/* boat delivery pill next to "Comment s'y rendre" (owner, 3 Dec 2026) */
+.yt-bateau{display:inline-flex;align-items:center;gap:8px;background:#0b2545;color:#fff;border-radius:999px;padding:9px 16px;font:800 15px/1.1 var(--titre)}.yt-bateau svg{width:18px;height:18px;flex:none}.yt-bateau:hover{background:#13396b}
+@media(max-width:420px){.yt-bateau{font-size:13px;padding:7px 12px}}
+.fr-visuel{max-width:520px;width:100%;justify-self:center}

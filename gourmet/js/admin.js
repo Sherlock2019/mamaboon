@@ -190,7 +190,9 @@
     /* franchise section of the "Rejoindre MamaBoon" page (owner, 3 Dec 2026); empty fields use the default texts */
     franchise() {
       const D = typeof FRANCHISE_DEF !== 'undefined' ? FRANCHISE_DEF : { titre: '', intro: '', atouts: [], apports: [] }, F = etat.franchise || {}, at = [0, 1, 2, 3].map(k => (F.atouts && F.atouts.length ? F.atouts : D.atouts)[k] || ['', '']);
-      cadre(`<h1>Franchise</h1><p>La section « ${esc(F.titre || D.titre)} » de la page <a href="rejoindre.html#franchise" target="_blank" rel="noopener">Rejoindre MamaBoon</a>. Les changements sont visibles sur le site dès l’enregistrement.</p>
+      cadre(`<h1>Franchise</h1><p>La section « ${esc(F.titre || D.titre)} » : la page <a href="franchise.html" target="_blank" rel="noopener">Ouvrez votre MamaBoon</a> (dans la barre de menu du site). Les changements sont visibles sur le site dès l’enregistrement.</p>
+        <section class="carte"><h2>Image de la page</h2><div class="apercu-fond">${F.photo ? `<img src="${esc(F.photo)}" alt="Image actuelle">` : '<em>Mosaïque MamaBoon par défaut : Boon Saïgon, bánh mì Hội An, nems, phở bò.</em>'}</div>
+          <div class="rang"><label class="depot">Choisir une image<input type="file" id="fr-photo" accept="image/jpeg,image/png,image/webp"></label>${F.photo ? '<button type="button" class="lien" id="fr-photo-x">Revenir à la mosaïque</button>' : ''}</div></section>
         <form id="fr-f" class="carte fr-form"><label class="fr-oui"><input type="checkbox" name="actif"${F.actif !== false ? ' checked' : ''}> Afficher la section franchise sur le site</label>
           <label>Titre<input name="titre" maxlength="80" value="${esc(F.titre || D.titre)}"></label>
           <label>Phrase d’accroche<textarea name="accroche" rows="2" maxlength="240">${esc(F.accroche || D.accroche)}</textarea></label>
@@ -203,9 +205,11 @@
           <label>E-mail qui reçoit les candidatures (vide : ${esc(typeof CONTACT !== 'undefined' ? CONTACT.email : '')})<input name="email" type="email" maxlength="120" value="${esc(F.email || '')}"></label>
           <div class="rang"><button class="btn vert">Enregistrer</button><button type="button" class="lien" id="fr-def">Remettre les textes par défaut</button></div></form>`);
       const f = $('#fr-f');
+      $('#fr-photo').onchange = action(async e => { const fi = e.target.files[0]; if (!fi) return; dire('Envoi de l’image…'); etat = await api('settings', { franchise: { photo: await envoyerPhoto(fi, 1600) } }); afficher(); dire('Image enregistrée.'); });
+      if ($('#fr-photo-x')) $('#fr-photo-x').onclick = action(async () => { etat = await api('settings', { franchise: { photo: '' } }); afficher(); dire('Mosaïque remise.'); });
       f.onsubmit = action(async e => { e.preventDefault(); const v = n => f[n].value.trim();
         const franchise = { actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email') };
-        etat = await api('settings', { franchise }); afficher(); dire('Enregistré. La page Rejoindre MamaBoon est à jour.'); });
+        etat = await api('settings', { franchise }); afficher(); dire('Enregistré. La page Ouvrez votre MamaBoon est à jour.'); });
       $('#fr-def').onclick = action(async () => { if (!confirm('Remettre les textes franchise par défaut ?')) return; etat = await api('settings', { franchise: { actif: true, titre: '', accroche: '', intro: '', question: '', bouton: '', atouts: [], apports: [], delais: [], email: '' } }); afficher(); dire('Textes par défaut remis.'); });
     },
     catalogue() {
