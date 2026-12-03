@@ -328,6 +328,6 @@ main.large{max-width:1400px}
 .v2-voie .aide label input{width:4.5em;padding:4px 6px;min-height:0}
 /* stock vs minimum: names never squeezed (owner screenshot 3 Dec 2026) */
 #at-min-etat td:first-child,#at-min-etat th:first-child{min-width:140px}
-#at-min-etat .pl-st{white-space:normal}
+#at-min-etat .pl-st{white-space:nowrap}
 #at-min-etat td small{display:block}
 @media (min-width:900px){#at-min-etat .at-btq{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}}
