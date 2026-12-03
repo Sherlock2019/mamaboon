@@ -488,7 +488,7 @@ const sectionsCarte = () => {
 
 /* Team lunch (Sophia Antipolis). prixHT, min and choix given by MamaBoon (2 Dec 2026).
    livraison: delivery price in € excl. VAT, null until MamaBoon gives it (then "confirmed by the shop"). */
-/* Menu Yacht Club (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
+/* Menu Croisière (owner's menu, 2 Dec 2026; prices "à tester"). [id, name, English name, description, price TTC]. The Apéro comes first. */
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
   /* Grand Apéro Croisière for 10, 249 € (owner, 2 Dec 2026) */
@@ -558,5 +558,5 @@ const RECRUTEMENT = [
   ['cuisine', 'Cuisinier ou cuisinière', 'Sophia Antipolis', 'Bases MamaBoon, nems, bouillons et sauces maison, en cuisine centrale.'],
   ['equipier', 'Équipier ou équipière de restauration', 'Antibes', 'Accueil, service, préparation des Boons et bánh mì, encaissement.'],
   ['market', 'Vendeur ou vendeuse Boon Market', 'Sophia Antipolis', 'Mise en rayon, conseil et caisse pour l’ouverture de l’épicerie en février 2027.'],
-  ['croisiere', 'Livreur ou livreuse Menu Yacht Club', 'Antibes, en saison', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
+  ['croisiere', 'Livreur ou livreuse Menu Croisière', 'Antibes, en saison', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
 ];

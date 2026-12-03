@@ -601,7 +601,7 @@ async function route(req, res, u) {
       if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
       if (b.croisiere !== undefined) { const c = b.croisiere;
         if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond))) || (c.bande !== undefined && c.bande !== '' && c.bande !== 'off' && !IMG_UP.test(String(c.bande)))
-          || (c.photos !== undefined && (!c.photos || typeof c.photos !== 'object' || Array.isArray(c.photos) || Object.keys(c.photos).length > 30 || Object.entries(c.photos).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || (v !== '' && !IMG_UP.test(String(v))))))) throw new Err(400, 'Réglage Menu Yacht Club invalide.'); }
+          || (c.photos !== undefined && (!c.photos || typeof c.photos !== 'object' || Array.isArray(c.photos) || Object.keys(c.photos).length > 30 || Object.entries(c.photos).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || (v !== '' && !IMG_UP.test(String(v))))))) throw new Err(400, 'Réglage Menu Croisière invalide.'); }
       const n = sauver(x => {
         if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.bande !== undefined) c.bande = b.croisiere.bande; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;

@@ -279,7 +279,7 @@ Annonces d’exemple : postes, contrats et dates seront confirmés par MamaBoon.
 Cuisinier ou cuisinière=>Cook
 Équipier ou équipière de restauration=>Restaurant crew member
 Vendeur ou vendeuse Boon Market=>Boon Market sales assistant
-Livreur ou livreuse Menu Yacht Club=>Yacht Club Menu delivery rider
+Livreur ou livreuse Menu Croisière=>Cruise Menu delivery rider
 Bases MamaBoon, nems, bouillons et sauces maison, en cuisine centrale.=>MamaBoon bases, spring rolls, broths and homemade sauces in the central kitchen.
 Accueil, service, préparation des Boons et bánh mì, encaissement.=>Welcoming, service, making Boons and bánh mì, till.
 Mise en rayon, conseil et caisse pour l’ouverture de l’épicerie en février 2027.=>Shelving, advice and till for the grocery opening in February 2027.
@@ -379,7 +379,7 @@ Les plats MamaBoon pour l’équipage et les invités, livrés à bord dans les 
 Port Gallice, Juan-les-Pins (Antibes)=>Port Gallice, Juan-les-Pins (Antibes)
 Autre port d’Antibes=>Another port in Antibes
 Les plats MamaBoon livrés à bord, dans les ports d’Antibes=>MamaBoon dishes delivered on board, in Antibes ports
-Menu Yacht Club, Antibes=>Yacht Club Menu, Antibes
+Menu Croisière, Antibes=>Cruise Menu, Antibes
 Bientôt à Antibes et Juan-les-Pins : les plats MamaBoon livrés à bord de votre bateau ou prêts à emporter. Préparez déjà votre pré-demande, la boutique vous répond pour la première date.=>Coming soon to Antibes and Juan-les-Pins: MamaBoon dishes delivered on board your boat or ready to take away. Send your pre-request now, the shop will reply for the first date.
 Préparer ma pré-demande=>Prepare my pre-request
 Bientôt : livré à bord=>Coming soon: delivered on board
@@ -387,8 +387,7 @@ Les plats MamaBoon livrés à bord, à Antibes et Juan-les-Pins=>MamaBoon dishes
 Boutique d’Antibes=>Antibes shop
 Formules et carte=>Set lunches and menu
 Prix de la carte=>Menu prices
-Découvrir le Menu Yacht Club=>Discover the Yacht Club Menu
-Menu Yacht Club=>Yacht Club Menu
+Découvrir le Menu Croisière=>Discover the Cruise Menu
 Menu Croisière=>Cruise Menu
 Yacht Party, pour 6 personnes=>Yacht Party, for 6 people
 Yacht Party pour six=>Yacht Party for Six
