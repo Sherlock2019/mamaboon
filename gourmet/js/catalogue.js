@@ -19,6 +19,13 @@ const MARCHE_OUVERT = false;
 const PARTENAIRES_BIO = { b: [], v: [], p: [], c: [] };
 const ENGAGEMENTS = 'https://mamaboon.fr/missions-et-valeurs/';
 const CONTACT = { email: 'contact@mamaboon.fr', emploi: 'job@mamaboon.fr', whatsapp: '' };
+/* franchise section of "Rejoindre MamaBoon": these are the default texts; the owner changes them in the admin "Franchise" tab (3 Dec 2026) */
+const FRANCHISE_DEF = { actif: true, titre: 'Ouvrez votre MamaBoon, à votre façon', accroche: 'Une carte vietnamienne qui a fait ses preuves. Des producteurs de votre région. Un MamaBoon qui ressemble à votre ville.',
+  intro: 'Imaginez un restaurant où l’on revient pour les nems maison, le bánh mì au porc laqué ou le phở, et où l’on découvre au fil des saisons vos spécialités. Avec MamaBoon, vous partez d’une carte déjà exploitée à Antibes et Sophia Antipolis. Vous la faites vivre avec les produits, les artisans et les habitudes de votre région.',
+  atouts: [['Des recettes signatures et la liberté de créer', 'Les Boons, bánh mì, nems et phở donnent à chaque MamaBoon son identité. À partir de cette carte commune, vous pouvez créer un plat du jour, choisir vos fournisseurs locaux et proposer des spécialités qui ont du sens chez vous. Près d’un port, imaginez une salade de papaye verte avec l’arrivage du jour. Dans un quartier de bureaux, créez des menus à partager pour les entreprises voisines.'],
+    ['Une enseigne reconnue, trois activités à développer', 'MamaBoon figure dans le Guide régional Gault&Millau PACA Corse 2024–2025. Selon votre emplacement et votre clientèle, votre projet peut s’appuyer sur le traiteur vietnamien, les menus d’entreprise et l’épicerie asiatique Boon Market.'],
+    ['Présentez-nous votre projet', 'Le programme de franchise est en préparation. Parlez-nous de votre ville, de votre parcours et du MamaBoon que vous aimeriez y ouvrir. Nous vous recontacterons pour échanger avec vous et vous présenter les conditions du programme.']],
+  apports: ['Moins de 50 000 €', '50 000 à 100 000 €', '100 000 à 200 000 €', 'Plus de 200 000 €'], delais: ['D’ici 6 mois', 'D’ici 12 mois', 'D’ici 18 mois'], question: 'Quels produits, producteurs ou spécialités de votre région aimeriez-vous faire découvrir dans votre MamaBoon ?', bouton: 'Présenter mon projet', email: '' };
 
 const BOUTIQUES = {
   antibes: {

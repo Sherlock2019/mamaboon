@@ -947,7 +947,9 @@
     },
     rejoindre() {
       const opt = l => l.map(x => `<option>${x}</option>`).join('');
-      $('#contenu').innerHTML = `<section class="enseigne rj-hero"><h1>Rejoindre MamaBoon</h1><p>Cuisiner, servir, vendre, livrer à bord ou ouvrir votre propre MamaBoon : choisissez votre façon de nous rejoindre.</p><div class="rj-choix"><a class="btn lime" href="#recrutement">Nous recrutons</a><a class="btn contour" href="#franchise">Devenir franchisé</a></div></section>
+      /* franchise texts from the admin "Franchise" tab, defaults in catalogue.js (owner, 3 Dec 2026) */
+      const FC = CONFIG.franchise || {}, FR = { actif: FC.actif !== false, titre: FC.titre || FRANCHISE_DEF.titre, accroche: FC.accroche || FRANCHISE_DEF.accroche, intro: FC.intro || FRANCHISE_DEF.intro, question: FC.question || FRANCHISE_DEF.question, bouton: FC.bouton || FRANCHISE_DEF.bouton, atouts: (FC.atouts || []).filter(a => a[0]).length ? FC.atouts.filter(a => a[0]) : FRANCHISE_DEF.atouts, apports: (FC.apports || []).length ? FC.apports : FRANCHISE_DEF.apports, delais: (FC.delais || []).length ? FC.delais : FRANCHISE_DEF.delais, email: FC.email || CONTACT.email };
+      $('#contenu').innerHTML = `<section class="enseigne rj-hero"><h1>Rejoindre MamaBoon</h1><p>Cuisiner, servir, vendre, livrer à bord ou ouvrir votre propre MamaBoon : choisissez votre façon de nous rejoindre.</p><div class="rj-choix"><a class="btn lime" href="#recrutement">Nous recrutons</a>${FR.actif ? '<a class="btn contour" href="#franchise">Devenir franchisé</a>' : ''}</div></section>
         <section class="bande" id="recrutement"><h2>Nous recrutons</h2><p class="note">Annonces d’exemple : postes, contrats et dates seront confirmés par MamaBoon.</p>
           <div class="rj-postes">${RECRUTEMENT.map(([id, t, lieu, d]) => `<article class="rj-poste"><span class="rj-lieu">${lieu}</span><h3>${t}</h3><p>${d}</p><button type="button" class="btn vert" data-poste="${esc(t)}">Postuler</button></article>`).join('')}</div>
           <form class="rj-form" id="f-emploi" novalidate><h3>Ma candidature</h3><div class="rj-champs">
@@ -958,17 +960,17 @@
             <label class="large">Quelques mots sur vous<textarea name="msg" rows="4" maxlength="1500"></textarea></label></div>
             <p class="erreur" role="alert"></p><div class="actions"><button class="btn lime">Envoyer par e-mail</button><button type="button" class="btn contour" data-copie>Copier ma candidature</button></div>
             <p class="petit">Votre candidature part depuis votre messagerie vers ${CONTACT.emploi} : ce site ne la conserve pas.</p></form></section>
-        <section class="bande rj-franchise" id="franchise"><h2>Ouvrir un MamaBoon</h2><p>Vous voulez porter la cuisine vietnamienne de MamaBoon dans votre ville ? Le programme de franchise est en préparation : présentez-vous, nous vous recontactons avec les conditions.</p>
-          <div class="rj-atouts"><div><h3>Une table reconnue</h3><p>MamaBoon est au guide régional Gault&amp;Millau PACA Corse 2024-2025.</p></div><div><h3>Des recettes maison</h3><p>Boons, bánh mì, nems et phở préparés à partir des bases MamaBoon.</p></div><div><h3>Trois métiers</h3><p>Traiteur, menus d’entreprise et épicerie asiatique Boon Market.</p></div></div>
+        ${FR.actif ? `<section class="bande rj-franchise" id="franchise"><h2>${esc(FR.titre)}</h2><p class="rj-accroche">${esc(FR.accroche)}</p><p>${esc(FR.intro)}</p>
+          <div class="rj-atouts">${FR.atouts.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d || '')}</p></div>`).join('')}</div>
           <form class="rj-form" id="f-franchise" novalidate><h3>Ma candidature franchise</h3><div class="rj-champs">
             <label>Prénom et nom<input name="nom" autocomplete="name" maxlength="80" required></label><label>E-mail<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
             <label>Téléphone<input name="tel" type="tel" autocomplete="tel" maxlength="30" required></label><label>Ville ou zone visée<input name="ville" maxlength="80" required></label>
-            <label>Apport personnel<select name="apport">${opt(['Moins de 50 000 €', '50 000 à 100 000 €', '100 000 à 200 000 €', 'Plus de 200 000 €'])}</select></label>
+            <label>Apport personnel<select name="apport">${opt(FR.apports.map(esc))}</select></label>
             <label>Expérience<select name="exp">${opt(['Restauration', 'Commerce', 'Autre secteur', 'Première création'])}</select></label>
-            <label>Ouverture souhaitée<select name="quand">${opt(['Dans l’année', 'D’ici 2 ans', 'Plus tard'])}</select></label>
-            <label class="large">Votre projet<textarea name="msg" rows="4" maxlength="1500"></textarea></label></div>
-            <p class="erreur" role="alert"></p><div class="actions"><button class="btn lime">Envoyer par e-mail</button><button type="button" class="btn contour" data-copie>Copier ma candidature</button></div>
-            <p class="petit">Votre demande part depuis votre messagerie vers ${CONTACT.email} : ce site ne la conserve pas.</p></form></section>`;
+            <label>Ouverture souhaitée<select name="quand">${opt(FR.delais.map(esc))}</select></label>
+            <label class="large">Votre projet<span class="rj-aide">${esc(FR.question)}</span><textarea name="msg" rows="4" maxlength="1500"></textarea></label></div>
+            <p class="erreur" role="alert"></p><div class="actions"><button class="btn lime">${esc(FR.bouton)}</button><button type="button" class="btn contour" data-copie>Copier ma candidature</button></div>
+            <p class="petit">Votre demande part depuis votre messagerie vers ${esc(FR.email)} : ce site ne la conserve pas.</p></form></section>` : ''}`;
       const EM = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       const brancher = (f, dest, sujet, lignes) => {
         const err = f.querySelector('.erreur'), pret = () => { const m = !f.nom.value.trim() ? 'Indiquez votre nom.' : !EM.test(f.email.value.trim()) ? 'Indiquez un e-mail valide.' : f.tel.value.replace(/\D/g, '').length < 9 ? 'Indiquez un téléphone.' : f.ville && !f.ville.value.trim() ? 'Indiquez la ville visée.' : ''; err.textContent = m; if (m) (f.querySelector(':invalid') || f.nom).focus(); return !m; };
@@ -978,7 +980,7 @@
       };
       const fe = $('#f-emploi'), ff = $('#f-franchise'), v = (f, k) => f[k].value.trim();
       brancher(fe, CONTACT.emploi, () => 'Candidature MamaBoon, ' + fe.poste.value + ', ' + v(fe, 'nom'), () => ['Candidature MamaBoon', '', 'Poste : ' + fe.poste.value, 'Nom : ' + v(fe, 'nom'), 'E-mail : ' + v(fe, 'email'), 'Téléphone : ' + v(fe, 'tel'), fe.dispo.value ? 'Disponible à partir du : ' + fe.dispo.value.split('-').reverse().join('/') : null, v(fe, 'cv') ? 'CV : ' + v(fe, 'cv') : null, v(fe, 'msg') ? '\n' + v(fe, 'msg') : null]);
-      brancher(ff, CONTACT.email, () => 'Candidature franchise MamaBoon, ' + v(ff, 'ville'), () => ['Candidature franchise MamaBoon', '', 'Nom : ' + v(ff, 'nom'), 'E-mail : ' + v(ff, 'email'), 'Téléphone : ' + v(ff, 'tel'), 'Ville ou zone : ' + v(ff, 'ville'), 'Apport personnel : ' + ff.apport.value, 'Expérience : ' + ff.exp.value, 'Ouverture souhaitée : ' + ff.quand.value, v(ff, 'msg') ? '\n' + v(ff, 'msg') : null]);
+      if (ff) brancher(ff, FR.email, () => 'Candidature franchise MamaBoon, ' + v(ff, 'ville'), () => ['Candidature franchise MamaBoon', '', 'Nom : ' + v(ff, 'nom'), 'E-mail : ' + v(ff, 'email'), 'Téléphone : ' + v(ff, 'tel'), 'Ville ou zone : ' + v(ff, 'ville'), 'Apport personnel : ' + ff.apport.value, 'Expérience : ' + ff.exp.value, 'Ouverture souhaitée : ' + ff.quand.value, v(ff, 'msg') ? '\n' + v(ff, 'msg') : null]);
       $$('[data-poste]').forEach(b => { b.onclick = () => { fe.poste.value = b.dataset.poste; fe.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => fe.nom.focus({ preventScroll: true }), 400); }; });
     },
 

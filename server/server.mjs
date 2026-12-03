@@ -321,7 +321,7 @@ function exigerAdmin(req, s) {
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: !!s.admin.hash, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  croisiere: s.croisiere, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, franchise: s.franchise || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -335,6 +335,7 @@ const G_CH = {
   n: (v, o) => { if (v === '' || v == null) { if (o.req) throw 0; return 0; } const x = Number(v); if (typeof v === 'boolean' || !Number.isFinite(x) || x < (o.min ?? 0) || x > (o.max ?? 1e9)) throw 0; return Math.round(x * 1000) / 1000; },
   e: (v, o) => { if (!o.l.includes(v)) throw 0; return v; },
   b: v => v === true,
+  c: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) throw 0; return v.toLowerCase(); }, /* planning colour (owner, 3 Dec 2026) */
   d: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_JOUR.test(v)) throw 0; return v; },
   t: (v, o) => { if (!v && !o.req) return ''; if (typeof v !== 'string' || !G_HEURE.test(v)) throw 0; return v; },
   st: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.n(v && typeof v === 'object' ? v[b] : 0, {}); return o; }, /* stocks par boutique */
@@ -345,7 +346,7 @@ const G_SCH = {
   ingredients: { id: ['id'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'] },
   recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'] },
-  employes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
+  employes: { id: ['id'], couleur: ['c'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
   heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'] }
@@ -457,7 +458,7 @@ async function route(req, res, u) {
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -602,7 +603,12 @@ async function route(req, res, u) {
       if (b.croisiere !== undefined) { const c = b.croisiere;
         if (!c || typeof c !== 'object' || Array.isArray(c) || (c.theme !== undefined && !CR_THEMES.includes(c.theme)) || (c.fond !== undefined && c.fond !== '' && !IMG_UP.test(String(c.fond))) || (c.bande !== undefined && c.bande !== '' && c.bande !== 'off' && !IMG_UP.test(String(c.bande)))
           || (c.photos !== undefined && (!c.photos || typeof c.photos !== 'object' || Array.isArray(c.photos) || Object.keys(c.photos).length > 30 || Object.entries(c.photos).some(([k, v]) => !/^[a-z][a-z-]{1,30}$/.test(k) || (v !== '' && !IMG_UP.test(String(v))))))) throw new Err(400, 'Réglage Menu Croisière invalide.'); }
+      if (b.franchise !== undefined) { const f = b.franchise, S = (v, n) => v === undefined || (typeof v === 'string' && v.length <= n && !/[<>\u0000-\u0008]/.test(v));
+        if (!f || typeof f !== 'object' || Array.isArray(f) || (f.actif !== undefined && typeof f.actif !== 'boolean') || !S(f.titre, 80) || !S(f.accroche, 240) || !S(f.intro, 1200) || !S(f.question, 240) || !S(f.bouton, 40) || !S(f.email, 120) || (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email))
+          || (f.atouts !== undefined && (!Array.isArray(f.atouts) || f.atouts.length > 4 || f.atouts.some(a => !Array.isArray(a) || a.length !== 2 || !S(a[0], 80) || !S(a[1], 800))))
+          || [f.apports, f.delais].some(l => l !== undefined && (!Array.isArray(l) || l.length > 8 || l.some(a => !a || !S(a, 60))))) throw new Err(400, 'Réglage Franchise invalide.'); }
       const n = sauver(x => {
+        if (b.franchise) x.franchise = { ...(x.franchise || {}), ...b.franchise };
         if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.bande !== undefined) c.bande = b.croisiere.bande; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }

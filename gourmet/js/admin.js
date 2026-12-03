@@ -40,7 +40,7 @@
   }
 
   const cadre = contenu => {
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['pilotage', 'À faire'], ['commandes', 'Commandes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['|'], ['ventes', 'Ventes'], ['compta', 'Comptabilité'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Croisière'], ['inscrits', 'Inscrits'], ['site', 'Site'], ['|'], ['paiements', 'Paiements'], ['zelty', 'Zelty']].map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${[['site', 'Site'], ['paiements', 'Paiements'], ['zelty', 'Zelty'], ['|'], ['pilotage', 'À faire'], ['commandes', 'Commandes'], ['stock', 'Stock'], ['equipe', 'Équipe'], ['|'], ['ventes', 'Ventes'], ['compta', 'Comptabilité'], ['|'], ['catalogue', 'Produits'], ['croisiere', 'Menus'], ['franchise', 'Franchise'], ['inscrits', 'Inscrits']].map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><button class="lien" id="sortir">Se déconnecter</button></header>
       <main><p id="msg" role="status"></p>${contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -127,6 +127,27 @@
       if ($('#cr-sansfond')) $('#cr-sansfond').onclick = action(() => reg({ fond: '' }));
       $$('[data-crp]').forEach(i => { i.onchange = action(async () => { const f = i.files[0]; if (!f) return; dire('Envoi de la photo…'); const u = await envoyerPhoto(f); await reg({ photos: { ...c.photos, [i.dataset.crp]: u } }); }); });
       $$('[data-crx]').forEach(b => { b.onclick = action(() => { const p = { ...c.photos }; delete p[b.dataset.crx]; return reg({ photos: p }); }); });
+    },
+    /* franchise section of the "Rejoindre MamaBoon" page (owner, 3 Dec 2026); empty fields use the default texts */
+    franchise() {
+      const D = typeof FRANCHISE_DEF !== 'undefined' ? FRANCHISE_DEF : { titre: '', intro: '', atouts: [], apports: [] }, F = etat.franchise || {}, at = [0, 1, 2, 3].map(k => (F.atouts && F.atouts.length ? F.atouts : D.atouts)[k] || ['', '']);
+      cadre(`<h1>Franchise</h1><p>La section « ${esc(F.titre || D.titre)} » de la page <a href="rejoindre.html#franchise" target="_blank" rel="noopener">Rejoindre MamaBoon</a>. Les changements sont visibles sur le site dès l’enregistrement.</p>
+        <form id="fr-f" class="carte fr-form"><label class="fr-oui"><input type="checkbox" name="actif"${F.actif !== false ? ' checked' : ''}> Afficher la section franchise sur le site</label>
+          <label>Titre<input name="titre" maxlength="80" value="${esc(F.titre || D.titre)}"></label>
+          <label>Phrase d’accroche<textarea name="accroche" rows="2" maxlength="240">${esc(F.accroche || D.accroche)}</textarea></label>
+          <label>Présentation<textarea name="intro" rows="4" maxlength="1200">${esc(F.intro || D.intro)}</textarea></label>
+          <fieldset><legend>Blocs (laissez un titre vide pour retirer le bloc)</legend>${at.map(([t, d], k) => `<div class="fr-atout"><input name="at${k}" maxlength="80" placeholder="Titre" value="${esc(t)}" aria-label="Titre du bloc ${k + 1}"><textarea name="ad${k}" rows="4" maxlength="800" placeholder="Texte" aria-label="Texte du bloc ${k + 1}">${esc(d)}</textarea></div>`).join('')}</fieldset>
+          <label>Choix « Apport personnel », un par ligne<textarea name="apports" rows="4">${esc((F.apports && F.apports.length ? F.apports : D.apports).join('\n'))}</textarea></label>
+          <label>Choix « Ouverture souhaitée », un par ligne<textarea name="delais" rows="3">${esc((F.delais && F.delais.length ? F.delais : D.delais || []).join('\n'))}</textarea></label>
+          <label>Question sous « Votre projet »<input name="question" maxlength="240" value="${esc(F.question || D.question)}"></label>
+          <label>Texte du bouton d’envoi<input name="bouton" maxlength="40" value="${esc(F.bouton || D.bouton)}"></label>
+          <label>E-mail qui reçoit les candidatures (vide : ${esc(typeof CONTACT !== 'undefined' ? CONTACT.email : '')})<input name="email" type="email" maxlength="120" value="${esc(F.email || '')}"></label>
+          <div class="rang"><button class="btn vert">Enregistrer</button><button type="button" class="lien" id="fr-def">Remettre les textes par défaut</button></div></form>`);
+      const f = $('#fr-f');
+      f.onsubmit = action(async e => { e.preventDefault(); const v = n => f[n].value.trim();
+        const franchise = { actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email') };
+        etat = await api('settings', { franchise }); afficher(); dire('Enregistré. La page Rejoindre MamaBoon est à jour.'); });
+      $('#fr-def').onclick = action(async () => { if (!confirm('Remettre les textes franchise par défaut ?')) return; etat = await api('settings', { franchise: { actif: true, titre: '', accroche: '', intro: '', question: '', bouton: '', atouts: [], apports: [], delais: [], email: '' } }); afficher(); dire('Textes par défaut remis.'); });
     },
     catalogue() {
       const nomR = id => (etat.rayons.find(r => r.id === id) || {}).nom || '', f = sansAccent(filtre.q);
