@@ -821,6 +821,12 @@
     const res = {}; for (const B of G.d.besoins.filter(x => x.jour >= auj())) { const faits = new Set(G.d.lots.filter(l => l.jour === B.jour && l.statut !== 'perdu').map(l => l.recette)); for (const [rid, q] of B.lignes) if (!sauf.includes(rid) && !faits.has(rid)) res[rid] = (res[rid] || 0) + q; }
     for (const [id, q] of Object.entries(besoins(res))) d[id] = (d[id] || 0) - q; return d; };
   const totalCmd = c => c.lignes.reduce((t, [id, q]) => t + (ing(id) ? q * prixU(ing(id)) : 0), 0);
+  /* ingredient lines of a batch: need, central stock, on their way, held for other planned production, to order (supplier pack) */
+  const lignesCmd = (prod, sauf) => { const dispo = dispoIngredients(sauf), route = {};
+    for (const c of G.d.commandes) if (c.statut === 'envoyee') for (const [id, q] of c.lignes) route[id] = (route[id] || 0) + q;
+    return Object.entries(besoins(prod)).map(([id, q]) => { const i = ing(id); if (!i) return null; const st = centrale(i), rt = route[id] || 0, d = dispo[id] || 0, manque = q - d;
+      return { id, i, q, st, rt, res: Math.max(0, st + rt - d), cmd: manque > 1e-9 ? arrondiLot(manque, i) : 0 }; }).filter(Boolean)
+      .sort((a, b) => (b.cmd > 0) - (a.cmd > 0) || (a.i.fournisseur || '').localeCompare(b.i.fournisseur || '') || a.i.nom.localeCompare(b.i.nom)); };
   const commander = async rids => { const R = reaprovTous().filter(x => rids.includes(x.r.id) && x.produire > 0);
     if (!R.length) return A().dire('Rien à commander : le stock des boutiques couvre les ventes prévues.');
     const dem = plus(auj(), 1), pts = pointsActifs();
@@ -830,18 +836,20 @@
         let B = G.d.besoins.find(y => y.jour === dem && y.dest === p.id); if (!B) { B = { id: ('b' + dem.replace(/-/g, '') + '-' + p.id).slice(0, 40), jour: dem, dest: p.id, lignes: [] }; G.d.besoins.push(B); }
         B.lignes = B.lignes.filter(([rid]) => rid !== x.r.id); if (n > 0) B.lignes.push([x.r.id, n]); } }
     /* 2. every ingredient of these portions, against what is available, rounded to the supplier's pack, one order per supplier */
-    const dispo = dispoIngredients(rids), parF = {};
-    for (const [id, q] of Object.entries(besoins(Object.fromEntries(R.map(x => [x.r.id, x.produire]))))) { const i = ing(id); if (!i) continue; const manque = q - (dispo[id] || 0); if (manque <= 1e-9) continue;
-      (parF[i.fournisseur || ''] = parF[i.fournisseur || ''] || []).push([id, arrondiLot(manque, i)]); }
+    const rows = lignesCmd(Object.fromEntries(R.map(x => [x.r.id, x.produire])), rids), parF = {};
+    for (const x of rows) if (x.cmd > 0) (parF[x.i.fournisseur || ''] = parF[x.i.fournisseur || ''] || []).push([x.id, x.cmd]);
     const src = R.map(x => `${x.r.nom} ${x.produire}`).join(', ').slice(0, 200), nouvelles = Object.entries(parF).map(([f, lignes]) => ({ id: uid('cmd'), jour: auj(), fournisseur: f, lignes, statut: 'envoyee', recue: '', source: src }));
-    G.d.commandes.push(...nouvelles); await sauver('besoins', 'commandes'); rendre();
+    G.d.commandes.push(...nouvelles); await sauver('besoins', 'commandes');
+    /* then show the order page of this batch: dishes, every ingredient, the supplier orders created */
+    G.vueCmd = { nouveau: true, plats: R.map(x => ({ r: x.r, n: x.produire, F: x.F, lieux: x.lieux.map(l => [l.b, l.besoin]), pret: x.pret })), rows, cmds: nouvelles.map(c => c.id) };
+    rendre(); setTimeout(() => scrollTo({ top: 0, behavior: 'instant' }), 0);
     A().dire(`Production de demain planifiée : ${R.map(x => `${x.r.nom} ${x.produire} portions`).join(' · ')} (section 5). ${nouvelles.length ? `${nouvelles.length} commande(s) fournisseur créée(s) : ${nouvelles.map(c => `${c.fournisseur || 'sans fournisseur'} ${eur(totalCmd(c))}`).join(', ')}.` : 'Le stock central couvre tous les ingrédients : aucune commande nécessaire.'}`); };
   const puce = (j, H) => j == null ? '<span class="pl-st"><span aria-hidden="true">?</span> à compter</span>' : `<span class="pl-st ${j < 1 ? 'rouge' : j < H ? 'orange' : 'ok'}"><span aria-hidden="true">${j < H ? '!' : '✓'}</span> ${nb(j, 1)} j</span>`;
   const secReaprov = () => { if (!platsVisible()) return ''; const { menus, sel, choixM, lect } = modelePlats(), T = Object.fromEntries(reaprovTous().map(x => [x.r.id, x])), cpt = !!G.compter;
     const ligne = x => `<tr data-pl="${x.r.id}"><td><button type="button" class="lien pl-nom" data-pl-voir="${x.r.id}">${esc(x.r.nom)}</button><small>se garde ${nb(Math.max(1, x.r.conservation || 1), 0)} j · fournée de ${nb(x.N, 0)}</small></td>
       ${x.lieux.map(l => `<td>${cpt ? `<input type="number" min="0" max="100000" step="1" data-cpt="${x.r.id}:${l.b}" value="${l.s.q ?? ''}" aria-label="${esc(x.r.nom)} : portions à ${BTQ[l.b]}">` : `<b>${l.s.q == null ? '?' : nb(l.s.q, 0)}</b> portion(s) ${puce(l.jours, x.H)}<small>${nb(l.moy, 1)} vendus / jour · ${esc(l.s.src)}</small>`}</td>`).join('')}
       <td>${nb(x.pret, 0)}</td><td>${x.produire > 0 ? `<b>${nb(x.produire, 0)}</b> portions<small>${x.lieux.map(l => `${BTQ[l.b].split(' ')[0]} ${nb(l.besoin, 0)}`).join(' + ')}${x.pret ? ` − prêt ${nb(x.pret, 0)}` : ''} · ${x.F} fournée(s)</small>` : '<span class="ok">✓ couvert</span>'}${x.planifie > 0 ? `<small class="up">✓ planifié pour demain : ${nb(x.planifie, 0)} portions</small>` : ''}</td>
-      <td>${x.aFaire ? `<button type="button" class="btn" data-cmd="${x.r.id}">Commander</button>` : x.planifie > 0 ? `<button type="button" class="lien" data-cmd="${x.r.id}">Recalculer</button>` : ''}</td></tr>`;
+      <td>${x.aFaire ? `<button type="button" class="btn" data-cmd="${x.r.id}">Commander</button>` : ''}${x.planifie > 0 ? `<button type="button" class="${x.aFaire ? 'lien' : 'btn'}" data-cmd-voir="${x.r.id}">Voir la commande</button>${x.aFaire ? '' : `<button type="button" class="lien" data-cmd="${x.r.id}">Recalculer</button>`}` : ''}</td></tr>`;
     const sans = (d, gi, di) => `<tr class="pl-sans"><td><b>${esc(d.nom)}</b><small>pas encore de fiche ingrédients</small></td><td colspan="5"><button type="button" class="lien" data-pl-creer="${gi}:${di}">Créer sa fiche${FICHES()[norm(d.nom)] ? ' (fiche de base MamaBoon)' : ''}</button></td></tr>`;
     const lignes = choixM ? (choixM.mn.groupes || []).map((g, gi) => `<tr class="pl-rub"><th colspan="6">${esc(g.titre)} <small>${(g.plats || []).length} plat(s)</small></th></tr>${(g.plats || []).map((d, di) => { const r = recDuPlat(d.nom, lect); return r && T[r.id] ? ligne(T[r.id]) : sans(d, gi, di); }).join('')}`).join('')
       : reaprov().map(ligne).join('') || '<tr><td colspan="6">Aucun plat vendu ni en stock.</td></tr>';
@@ -867,6 +875,31 @@
         <p class="aide">Pour : ${esc(c.source)}</p><table class="v-tab"><tbody>${c.lignes.map(([id, q]) => { const i = ing(id); return `<tr><td>${esc(i ? i.nom : id)}</td><td><b>${i ? qte(q, i.unite) : nb(q, 2)}</b></td><td>${i ? eur(q * prixU(i)) : ''}</td></tr>`; }).join('')}</tbody></table>
         <div class="rang"><button type="button" data-co-print="${c.id}">Imprimer / envoyer</button><button type="button" class="btn vert" data-co-recu="${c.id}">Reçue : ajouter au stock de l’atelier</button><button type="button" class="lien" data-co-x="${c.id}">Annuler</button></div></details>`).join('') : '<p class="ok">✓ Aucune commande en cours.</p>'}
       ${H.length ? `<details><summary>Dernières commandes reçues ou annulées</summary><ul class="at-l">${H.map(c => `<li><b>${esc(c.fournisseur || 'Sans fournisseur')}</b> · ${eur(totalCmd(c))} HT<small>${c.statut === 'recue' ? 'reçue le ' + fr(c.recue) : 'annulée'} · commandée le ${fr(c.jour)}</small></li>`).join('')}</ul></details>` : ''}</section>`; };
+  /* order page of a batch, opened by "Commander" (just created) or "Voir la commande" (planned dish, recomputed now) */
+  const voirCmd = rid => { const x = reaprovTous().find(y => y.r.id === rid); if (!x || !(x.planifie > 0)) return; const dem = plus(auj(), 1), par = {};
+    for (const B of G.d.besoins.filter(y => y.jour === dem)) { const q = (B.lignes.find(l => l[0] === rid) || [0, 0])[1], b = destBoutique(B.dest); if (q > 0 && b) par[b] = (par[b] || 0) + q; }
+    G.vueCmd = { nouveau: false, plats: [{ r: x.r, n: x.planifie, F: Math.ceil(x.planifie / x.N - 1e-9), lieux: Object.keys(BTQ).map(b => [b, par[b] || 0]), pret: 0 }], rows: lignesCmd({ [rid]: x.planifie }, [rid]),
+      cmds: G.d.commandes.filter(c => c.statut !== 'annulee' && c.jour >= plus(auj(), -3) && (c.source || '').includes(x.r.nom)).map(c => c.id) };
+    rendre(); setTimeout(() => scrollTo({ top: 0, behavior: 'instant' }), 0); };
+  const pageCmd = () => { const v = G.vueCmd, cm = v.cmds.map(id => G.d.commandes.find(c => c.id === id)).filter(Boolean), aC = v.rows.filter(x => x.cmd > 0), cout = aC.reduce((t, x) => t + x.cmd * prixU(x.i), 0), nP = v.plats.reduce((t, p) => t + p.n, 0);
+    return `<h1>Atelier</h1>${bandeau()}<div class="rang"><button type="button" class="lien" id="cp-retour">← Retour au stock des plats</button></div>
+      <section class="carte at-s" id="at-cmd-page"><div class="g-tete"><h2>Commande des ingrédients · ${v.plats.length === 1 ? esc(v.plats[0].r.nom) : v.plats.length + ' plats'}</h2><div class="rang"><button type="button" id="cp-print">Imprimer</button></div></div>
+        ${v.nouveau ? `<p class="ok">✓ Production de demain planifiée (${frc(plus(auj(), 1))}) ${cm.length ? `et ${cm.length} commande(s) fournisseur créée(s)` : ': le stock central couvre tous les ingrédients, aucune commande nécessaire'}.</p>` : `<p class="aide">Production planifiée pour demain (${frc(plus(auj(), 1))}). Quantités recalculées maintenant avec le stock de l’atelier et les commandes en route.</p>`}
+        <h3>La fournée</h3><div class="v-defile"><table class="v-tab"><thead><tr><th>Plat</th><th>Portions</th>${Object.values(BTQ).map(n => `<th>${n}</th>`).join('')}<th>Fournées</th></tr></thead><tbody>${v.plats.map(p => `<tr><td><b>${esc(p.r.nom)}</b>${p.pret ? `<small>− ${nb(p.pret, 0)} prêtes à l’atelier</small>` : ''}</td><td><b>${nb(p.n, 0)}</b></td>${p.lieux.map(([, q]) => `<td>${nb(q, 0)}</td>`).join('')}<td>${nb(p.F, 0)} × ${nb(p.r.lot > 0 ? p.r.lot : 10, 0)}</td></tr>`).join('')}</tbody>
+          ${v.plats.length > 1 ? `<tfoot><tr><th>Total</th><th>${nb(nP, 0)}</th><th colspan="${Object.keys(BTQ).length + 1}"></th></tr></tfoot>` : ''}</table></div>
+        <h3>Tous les ingrédients de la fournée</h3>
+        <div class="v-defile"><table class="v-tab cp-ing"><thead><tr><th>Ingrédient</th><th>Fournisseur</th><th>Besoin</th><th>Stock atelier</th><th>En route</th><th>Réservé ailleurs</th><th>À commander</th><th>Coût HT</th></tr></thead><tbody>${v.rows.map(x => `<tr class="${x.cmd > 0 ? 'g-manque' : ''}"><td>${esc(x.i.nom)}</td><td>${esc(x.i.fournisseur || '–')}</td><td><b>${qte(x.q, x.i.unite)}</b></td><td>${qte(x.st, x.i.unite)}</td><td>${x.rt ? qte(x.rt, x.i.unite) : '–'}</td><td>${x.res > 1e-9 ? qte(x.res, x.i.unite) : '–'}</td><td>${x.cmd > 0 ? `<b>${qte(x.cmd, x.i.unite)}</b>${x.i.lot > 0 ? `<small>lot de ${qte(x.i.lot, x.i.unite)}</small>` : ''}` : '<span class="ok">✓ couvert</span>'}</td><td>${x.cmd > 0 ? eur(x.cmd * prixU(x.i)) : ''}</td></tr>`).join('') || `<tr><td colspan="8">Aucune fiche ingrédients pour ce plat : créez-la dans la section 6.</td></tr>`}</tbody>
+          <tfoot><tr><th colspan="6">${v.rows.length} ingrédient(s) · ${aC.length} à commander</th><th colspan="2">${eur(cout)} HT</th></tr></tfoot></table></div>
+        <p class="aide">À commander = besoin − (stock atelier + en route − réservé pour l’autre production prévue), arrondi au lot du fournisseur. Les quantités comprennent les préparations de base et le rendement.</p>
+        <h3>Commandes fournisseurs ${v.nouveau ? 'créées' : 'liées à ce plat'}</h3>
+        ${cm.length ? `<ul class="at-l">${cm.map(c => `<li><b>${esc(c.fournisseur || 'Sans fournisseur')}</b> · ${c.lignes.length} ligne(s) · ${eur(totalCmd(c))} HT<small>${c.statut === 'recue' ? 'reçue le ' + fr(c.recue) : 'en route · commandée le ' + fr(c.jour)}${v.nouveau ? '' : ' · ' + esc(c.source)}</small> <button type="button" class="lien" data-cp-print="${c.id}">Imprimer / envoyer</button></li>`).join('')}</ul>` : '<p class="aide">Aucune commande fournisseur.</p>'}
+        <div class="rang"><button type="button" class="btn vert" id="cp-suivi">Suivre les commandes (section 2)</button><button type="button" id="cp-retour2">Retour au stock des plats</button></div></section>`; };
+  const brancherCmdPage = () => { const sortir = id => { G.vueCmd = null; rendre(); setTimeout(() => { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: 'instant' }); }, 0); };
+    $('#cp-retour').onclick = () => sortir('plats'); $('#cp-retour2').onclick = () => sortir('plats'); $('#cp-suivi').onclick = () => sortir('at-cmd');
+    $$('[data-cp-print]').forEach(b => { b.onclick = () => imprimerCmd(b.dataset.cpPrint); });
+    $('#cp-print').onclick = () => { const p = $('#at-cmd-page').cloneNode(true); p.querySelectorAll('button').forEach(b => b.remove()); imprimer('Commande des ingrédients', p.innerHTML); }; };
+  const imprimerCmd = id => { const c = G.d.commandes.find(x => x.id === id); if (!c) return; const f = G.d.fournisseurs.find(x => x.nom === c.fournisseur) || {};
+    imprimer('Bon de commande', `<h1>Bon de commande · MamaBoon atelier ${esc(SHOPS[AT()])}</h1><p><b>${esc(c.fournisseur || 'Fournisseur')}</b>${f.tel ? ' · ' + esc(f.tel) : ''}${f.email ? ' · ' + esc(f.email) : ''}<br>Date : ${fr(c.jour)}</p><table><tr><th>Ingrédient</th><th>Quantité</th><th>Prix HT</th></tr>${c.lignes.map(([id, q]) => { const i = ing(id); return `<tr><td>${esc(i ? i.nom : id)}</td><td>${i ? qte(q, i.unite) : nb(q, 2)}</td><td>${i ? eur(q * prixU(i)) : ''}</td></tr>`; }).join('')}<tr><th colspan="2">Total HT</th><th>${eur(totalCmd(c))}</th></tr></table>`); };
   /* section 3: what to sell or use before its use-by date: lots in the shops and at the atelier, ingredients at the atelier */
   const secDlc2 = () => { if (!platsVisible()) return ''; const lots = lotsAVendre(), ings = G.d.ingredients.filter(i => centrale(i) > 0 && i.dlc && i.dlc <= plus(auj(), 2)).sort((a, b) => a.dlc.localeCompare(b.dlc));
     const li = x => `<li><b>${esc(x.r ? x.r.nom : x.l.recette)}</b> · ${nb(x.q, 0)} portion(s)<span class="pl-st ${x.l.dlc < auj() ? 'rouge' : 'orange'}"><span aria-hidden="true">!</span> DLC ${x.l.dlc === auj() ? 'aujourd’hui' : x.l.dlc < auj() ? 'dépassée' : 'demain'}</span><small>lot ${esc(x.l.id.toUpperCase())} · ${esc(x.ou)}${x.l.dlc < auj() ? ' · à retirer (perte)' : ' · à proposer en premier ou en promotion'}</small></li>`;
@@ -874,6 +907,7 @@
       <article class="at-b"><h3>Atelier (ingrédients)</h3>${ings.length ? `<ul class="at-l">${ings.map(i => `<li><b>${esc(i.nom)}</b> · ${qte(centrale(i), i.unite)}<span class="pl-st ${i.dlc < auj() ? 'rouge' : 'orange'}"><span aria-hidden="true">!</span> DLC ${frc(i.dlc)}</span><small>à utiliser en priorité dans la production</small></li>`).join('')}</ul>` : '<p class="ok">✓ Aucun ingrédient à date courte.</p>'}</article></div></section>`; };
   const brancherReaprov = () => { if (!$('#plats')) return;
     $$('[data-cmd]').forEach(b => { b.onclick = A().action(() => commander([b.dataset.cmd])); });
+    $$('[data-cmd-voir]').forEach(b => { b.onclick = () => voirCmd(b.dataset.cmdVoir); });
     if ($('#pl-tout')) $('#pl-tout').onclick = A().action(async () => { const ids = $$('.btn[data-cmd]').map(b => b.dataset.cmd); if (!confirm(`Commander ${ids.length} plat(s) : production de demain et commandes fournisseurs ?`)) return; await commander(ids); });
     if ($('#pl-marge')) $('#pl-marge').onchange = A().action(async e => { G.d.reglages.margePlats = Math.min(50, Math.max(0, Math.round(+e.target.value) || 0)); await sauver('reglages'); rendre(); });
     if ($('#pl-compter')) $('#pl-compter').onclick = () => { G.compter = !G.compter; rendre(); };
@@ -888,8 +922,7 @@
       G.d.depenses.push({ id: uid('dep'), date: auj(), cat: 'achats', libelle: 'Commande ' + (c.fournisseur || 'sans fournisseur'), fournisseur: c.fournisseur || '', ht: Math.round(t * 100) / 100, tva: 5.5, paye: false, echeance: plus(auj(), 30), boutique: at });
       await sauver('ingredients', 'commandes', 'depenses'); rendre(); A().dire('Commande reçue : stock de l’atelier mis à jour, facture ajoutée à la comptabilité.'); }); });
     $$('[data-co-x]').forEach(b => { b.onclick = A().action(async () => { const c = G.d.commandes.find(x => x.id === b.dataset.coX); if (!c || !confirm('Annuler cette commande ?')) return; c.statut = 'annulee'; await sauver('commandes'); rendre(); }); });
-    $$('[data-co-print]').forEach(b => { b.onclick = () => { const c = G.d.commandes.find(x => x.id === b.dataset.coPrint); if (!c) return; const f = G.d.fournisseurs.find(x => x.nom === c.fournisseur) || {};
-      imprimer('Bon de commande', `<h1>Bon de commande · MamaBoon atelier ${esc(SHOPS[AT()])}</h1><p><b>${esc(c.fournisseur || 'Fournisseur')}</b>${f.tel ? ' · ' + esc(f.tel) : ''}${f.email ? ' · ' + esc(f.email) : ''}<br>Date : ${fr(c.jour)}</p><table><tr><th>Ingrédient</th><th>Quantité</th><th>Prix HT</th></tr>${c.lignes.map(([id, q]) => { const i = ing(id); return `<tr><td>${esc(i ? i.nom : id)}</td><td>${i ? qte(q, i.unite) : nb(q, 2)}</td><td>${i ? eur(q * prixU(i)) : ''}</td></tr>`; }).join('')}<tr><th colspan="2">Total HT</th><th>${eur(totalCmd(c))}</th></tr></table>`); }; }); };
+    $$('[data-co-print]').forEach(b => { b.onclick = () => imprimerCmd(b.dataset.coPrint); }); };
   /* one choice of shop and menu, shared by section 4 (status) and section 7 (dish sheets); the site carte matches exact names only */
   const modelePlats = () => { const tous = platsCalc(), menus = menusAtelier().map(mn => ({ mn, ids: new Set((mn.groupes || []).flatMap(g => (g.plats || []).map(d => recDuPlat(d.nom, mn.lecture)?.id)).filter(Boolean)) }));
     if (G.platsMenu && G.platsMenu !== 'tous' && G.platsMenu !== 'autres' && !menus.some(x => x.mn.id === G.platsMenu)) G.platsMenu = null;
@@ -1144,6 +1177,7 @@
     const dlcRisque = G.d.lots.filter(l => l.statut !== 'perdu' && l.dlc && l.dlc <= plus(auj(), 1) && l.dlc >= plus(auj(), -3));
     const m = mois(auj()), pertesM = valeurPertesMois(m), nomPt = id => (G.d.destinations.find(d => d.id === id) || {}).nom || id;
     const E = platsVisible();
+    if (G.vueCmd && E) return pageCmd();
     return `<h1>Atelier</h1>${bandeau()}
       <nav class="at-nav" aria-label="Sections de l’Atelier">${[['plats', '1 Plats et réassort'], ['at-cmd', '2 Commandes'], ['at-dlc', '3 À vendre'], ['at-ventes', '4 Ventes'], ['at-planning', '5 Planning'], ['fiches', '6 Fiches'], ['at-outils', '7 Outils']].filter(([id]) => E || ['at-planning', 'at-outils'].includes(id)).map(([id, t]) => `<a href="#${id}" data-at-va="${id}">${t}</a>`).join('')}</nav>
       ${secReaprov()}
@@ -1184,6 +1218,7 @@
   const imprimer = (titre, corps) => { const w = open('', '_blank'); if (!w) return A().dire('Autorisez les fenêtres pour imprimer.', false); w.document.write(`<meta charset="utf-8"><title>${esc(titre)}</title><style>body{font:14px sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 22px}td,th{border:1px solid #999;padding:6px;text-align:left}.etq{display:inline-block;width:62mm;border:2px solid #000;border-radius:6px;padding:8px;margin:4px;vertical-align:top;font-size:13px}.etq b{font-size:15px}h2{margin:18px 0 4px}</style>${corps}<script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 
   const brancherAtelier = () => {
+    if ($('#at-cmd-page')) return brancherCmdPage();
     const j = G.atJour; brancherPlats(); brancherReaprov(); brancherProd(j);
     const o = $('.at-outils'); if (o) o.ontoggle = () => { G.outils = o.open; };
     if ($('#at-v-b')) $('#at-v-b').onchange = e => { G.ventesLieu = e.target.value; rendre(); };
@@ -1228,7 +1263,7 @@
 
   /* ── render ── */
   let vueC = 'pilotage';
-  const rendre = () => { G.memo = new Map();
+  const rendre = () => { G.memo = new Map(); if (vueC !== 'atelier') G.vueCmd = null;
     const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['Boon Brain', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
     const y = scrollY; $('#g-corps').innerHTML = html; document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
