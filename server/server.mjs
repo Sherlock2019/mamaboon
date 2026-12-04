@@ -344,7 +344,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/orders/.test(p)) return ['commandes'];
   if (p === '/api/admin/gestion') return GESTION;
   if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
-  if (/^\/api\/admin\/ventes(\/import|\/retirer)$/.test(p)) return ['ventes'];
+  if (/^\/api\/admin\/ventes(\/import|\/retirer|\/jeton)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/ventes$/.test(p)) return ['ventes', ...GESTION];
   if (p === '/api/admin/ia/fiche' || p === '/api/admin/recette-url') return ['stock', 'atelier'];
   if (p === '/api/admin/ia/production') return ['atelier'];
@@ -388,11 +388,17 @@ const G_CH = {
   ph: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || !(/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(v) || /^assets\/[\w/-]{1,120}\.(webp|jpg|jpeg|png)$/.test(v))) throw 0; return v; }, /* dish photo: uploaded or site asset */
   u: v => { if (v == null || v === '') return ''; if (typeof v !== 'string' || v.length > 300 || !/^https:\/\/[^\s<>"'`\\]+$/.test(v)) throw 0; return v; }, /* https link (supplier payment page) */
   st: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.n(v && typeof v === 'object' ? v[b] : 0, {}); return o; }, /* stocks par boutique */
-  l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); }
+  l: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) > 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); },
+  /* [point, quantity] where 0 is allowed: portions a shop confirmed it received (owner, 4 Dec 2026) */
+  lz: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 60) throw 0; return v.map(x => { if (!Array.isArray(x) || !G_ID.test(x[0]) || !(Number(x[1]) >= 0 && Number(x[1]) < 1e6)) throw 0; return [x[0], Math.round(Number(x[1]) * 1000) / 1000]; }); },
+  /* weekdays (0 = Monday … 6 = Sunday), each once */
+  jw: v => { if (v == null) return []; if (!Array.isArray(v) || v.length > 7) throw 0; const o = [...new Set(v.map(Number))]; if (o.some(x => !Number.isInteger(x) || x < 0 || x > 6)) throw 0; return o.sort(); },
+  /* weekdays per shop (fixed delivery days) */
+  jl: v => { const o = {}; for (const b of ['sophia', 'antibes']) o[b] = G_CH.jw(v && typeof v === 'object' ? v[b] : []); return o; }
 };
 const G_UN = ['g', 'ml', 'piece'], G_BOUT = ['sophia', 'antibes', 'deux'];
 const G_SCH = {
-  ingredients: { id: ['id'], historique: ['l'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }] },
+  ingredients: { id: ['id'], historique: ['l'], nom: ['s', { req: 1, max: 80 }], unite: ['e', { l: G_UN }], stock: ['n'], stocks: ['st'], prix: ['n', { max: 1e5 }], fournisseur: ['s', { max: 80 }], delai: ['n', { max: 60 }], lot: ['n'], rendement: ['n', { min: 1, max: 100 }], dlc: ['d'], boutique: ['e', { l: G_BOUT }], cycle: ['eo', { l: ['sec', 'frais'] }] },
   preparations: { id: ['id'], nom: ['s', { req: 1, max: 80 }], qte: ['n', { min: 0.001 }], unite: ['e', { l: G_UN }], lignes: ['l'], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }] },
   recettes: { id: ['id'], nom: ['s', { req: 1, max: 80 }], prix: ['n', { max: 1e4 }], lot: ['n', { max: 1e5 }], parJour: ['n', { max: 1e5 }], mots: ['s', { max: 120 }], lignes: ['l'], conservation: ['n', { max: 60 }], minutes: ['n', { max: 1440 }], attente: ['n', { max: 2880 }], photo: ['ph'] },
   /* suppliers (owner, 3 Dec 2026): contact, delivery delay and days, backup supplier and plan B */
@@ -409,13 +415,13 @@ const G_SCH = {
   /* Boon OS seasonal peaks set by the owner (e.g. summer +40 %), applied to every forecast */
   pics: { id: ['id'], nom: ['s', { req: 1, max: 60 }], debut: ['d', { req: 1 }], fin: ['d', { req: 1 }], boutique: ['e', { l: G_BOUT }], coef: ['n', { min: -90, max: 300 }] },
   ecarts: { id: ['id'], jour: ['d', { req: 1 }], type: ['e', { l: ['perte', 'inventaire'] }], boutique: ['e', { l: G_BOUT }], ref: ['id'], qte: ['n', { min: -1e7, max: 1e7 }], valeur: ['n', { min: -1e7, max: 1e7 }], motif: ['s', { max: 80 }] },
-  lots: { id: ['id'], recette: ['id'], qte: ['n', { min: 0.001, max: 1e5 }], jour: ['d', { req: 1 }], dlc: ['d'], operateur: ['s', { max: 60 }], envois: ['l'], statut: ['e', { l: ['produit', 'envoye', 'perdu'] }], note: ['s', { max: 200 }] },
+  lots: { id: ['id'], recette: ['id'], qte: ['n', { min: 0.001, max: 1e5 }], jour: ['d', { req: 1 }], dlc: ['d'], operateur: ['s', { max: 60 }], envois: ['l'], recus: ['lz'], statut: ['e', { l: ['produit', 'envoye', 'perdu'] }], note: ['s', { max: 200 }] },
   employes: { id: ['id'], couleur: ['c'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
   heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
-const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], modulesOff: ['b'], seuilCaisse: ['n', { max: 1000 }], margePlats: ['n', { max: 50 }], joursBoutique: ['n', { max: 30 }], joursAtelier: ['n', { max: 30 }], stockMin: ['b'], minOff: ['b'], livraisons: ['st'], seuils: ['st'], joursCentral: ['n', { max: 30 }], jourCommande: ['n', { max: 7 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
+const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], modulesOff: ['b'], seuilCaisse: ['n', { max: 1000 }], margePlats: ['n', { max: 50 }], joursBoutique: ['n', { max: 30 }], joursAtelier: ['n', { max: 30 }], stockMin: ['b'], minOff: ['b'], livraisons: ['st'], seuils: ['st'], joursCentral: ['n', { max: 30 }], jourCommande: ['n', { max: 7 }], joursLivr: ['jl'], joursFrais: ['jw'], cycleMax: ['n', { max: 30 }], atelier: ['e', { l: ['sophia', 'antibes'] }] };
 const G_MAX = { comptesPlats: 30000, commandes: 5000, pointages: 30000, caisses: 30000, fournisseurs: 200, heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
@@ -454,6 +460,22 @@ const gardeCommandes = (moi, nv, old) => { if (moi.role === 'admin') return; con
   for (const o of O.values()) if (!N.has(o.id) && o.statut !== 'panier') refus(); };
 const gValider = (sch, o) => { if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; const r = {}; for (const [k, [t, opt = {}]] of Object.entries(sch)) r[k] = G_CH[t](o[k], opt); return r; };
 const gSection = (sec, v, old = {}) => { if (sec === 'reglages') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; const r = { ...old }; for (const [k, [t, opt = {}]] of Object.entries(G_REG)) if (v[k] !== undefined) r[k] = G_CH[t](v[k], opt); if (r.auto && !old.auto) { r.debut = jourParis(Date.now()); r.depuis = new Date().toISOString(); } if (!r.auto) { delete r.debut; delete r.depuis; } return r; } if (!Array.isArray(v) || v.length > (G_MAX[sec] || 2000)) throw 0; const l = v.map(x => { const r = gValider(G_SCH[sec], x); if (sec === 'ingredients') { if (!x.stocks) r.stocks = { sophia: r.stock, antibes: 0 }; r.stock = Math.round((r.stocks.sophia + r.stocks.antibes) * 1000) / 1000; } return r; }); if (new Set(l.map(x => x.id)).size !== l.length) throw 0; return l; };
+/* sales lines from a file (Ventes tab) or from a till's automatic sending: checked, de-duplicated, then the stock deduction runs */
+const importerVentes = (canal, boutique, fichier, lignes) => {
+  if (!Array.isArray(lignes) || !lignes.length || lignes.length > 20000) throw new Err(400, 'Entre 1 et 20 000 lignes par envoi : découpez le fichier.');
+  const v = ventesImportees(), vus = new Set(v.lignes.map(x => x.h)), id = 'I' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+  let ajoutees = 0, doublons = 0, ignorees = 0;
+  for (const x of lignes) {
+    const t = typeof x?.d === 'string' ? Date.parse(x.d) : NaN, nom = typeof x?.p === 'string' ? x.p.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120) : '', q = Number(x?.q), mt = x?.m, cmd = typeof x?.cmd === 'string' ? x.cmd.replace(/[^\w.:/-]/g, '').slice(0, 60) : '';
+    if (!Number.isFinite(t) || t < Date.UTC(2015, 0, 1) || t > Date.now() + 864e5 || !nom || !(q > 0 && q <= 1000) || !Number.isInteger(mt) || mt < 0 || mt > 1e7) { ignorees++; continue; }
+    const l = { d: new Date(t).toISOString(), b: boutique, c: canal, p: nom, q: Math.round(q * 100) / 100, m: mt, cmd, imp: id };
+    l.h = crypto.createHash('sha1').update([l.c, l.b, l.d, l.p, l.q, l.m, l.cmd].join('|')).digest('base64url');
+    if (vus.has(l.h)) { doublons++; continue; }
+    vus.add(l.h); v.lignes.push(l); ajoutees++;
+  }
+  if (v.lignes.length > 300000) throw new Err(400, 'Trop de ventes enregistrées : retirez d’anciens fichiers.');
+  if (ajoutees) { v.imports.push({ id, canal, boutique, fichier, le: new Date().toISOString(), nb: ajoutees }); ecrire(FV, v); try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }
+  return { ajoutees, doublons, ignorees }; };
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
@@ -575,6 +597,15 @@ async function route(req, res, u) {
     if (!admin && (s.suiviExclus || []).length && s.suiviExclus.some(x => x.h === hashIp(ip))) admin = true; /* an address the owner excluded */
     if (!ROBOTS.test(ua) && !admin) { let b; try { b = JSON.parse((await corps(req, 40000)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Illisible'); } noterSuivi(b, ip, ua); }
     res.writeHead(204, { 'cache-control': 'no-store' }); return res.end();
+  }
+  /* a shop's till (or its export tool) sends its sales: Authorization: Bearer <the shop's key>, body { lignes: [{ d, p, q, m, cmd }] } */
+  if (m === 'POST' && p === '/api/caisse/ventes') {
+    limite('cv' + ip, 120, 36e5);
+    const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim(); if (!/^mbc_[A-Za-z0-9_-]{20,80}$/.test(t)) throw new Err(401, 'Clé de caisse manquante ou invalide.');
+    const h = crypto.createHash('sha256').update(t).digest(), bt = Object.keys(BOUTIQUES).find(k => { const x = (s.caissePush || {})[k]; if (!x || !/^[0-9a-f]{64}$/.test(x.h || '')) return false; return crypto.timingSafeEqual(Buffer.from(x.h, 'hex'), h); });
+    if (!bt) throw new Err(401, 'Clé de caisse inconnue.');
+    const b = await lireJson(req, 4e6), out = importerVentes(CANAUX_IMPORT.includes(b.canal) ? b.canal : 'caisse', bt, 'Envoi automatique de la caisse', b.lignes);
+    sauver(x => { if ((x.caissePush || {})[bt]) x.caissePush[bt].dernier = new Date().toISOString(); }); return envoyer(out);
   }
   if (m === 'POST' && p === '/api/inscription') {
     memeSite(req); limite('ins' + ip, 10, 36e5); limite('ins*', 600, 36e5);
@@ -824,27 +855,22 @@ async function route(req, res, u) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.');
       const v = ventesImportees(), cle = f => { const x = k(f, 'apiKey', s); return { defini: !!x, fin: x ? x.slice(-4) : '' }; };
       const lignes = [...lignesSite(), ...v.lignes.map(({ h, ...x }) => x)].filter(x => { const j = jourParis(x.d); return j >= de && j <= a; });
-      return envoyer({ lignes: lignes.slice(-150000), imports: v.imports, ia: { fournisseur: s.ia?.fournisseur || '', modele: s.ia?.modele || '', cles: { openai: cle('openai'), anthropic: cle('anthropic') } } });
+      return envoyer({ lignes: lignes.slice(-150000), imports: v.imports, caisseAuto: Object.fromEntries(Object.keys(BOUTIQUES).map(bt => { const x = (s.caissePush || {})[bt]; return [bt, x ? { fin: x.fin, le: x.le, dernier: x.dernier || '' } : null]; })), url: BASE + '/api/caisse/ventes', ia: { fournisseur: s.ia?.fournisseur || '', modele: s.ia?.modele || '', cles: { openai: cle('openai'), anthropic: cle('anthropic') } } });
     }
     if (m === 'POST' && p === '/api/admin/ventes/import') {
       const b = await lireJson(req, 4e6);
       if (!CANAUX_IMPORT.includes(b.canal)) throw new Err(400, 'Canal inconnu.');
       if (!Object.hasOwn(BOUTIQUES, b.boutique || '')) throw new Err(400, 'Choisissez une boutique.');
-      if (!Array.isArray(b.lignes) || !b.lignes.length || b.lignes.length > 20000) throw new Err(400, 'Entre 1 et 20 000 lignes par fichier : découpez le fichier.');
-      const fichier = texte(b.fichier, 120, 'Fichier', false).replace(/[<>"]/g, '') || 'import.csv';
-      const v = ventesImportees(), vus = new Set(v.lignes.map(x => x.h)), id = 'I' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-      let ajoutees = 0, doublons = 0, ignorees = 0;
-      for (const x of b.lignes) {
-        const t = typeof x?.d === 'string' ? Date.parse(x.d) : NaN, nom = typeof x?.p === 'string' ? x.p.replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 120) : '', q = Number(x?.q), mt = x?.m, cmd = typeof x?.cmd === 'string' ? x.cmd.replace(/[^\w.:/-]/g, '').slice(0, 60) : '';
-        if (!Number.isFinite(t) || t < Date.UTC(2015, 0, 1) || t > Date.now() + 864e5 || !nom || !(q > 0 && q <= 1000) || !Number.isInteger(mt) || mt < 0 || mt > 1e7) { ignorees++; continue; }
-        const l = { d: new Date(t).toISOString(), b: b.boutique, c: b.canal, p: nom, q: Math.round(q * 100) / 100, m: mt, cmd, imp: id };
-        l.h = crypto.createHash('sha1').update([l.c, l.b, l.d, l.p, l.q, l.m, l.cmd].join('|')).digest('base64url');
-        if (vus.has(l.h)) { doublons++; continue; }
-        vus.add(l.h); v.lignes.push(l); ajoutees++;
-      }
-      if (v.lignes.length > 300000) throw new Err(400, 'Trop de ventes enregistrées : retirez d’anciens fichiers.');
-      if (ajoutees) { v.imports.push({ id, canal: b.canal, boutique: b.boutique, fichier, le: new Date().toISOString(), nb: ajoutees }); ecrire(FV, v); try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }
-      return envoyer({ ajoutees, doublons, ignorees });
+      return envoyer(importerVentes(b.canal, b.boutique, texte(b.fichier, 120, 'Fichier', false).replace(/[<>"]/g, '') || 'import.csv', b.lignes));
+    }
+    /* automatic daily sales from each shop's till (owner, 4 Dec 2026): one secret key per shop, shown once; the server keeps only its hash */
+    if (m === 'POST' && p === '/api/admin/ventes/jeton') {
+      if (moi.role !== 'admin') throw new Err(403, 'Seul un administrateur peut créer ou retirer la clé d’une caisse.');
+      const b = await lireJson(req), bt = b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
+      if (b.retirer) { sauver(x => { x.caissePush = { ...(x.caissePush || {}) }; delete x.caissePush[bt]; }); return envoyer({ ok: true }); }
+      const jeton = 'mbc_' + crypto.randomBytes(24).toString('base64url');
+      sauver(x => { x.caissePush = { ...(x.caissePush || {}), [bt]: { h: crypto.createHash('sha256').update(jeton).digest('hex'), fin: jeton.slice(-4), le: new Date().toISOString(), dernier: '' } }; });
+      return envoyer({ jeton, url: BASE + '/api/caisse/ventes' });
     }
     if (m === 'POST' && p === '/api/admin/ventes/retirer') {
       const id = String((await lireJson(req)).id || ''), v = ventesImportees();

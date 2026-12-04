@@ -331,3 +331,23 @@ main.large{max-width:1400px}
 #at-min-etat .pl-st{white-space:nowrap}
 #at-min-etat td small{display:block}
 @media (min-width:900px){#at-min-etat .at-btq{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}}
+/* inventory policy (owner, 4 Dec 2026): delivery days, dish total time to live, A/B/C, receipts, central count, till keys, Monday review */
+.jl-choix{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0}
+.jl{border:1px solid #d9e2d3;border-radius:10px;padding:4px 10px 6px;margin:0;display:inline-flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.jl legend{font-weight:700;font-size:.85rem;padding:0 4px}
+.jl label{display:inline-flex;align-items:center;gap:3px;font-size:.85rem;font-weight:500;margin:0}
+.jl input{width:auto;min-height:0;margin:0}
+.cyc-max{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cyc-max input{width:4.5em;padding:4px 6px;min-height:0}
+.abc{display:inline-block;min-width:1.5em;text-align:center;border-radius:6px;font-size:.72rem;font-weight:800;padding:1px 4px;vertical-align:middle;border:1px solid currentColor}
+.abc-A{color:#0a6b1c;background:#e6f6e8}.abc-B{color:#5a4a00;background:#fff4cc}.abc-C{color:#555;background:#eee}
+.pl-dlc{display:block;color:#8a4b00}
+.v2-recep,.v2-caisse{margin-top:14px;border-top:1px dashed #d9e2d3;padding-top:10px}
+.v2-recep .at-l li .rang{margin-top:4px}
+.v2-recep input[data-rc]{width:5em;padding:4px 6px;min-height:0}
+.v2-ings input[data-cc]{width:6em;padding:4px 6px;min-height:0}
+.v2-caisse summary{cursor:pointer;font-weight:700}
+.v2-caisse code{word-break:break-all}
+.g-revue{list-style:none;padding:0;margin:8px 0}
+.g-revue li{padding:8px 0;border-bottom:1px solid #eef2ea}
+.g-revue li small{display:block;margin-top:2px}
