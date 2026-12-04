@@ -339,7 +339,9 @@ main.large{max-width:1400px}
 .v5-r{border:1px solid #d8ddc8;border-radius:14px;padding:12px 16px;background:#fbfcf6}.v5-r .rang{margin-top:8px;gap:8px;flex-wrap:wrap}
 .v5-t{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}.v5-t h3{margin:2px 0 2px;font-size:1.1rem}.v5-si{margin:0;color:#3d4a3f}
 .v5-n{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:#032f17;color:#c5e03a;font-weight:800}
-.v5-t>.pl-st{white-space:normal;max-width:22em}.v5-tab{margin:8px 0}.v5-tot td{font-weight:700;border-top:2px solid #d8ddc8}
+.v5-t>.pl-st{white-space:normal;max-width:22em}.v5-tab{margin:8px 0}
+.v6-cal{margin:8px 0}.v6-cal th,.v6-cal td{text-align:center;font-size:.86rem;vertical-align:top}.v6-cal tbody th{text-align:left;white-space:nowrap}.v6-cal td small{display:block;color:#5d6450}
+.v6-cal td.ferme{color:#8a8f80;background:#f1f2ec}.v6-cal td.ouv{background:#fbfcf6}.v6-cal td.va{background:#e6f3df;font-weight:600}.v6 h4{margin:12px 0 4px}.v6-bases li{margin:4px 0}.v5-tot td{font-weight:700;border-top:2px solid #d8ddc8}
 .v5-liste{margin:8px 0 0;padding-left:18px}.v5-liste li{margin:6px 0}.v5-liste .btn{margin-left:8px;padding:4px 10px}
 @media (max-width:700px){.v5-t{grid-template-columns:auto 1fr}.v5-t>.pl-st{grid-column:1/-1}}
 /* Atelier workflow demo card (owner, 4 Dec 2026): scenarios, step chain, one step at a time */
