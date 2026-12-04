@@ -334,6 +334,14 @@ main.large{max-width:1400px}
 @keyframes tourPulse{50%{outline-color:#c5e03a}}@media (prefers-reduced-motion:reduce){.tour-cible{animation:none}}
 @media (max-width:700px){#tour{right:8px;left:8px;bottom:8px;width:auto;max-height:55vh}}
 @media (max-width:480px){#app>header .moi{flex:1 1 100%;flex-wrap:wrap;gap:6px 12px;min-width:0}.tour-btn{padding:6px 10px;font-size:.85rem}}
+/* Atelier V5: six cascaded rules (owner, 4 Dec 2026) */
+.v5{margin-top:14px}.v5-tete h2{margin:0 0 4px}.v5-l{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.v5-l>li,.v5-t>div{min-width:0}
+.v5-r{border:1px solid #d8ddc8;border-radius:14px;padding:12px 16px;background:#fbfcf6}.v5-r .rang{margin-top:8px;gap:8px;flex-wrap:wrap}
+.v5-t{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}.v5-t h3{margin:2px 0 2px;font-size:1.1rem}.v5-si{margin:0;color:#3d4a3f}
+.v5-n{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:#032f17;color:#c5e03a;font-weight:800}
+.v5-t>.pl-st{white-space:normal;max-width:22em}.v5-tab{margin:8px 0}.v5-tot td{font-weight:700;border-top:2px solid #d8ddc8}
+.v5-liste{margin:8px 0 0;padding-left:18px}.v5-liste li{margin:6px 0}.v5-liste .btn{margin-left:8px;padding:4px 10px}
+@media (max-width:700px){.v5-t{grid-template-columns:auto 1fr}.v5-t>.pl-st{grid-column:1/-1}}
 /* Atelier workflow demo card (owner, 4 Dec 2026): scenarios, step chain, one step at a time */
 .wf{margin:0 0 16px;border:3px solid #f7c934}.wf-tete{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.wf-tete h2{margin:0;font-size:1.25rem}
 .wf-scen{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wf-scen button{font:inherit;font-weight:700;font-size:.9rem;padding:8px 12px;border-radius:12px;border:2px solid #032f17;background:#fff;color:#032f17;cursor:pointer;text-align:left}
