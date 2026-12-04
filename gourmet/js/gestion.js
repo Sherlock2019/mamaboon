@@ -189,14 +189,14 @@
     return `<section class="carte wf" id="wf" aria-label="Démo du cycle de l’Atelier">
       <div class="wf-tete"><h2>▶ Démo du cycle · comment l’Atelier gère une rupture</h2><button type="button" class="lien" id="wf-plie" aria-expanded="${!w.plie}">${w.plie ? 'Afficher' : 'Replier'}</button></div>
       <p class="aide">Rupture › livraison › production › commande fournisseur › réception, pas à pas, sur ${S.length} exemples chiffrés. Rien n’est enregistré : vos données ne changent pas.</p>
-      <div class="wf-live rang"><button type="button" class="btn vert" id="wf-live"${G.live ? ' disabled' : ''}>▶ Démo live : le script clique les vrais boutons</button><small>Parcourt chaque section et chaque scénario sur cette page (livrer, produire, confirmer, recevoir) et note ce qui marche : un audit de l’Atelier. Rien n’est enregistré, tout est remis comme avant à la fin.</small></div>
       ${w.plie ? '' : `<div class="wf-scen" role="group" aria-label="Scénarios">${S.map((x, k) => `<button type="button" data-wf-s="${k}" aria-pressed="${k === w.s}"><b>${k + 1}</b> ${x.titre}</button>`).join('')}</div>
       <p class="wf-res"><b>Scénario ${w.s + 1} :</b> ${sc.resume}</p>
       <ol class="wf-chaine">${sc.pas.map(([p, t], k) => `<li class="${k === i ? 'ici' : k < i ? 'fait' : ''}"><button type="button" data-wf-i="${k}" title="${esc(t)}"${k === i ? ' aria-current="step"' : ''}><span aria-hidden="true">${PH[p][0]}</span> ${PH[p][1]}</button></li>`).join('')}</ol>
       <article class="wf-pas" aria-live="polite"><p class="tour-n">Étape ${i + 1} sur ${N} · ${PH[ph][0]} ${PH[ph][1]}</p><h3>${titre}</h3><p>${faits}</p>${tab}
         <p class="aide"><b>Règle de l’Atelier :</b> ${regle}</p><p class="aide"><b>Dans la page :</b> ${bouton}</p>
         <div class="rang"><button type="button" class="btn" id="wf-prec"${i ? '' : ' disabled'}>‹ Précédent</button><button type="button" class="btn vert" id="wf-suiv">${i < N - 1 ? 'Étape suivante ›' : w.s < S.length - 1 ? 'Scénario suivant ›' : 'Recommencer'}</button><button type="button" class="btn" id="wf-voir">Voir dans la page</button></div></article>
-      <p class="wf-cycle"><button type="button" class="lien" id="wf-cycle">Voir aussi le cycle complet sur 5 onglets : Commandes › Ventes › Atelier › Stock › Comptabilité</button></p>`}</section>`; };
+      <p class="wf-cycle"><button type="button" class="lien" id="wf-cycle">Voir aussi le cycle complet sur 5 onglets : Commandes › Ventes › Atelier › Stock › Comptabilité</button></p>`}
+      <div class="wf-live rang"><button type="button" class="btn vert" id="wf-live"${G.live ? ' disabled' : ''}>▶ Démo live : faites chaque étape avec les vrais boutons</button><small>Étape par étape, à votre rythme : chaque section et chaque scénario de cette page (livrer, produire, confirmer, recevoir). « Faire cette étape » clique le vrai bouton et dit si ça marche : un audit de l’Atelier. Rien n’est enregistré, tout est remis comme avant à la fin.</small></div></section>`; };
   const brancherWf = () => { const w = G.wf; if (!$('#wf') || !w) return;
     const redessiner = () => { const s = $('#wf'); s.outerHTML = blocWorkflow(); brancherWf(); };
     const aller = (s, i) => { w.s = s; w.i = i; redessiner(); $('#wf .wf-pas h3')?.scrollIntoView({ block: 'nearest' }); };
@@ -213,10 +213,13 @@
     if ($('#wf-live')) $('#wf-live').onclick = () => demoLive(); };
   /* ═════════ LIVE DEMO / AUDIT (owner, 4 Dec 2026: "a live demo button under Démo du cycle where a script goes through each
      step of each scenario clicking the real buttons of the Atelier page, each real section, automatically; it is a good
-     audit of whether the Atelier page fully works"). The script clicks the page's own buttons (their real handlers run),
-     then checks the effect on the data. Saving is switched off while it runs (sauver returns at once), confirm() answers
-     yes, and the data, the shortage scenario and the view choices are put back exactly as they were at the end, on Arrêter,
-     or if the owner leaves the Atelier. Each step is graded ✓ works / ✗ broken / – nothing to do with today's data. */
+     audit of whether the Atelier page fully works"); then (same evening): "move demo live [to the bottom of the card] and
+     do not automate it, let each user go through each step". The owner reads what a step will do and presses "Faire cette
+     étape": the script clicks the page's own button (its real handler runs) and checks the effect on the data; "Étape
+     suivante" when ready, "Précédent" undoes the last step. Saving is switched off while the demo is open (sauver returns
+     at once), confirm() answers yes only while a step runs, and the data, the shortage scenario and the view choices are
+     put back exactly as they were on Terminer or when the owner opens another tab. Each step is graded ✓ works / ✗ broken /
+     – nothing to do with today's data. */
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const visible = e => !!e && e.offsetParent !== null;
   const ouvrirParents = e => { let d = e && e.parentElement && e.parentElement.closest('details'); while (d) { d.open = true; if (d.id === 'v2-outils') G.v2outils = true; if (d.classList.contains('at-outils')) G.outils = true; d = d.parentElement && d.parentElement.closest('details'); } };
@@ -274,40 +277,70 @@
       ['Cliquer « Reçue : ajouter au stock »', async () => { const R = G.live.rec; if (!R) return [2, 'pas de commande']; const e = $(`[data-co-recu="${R.id}"]`); if (!e) return [0, 'bouton « Reçue » introuvable'];
         await cliquer(e, 800); const c = G.d.commandes.find(x => x.id === R.id), i = ing(R.iid), st = i ? centrale(i) : 0;
         return c && c.statut === 'recue' ? [1, `reçue : ${i ? `${esc(i.nom)} ${qte(R.st, i.unite)} → ${qte(st, i.unite)}` : 'stock ajouté'}${G.d.depenses.length > R.dep ? ' · facture en Comptabilité' : ''}`, $('#at-cmd')] : [0, 'toujours en route']; }]]]];
-  const demoLive = async () => { if (G.live) return; const avant = JSON.stringify(G.d);
-    G.live = { vit: 1200, pause: false, stop: false, res: [], sauve: { d: avant, scen: G.scen, scenStocks: JSON.stringify(G.scenStocks || {}), scenBas: JSON.stringify(G.scenBas || {}), paMode: JSON.stringify(G.paMode || {}), v2outils: G.v2outils, outils: G.outils, vueCmd: G.vueCmd, ui: uiAt(), wf: { ...(G.wf || {}) } } };
-    const conf0 = window.confirm; window.confirm = () => true;
+  /* what each step will do, shown before the owner presses "Faire cette étape" (owner, 4 Dec 2026: "do not automate it,
+     let each user go through each step") */
+  const QUOI_LIVE = {
+    'Compteurs du cockpit': 'Vérifie les 4 compteurs en haut du cockpit : plats sous le minimum, plats prêts, stock de la cuisine centrale, livraisons.',
+    'Aujourd’hui en 4 étapes': 'Vérifie la liste du jour : ventes de caisse, produire et livrer, confirmer les commandes, recevoir.',
+    'Carte « Ruptures » (démo)': 'Vérifie la carte des 4 ruptures d’exemple et leurs boutons.',
+    'Ventes de caisse automatiques': 'Clique le titre du bloc « Ventes de caisse automatiques » : il doit s’ouvrir.',
+    'Boutiques · plats en rayon': 'Vérifie le tableau des plats en rayon de chaque boutique (barres mini / maxi).',
+    'Cuisine centrale · plats prêts': 'Vérifie le bloc de la cuisine centrale : plats prêts et comptage du stock.',
+    'Livraisons · 7 prochains jours': 'Vérifie le calendrier des livraisons des 7 prochains jours.',
+    'Outils détaillés (interface V1)': 'Ouvre « Tous les outils détaillés » en bas du cockpit.',
+    'Repérer un plat sous le minimum avec du stock central': 'Cherche un plat sous le minimum dans une boutique alors que la cuisine centrale a des portions prêtes.',
+    'Cliquer « 🚚 livrer »': 'Clique « 🚚 livrer » sur la ligne de ce plat : la boutique doit remonter à son maxi et le stock central baisser.',
+    'La boutique confirme la réception': 'Clique « Confirmer » dans « Réceptions à confirmer » : la boutique compte ce qu’elle a reçu.',
+    'Repérer un plat à produire': 'Cherche un plat dont la cuisine centrale n’a plus assez de portions prêtes.',
+    'Cliquer « Produire »': 'Clique « Produire » sur la ligne du plat : la fournée de demain est planifiée et les ingrédients qui manquent vont au panier. La page de la commande s’ouvre, puis « ← Retour ».',
+    '« Tout produire » pour les autres plats': 'Clique « Tout produire » (étape 2) : tous les autres plats à produire sont planifiés.',
+    'Panier à confirmer': 'Regarde le panier : les commandes fournisseurs qui attendent l’administrateur.',
+    'Choisir le paiement': 'Choisit « À la livraison » dans la liste du paiement de la commande.',
+    'Cliquer « Confirmer »': 'Clique « Confirmer » : la commande part chez le fournisseur et passe « en route ».',
+    'Commande à recevoir': 'Cherche une commande fournisseur en route.',
+    'Cliquer « Recevoir » (étape 4)': 'Clique « Recevoir » (étape 4) : la section 2 « Commandes fournisseurs » s’ouvre.',
+    'Cliquer « Reçue : ajouter au stock »': 'Clique « Reçue : ajouter au stock de l’atelier » : le stock monte et la facture va en Comptabilité.' };
+  const quoiLive = et => QUOI_LIVE[et] || (/^Section /.test(et) ? `Clique le lien « ${esc(et.replace(/^Section /, ''))} » du menu des outils : la section doit s’ouvrir.` : '');
+  const demoLive = () => { if (G.live) return; const avant = JSON.stringify(G.d);
+    const L = SCEN_LIVE().flatMap(([sc, E]) => E.map(([et, fn]) => [sc, et, fn])), N = L.length, sym = ['✗', '✓', '–'], cls = ['ko', 'ok', 'na'];
+    G.live = { vit: 450, k: 0, fait: false, occupe: false, res: [], snaps: [], sauve: { d: avant, scen: G.scen, scenStocks: JSON.stringify(G.scenStocks || {}), scenBas: JSON.stringify(G.scenBas || {}), paMode: JSON.stringify(G.paMode || {}), v2outils: G.v2outils, outils: G.outils, vueCmd: G.vueCmd, ui: uiAt(), wf: { ...(G.wf || {}) } } };
     if (uiAt() === 'v1') { try { localStorage.setItem('mb-atelier-ui', 'v2'); } catch { /* private mode */ } }
     G.wf = { ...(G.wf || { s: 0, i: 0 }), plie: true }; rendre();
     let p = document.getElementById('live'); if (!p) { p = document.createElement('aside'); p.id = 'live'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Démo live de l’Atelier'); document.body.append(p); }
-    const S = SCEN_LIVE(), total = S.reduce((t, [, L]) => t + L.length, 0), sym = ['✗', '✓', '–'], cls = ['ko', 'ok', 'na'];
-    const dessiner = (sc, et, txt) => { const L = G.live; p.innerHTML = `<p class="tour-n">Démo live · audit de l’Atelier · ${L.res.length} / ${total}</p><h2>${esc(sc)}</h2><p>${txt}</p>
-      <ol class="live-res">${L.res.map(([s, e, r, d]) => `<li class="${cls[r]}"><b aria-hidden="true">${sym[r]}</b> <span>${esc(e)}</span> <small>${d}</small></li>`).join('')}</ol>
-      <div class="rang"><button type="button" class="btn" id="live-pause">${L.pause ? 'Reprendre' : 'Pause'}</button><label class="live-vit">Vitesse <select id="live-vit"><option value="2500"${L.vit === 2500 ? ' selected' : ''}>lente</option><option value="1200"${L.vit === 1200 ? ' selected' : ''}>normale</option><option value="400"${L.vit === 400 ? ' selected' : ''}>rapide</option></select></label><button type="button" class="lien" id="live-x">Arrêter</button></div>`;
-      const r = p.querySelector('.live-res'); r.scrollTop = r.scrollHeight;
-      $('#live-pause').onclick = () => { L.pause = !L.pause; $('#live-pause').textContent = L.pause ? 'Reprendre' : 'Pause'; };
-      $('#live-vit').onchange = e => { L.vit = +e.target.value; }; $('#live-x').onclick = () => { L.stop = true; L.pause = false; }; };
-    let fin = '';
-    try {
-      for (const [sc, L] of S) { for (const [et, fn] of L) {
-        while (G.live.pause && !G.live.stop) await pause(200);
-        if (G.live.stop) throw new Error('stop'); await retourCmd(); if (vueC !== 'atelier' || !$('#wf')) throw new Error('parti');
-        dessiner(sc, et, `En cours : <b>${esc(et)}</b>…`); let r;
-        try { r = await fn(); } catch (x) { r = [0, 'erreur : ' + esc(x.message)]; }
-        G.live.res.push([sc, et, r[0], r[1]]); if (r[2]) await montrer(r[2]); else await pause(G.live.vit / 2); } }
-    } catch (x) { fin = x.message === 'parti' ? 'Vous avez quitté l’Atelier : démo arrêtée.' : 'Démo arrêtée.'; }
-    /* put everything back as it was */
-    const s = G.live.sauve; window.confirm = conf0; $$('.tour-cible').forEach(x => x.classList.remove('tour-cible'));
-    G.d = JSON.parse(s.d); G.scen = s.scen; G.scenStocks = JSON.parse(s.scenStocks); G.scenBas = JSON.parse(s.scenBas); G.paMode = JSON.parse(s.paMode); G.v2outils = s.v2outils; G.outils = s.outils; G.vueCmd = s.vueCmd; G.wf = s.wf;
-    if (s.ui === 'v1') { try { localStorage.setItem('mb-atelier-ui', 'v1'); } catch { /* private mode */ } }
-    const res = G.live.res, n = k => res.filter(r => r[2] === k).length, remis = JSON.stringify(G.d) === avant; G.live = null; G.dernierAudit = res;
-    if (vueC === 'atelier' && $('#g-corps')) { rendre(); }
-    p.innerHTML = `<p class="tour-n">Démo live · audit de l’Atelier</p><h2>${fin || 'Démo terminée'}</h2>
-      <p class="live-bilan"><span class="ok">✓ ${n(1)} marche(nt)</span> <span class="ko">✗ ${n(0)} en panne</span> <span class="na">– ${n(2)} rien à faire aujourd’hui</span></p>
-      <p class="aide">${remis ? 'Données remises exactement comme avant : rien n’a été enregistré.' : 'Attention : les données n’ont pas pu être remises à l’identique, rechargez la page.'}</p>
-      <ol class="live-res">${res.map(([sc, e, r, d], k) => `${k === 0 || res[k - 1][0] !== sc ? `<li class="live-sc">${esc(sc)}</li>` : ''}<li class="${cls[r]}"><b aria-hidden="true">${sym[r]}</b> <span>${esc(e)}</span> <small>${d}</small></li>`).join('')}</ol>
-      <div class="rang"><button type="button" class="btn vert" id="live-encore">Relancer</button><button type="button" class="lien" id="live-fermer">Fermer</button></div>`;
-    $('#live-fermer').onclick = () => p.remove(); $('#live-encore').onclick = () => { p.remove(); demoLive(); }; };
+    /* state before each step, so "Précédent" can undo it */
+    const etatPas = () => ({ d: JSON.stringify(G.d), paMode: JSON.stringify(G.paMode || {}), v2outils: G.v2outils, outils: G.outils, ctx: JSON.stringify({ liv: G.live.liv, prod: G.live.prod, pan: G.live.pan, rec: G.live.rec }) });
+    const remettre = s => { G.d = JSON.parse(s.d); G.paMode = JSON.parse(s.paMode); G.v2outils = s.v2outils; G.outils = s.outils; G.vueCmd = null; Object.assign(G.live, JSON.parse(s.ctx)); $$('.tour-cible').forEach(x => x.classList.remove('tour-cible')); rendre(); };
+    /* leaving the Atelier (another admin tab) ends the demo and puts the data back first */
+    const quitter = e => { if (G.live && e.target.closest && e.target.closest('nav [data-o], [data-o="compte"]') && !e.target.closest('[data-o="atelier"]')) fin('Vous avez quitté l’Atelier : démo arrêtée.'); };
+    document.addEventListener('click', quitter, true);
+    const dessiner = () => { const V = G.live, [sc, et] = L[V.k], r = V.fait ? V.res[V.k] : null, debut = V.k === 0 || L[V.k - 1][0] !== sc;
+      p.innerHTML = `<p class="tour-n">Démo live · étape ${V.k + 1} sur ${N}</p><h2>${esc(sc)}</h2>
+        <div class="live-pas"><h3>${esc(et)}</h3><p>${quoiLive(et)}</p>${r ? `<p class="live-r ${cls[r[2]]}"><b aria-hidden="true">${sym[r[2]]}</b> ${r[2] === 1 ? 'Ça marche' : r[2] === 0 ? 'En panne' : 'Rien à faire aujourd’hui'} : ${r[3]}</p>` : `<p class="aide">${debut ? 'Nouveau scénario. ' : ''}Appuyez sur « Faire cette étape » quand vous êtes prêt.</p>`}</div>
+        <div class="rang"><button type="button" class="btn" id="live-prec"${V.k || V.fait ? '' : ' disabled'}>‹ Précédent</button>${V.fait ? `<button type="button" class="btn vert" id="live-suiv">${V.k < N - 1 ? 'Étape suivante ›' : 'Voir le bilan'}</button>` : '<button type="button" class="btn vert" id="live-faire">▶ Faire cette étape</button>'}<button type="button" class="lien" id="live-x">Terminer</button></div>
+        ${V.res.filter(Boolean).length ? `<details class="live-plie"><summary>Déjà fait : ${V.res.filter(x => x && x[2] === 1).length} ✓ · ${V.res.filter(x => x && x[2] === 0).length} ✗ · ${V.res.filter(x => x && x[2] === 2).length} –</summary><ol class="live-res">${V.res.map(x => x ? `<li class="${cls[x[2]]}"><b aria-hidden="true">${sym[x[2]]}</b> <span>${esc(x[1])}</span> <small>${x[3]}</small></li>` : '').join('')}</ol></details>` : ''}`;
+      if ($('#live-faire')) $('#live-faire').onclick = faire; if ($('#live-suiv')) $('#live-suiv').onclick = suivant;
+      $('#live-prec').onclick = precedent; $('#live-x').onclick = () => fin(''); };
+    const faire = async () => { const V = G.live; if (!V || V.occupe || V.fait) return; V.occupe = true; $('#live-faire').disabled = true; $('#live-faire').textContent = 'En cours…';
+      if (vueC !== 'atelier' || !$('#wf')) return fin('Vous avez quitté l’Atelier : démo arrêtée.');
+      V.snaps[V.k] = etatPas(); const [sc, et, fn] = L[V.k], conf0 = window.confirm; window.confirm = () => true; let r;
+      try { r = await fn(); } catch (x) { r = [0, 'erreur : ' + esc(x.message)]; } finally { window.confirm = conf0; }
+      await retourCmd(); if (!G.live) return; V.res[V.k] = [sc, et, r[0], r[1]]; V.fait = true; V.occupe = false; dessiner(); if (r[2] && r[2].isConnected) await montrer(r[2], 0); };
+    const suivant = () => { const V = G.live; if (V.k >= N - 1) return fin(''); V.k++; V.fait = false; dessiner(); };
+    const precedent = () => { const V = G.live; if (V.occupe) return; if (!V.fait) { if (!V.k) return; V.k--; } remettre(V.snaps[V.k]); V.res.length = V.k; V.fait = false; dessiner(); };
+    /* put everything back as it was and show the summary */
+    const fin = titre => { if (!G.live) return; document.removeEventListener('click', quitter, true);
+      const s = G.live.sauve; $$('.tour-cible').forEach(x => x.classList.remove('tour-cible'));
+      G.d = JSON.parse(s.d); G.scen = s.scen; G.scenStocks = JSON.parse(s.scenStocks); G.scenBas = JSON.parse(s.scenBas); G.paMode = JSON.parse(s.paMode); G.v2outils = s.v2outils; G.outils = s.outils; G.vueCmd = s.vueCmd; G.wf = s.wf;
+      if (s.ui === 'v1') { try { localStorage.setItem('mb-atelier-ui', 'v1'); } catch { /* private mode */ } }
+      const res = G.live.res.filter(Boolean), n = k => res.filter(r => r[2] === k).length, remis = JSON.stringify(G.d) === avant; G.live = null; G.dernierAudit = res;
+      if (vueC === 'atelier' && $('#g-corps')) rendre();
+      p.innerHTML = `<p class="tour-n">Démo live · audit de l’Atelier</p><h2>${titre || (res.length === N ? 'Démo terminée' : 'Démo arrêtée')}</h2>
+        <p class="live-bilan"><span class="ok">✓ ${n(1)} marche(nt)</span> <span class="ko">✗ ${n(0)} en panne</span> <span class="na">– ${n(2)} rien à faire aujourd’hui</span> <span>${res.length} / ${N} étapes faites</span></p>
+        <p class="aide">${remis ? 'Données remises exactement comme avant : rien n’a été enregistré.' : 'Attention : les données n’ont pas pu être remises à l’identique, rechargez la page.'}</p>
+        <ol class="live-res">${res.map(([sc, e, r, d], k) => `${k === 0 || res[k - 1][0] !== sc ? `<li class="live-sc">${esc(sc)}</li>` : ''}<li class="${cls[r]}"><b aria-hidden="true">${sym[r]}</b> <span>${esc(e)}</span> <small>${d}</small></li>`).join('')}</ol>
+        <div class="rang"><button type="button" class="btn vert" id="live-encore">Recommencer</button><button type="button" class="lien" id="live-fermer">Fermer</button></div>`;
+      $('#live-fermer').onclick = () => p.remove(); $('#live-encore').onclick = () => { p.remove(); demoLive(); }; };
+    dessiner(); };
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     if (G.live) return; /* live demo: the real buttons run, nothing reaches the server, the data is put back at the end */

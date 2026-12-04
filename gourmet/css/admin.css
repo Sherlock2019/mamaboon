@@ -352,7 +352,10 @@ main.large{max-width:1400px}
 .live-res li{display:grid;grid-template-columns:1.4em 1fr;gap:0 6px;padding:4px 0;border-bottom:1px solid #eef1e6}.live-res li small{grid-column:2;color:#5b6b5e}
 .live-res li.ok b{color:#2f8f3a}.live-res li.ko b,.live-res li.ko span{color:#b3261e}.live-res li.na b{color:#9aa58f}.live-res li.live-sc{display:block;font-weight:800;margin-top:6px;border:0}
 .live-bilan{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:800}.live-bilan .ok{color:#2f8f3a}.live-bilan .ko{color:#b3261e}.live-bilan .na{color:#5b6b5e}
-.live-vit{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:.9rem}.live-vit select{padding:4px 6px;min-height:0;width:auto}
+.wf .wf-live{margin-top:14px;padding-top:12px;border-top:1px dashed #d8ddc8}
+.live-pas{background:#fbfcf6;border:1px solid #d8ddc8;border-radius:12px;padding:10px 12px;margin:6px 0}.live-pas h3{margin:0 0 4px;font-size:1.05rem}
+.live-r{font-weight:700;border-radius:10px;padding:6px 10px}.live-r.ok{background:#e7f4e3;color:#1f6b2a}.live-r.ko{background:#fbe7e5;color:#b3261e}.live-r.na{background:#eef1e6;color:#5b6b5e}
+.live-plie{margin-top:8px}.live-plie>summary{cursor:pointer;font-weight:700;font-size:.9rem}
 @media (max-width:700px){#live{right:8px;left:8px;bottom:8px;width:auto;max-height:60vh}}
 @media (max-width:600px){.wf-scen button{flex:1 1 100%}}
 /* demo shortages card (owner, 4 Dec 2026) */
