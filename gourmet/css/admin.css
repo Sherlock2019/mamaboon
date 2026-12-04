@@ -324,6 +324,12 @@ main.large{max-width:1400px}
 .v2-voie input[data-livr]{width:4em}
 .v2-outils{margin-top:18px}.v2-outils>summary{cursor:pointer;font-weight:800;font-size:1.05rem;padding:12px 16px;border-radius:14px;background:#fff;border:1px solid #d8ddc8}
 @media (max-width:900px){.v2-kpi,.v2-etapes{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-voies{grid-template-columns:1fr}}
+/* demo shortages card (owner, 4 Dec 2026) */
+.at-rupt{margin:0 0 16px;border:2px dashed #e0a800}.at-rupt h2 small{font-size:.8rem;vertical-align:middle;margin-left:6px}
+.at-rupt-l{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;counter-reset:r}
+.at-rupt-l>li{counter-increment:r;padding:12px 14px;border-radius:12px;background:#fbfcf6;border:1px solid #d8ddc8}.at-rupt-l p{margin:6px 0}
+.at-rupt-t{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.at-rupt-t b::before{content:counter(r) " · "}
+@media (max-width:900px){.at-rupt-l{grid-template-columns:1fr}}
 .v2-voie .aide label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:4px 14px 0 0;font-weight:700}
 .v2-voie .aide label input{width:4.5em;padding:4px 6px;min-height:0}
 /* stock vs minimum: names never squeezed (owner screenshot 3 Dec 2026) */
@@ -351,3 +357,4 @@ main.large{max-width:1400px}
 .g-revue{list-style:none;padding:0;margin:8px 0}
 .g-revue li{padding:8px 0;border-bottom:1px solid #eef2ea}
 .g-revue li small{display:block;margin-top:2px}
+.v2-src{display:block;color:#5b6b5e;font-size:.78rem}
