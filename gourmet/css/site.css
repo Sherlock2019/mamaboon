@@ -35,7 +35,7 @@ button{cursor:pointer}
 .barre span{margin-left:auto}.barre a{font-weight:700;white-space:nowrap}.barre label{white-space:nowrap}
 .barre select{border:0;background:none;font-weight:800;padding:4px}
 .tete{display:flex;align-items:center;gap:clamp(14px,3vw,44px);padding:14px var(--marge)}
-.logo{flex:none}.logo img{width:clamp(190px,24vw,330px)}
+.logo{flex:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.logo img{width:clamp(190px,24vw,330px)}
 .recherche{flex:1;display:flex;max-width:640px;margin-left:auto;border:2px solid var(--vert);border-radius:12px;overflow:hidden}
 .recherche:focus-within{outline:3px solid var(--chapeau);outline-offset:2px}
 .recherche input{flex:1;min-width:0;border:0;padding:12px 16px;outline:0}

@@ -1108,6 +1108,16 @@
     const t = e.target; if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
     e.preventDefault(); location.href = 'admin.html';
   });
+  /* phones and tablets (owner, 4 Dec 2026: "hot key to access admin on mobile phone, like tap the MamaBoon logo 3 times"):
+     3 quick taps on the header logo (less than 0.7 s apart) open the admin page. One tap still opens the home page, after a short wait
+     (0.5 s) to see whether more taps follow. Mouse users keep the instant logo link and Shift + A. */
+  { let n = 0, minut = 0;
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('header a.logo'); if (!a || !matchMedia('(hover: none) and (pointer: coarse)').matches || e.ctrlKey || e.metaKey) return;
+      e.preventDefault(); n++; clearTimeout(minut);
+      if (n >= 3) { n = 0; location.href = 'admin.html'; return; }
+      minut = setTimeout(() => { const k = n; n = 0; if (k) location.href = a.href; }, n === 1 ? 500 : 700);
+    }, true); }
   /* ── audience, without cookies: pages, clicks for the heatmap, active time and scroll depth. Never in a frame or for robots. ── */
   (function suivi() {
     if (window.self !== window.top || /bot|crawl|spider|headless/i.test(navigator.userAgent) || location.protocol === 'file:') return;

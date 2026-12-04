@@ -344,6 +344,16 @@ main.large{max-width:1400px}
 .wf-pas{background:#fbfcf6;border:1px solid #d8ddc8;border-radius:12px;padding:12px 16px}.wf-pas h3{margin:2px 0 6px;font-size:1.15rem}.wf-pas p{margin:6px 0}.wf-pas .rang{gap:8px;flex-wrap:wrap;margin-top:10px}
 .wf-t{margin:8px 0;min-width:0}.wf-t td,.wf-t th{padding:6px 10px}.wf-t .wf-l{font-weight:600}
 .wf-cycle{margin:10px 0 0}
+/* live demo / audit (owner, 4 Dec 2026): the script clicks the real buttons; results panel */
+.wf-live{margin:8px 0 4px;gap:10px;align-items:center;flex-wrap:wrap}.wf-live small{flex:1 1 320px;color:#5b6b5e}
+#live{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(460px,calc(100vw - 36px));max-height:min(78vh,640px);display:flex;flex-direction:column;background:#fff;border:3px solid #2f8f3a;border-radius:16px;box-shadow:0 12px 40px rgba(3,47,23,.35);padding:14px 18px 16px;color:#032f17}
+#live h2{margin:2px 0 6px;font-size:1.15rem}#live p{margin:4px 0;line-height:1.4}#live .rang{margin-top:10px;gap:8px;flex-wrap:wrap;align-items:center}
+.live-res{list-style:none;margin:8px 0 0;padding:0;overflow:auto;flex:1 1 auto;min-height:60px;max-height:44vh;font-size:.88rem}
+.live-res li{display:grid;grid-template-columns:1.4em 1fr;gap:0 6px;padding:4px 0;border-bottom:1px solid #eef1e6}.live-res li small{grid-column:2;color:#5b6b5e}
+.live-res li.ok b{color:#2f8f3a}.live-res li.ko b,.live-res li.ko span{color:#b3261e}.live-res li.na b{color:#9aa58f}.live-res li.live-sc{display:block;font-weight:800;margin-top:6px;border:0}
+.live-bilan{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:800}.live-bilan .ok{color:#2f8f3a}.live-bilan .ko{color:#b3261e}.live-bilan .na{color:#5b6b5e}
+.live-vit{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:.9rem}.live-vit select{padding:4px 6px;min-height:0;width:auto}
+@media (max-width:700px){#live{right:8px;left:8px;bottom:8px;width:auto;max-height:60vh}}
 @media (max-width:600px){.wf-scen button{flex:1 1 100%}}
 /* demo shortages card (owner, 4 Dec 2026) */
 .at-rupt{margin:0 0 16px;border:2px dashed #e0a800}.at-rupt h2 small{font-size:.8rem;vertical-align:middle;margin-left:6px}

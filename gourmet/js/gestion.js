@@ -189,6 +189,7 @@
     return `<section class="carte wf" id="wf" aria-label="Démo du cycle de l’Atelier">
       <div class="wf-tete"><h2>▶ Démo du cycle · comment l’Atelier gère une rupture</h2><button type="button" class="lien" id="wf-plie" aria-expanded="${!w.plie}">${w.plie ? 'Afficher' : 'Replier'}</button></div>
       <p class="aide">Rupture › livraison › production › commande fournisseur › réception, pas à pas, sur ${S.length} exemples chiffrés. Rien n’est enregistré : vos données ne changent pas.</p>
+      <div class="wf-live rang"><button type="button" class="btn vert" id="wf-live"${G.live ? ' disabled' : ''}>▶ Démo live : le script clique les vrais boutons</button><small>Parcourt chaque section et chaque scénario sur cette page (livrer, produire, confirmer, recevoir) et note ce qui marche : un audit de l’Atelier. Rien n’est enregistré, tout est remis comme avant à la fin.</small></div>
       ${w.plie ? '' : `<div class="wf-scen" role="group" aria-label="Scénarios">${S.map((x, k) => `<button type="button" data-wf-s="${k}" aria-pressed="${k === w.s}"><b>${k + 1}</b> ${x.titre}</button>`).join('')}</div>
       <p class="wf-res"><b>Scénario ${w.s + 1} :</b> ${sc.resume}</p>
       <ol class="wf-chaine">${sc.pas.map(([p, t], k) => `<li class="${k === i ? 'ici' : k < i ? 'fait' : ''}"><button type="button" data-wf-i="${k}" title="${esc(t)}"${k === i ? ' aria-current="step"' : ''}><span aria-hidden="true">${PH[p][0]}</span> ${PH[p][1]}</button></li>`).join('')}</ol>
@@ -208,9 +209,108 @@
     if ($('#wf-voir')) $('#wf-voir').onclick = () => { const sels = SCENARIOS()[w.s].pas[w.i][6] || [], c = sels.map(s => document.querySelector(s)).find(e => e && e.offsetParent !== null);
       if (!c) return A().dire('Ce bloc n’est pas affiché ici (passez en interface V2, ou il n’y a pas encore de données).', false);
       $$('.tour-cible').forEach(e => e.classList.remove('tour-cible')); c.classList.add('tour-cible'); c.scrollIntoView({ block: 'center', behavior: 'smooth' }); clearTimeout(G.wfT); G.wfT = setTimeout(() => c.classList.remove('tour-cible'), 5000); };
-    if ($('#wf-cycle')) $('#wf-cycle').onclick = () => { if (window.mbTourCycle) window.mbTourCycle(); }; };
+    if ($('#wf-cycle')) $('#wf-cycle').onclick = () => { if (window.mbTourCycle) window.mbTourCycle(); };
+    if ($('#wf-live')) $('#wf-live').onclick = () => demoLive(); };
+  /* ═════════ LIVE DEMO / AUDIT (owner, 4 Dec 2026: "a live demo button under Démo du cycle where a script goes through each
+     step of each scenario clicking the real buttons of the Atelier page, each real section, automatically; it is a good
+     audit of whether the Atelier page fully works"). The script clicks the page's own buttons (their real handlers run),
+     then checks the effect on the data. Saving is switched off while it runs (sauver returns at once), confirm() answers
+     yes, and the data, the shortage scenario and the view choices are put back exactly as they were at the end, on Arrêter,
+     or if the owner leaves the Atelier. Each step is graded ✓ works / ✗ broken / – nothing to do with today's data. */
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const visible = e => !!e && e.offsetParent !== null;
+  const ouvrirParents = e => { let d = e && e.parentElement && e.parentElement.closest('details'); while (d) { d.open = true; if (d.id === 'v2-outils') G.v2outils = true; if (d.classList.contains('at-outils')) G.outils = true; d = d.parentElement && d.parentElement.closest('details'); } };
+  const montrer = async (e, ms) => { if (!e) return; ouvrirParents(e); $$('.tour-cible').forEach(x => x.classList.remove('tour-cible')); e.classList.add('tour-cible'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); await pause(ms ?? G.live.vit); };
+  const cliquer = async (sel, attendre = 500) => { const e = typeof sel === 'string' ? $(sel) : sel; if (!e) return false; await montrer(e); e.click(); await pause(attendre); await retourCmd(); return true; };
+  /* "Produire" opens the real order page of the dish: show it, then use its own "← Retour" button */
+  const retourCmd = async () => { if (!G.vueCmd || !G.live) return; G.live.pageCmd = (G.live.pageCmd || 0) + 1; const r = $('#cp-retour'); if (!r) return; await montrer($('#g-corps h1 ~ *') || r, G.live.vit * 1.5); await montrer(r); r.click(); await pause(400); };
+  const ligneLive = (lib, sc) => reaprovTous().find(x => x.r.id === lib) || null;
+  const SCEN_LIVE = () => [
+    ['Les sections de l’Atelier', [
+      ['Compteurs du cockpit', async () => visible($('.v2-kpi')) ? [1, `${$$('.v2-kpi > div').length} compteurs affichés`, $('.v2-kpi')] : [0, 'compteurs absents']],
+      ['Aujourd’hui en 4 étapes', async () => { const n = $$('.v2-etapes > li').length; return n === 4 ? [1, '4 étapes affichées', $('.v2-etapes')] : [0, `${n} étape(s)`]; }],
+      ['Carte « Ruptures » (démo)', async () => G.demo && G.scen ? (visible($('#at-rupt')) ? [1, `${$$('#at-rupt .at-rupt-l > li').length} cas d’exemple`, $('#at-rupt')] : [0, 'carte absente']) : [2, 'pas de données de démonstration']],
+      ['Ventes de caisse automatiques', async () => { const d = $('.v2-caisse'); if (!d) return [0, 'bloc absent']; const o = d.open; await montrer(d); d.querySelector('summary').click(); await pause(300); const ok = d.open !== o; d.open = o; return ok ? [1, 's’ouvre et se ferme'] : [0, 'ne s’ouvre pas']; }],
+      ['Boutiques · plats en rayon', async () => { const n = $$('.v2-t tbody tr').length; return n ? [1, `${n} plat(s), barres mini / maxi`, $('.v2-t')] : [2, 'aucun plat vendu']; }],
+      ['Cuisine centrale · plats prêts', async () => visible($('.v2-voie:nth-child(2)')) ? [1, 'stock central et comptage', $('.v2-voie:nth-child(2)')] : [0, 'bloc absent']],
+      ['Livraisons · 7 prochains jours', async () => visible($('.v2-cal')) ? [1, `${$$('.v2-cal td.va').length} livraison(s) prévue(s)`, $('.v2-cal')] : [0, 'calendrier absent']],
+      ['Outils détaillés (interface V1)', async () => { const d = $('#v2-outils'); if (!d) return [0, 'bloc absent']; await montrer(d.querySelector('summary')); d.open = true; G.v2outils = true; await pause(300); return visible($('#v2-outils .at-nav')) ? [1, 'ouverts, menu des sections affiché', $('#v2-outils .at-nav')] : [0, 'menu des sections absent']; }],
+      ...[['at-min-etat', 'Stock vs minimum'], ['plats', '1 · Plats et réassort'], ['at-cmd', '2 · Commandes fournisseurs'], ['at-dlc', '3 · À vendre (dates limites)'], ['at-ventes', '4 · Ventes'], ['at-planning', '5 · Planning'], ['fiches', '6 · Fiches des plats'], ['at-outils', '7 · Autres outils']].map(([id, t]) => [`Section ${t}`, async () => {
+        const a = $(`#v2-outils .at-nav [data-at-va="${id}"]`); if (!a) return platsVisible() || ['at-planning', 'at-outils'].includes(id) ? [0, 'lien absent du menu'] : [2, 'section masquée (plats désactivés)'];
+        await cliquer(a, 400); const c = document.getElementById(id); return visible(c) ? [1, 'le lien ouvre la section', c] : [0, 'le lien ne mène nulle part']; }])]],
+    ['Rupture en boutique › livrer depuis le stock central', [
+      ['Repérer un plat sous le minimum avec du stock central', async () => { const T = reaprovTous(), pref = G.scen ? [G.scen.a] : [];
+        const c = [...pref.map(id => T.find(x => x.r.id === id)), ...T].filter(Boolean).flatMap(x => x.lieux.filter(l => l.min && l.s.q != null && l.s.q < l.min && x.pret > 0).map(l => [x, l]))[0];
+        if (!c) return [2, 'aucun plat sous le minimum avec des portions prêtes aujourd’hui'];
+        G.live.liv = { rid: c[0].r.id, b: c[1].b, q: c[1].s.q, pret: c[0].pret, nom: c[0].r.nom };
+        const e = $(`.v2-t [data-livrer="${c[0].r.id}:${c[1].b}"]`); return [1, `${esc(c[0].r.nom)} à ${BTQ[c[1].b]} : ${nb(c[1].s.q, 0)} en rayon pour un mini de ${nb(c[1].min, 0)} · ${nb(c[0].pret, 0)} prêtes`, e && e.closest('tr')]; }],
+      ['Cliquer « 🚚 livrer »', async () => { const L = G.live.liv; if (!L) return [2, 'étape précédente sans cas']; const e = $(`.v2-t [data-livrer="${L.rid}:${L.b}"]`); if (!e) return [0, 'bouton « livrer » introuvable'];
+        await cliquer(e, 700); const x = ligneLive(L.rid), l = x && x.lieux.find(y => y.b === L.b);
+        return l && l.s.q > L.q && x.pret < L.pret ? [1, `${BTQ[L.b]} : ${nb(L.q, 0)} → ${nb(l.s.q, 0)} en rayon · stock central ${nb(L.pret, 0)} → ${nb(x.pret, 0)}`, $(`.v2-t [data-livrer="${L.rid}:${L.b}"]`)?.closest('tr')] : [0, `rien n’a bougé (${esc($('#msg')?.textContent || '')})`]; }],
+      ['La boutique confirme la réception', async () => { const n0 = $$('[data-rc-ok]').length; if (!n0) return [2, 'aucune réception à confirmer'];
+        const b = $('[data-rc-ok]'); await cliquer(b, 700); const n1 = $$('[data-rc-ok]').length; return n1 < n0 ? [1, `réception confirmée (${n0} → ${n1} à confirmer)`] : [0, 'la réception reste à confirmer']; }]]],
+    ['Rien n’est prêt › produire, ingrédients au panier', [
+      ['Repérer un plat à produire', async () => { const T = reaprov(), x = (G.scen && T.find(y => y.r.id === G.scen.b && y.aFaire)) || T.find(y => y.aFaire);
+        if (!x) return [2, 'tout est planifié ou couvert aujourd’hui']; G.live.prod = { rid: x.r.id, nom: x.r.nom, n: x.produire - x.planifie, pan: G.d.commandes.filter(c => c.statut === 'panier').length };
+        return [1, `${esc(x.r.nom)} : ${nb(x.produire - x.planifie, 0)} portions à produire`, $(`[data-v2-cmd="${x.r.id}"]`)?.closest('tr')]; }],
+      ['Cliquer « Produire »', async () => { const P = G.live.prod; if (!P) return [2, 'étape précédente sans cas']; const e = $(`[data-v2-cmd="${P.rid}"]`); if (!e) return [0, 'bouton « Produire » introuvable'];
+        G.live.pageCmd = 0; await cliquer(e, 800); const x = reaprovTous().find(y => y.r.id === P.rid), pan = G.d.commandes.filter(c => c.statut === 'panier').length;
+        return x && !x.aFaire ? [1, `${esc(P.nom)} planifié demain (${nb(x.planifie, 0)} portions) · panier ${P.pan} → ${pan} commande(s)${G.live.pageCmd ? ' · page de la commande ouverte puis « Retour »' : ''}`, $(`[data-v2-voir="${P.rid}"]`)?.closest('tr') || $('.v2-panier')] : [0, `toujours à produire (${esc($('#msg')?.textContent || '')})`]; }],
+      ['« Tout produire » pour les autres plats', async () => { const e = $('[data-v2-tout]'); if (!e) return [2, 'plus rien à produire']; const n0 = reaprov().filter(x => x.aFaire).length;
+        await cliquer(e, 900); const n1 = reaprov().filter(x => x.aFaire).length; return n1 < n0 ? [1, `${n0 - n1} plat(s) planifié(s), étape 2 cochée`, $('.v2-etapes > li:nth-child(2)')] : [0, 'aucun plat planifié']; }]]],
+    ['Ingrédient sous le minimum › commande fournisseur', [
+      ['Panier à confirmer', async () => { const P = G.d.commandes.filter(c => c.statut === 'panier'); if (!P.length) return [2, 'panier vide']; const c = P.find(x => x.id === SCEN + 'cmd-panier') || P[0]; G.live.pan = c.id;
+        return [1, `${P.length} commande(s) au panier · ${esc(c.fournisseur || 'sans fournisseur')} ${eur(totalCmd(c))} HT`, $('.v2-panier')]; }],
+      ['Choisir le paiement', async () => { const s = $(`.v2-panier [data-pa-mode="${G.live.pan}"]`); if (!G.live.pan) return [2, 'pas de commande']; if (!s) return estAdmin() ? [0, 'choix du paiement introuvable'] : [2, 'réservé à l’administrateur'];
+        await montrer(s); const v = [...s.options].map(o => o.value).find(v => v === 'livraison') || s.options[s.options.length - 1].value; s.value = v; s.dispatchEvent(new Event('change')); await pause(300);
+        return (G.paMode || {})[G.live.pan] === v ? [1, `paiement : ${esc(PAIE[v] || v)}`, s] : [0, 'le choix n’est pas gardé']; }],
+      ['Cliquer « Confirmer »', async () => { const id = G.live.pan; if (!id) return [2, 'pas de commande']; const e = $(`[data-pa-ok="${id}"]`); if (!e) return estAdmin() ? [0, 'bouton « Confirmer » introuvable'] : [2, 'réservé à l’administrateur'];
+        await cliquer(e, 700); const c = G.d.commandes.find(x => x.id === id); return c && c.statut === 'envoyee' ? [1, `confirmée (${esc(PAIE[c.paiement] || '')}), étape 4 : en route`, $('.v2-etapes > li:nth-child(4)')] : [0, 'toujours au panier']; }]]],
+    ['Commande en route › réception au stock', [
+      ['Commande à recevoir', async () => { const R = G.d.commandes.filter(c => c.statut === 'envoyee'); if (!R.length) return [2, 'rien en route']; const c = R.find(x => x.id === SCEN + 'cmd-route') || R[0], [iid] = c.lignes[0] || [], i = ing(iid);
+        G.live.rec = { id: c.id, iid, st: i ? centrale(i) : 0, dep: G.d.depenses.length }; return [1, `${esc(c.fournisseur || 'sans fournisseur')} · ${c.lignes.length} ingrédient(s) · ${eur(totalCmd(c))} HT`, $('.v2-etapes > li:nth-child(4)')]; }],
+      ['Cliquer « Recevoir » (étape 4)', async () => { if (!G.live.rec) return [2, 'pas de commande']; const e = $('[data-v2-aller="at-cmd"]'); if (!e) return [0, 'bouton « Recevoir » introuvable'];
+        await cliquer(e, 500); return visible($('#at-cmd')) ? [1, 'section 2 « Commandes fournisseurs » ouverte', $('#at-cmd')] : [0, 'la section ne s’ouvre pas']; }],
+      ['Cliquer « Reçue : ajouter au stock »', async () => { const R = G.live.rec; if (!R) return [2, 'pas de commande']; const e = $(`[data-co-recu="${R.id}"]`); if (!e) return [0, 'bouton « Reçue » introuvable'];
+        await cliquer(e, 800); const c = G.d.commandes.find(x => x.id === R.id), i = ing(R.iid), st = i ? centrale(i) : 0;
+        return c && c.statut === 'recue' ? [1, `reçue : ${i ? `${esc(i.nom)} ${qte(R.st, i.unite)} → ${qte(st, i.unite)}` : 'stock ajouté'}${G.d.depenses.length > R.dep ? ' · facture en Comptabilité' : ''}`, $('#at-cmd')] : [0, 'toujours en route']; }]]]];
+  const demoLive = async () => { if (G.live) return; const avant = JSON.stringify(G.d);
+    G.live = { vit: 1200, pause: false, stop: false, res: [], sauve: { d: avant, scen: G.scen, scenStocks: JSON.stringify(G.scenStocks || {}), scenBas: JSON.stringify(G.scenBas || {}), paMode: JSON.stringify(G.paMode || {}), v2outils: G.v2outils, outils: G.outils, vueCmd: G.vueCmd, ui: uiAt(), wf: { ...(G.wf || {}) } } };
+    const conf0 = window.confirm; window.confirm = () => true;
+    if (uiAt() === 'v1') { try { localStorage.setItem('mb-atelier-ui', 'v2'); } catch { /* private mode */ } }
+    G.wf = { ...(G.wf || { s: 0, i: 0 }), plie: true }; rendre();
+    let p = document.getElementById('live'); if (!p) { p = document.createElement('aside'); p.id = 'live'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Démo live de l’Atelier'); document.body.append(p); }
+    const S = SCEN_LIVE(), total = S.reduce((t, [, L]) => t + L.length, 0), sym = ['✗', '✓', '–'], cls = ['ko', 'ok', 'na'];
+    const dessiner = (sc, et, txt) => { const L = G.live; p.innerHTML = `<p class="tour-n">Démo live · audit de l’Atelier · ${L.res.length} / ${total}</p><h2>${esc(sc)}</h2><p>${txt}</p>
+      <ol class="live-res">${L.res.map(([s, e, r, d]) => `<li class="${cls[r]}"><b aria-hidden="true">${sym[r]}</b> <span>${esc(e)}</span> <small>${d}</small></li>`).join('')}</ol>
+      <div class="rang"><button type="button" class="btn" id="live-pause">${L.pause ? 'Reprendre' : 'Pause'}</button><label class="live-vit">Vitesse <select id="live-vit"><option value="2500"${L.vit === 2500 ? ' selected' : ''}>lente</option><option value="1200"${L.vit === 1200 ? ' selected' : ''}>normale</option><option value="400"${L.vit === 400 ? ' selected' : ''}>rapide</option></select></label><button type="button" class="lien" id="live-x">Arrêter</button></div>`;
+      const r = p.querySelector('.live-res'); r.scrollTop = r.scrollHeight;
+      $('#live-pause').onclick = () => { L.pause = !L.pause; $('#live-pause').textContent = L.pause ? 'Reprendre' : 'Pause'; };
+      $('#live-vit').onchange = e => { L.vit = +e.target.value; }; $('#live-x').onclick = () => { L.stop = true; L.pause = false; }; };
+    let fin = '';
+    try {
+      for (const [sc, L] of S) { for (const [et, fn] of L) {
+        while (G.live.pause && !G.live.stop) await pause(200);
+        if (G.live.stop) throw new Error('stop'); await retourCmd(); if (vueC !== 'atelier' || !$('#wf')) throw new Error('parti');
+        dessiner(sc, et, `En cours : <b>${esc(et)}</b>…`); let r;
+        try { r = await fn(); } catch (x) { r = [0, 'erreur : ' + esc(x.message)]; }
+        G.live.res.push([sc, et, r[0], r[1]]); if (r[2]) await montrer(r[2]); else await pause(G.live.vit / 2); } }
+    } catch (x) { fin = x.message === 'parti' ? 'Vous avez quitté l’Atelier : démo arrêtée.' : 'Démo arrêtée.'; }
+    /* put everything back as it was */
+    const s = G.live.sauve; window.confirm = conf0; $$('.tour-cible').forEach(x => x.classList.remove('tour-cible'));
+    G.d = JSON.parse(s.d); G.scen = s.scen; G.scenStocks = JSON.parse(s.scenStocks); G.scenBas = JSON.parse(s.scenBas); G.paMode = JSON.parse(s.paMode); G.v2outils = s.v2outils; G.outils = s.outils; G.vueCmd = s.vueCmd; G.wf = s.wf;
+    if (s.ui === 'v1') { try { localStorage.setItem('mb-atelier-ui', 'v1'); } catch { /* private mode */ } }
+    const res = G.live.res, n = k => res.filter(r => r[2] === k).length, remis = JSON.stringify(G.d) === avant; G.live = null; G.dernierAudit = res;
+    if (vueC === 'atelier' && $('#g-corps')) { rendre(); }
+    p.innerHTML = `<p class="tour-n">Démo live · audit de l’Atelier</p><h2>${fin || 'Démo terminée'}</h2>
+      <p class="live-bilan"><span class="ok">✓ ${n(1)} marche(nt)</span> <span class="ko">✗ ${n(0)} en panne</span> <span class="na">– ${n(2)} rien à faire aujourd’hui</span></p>
+      <p class="aide">${remis ? 'Données remises exactement comme avant : rien n’a été enregistré.' : 'Attention : les données n’ont pas pu être remises à l’identique, rechargez la page.'}</p>
+      <ol class="live-res">${res.map(([sc, e, r, d], k) => `${k === 0 || res[k - 1][0] !== sc ? `<li class="live-sc">${esc(sc)}</li>` : ''}<li class="${cls[r]}"><b aria-hidden="true">${sym[r]}</b> <span>${esc(e)}</span> <small>${d}</small></li>`).join('')}</ol>
+      <div class="rang"><button type="button" class="btn vert" id="live-encore">Relancer</button><button type="button" class="lien" id="live-fermer">Fermer</button></div>`;
+    $('#live-fermer').onclick = () => p.remove(); $('#live-encore').onclick = () => { p.remove(); demoLive(); }; };
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
+    if (G.live) return; /* live demo: the real buttons run, nothing reaches the server, the data is put back at the end */
     const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'reglages'] : secs)) corps[k] = d[k];
     /* the demo shortages are never saved: their lots, counts and orders are left out, the lowered stocks are saved as they were */
     for (const k of ['lots', 'comptesPlats', 'commandes']) if (corps[k]) corps[k] = corps[k].filter(x => !estScen(x));
