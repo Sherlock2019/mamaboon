@@ -69,13 +69,13 @@
         ['zelty', 'Caisse & plateformes', 'Votre caisse (Zelty, Lightspeed, SumUp…), le lien « Commander en ligne » de chaque boutique, et l’envoi des commandes du site à la caisse via HubRise.', 'Éviter de ressaisir les commandes web en caisse et garder le site lié à votre outil de commande.', ['Choisissez votre caisse et les liens de commande en ligne.', 'Reliez chaque boutique, puis vérifiez qu’une commande test arrive en caisse.']],
         ['utilisateurs', 'Utilisateurs', 'Les comptes du back office : un nom d’utilisateur et un mot de passe par personne, et les onglets que chacun peut ouvrir.', 'Donner accès au stock ou au planning sans montrer les salaires, les ventes ou les clés de paiement.', ['« Ajouter une personne » : nom, mot de passe, onglets cochés.', 'Changez les onglets d’un compte puis « Enregistrer les droits » : la personne est déconnectée et retrouve ses nouveaux droits.', 'Désactivez un compte quand quelqu’un part ; chacun change son mot de passe dans « Mon compte ».']]];
   const blocGuide = () => { const x = onglet !== 'guide' && GUIDE().find(([k]) => k === onglet); if (!x) return ''; const [, t, quoi, pb, etapes] = x;
-    return `<details class="carte guide-tab"><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl></details>`; };
+    /* the Atelier's opens unfolded (owner, 4 Dec 2026: "leave mode d'emploi opened by default") */
+    return `<details class="carte guide-tab"${onglet === 'atelier' ? ' open' : ''}><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl></details>`; };
   const cadre = contenu => {
     if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi">${tourEtapes().length ? '<button type="button" class="tour-btn" id="tour-go" title="Commandes › Ventes › Atelier › Stock › Comptabilité">▶ Démo du cycle</button>' : ''}<button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
       <main>${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
-    { const t = $('#tour-go'); if (t) t.onclick = () => { TOUR.ventesDemo = false; tourAller(0); }; }
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
   };
   const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
@@ -389,6 +389,8 @@
       const c = tourCible(sels); if (c) { if (!c.classList.contains('tour-cible')) { $$('.tour-cible').forEach(e => e.classList.remove('tour-cible')); c.classList.add('tour-cible'); } if (!vu) { vu = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
       if (essais > 240) clearInterval(TOUR.minuterie); };
     TOUR.minuterie = setInterval(cherche, 250); cherche(); };
+  /* started from the Atelier's "Démo du cycle" card (owner, 4 Dec 2026: "move the demo cycle into Atelier") */
+  window.mbTourCycle = () => { TOUR.ventesDemo = false; tourAller(0); };
   const afficher = () => { if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0]; vues[onglet](); };
   window.MB_ADMIN = { cadre, api, action, dire, envoyerPhoto, etat: () => etat, majEtat: e => { if (e && typeof e === 'object') etat = e; } };
   const charger = async () => { etat = await api('state'); commandes = permis('commandes') ? await api('orders') : []; };
