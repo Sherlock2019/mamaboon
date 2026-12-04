@@ -342,6 +342,26 @@ main.large{max-width:1400px}
 .v5-t>.pl-st{white-space:normal;max-width:22em}.v5-tab{margin:8px 0}
 .v6-cal{margin:8px 0}.v6-cal th,.v6-cal td{text-align:center;font-size:.86rem;vertical-align:top}.v6-cal tbody th{text-align:left;white-space:nowrap}.v6-cal td small{display:block;color:#5d6450}
 .v6-cal td.ferme{color:#8a8f80;background:#f1f2ec}.v6-cal td.ouv{background:#fbfcf6}.v6-cal td.va{background:#e6f3df;font-weight:600}.v6 h4{margin:12px 0 4px}.v6-bases li{margin:4px 0}.v5-tot td{font-weight:700;border-top:2px solid #d8ddc8}
+/* V6: today's list first, problems first, plain words; details folded */
+.v6-todo{border:2px solid #0b3d1f;border-radius:12px;padding:10px 14px;margin:10px 0 14px;background:#fff}
+.v6-todo h3{margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.v6-todo ol{list-style:none;margin:0;padding:0}
+.v6-todo li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 6px;border-top:1px solid #e6e9dc}
+.v6-todo li:first-child{border-top:0}
+.v6-todo li.urg{background:#fdecea}.v6-todo li.prob{background:#fff6e0}.v6-todo li.fait{opacity:.65}
+.v6-ic{font-weight:800;width:1.2em;text-align:center}.v6-todo li.urg .v6-ic,.v6-todo li.prob .v6-ic{color:#b3261e}.v6-todo li.fait .v6-ic{color:#2e7d32}
+.v6-quoi{flex:1 1 260px;min-width:0}.v6-quoi small{display:block;color:#5d6352}
+.v6-qui{display:inline-block;font-size:.75em;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:#eef1e4;border-radius:6px;padding:1px 6px;margin-right:4px}
+.v6-btn{flex:0 0 auto}
+.v6-plus{margin:10px 0 4px}.v6-plus>summary{cursor:pointer;font-weight:600;color:#0b3d1f}
+.v6-al{list-style:none;padding:0;margin:8px 0}.v6-al li{padding:8px 10px;border-left:4px solid #e0a800;background:#fff8e6;margin:6px 0;border-radius:4px}
+.v6-al li.urg{border-left-color:#b3261e;background:#fdecea}.v6-al small{display:block;color:#5d6352}
+.v6-ret{margin:12px 0;padding:8px;border:1px dashed #cfd5bd;border-radius:8px;gap:8px;align-items:flex-end}
+.v6-cpt input{width:5.5em}.v6-revue li .rang{margin-top:4px}.v6-revue input[type=text]{min-width:12em;flex:1}
+.wf-6{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;list-style:none;padding:0;margin:8px 0}
+.wf-6 li{background:#fff;border:1px solid #dfe4cf;border-radius:8px;padding:6px 8px}.wf-6 small{display:block;color:#5d6352}
+.wf-mots{margin:4px 0 8px}.wf-mots summary{cursor:pointer;font-weight:600}.wf-mots dt{font-weight:700;margin-top:4px}.wf-mots dd{margin:0 0 0 1em}
+.wf-but{background:#e6f3df;border-radius:6px;padding:6px 10px;margin:4px 0 8px}
 .v5-liste{margin:8px 0 0;padding-left:18px}.v5-liste li{margin:6px 0}.v5-liste .btn{margin-left:8px;padding:4px 10px}
 @media (max-width:700px){.v5-t{grid-template-columns:auto 1fr}.v5-t>.pl-st{grid-column:1/-1}}
 /* Atelier workflow demo card (owner, 4 Dec 2026): scenarios, step chain, one step at a time */
