@@ -72,9 +72,10 @@
     return `<details class="carte guide-tab"><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl></details>`; };
   const cadre = contenu => {
     if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi">${tourEtapes().length ? '<button type="button" class="tour-btn" id="tour-go" title="Commandes › Ventes › Atelier › Stock › Comptabilité">▶ Démo du cycle</button>' : ''}<button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
       <main>${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
+    { const t = $('#tour-go'); if (t) t.onclick = () => { TOUR.ventesDemo = false; tourAller(0); }; }
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
   };
   const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
@@ -349,6 +350,45 @@
     f.onsubmit = action(async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); etat = await api('produit', { ...d, id: id || undefined, prix: Number(d.prix), photo, vendable: f.vendable.checked, vegetal: f.vegetal.checked, masque: f.masque.checked }); retour(); dire('Produit enregistré. Le site est à jour.'); });
     scrollTo(0, 0);
   }
+  /* ═════════ CYCLE DEMO (owner, 4 Dec 2026: "a demo button that shows the full cycle, how the Atelier works, from
+     commande > ventes > atelier > stock > comptabilité"). A guided tour: it opens each real tab in turn, highlights the
+     block that matters and explains how it feeds the next step. It only reads: nothing is saved (in Ventes it may tick the
+     page's own "Données de démonstration" view box when there are no sales yet, a display choice that is not stored). */
+  const CYCLE = [
+    ['commandes', 'Le client commande', ['main .cmd', 'main h1'],
+      'Une commande du site (payée en ligne ou à payer en boutique) arrive ici. Vous la suivez : <b>payée</b> ou <b>à payer</b> → <b>Prête</b> → <b>Retirée</b> ; « Envoyer à la caisse » la passe dans votre caisse. Les ventes au comptoir et sur Uber Eats ou Deliveroo arrivent par la caisse.',
+      'chaque commande devient une vente.'],
+    ['ventes', 'Chaque vente est comptée', ['.v-kpi', '#v-corps'],
+      'Ventes = caisse + plateformes + commandes du site. Ces chiffres nourrissent la <b>prévision</b> (même jour de la semaine, 4 dernières semaines) et le <b>stock en rayon</b> de chaque plat : livré par l’atelier − vendu.',
+      'les plats vendus manquent en rayon : l’Atelier réapprovisionne.'],
+    ['atelier', 'L’Atelier réapprovisionne les boutiques', ['#at-rupt', '#v2', '#at-min-etat', 'main h1'],
+      'Un plat passe sous son minimum en boutique : la cuisine centrale le <b>livre</b> depuis son stock de plats prêts. S’il n’y en a pas assez, <b>Produire</b> planifie la fournée de demain et met au panier les ingrédients qui manquent. La carte « Ruptures » montre les quatre cas avec leurs boutons.',
+      'la production consomme les ingrédients du stock.'],
+    ['stock', 'Les ingrédients se consomment et se commandent', ['main .g-kpi', 'main h1'],
+      'Chaque fournée retire les ingrédients de la fiche du plat. Quand les jours de stock tombent sous le délai du fournisseur, l’ingrédient passe <b>À commander</b> : la commande va au panier, un administrateur la confirme, puis « Reçue » remet le stock à niveau et enregistre la facture.',
+      'ventes et factures arrivent en comptabilité.'],
+    ['compta', 'Le résultat du mois', ['main .g-kpi', 'main h1'],
+      'Chiffre d’affaires (les ventes) − achats matières (les factures fournisseurs) − salaires et charges (le planning) − frais fixes = <b>résultat</b>. Food cost et masse salariale sont comparés aux objectifs, avec l’export comptable du mois.',
+      'le cycle recommence avec la prochaine commande.']];
+  const TOUR = window.MB_TOUR = window.MB_TOUR || { i: -1, minuterie: 0, ventesDemo: false };
+  const tourEtapes = () => CYCLE.filter(([k]) => permis(k));
+  const tourFin = () => { TOUR.i = -1; clearInterval(TOUR.minuterie); $$('.tour-cible').forEach(e => e.classList.remove('tour-cible')); const p = document.getElementById('tour'); if (p) p.remove(); document.removeEventListener('keydown', tourTouches); };
+  const tourTouches = e => { if (TOUR.i < 0) return; if (e.key === 'Escape') tourFin(); else if (e.key === 'ArrowRight' && !e.target.closest('input, select, textarea')) tourAller(TOUR.i + 1); else if (e.key === 'ArrowLeft' && !e.target.closest('input, select, textarea')) tourAller(TOUR.i - 1); };
+  const tourCible = sels => { for (const s of sels) { const e = document.querySelector(s); if (e && e.offsetParent !== null) return e; } return null; };
+  const tourAller = n => { const L = tourEtapes(); if (!L.length) return dire('Aucun onglet du cycle n’est ouvert pour votre compte.', false); if (n >= L.length) return tourFin(); TOUR.i = Math.max(0, n);
+    const [k, titre, sels, texte, ensuite] = L[TOUR.i]; clearInterval(TOUR.minuterie); $$('.tour-cible').forEach(e => e.classList.remove('tour-cible'));
+    if (onglet !== k) { onglet = k; menuEd = null; brouillon = null; afficher(); }
+    let p = document.getElementById('tour'); if (!p) { p = document.createElement('aside'); p.id = 'tour'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Démo du cycle'); document.body.append(p); document.addEventListener('keydown', tourTouches); }
+    p.innerHTML = `<div class="tour-chaine" aria-hidden="true">${L.map(([kk, , , , , ], j) => `<span class="${j === TOUR.i ? 'ici' : j < TOUR.i ? 'fait' : ''}">${(ongletsVisibles().find(([o]) => o === kk) || [kk, kk])[1]}</span>`).join('<i>›</i>')}</div>
+      <p class="tour-n">Démo du cycle · étape ${TOUR.i + 1} sur ${L.length}</p><h2>${titre}</h2><p>${texte}</p>${TOUR.i < L.length - 1 ? `<p class="tour-ens"><b>Ensuite :</b> ${ensuite}</p>` : `<p class="tour-ens">↻ ${ensuite}</p>`}<p class="tour-note" hidden></p>
+      <div class="rang"><button type="button" class="btn" id="tour-prec"${TOUR.i ? '' : ' disabled'}>‹ Précédent</button><button type="button" class="btn vert" id="tour-suiv">${TOUR.i < L.length - 1 ? 'Suivant ›' : 'Terminer'}</button><button type="button" class="lien" id="tour-x">Quitter la démo</button></div>`;
+    $('#tour-prec').onclick = () => tourAller(TOUR.i - 1); $('#tour-suiv').onclick = () => tourAller(TOUR.i + 1); $('#tour-x').onclick = tourFin;
+    /* each tab draws itself (some after loading their data): look for the block, highlight it, keep it highlighted on redraws */
+    let essais = 0, vu = false; const cherche = () => { if (TOUR.i < 0) return clearInterval(TOUR.minuterie); essais++;
+      if (k === 'ventes' && !TOUR.ventesDemo && document.querySelector('#v-corps .carte h2') && !document.querySelector('.v-kpi') && document.querySelector('#v-demo') && !document.querySelector('#v-demo').checked) { TOUR.ventesDemo = true; const c = document.querySelector('#v-demo'); c.checked = true; c.dispatchEvent(new Event('change')); const nt = document.querySelector('#tour .tour-note'); if (nt) { nt.hidden = false; nt.textContent = 'Pas encore de ventes : la démo affiche les ventes de démonstration de la page (rien n’est enregistré).'; } }
+      const c = tourCible(sels); if (c) { if (!c.classList.contains('tour-cible')) { $$('.tour-cible').forEach(e => e.classList.remove('tour-cible')); c.classList.add('tour-cible'); } if (!vu) { vu = true; c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+      if (essais > 240) clearInterval(TOUR.minuterie); };
+    TOUR.minuterie = setInterval(cherche, 250); cherche(); };
   const afficher = () => { if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0]; vues[onglet](); };
   window.MB_ADMIN = { cadre, api, action, dire, envoyerPhoto, etat: () => etat, majEtat: e => { if (e && typeof e === 'object') etat = e; } };
   const charger = async () => { etat = await api('state'); commandes = permis('commandes') ? await api('orders') : []; };

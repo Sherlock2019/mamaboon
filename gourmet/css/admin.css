@@ -156,13 +156,13 @@ main.large{max-width:1400px}
 .guide-sommaire{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 16px}.guide-sommaire a{font-weight:700;color:#032F17}
 .guide dl{display:grid;grid-template-columns:200px 1fr;gap:8px 18px;margin:8px 0 0}.guide dt{font-weight:800;color:#032F17}.guide dd{margin:0;line-height:1.55}.guide ol{margin:0;padding-left:20px}.guide li{margin:3px 0}
 @media(max-width:700px){.guide dl{grid-template-columns:1fr}}
-.b-moteurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:10px}
+.b-moteurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:10px}
 .b-mot{border:1.5px solid var(--filet);border-radius:14px;padding:12px 14px;background:#fff;display:grid;gap:8px;align-content:start}
 .b-mot-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.b-mot-t b{font-size:16.5px;color:#032F17;margin-right:auto}.b-onglet{font-size:12.5px;color:#4b5b50;font-weight:700}
 .b-mot p{margin:0;line-height:1.5;font-size:14px}.b-mot p span{display:block;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5b6b60;margin-bottom:2px}.b-mot .b-ia{color:#1f6f8b}
 /* Business dashboard (owner, 3 Dec 2026) */
 .db .g-tete .rang{gap:10px;flex-wrap:wrap}
-.db-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:6px}
+.db-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-top:6px}
 .db-b{border:2px solid var(--filet);border-radius:18px;padding:14px 16px;background:#fff;border-top:6px solid #2e7d32}.db-b.db-perte{border-top-color:#c62828;background:#fff8f7}
 .db-b h3{margin:0 0 4px;font-size:18px}.db-res{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 8px}.db-res span{font-weight:700;color:#4b5b50}.db-res b{font:800 28px/1.1 var(--titre);color:#1b5e20}.db-perte .db-res b{color:#c62828}
 .db-t{width:100%;border-collapse:collapse;font-size:14.5px}.db-t td{padding:5px 0;border-bottom:1px solid #edf1e8}.db-t td:last-child{text-align:right;font-weight:700;white-space:nowrap}.db-t small{font-weight:600;color:#5b6b60;margin-left:4px}.db-t small.up{color:#1d6b2f}.db-t small.down{color:#b3260a}
@@ -179,7 +179,7 @@ main.large{max-width:1400px}
 .jg-r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 8px}
 .jg{display:grid;justify-items:center;text-align:center;line-height:1.15}.jg svg{width:100%;max-width:120px;height:auto}.jg b{font:800 17px/1 var(--titre);color:#13261b;margin-top:-18px}.jg span{font-size:12px;font-weight:700;color:#4b5b50;margin-top:3px}
 .jg small{font-size:11.5px;font-weight:800;margin-top:2px}.jg-bon{color:#006c10}.jg-att{color:#8a5a00}.jg-mal{color:#b3260a}
-.db-graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px}
+.db-graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;margin-top:14px}
 .db-fig{margin:0;border:1.5px solid var(--filet);border-radius:14px;padding:10px 12px;background:#fff}.db-fig figcaption{font-weight:800;color:#032F17;font-size:15px}
 .db-fig svg{width:100%;height:auto;display:block}.db-fig .ax{font-size:10.5px;fill:#5b6b60;font-family:inherit}.db-fig .base{stroke:#c9d3c2;stroke-width:1}.db-fig rect:hover{opacity:.8}
 .db-leg{display:flex;gap:14px;margin:4px 0 2px;font-size:12.5px;color:#4b5b50}.db-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -239,7 +239,7 @@ main.large{max-width:1400px}
 .g-tete.at-h{margin-top:18px}
 .at-s,.at-h,.at-outils,.pl-fiche{scroll-margin-top:160px}
 .at-h{margin:26px 0 8px}
-.at-btq{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.at-btq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
 .at-b{border:1px solid #dfe3cf;border-radius:12px;padding:12px 14px;background:#fbfcf5}
 .at-b h3{margin:0 0 8px}.at-b h4{margin:10px 0 4px;font-size:.95rem}
 .at-chiffres{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -324,6 +324,16 @@ main.large{max-width:1400px}
 .v2-voie input[data-livr]{width:4em}
 .v2-outils{margin-top:18px}.v2-outils>summary{cursor:pointer;font-weight:800;font-size:1.05rem;padding:12px 16px;border-radius:14px;background:#fff;border:1px solid #d8ddc8}
 @media (max-width:900px){.v2-kpi,.v2-etapes{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-voies{grid-template-columns:1fr}}
+/* cycle demo tour (owner, 4 Dec 2026): button in the admin bar, guide panel, highlighted block */
+.tour-btn{font-family:inherit;font-weight:800;font-size:.95rem;padding:8px 14px;border-radius:99px;border:0;background:#f7c934;color:#032f17;cursor:pointer;white-space:nowrap}.tour-btn:hover{background:#ffd94f}
+#tour{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(420px,calc(100vw - 36px));max-height:min(70vh,560px);overflow:auto;background:#fff;border:3px solid #f7c934;border-radius:16px;box-shadow:0 12px 40px rgba(3,47,23,.35);padding:14px 18px 16px;color:#032f17}
+#tour h2{margin:2px 0 8px;font-size:1.2rem}#tour p{margin:6px 0;line-height:1.45}#tour .rang{margin-top:12px;gap:8px;flex-wrap:wrap}
+.tour-n{font-size:.8rem;font-weight:800;color:#5b6b5e;text-transform:uppercase;letter-spacing:.04em}.tour-ens{background:#f3f7e6;border-radius:10px;padding:8px 10px}.tour-note{font-size:.85rem;color:#8a5a00}
+.tour-chaine{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.78rem;font-weight:800}.tour-chaine span{padding:3px 8px;border-radius:99px;background:#eef1e6;color:#5b6b5e}.tour-chaine span.fait{background:#cfe3a0;color:#032f17}.tour-chaine span.ici{background:#032f17;color:#c5e03a}.tour-chaine i{font-style:normal;color:#9aa58f}
+.tour-cible{outline:4px solid #f7c934!important;outline-offset:6px;border-radius:12px;animation:tourPulse 1.6s ease-in-out infinite}
+@keyframes tourPulse{50%{outline-color:#c5e03a}}@media (prefers-reduced-motion:reduce){.tour-cible{animation:none}}
+@media (max-width:700px){#tour{right:8px;left:8px;bottom:8px;width:auto;max-height:55vh}}
+@media (max-width:480px){#app>header .moi{flex:1 1 100%;flex-wrap:wrap;gap:6px 12px;min-width:0}.tour-btn{padding:6px 10px;font-size:.85rem}}
 /* demo shortages card (owner, 4 Dec 2026) */
 .at-rupt{margin:0 0 16px;border:2px dashed #e0a800}.at-rupt h2 small{font-size:.8rem;vertical-align:middle;margin-left:6px}
 .at-rupt-l{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;counter-reset:r}
