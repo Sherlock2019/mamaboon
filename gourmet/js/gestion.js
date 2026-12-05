@@ -87,7 +87,7 @@
   /* ── load, save ── */
   const charger = async () => {
     const [g, v] = await Promise.all([A().api('gestion'), A().api(`ventes?de=${plus(auj(), -400)}&a=${auj()}`).catch(() => ({ lignes: [] }))]);
-    G.demo = !!g.vide || !!g.reglages?.demo; G.d = g.vide ? DEMO() : { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 }, ...g };
+    G.demo = !!g.vide || !!g.reglages?.demo; G.d = g.vide ? DEMO() : { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 }, ...g }; G.d.demandes = G.d.demandes || [];
     G.ventes = (v.lignes || []).map(l => ({ ...l, j: fJ.format(new Date(l.d)) })); G.caisseAuto = v.caisseAuto || null; G.urlCaisse = v.url || '';
     /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
     if (!(G.d.destinations || []).length) G.d.destinations = [{ id: 'sophia', nom: 'Sophia Antipolis', type: 'bistro', boutique: 'sophia', actif: true }, { id: 'antibes', nom: 'Antibes', type: 'bistro', boutique: 'antibes', actif: true }];
@@ -465,7 +465,7 @@
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     if (G.live) return; /* live demo: the real buttons run, nothing reaches the server, the data is put back at the end */
-    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'reglages'] : secs)) corps[k] = d[k];
+    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'demandes', 'reglages'] : secs)) if (d[k] !== undefined) corps[k] = d[k];
     /* the demo shortages are never saved: their lots, counts and orders are left out, the lowered stocks are saved as they were */
     for (const k of ['lots', 'comptesPlats', 'commandes']) if (corps[k]) corps[k] = corps[k].filter(x => !estScen(x));
     /* an ingredient the user changed since (transfer, reception, count) is saved as it is now: their action wins */
@@ -571,6 +571,7 @@
     else if (Object.keys(tot).some(rid => tot[rid] > 0 && !faits.has(rid))) out.push(['Lancer la production de demain', `${nb(nTot, 0)} portions pour ${pointsActifs().length} point(s), le ${frc(dem)}`, 'atelier', 'orange', 'Production', 'production']);
     /* missing inventory (owner, 5 Dec 2026): an evening count lower than expected, not explained by logged removals, until it is closed */
     { const M = G.d.ecarts.filter(e => e.etat === 'ouvert' && e.type === 'inventaire' && e.qte > 0); if (M.length) out.unshift([`🚩 Inventaire manquant : ${nb(M.reduce((t, e) => t + e.qte, 0), 0)} portion(s)`, `${M.slice(0, 3).map(e => `${esc((rec(e.ref) || {}).nom || e.ref)} à ${BTQ[e.boutique] || e.boutique}`).join(', ')}${M.length > 3 ? '…' : ''} : compté moins que prévu, sans explication (vol, vente non enregistrée ?). À vérifier puis clôturer dans l’Atelier.`, 'atelier', 'rouge', 'Gaspillage', 'inventaire']); }
+    for (const d of (G.d.demandes || []).filter(x => x.etat === 'ouverte')) out.unshift([`🚨 Demande urgente de ${BTQ[d.boutique]}`, `${lignesDem(d)} · pour ${fmtAvant(d.avant)}${d.note ? ' · ' + esc(d.note) : ''} : à accepter dans l’Atelier`, 'atelier', 'rouge', 'Réassort', 'demande']);
     const perim = G.d.lots.filter(l => l.statut === 'produit' && l.dlc && l.dlc < auj()), proches = G.d.lots.filter(l => l.statut === 'produit' && l.dlc && l.dlc >= auj() && l.dlc <= dem);
     if (perim.length) out.push([`${perim.length} lot(s) à DLC dépassée`, 'Retirez-les et passez-les en « Perdu » dans l’Atelier', 'atelier', 'rouge', 'Gaspillage', 'perimes']);
     if (proches.length) out.push([`${proches.length} lot(s) à DLC aujourd’hui ou demain`, proches.slice(0, 3).map(l => `${l.id.toUpperCase()} (${esc(rec(l.recette)?.nom || '')})`).join(', ') + ' : à vendre en premier', 'atelier', 'orange', 'Gaspillage', 'dlc']);
@@ -689,6 +690,7 @@
       .map((a, k) => [a, k]).sort((x, y) => ({ rouge: 0, orange: 1, jaune: 2 }[x[0][3]] - { rouge: 0, orange: 1, jaune: 2 }[y[0][3]]) || x[1] - y[1]).map(x => x[0]);
     return `<h1>Boon Brain</h1>${bandeau()}<p class="aide">Comment chaque boutique se porte, pourquoi, et ce qu’il faut faire aujourd’hui, ${frc(auj())}.</p>
       ${pertesBrain()}
+      ${finVieBrain()}
       ${tableauDeBord()}
       ${panierCarte()}
       ${carteStockSemaine()}
@@ -1802,6 +1804,80 @@
     return E && uiAt() === 'v6' ? pageV6(v1) : E && uiAt() === 'v5' ? pageV5(v1) : E && uiAt() === 'v2' ? pageV2(v1) : (E ? choixUi() : '') + v1;
   };
 
+
+  /* ═════════ MA BOUTIQUE: the store manager's page (owner, 5 Dec 2026) and the Boon Brain end-of-life rules ═════════ */
+  const moiU = () => (((A().etat && A().etat()) || {}).moi || {});
+  const moiB = () => ['sophia', 'antibes'].includes(moiU().boutique) ? moiU().boutique : '';
+  const heureP = () => { const [h, m] = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number); return h + (m || 0) / 60; };
+  const fermeP = b => Math.max(...(SERV6[b] || [['', 21]]).map(x => x[1]));
+  /* x = share of the last-day portions that would be left at closing; fin = last 3 hours before closing */
+  const pctRemise = (x, fin) => { const p = x <= 0.2 ? 0 : x <= 0.3 ? 20 : x <= 0.6 ? 30 : 40; return p && fin ? Math.min(50, p + 10) : p; };
+  /* discount decided by Boon Brain for portions on their LAST day: compare them with what should still sell today */
+  const remise6 = (r, b, n) => { if (!n) return { pct: 0, txt: '' };
+    if (!ouvert6(b, auj())) return { pct: 0, txt: 'boutique fermée aujourd’hui : ne se vendront pas' };
+    const ev = Math.round(prev6(r, b, auj()) * resteAujourdhui()), reste = Math.max(0, n - ev), x = reste / n, fin = fermeP(b) - heureP() <= 3;
+    const pct = pctRemise(x, fin);
+    return { pct, ev, txt: pct ? `${nb(n, 0)} à finir aujourd’hui, environ ${nb(ev, 0)} vente(s) prévue(s) d’ici la fermeture : ${nb(reste, 0)} resteraient${fin ? ' (dernier service : +10 points)' : ''}` : `${nb(ev, 0)} vente(s) prévue(s) d’ici la fermeture : se vendront sans remise` }; };
+  /* portions of each dish at shop b: already past their life (perime), on their last day (dernier), last day tomorrow (demain) */
+  const finVie6 = b => { const out = []; for (const x of regles6().plats) { const s = (x.s || {})[b] || {}; if (s.q == null) continue;
+      const tot = s.q, g = k => Math.min(tot, bon6(x.r, b, plus(auj(), k)) ?? tot), g0 = g(0), g1 = g(1), g2 = g(2);
+      const perime = Math.max(0, Math.round(tot - g0)), dernier = Math.max(0, Math.round(g0 - g1)), demain = Math.max(0, Math.round(g1 - g2));
+      if (perime || dernier || demain) out.push({ r: x.r, perime, dernier, demain, rem: remise6(x.r, b, dernier) }); }
+    return out; };
+  /* unsold at closing: still within their life tonight -> staff meal (2 per person on today's planning), the rest is thrown;
+     already past their date -> thrown, never given (hygiene rule: no food past its use-by date) */
+  const don6 = (b, F) => { const staff = new Set(G.d.heures.filter(h => h.jour === auj() && (G.d.employes.find(e => e.id === h.emp) || {}).boutique !== (b === 'sophia' ? 'antibes' : 'sophia')).map(h => h.emp)).size;
+    let cap = staff * 2; const L = F.map(x => { const v = Math.max(0, x.dernier - Math.max(0, x.rem.ev || 0)), donner = Math.min(v, cap); cap -= donner; return { ...x, invendu: v, donner, jeter: v - donner + x.perime }; });
+    return { staff, L }; };
+  const fmtAvant = a => a ? `${a.slice(0, 10) === auj() ? 'aujourd’hui' : frc(a.slice(0, 10))}${a.length > 10 ? ' à ' + a.slice(11) : ''}` : 'dès que possible';
+  const lignesDem = d => (d.lignes || []).map(([rid, q]) => `${nb(q, 0)} ${esc((rec(rid) || {}).nom || rid)}`).join(', ');
+  const ETAT_DEM = { ouverte: ['rouge', 'envoyée au chef'], acceptee: ['orange', 'acceptée, en préparation'], livree: ['ok', 'livrée'], refusee: ['gris', 'refusée'] };
+  const pageBoutique = () => { const mb = moiB(), b = mb || (G.btqVue = G.btqVue || 'antibes'), R = regles6(), F = finVie6(b), D = don6(b, F), hp = heureP();
+    const rupt = R.plats.filter(x => moyJour(x.r, b) > 0).map(x => ({ x, t: tient6(x.r, b) })).filter(y => y.t && !y.t.ok);
+    const dem = (G.d.demandes || []).filter(x => x.boutique === b).sort((x, y) => (y.h || y.jour).localeCompare(x.h || x.jour)).slice(0, 12), pre = G.btqPre || {};
+    const plats = G.d.recettes.filter(r => moyJour(r, b) > 0 || stock6(r, b).q != null).sort((x, y) => x.nom.localeCompare(y.nom));
+    const opts = sel => `<option value="">Plat…</option>${plats.map(r => `<option value="${r.id}"${sel === r.id ? ' selected' : ''}>${esc(r.nom)}</option>`).join('')}`;
+    const proch = (() => { const t = new Date(Date.now() + 2 * 36e5).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }); return t; })();
+    const dc = dernierComptage6(b), promo = F.filter(x => x.dernier), dem2 = F.filter(x => x.demain), apres = D.L.filter(x => x.invendu || x.perime);
+    return `<h1>Ma boutique · ${BTQ[b]}</h1>${bandeau()}
+      ${mb ? '' : `<p class="rang"><label>Boutique <select id="btq-b">${Object.entries(BTQ).map(([k, v]) => `<option value="${k}"${k === b ? ' selected' : ''}>${v}</option>`).join('')}</select></label><small class="aide">Vue administrateur : la page que voit le gérant de chaque boutique.</small></p>`}
+      <section class="carte btq" id="btq-alertes"><h2>🚨 Alertes</h2>
+        ${rupt.length ? `<h3>Ne tiendra pas jusqu’à la prochaine livraison</h3><ul class="at-l">${rupt.map(y => `<li><b>${esc(y.x.r.nom)}</b><span class="pl-st rouge"><span aria-hidden="true">!</span> rupture ${/^\d{4}-\d\d-\d\d/.test(String(y.t.avant || '')) ? fmtAvant(String(y.t.avant).replace('T', ' ').slice(0, 16)) : esc(String(y.t.avant || ''))}</span> <button type="button" class="btn" data-btq-urg="${y.x.r.id}">Demander une livraison urgente</button></li>`).join('')}</ul>` : '<p class="ok">✓ Tous les plats tiennent jusqu’à la prochaine livraison.</p>'}
+        <h3>⏳ Bientôt périmés : vendre en promotion plutôt que jeter</h3>
+        ${promo.length ? `<div class="v-defile"><table class="v-tab" id="btq-promo"><thead><tr><th>Plat</th><th>Dernier jour</th><th>Remise Boon Brain</th><th>Pourquoi</th></tr></thead><tbody>${promo.map(x => `<tr><td>${esc(x.r.nom)}</td><td>${nb(x.dernier, 0)} portion(s)</td><td>${x.rem.pct ? `<b class="pl-st orange">−${x.rem.pct} %</b>` : '<span class="pl-st ok">sans remise</span>'}</td><td><small>${esc(x.rem.txt)}</small></td></tr>`).join('')}</tbody></table></div><p class="aide">Appliquez la remise en caisse et mettez ces portions en avant.</p>` : '<p class="ok">✓ Aucun plat sur son dernier jour.</p>'}
+        ${dem2.length ? `<p class="aide">Demain, dernier jour pour : ${dem2.map(x => `${esc(x.r.nom)} (${nb(x.demain, 0)})`).join(', ')}. Mettez-les devant.</p>` : ''}
+        <h3>🌙 Invendus en fin de vie : la décision de Boon Brain</h3>
+        ${apres.length ? `<div class="v-defile"><table class="v-tab" id="btq-fin"><thead><tr><th>Plat</th><th>Donner au personnel</th><th>Jeter</th><th></th></tr></thead><tbody>${apres.map(x => `<tr><td>${esc(x.r.nom)}${x.perime ? `<small class="down">${nb(x.perime, 0)} déjà périmée(s)</small>` : ''}</td><td>${x.donner ? `<b>${nb(x.donner, 0)}</b> <small>ce soir, à la fermeture</small>` : '–'}</td><td>${x.jeter ? `<b class="down">${nb(x.jeter, 0)}</b>` : '–'}</td><td class="rang">${x.donner ? `<button type="button" data-btq-ret="${x.r.id}:${x.donner}:Repas du personnel">Noter : donné au personnel</button>` : ''}${x.jeter ? `<button type="button" data-btq-ret="${x.r.id}:${x.jeter}:Produit périmé">Noter : jeté</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+          <p class="aide">Règle : ce qui est encore bon ce soir est donné au personnel à la fermeture (2 portions par personne, ${D.staff} personne(s) au planning aujourd’hui) ; le reste est jeté. Un produit dont la date est dépassée n’est jamais donné (règle d’hygiène).${hp < fermeP(b) ? ` Estimation avant la fermeture (${String(Math.floor(fermeP(b))).padStart(2, '0')} h) : recomptez à la fermeture.` : ''}</p>` : '<p class="ok">✓ Rien à donner ni à jeter.</p>'}</section>
+      <section class="carte btq" id="btq-inv"><h2>📋 Inventaire du soir</h2><p class="aide">À la fermeture, comptez les portions de chaque plat. L’Atelier et l’administrateur voient votre stock tout de suite ; un écart sans explication met un drapeau 🚩 dans Boon Brain.${dc ? ` Dernier comptage : ${fr(dc.jour)}, ${dc.n} plat(s).` : ''}</p>
+        <div class="v-defile"><table class="v-tab"><thead><tr><th>Plat</th><th>Attendu</th><th>Compté</th></tr></thead><tbody>${plats.map(r => { const st = stock6(r, b); return `<tr><td>${esc(r.nom)}</td><td>${st.q == null ? '–' : nb(st.q, 0)}</td><td><input type="number" min="0" step="1" inputmode="numeric" data-c6="${b}:${r.id}" aria-label="Compté : ${esc(r.nom)}"></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="rang"><button type="button" class="btn vert" data-btq-cpt="${b}">Enregistrer l’inventaire</button></div></section>
+      <section class="carte btq" id="btq-dem"><h2>🚚 Demande de livraison urgente au chef de l’Atelier</h2>
+        <form class="g-form" id="btq-dem-f">${[0, 1, 2].map(k => `<div class="rang"><label>Plat<select name="r${k}">${opts(k === 0 ? pre.rid : '')}</select></label><label>Portions<input name="q${k}" type="number" min="1" max="999" step="1" value="${k === 0 && pre.rid ? (pre.q || 10) : ''}"></label></div>`).join('')}
+          <div class="rang"><label>Pour le<input name="dj" type="date" value="${auj()}" required></label><label>avant<input name="dh" type="time" value="${proch}"></label><label>Note<input name="note" maxlength="200" placeholder="ex. rupture au service du midi"></label></div>
+          <button class="btn vert">Envoyer la demande au chef</button></form>
+        ${dem.length ? `<h3>Mes demandes</h3><ul class="at-l" id="btq-dem-l">${dem.map(d => `<li><b>${lignesDem(d)}</b> · pour ${fmtAvant(d.avant)}<span class="pl-st ${ETAT_DEM[d.etat][0]}">${ETAT_DEM[d.etat][1]}</span>${d.note ? `<small>${esc(d.note)}</small>` : ''}</li>`).join('')}</ul>` : ''}</section>
+      <section class="carte btq"><h2>Mon équipe et mes ventes</h2><div class="rang"><button type="button" class="btn" data-aller="equipe">👥 Planning de mon équipe</button><button type="button" class="btn" data-aller="ventes">📈 Ventes de ma boutique</button></div>
+        <p class="aide">${mb ? `Vous ne voyez que l’équipe et les ventes de ${BTQ[b]}.` : 'Un gérant ne voit que l’équipe et les ventes de sa boutique (réglage du compte dans Utilisateurs).'}</p></section>`; };
+  /* the Atelier chef's answer to an urgent request (Atelier to-do, Boon Brain) */
+  const brancherDem = () => { $$('[data-dem-et]').forEach(x => { x.onclick = A().action(async () => { const [id, et] = x.dataset.demEt.split(':'), d = (G.d.demandes || []).find(y => y.id === id); if (!d) return;
+      d.etat = et; d.rep = moiU().nom ? String(moiU().nom).slice(0, 30) : ''; await sauver('demandes'); rendre(); A().dire({ acceptee: 'Demande acceptée : la boutique le voit.', livree: 'Demande marquée livrée.', refusee: 'Demande refusée.' }[et]); }); }); };
+  const brancherBoutique = () => { brancherDem();
+    if ($('#btq-b')) $('#btq-b').onchange = e => { G.btqVue = e.target.value; G.btqPre = null; rendre(); };
+    $$('[data-btq-urg]').forEach(x => { x.onclick = () => { G.btqPre = { rid: x.dataset.btqUrg, q: 10 }; rendre(); $('#btq-dem')?.scrollIntoView({ block: 'start' }); }; });
+    $$('[data-btq-cpt]').forEach(x => { x.onclick = A().action(() => compter6(x.dataset.btqCpt)); });
+    $$('[data-btq-ret]').forEach(x => { x.onclick = A().action(async () => { const [rid, q, m] = x.dataset.btqRet.split(':'), r = rec(rid), b = moiB() || G.btqVue || 'antibes'; if (!r) return;
+      G.d.ecarts.push({ id: uid('e'), jour: auj(), h: new Date().toISOString(), type: 'perte', boutique: b, ref: r.id, qte: +q, valeur: Math.round(cout1(r) * q * 100) / 100, motif: m });
+      await sauver('ecarts'); rendre(); A().dire(`Noté : ${q} ${r.nom} (${m}).`); }); });
+    const fm = $('#btq-dem-f'); if (fm) fm.onsubmit = A().action(async e => { e.preventDefault(); const b = moiB() || G.btqVue || 'antibes', L = [0, 1, 2].map(k => [fm['r' + k].value, Math.round(+fm['q' + k].value || 0)]).filter(([r, q]) => r && q > 0);
+      if (!L.length) return A().dire('Choisissez au moins un plat et un nombre de portions.', false);
+      G.d.demandes = [...(G.d.demandes || []), { id: uid('dem'), jour: auj(), h: new Date().toISOString(), boutique: b, lignes: L, avant: (fm.dj.value + (fm.dh.value ? ' ' + fm.dh.value : '')).slice(0, 20), note: fm.note.value.trim().replace(/[<>]/g, '').slice(0, 200), etat: 'ouverte', par: String(moiU().nom || '').slice(0, 30) }];
+      G.btqPre = null; await sauver('demandes'); rendre(); A().dire('Demande envoyée au chef de l’Atelier : elle apparaît en tête de sa liste.'); }); };
+  /* Boon Brain: end-of-life products of both shops, with the discount and the give-away-or-throw decision */
+  const finVieBrain = () => { if (!G.d.recettes.length) return ''; const L = ['sophia', 'antibes'].flatMap(b => { const D = don6(b, finVie6(b)); return D.L.map(x => ({ b, ...x })); });
+    return `<section class="carte" id="b-finvie"><div class="g-tete"><h2>⏳ Fin de vie : promotions conseillées et invendus</h2><button type="button" class="lien" data-aller="boutique">Ma boutique</button></div>
+      ${L.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Boutique</th><th>Plat</th><th>Dernier jour</th><th>Remise conseillée</th><th>Demain</th><th>Si invendu ce soir</th></tr></thead><tbody>${L.map(x => `<tr><td>${BTQ[x.b]}</td><td>${esc(x.r.nom)}</td><td>${x.dernier ? nb(x.dernier, 0) : '–'}</td><td>${x.dernier ? (x.rem.pct ? `<b class="pl-st orange">−${x.rem.pct} %</b>` : 'sans remise') : '–'}</td><td>${x.demain ? nb(x.demain, 0) : '–'}</td><td>${x.donner ? `${nb(x.donner, 0)} au personnel` : ''}${x.donner && x.jeter ? ' · ' : ''}${x.jeter ? `<span class="down">${nb(x.jeter, 0)} à jeter</span>` : ''}${!x.donner && !x.jeter ? '–' : ''}</td></tr>`).join('')}</tbody></table></div>
+        <p class="aide">Boon Brain décide : remise selon ce qui resterait à la fermeture (0, 20, 30 ou 40 %, +10 points au dernier service) ; invendus encore bons ce soir donnés au personnel (2 par personne au planning), le reste jeté ; jamais de don après la date (hygiène).</p>` : '<p class="aide">✓ Aucun plat en fin de vie aujourd’hui ni demain.</p>'}</section>`; };
   /* V1 tools kept for V6 (owner, 5 Dec 2026: "keep only what is useful to v6 and integrate them in the v6 workflow"); V1 uses them too */
   const ptsCarte = (titre = 'Points de distribution') => `<section class="carte"><div class="g-tete"><h2>${titre}</h2><label>Atelier (cuisine centrale) <select id="a-site">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}"${AT() === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
         <p class="aide">Restaurants, points Express, clients traiteur B2B et MamaFridge que l’atelier approvisionne. Les nouveaux canaux s’ajoutent ici quand ils existent.</p>
@@ -2283,6 +2359,7 @@
     /* "À faire aujourd'hui" (owner: "make this usable, easy to understand and to use"): action, who, deadline, button; problems first */
     const todo = [];
     const T_ = (urg, fait, qui, quoi, quand, btn) => todo.push({ urg, fait, qui, quoi, quand, btn });
+    for (const d of (G.d.demandes || []).filter(x => x.etat === 'ouverte' || x.etat === 'acceptee')) T_(4, false, 'Chef', `Demande urgente de ${BTQ[d.boutique]} : ${lignesDem(d)}${d.note ? ` (${esc(d.note)})` : ''}${d.etat === 'acceptee' ? ' · acceptée' : ''}.`, `pour ${fmtAvant(d.avant)}`, d.etat === 'ouverte' ? `<button type="button" class="btn vert" data-dem-et="${d.id}:acceptee">Accepter</button><button type="button" class="lien" data-dem-et="${d.id}:refusee">Refuser</button>` : `<button type="button" class="btn vert" data-dem-et="${d.id}:livree">Livré</button>`);
     const ruptA0 = b => R.plats.filter(x => moyJour(x.r, b) > 0).map(x => ({ x, t: tient6(x.r, b) })).filter(y => y.t && !y.t.ok).sort((u, v) => u.t.avant.localeCompare(v.t.avant));
     /* no out-of-date dish on a shelf (owner: "avoid product in store to become out of date"): portions on the shelf that no
        longer keep today are to be removed (logged as a loss); those whose last day is today are sold first */
@@ -2370,7 +2447,7 @@
           ['Stock utile à Antibes', Number.isFinite(servMin) ? `${nb(servMin, 1)} service(s)` : '–', 'plat A le moins couvert, en services de vente']])}
         ${plus6('Décision après 2 semaines', '<p class="aide">Garder deux tournées si les plats A restent disponibles et les pertes au niveau attendu. En cas de rupture qui revient : trouver la base, le service et la cause, puis comparer la marge des ventes récupérées et les pertes évitées au coût complet d’un trajet en plus. Seuils, capacités et équipements restent à valider sur le terrain.</p>')}`, '')}
     </ol></section>`; };
-  const brancherV6 = () => { if (!$('#v6')) return;
+  const brancherV6 = () => { if (!$('#v6')) return; brancherDem();
     G.v6ouv = G.v6ouv || new Set(); $$('[data-v6-garde]').forEach(d => { d.ontoggle = () => { G.v6ouv[d.open ? 'add' : 'delete'](d.dataset.v6Garde); }; });
     const dm = $('#v6-menus'); if (dm) dm.ontoggle = () => { G.v6menus = dm.open; };
     const o = $('#v2-outils'); if (o) o.ontoggle = () => { G.v2outils = o.open; };
@@ -2461,7 +2538,7 @@
   /* ── render ── */
   let vueC = 'pilotage';
   const rendre = () => { G.memo = new Map(); if (vueC !== 'atelier') G.vueCmd = null;
-    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : ['Boon Brain', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
+    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : vueC === 'boutique' ? ['Ma boutique', pageBoutique(), brancherBoutique] : ['Boon Brain', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
     const y = scrollY; { const g0 = $('#g-corps .guide-tab'); if (g0) $('#g-corps').before(g0); } $('#g-corps').innerHTML = html;
     { const gt = $('main .guide-tab'), h1 = $('#g-corps h1'); if (gt && h1) h1.after(gt); } /* Mode d'emploi right under the tab title */ document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
@@ -2476,5 +2553,5 @@
   })();
   window.mbGestionRecharger = () => { G.d = null; };
   /* acceptance tests of V6 only (address with ?mbtest=1): the same functions the page uses, on the data already loaded in this browser */
-  if (/[?&]mbtest=1\b/.test(location.search)) window.mbV6t = { G, opt6, tient6, stock6, bon6, couv6, secours6, regles6, plan7, dernierComptage6, compter6, consJ, rendre, auj, plus, jw, reset: () => { G.memo = null; } };
+  if (/[?&]mbtest=1\b/.test(location.search)) window.mbV6t = { G, opt6, tient6, stock6, bon6, couv6, secours6, regles6, plan7, dernierComptage6, compter6, consJ, rendre, auj, plus, jw, pctRemise, finVie6, don6, reset: () => { G.memo = null; } };
 })();

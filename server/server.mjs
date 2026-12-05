@@ -316,7 +316,7 @@ const scrypt = (m, sel) => new Promise((ok, ko) => crypto.scrypt(m, sel, 64, { N
 const cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
 /* user accounts (owner, 3 Dec 2026): a login name + password per person, and the admin tabs each one may open.
    "admin" has every tab and manages the accounts. The first account is admin / dzien (owner's choice), flagged to be changed. */
-const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'paiements', 'zelty'];
+const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'paiements', 'zelty', 'boutique'];
 const NOM_U = /^[a-z0-9][a-z0-9._-]{1,29}$/;
 async function comptes(s) {
   if ((s.utilisateurs || []).length) return s.utilisateurs;
@@ -325,7 +325,19 @@ async function comptes(s) {
 }
 const peut = (u, sec) => !!u && (u.role === 'admin' || (u.sections || []).includes(sec));
 const peutUn = (u, l) => l.some(x => peut(u, x));
-const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut });
+const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut, boutique: boutiqueDe(u) });
+/* a store manager = a user tied to one shop (owner, 5 Dec 2026): sees and changes only that shop's team, counts, losses, requests and sales */
+const BTQ_U = ['sophia', 'antibes'], boutiqueDe = u => u && u.role !== 'admin' && BTQ_U.includes(u.boutique) ? u.boutique : '';
+const btqChoix = (v, role, avant = '') => role === 'admin' ? '' : typeof v === 'string' ? (BTQ_U.includes(v) ? v : '') : avant;
+/* rows that belong to the shop b; emps = ids of that shop's employees (and the ones working in both shops) */
+const empsDe = (g, b) => new Set((g.employes || []).filter(e => e.boutique === b || e.boutique === 'deux').map(e => e.id));
+const A_MOI = { employes: (x, b) => x.boutique === b || x.boutique === 'deux', heures: (x, b, E) => E.has(x.emp), pointages: (x, b, E) => E.has(x.emp), caisses: (x, b) => x.boutique === b,
+  comptesPlats: (x, b) => x.boutique === b, ecarts: (x, b) => x.boutique === b, demandes: (x, b) => x.boutique === b };
+const vueBoutique = (g, u) => { const b = boutiqueDe(u); if (!b) return g; const E = empsDe(g, b), v = { ...g };
+  for (const k of ['employes', 'heures', 'pointages', 'caisses']) v[k] = (g[k] || []).filter(x => A_MOI[k](x, b, E));
+  v.candidatures = []; if (!peutUn(u, ['compta'])) v.depenses = []; return v; };
+/* a shop-scoped save keeps every row of the other shop as it was and takes only this shop's rows from the request */
+const fusionBoutique = (k, nv, old, b, E) => { const f = A_MOI[k]; if (!f || !b) return nv; const fe = k === 'employes' ? x => x.boutique === b : x => f(x, b, E); return [...(old || []).filter(x => !fe(x)), ...nv.filter(fe)]; };
 const session = (s, u) => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + 8 * 36e5, u: u.id, v: u.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer(t)}`, 8 * 3600); };
 function exigerAdmin(req, s) {
   const c = (req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(COOKIE + '=')), [t, sig] = (c ? c.slice(COOKIE.length + 1) : '').split('.');
@@ -336,8 +348,8 @@ function exigerAdmin(req, s) {
   return u;
 }
 /* which tabs an admin API route belongs to (any one of them is enough); null = every signed-in user */
-const SECTIONS_GESTION = { comptesPlats: ['atelier', 'stock'], commandes: ['atelier', 'stock'], fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier'], ecarts: ['atelier', 'stock'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
-const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta'];
+const SECTIONS_GESTION = { demandes: ['boutique', 'atelier', 'pilotage'], comptesPlats: ['atelier', 'stock', 'boutique'], commandes: ['atelier', 'stock'], fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier', 'boutique'], ecarts: ['atelier', 'stock', 'boutique'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
+const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta', 'boutique'];
 const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
   if (/^\/api\/admin\/utilisateurs/.test(p)) return 'admin';
@@ -418,13 +430,15 @@ const G_SCH = {
   /* h = time (ISO) of a shop removal or count gap; etat = review of an unexplained count gap (ouvert, resolu); note = how it was explained (owner, 4 Dec 2026) */
   ecarts: { id: ['id'], jour: ['d', { req: 1 }], type: ['e', { l: ['perte', 'inventaire'] }], boutique: ['e', { l: G_BOUT }], ref: ['id'], qte: ['n', { min: -1e7, max: 1e7 }], valeur: ['n', { min: -1e7, max: 1e7 }], motif: ['s', { max: 80 }], h: ['s', { max: 30 }], etat: ['eo', { l: ['ouvert', 'resolu'] }], note: ['s', { max: 200 }] },
   lots: { id: ['id'], recette: ['id'], qte: ['n', { min: 0.001, max: 1e5 }], jour: ['d', { req: 1 }], dlc: ['d'], operateur: ['s', { max: 60 }], envois: ['l'], recus: ['lz'], statut: ['e', { l: ['produit', 'envoye', 'perdu'] }], note: ['s', { max: 200 }], jourEnvoi: ['d'] },
+  /* urgent delivery request from a shop to the Atelier chef (owner, 5 Dec 2026): lines = [dish, portions], avant = needed by (date and time) */
+  demandes: { id: ['id'], jour: ['d', { req: 1 }], h: ['s', { max: 30 }], boutique: ['e', { l: ['sophia', 'antibes'] }], lignes: ['l'], avant: ['s', { max: 20 }], note: ['s', { max: 200 }], etat: ['e', { l: ['ouverte', 'acceptee', 'livree', 'refusee'] }], par: ['s', { max: 30 }], rep: ['s', { max: 200 }] },
   employes: { id: ['id'], couleur: ['c'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 60 }], boutique: ['e', { l: G_BOUT }], contrat: ['e', { l: ['CDI', 'CDD', 'Extra', 'Apprenti', 'Stage'] }], taux: ['n', { max: 500 }], heures: ['n', { max: 60 }], debut: ['d'], fin: ['d'], tel: ['s', { max: 30 }], email: ['s', { max: 120 }], actif: ['b'] },
   heures: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], debut: ['t', { req: 1 }], fin: ['t', { req: 1 }] },
   candidatures: { id: ['id'], nom: ['s', { req: 1, max: 80 }], poste: ['s', { max: 80 }], email: ['s', { max: 120 }], tel: ['s', { max: 30 }], source: ['s', { max: 40 }], etape: ['e', { l: ['recue', 'entretien', 'essai', 'offre', 'embauche', 'refus'] }], date: ['d'], note: ['s', { max: 600 }] },
   depenses: { id: ['id'], date: ['d', { req: 1 }], cat: ['e', { l: ['achats', 'salaires', 'charges', 'loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre'] }], libelle: ['s', { req: 1, max: 120 }], fournisseur: ['s', { max: 80 }], ht: ['n', { max: 1e7 }], tva: ['e', { l: [0, 2.1, 5.5, 10, 20] }], paye: ['b'], echeance: ['d'], boutique: ['eo', { l: G_BOUT }] }
 };
 const G_REG = { marge: ['n', { max: 50 }], charges: ['n', { max: 100 }], demo: ['b'], auto: ['b'], partSophia: ['n', { max: 100 }], plats: ['b'], nouveau: ['b'], modulesOff: ['b'], seuilCaisse: ['n', { max: 1000 }], margePlats: ['n', { max: 50 }], joursBoutique: ['n', { max: 30 }], joursAtelier: ['n', { max: 30 }], stockMin: ['b'], minOff: ['b'], livraisons: ['st'], seuils: ['st'], joursCentral: ['n', { max: 30 }], jourCommande: ['n', { max: 7 }], joursLivr: ['jl'], joursFrais: ['jw'], cycleMax: ['n', { max: 30 }], v6Tour: ['jw'], v6Cuisine: ['jw'], atelier: ['e', { l: ['sophia', 'antibes'] }] };
-const G_MAX = { comptesPlats: 30000, commandes: 5000, pointages: 30000, caisses: 30000, fournisseurs: 200, heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
+const G_MAX = { demandes: 5000, comptesPlats: 30000, commandes: 5000, pointages: 30000, caisses: 30000, fournisseurs: 200, heures: 30000, depenses: 30000, besoins: 30000, lots: 30000, ecarts: 30000, destinations: 100, pics: 200 };
 /* automatic stock deduction from sales (owner, 2 Dec 2026): each sale matched to a recipe by its keywords removes
    the recipe's raw ingredients (shared preparations expanded, usable weight applied). Only sales from the day it is
    switched on; site orders after the last run, imported lines when their file arrives after the last run. Each sale once. */
@@ -707,7 +721,7 @@ async function route(req, res, u) {
     { const dr = droitsRoute(m, p), refus = () => { throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.'); };
       if (dr === 'admin' && moi.role !== 'admin') refus();
       if (Array.isArray(dr) && !peutUn(moi, dr)) refus();
-      if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
+      if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'reglages' && boutiqueDe(moi)) refus(); /* a store manager never changes company-wide settings */ if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
     /* own account: change one's password (clears the "default password" flag) */
     if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
       const b = await lireJson(req), h = await scrypt(String(b.ancien || '').slice(0, 200), moi.sel);
@@ -727,12 +741,12 @@ async function route(req, res, u) {
         if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
         const role = b.role === 'admin' ? 'admin' : 'utilisateur', sections = secs(b.sections) || []; if (role !== 'admin' && !sections.length) throw new Err(400, 'Cochez au moins un onglet.');
         const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel);
-        sauver(x => { x.utilisateurs.push({ id: crypto.randomBytes(6).toString('hex'), nom, sel, hash, role, sections: role === 'admin' ? SECTIONS : sections, actif: true, v: 1, defaut: false }); });
+        sauver(x => { x.utilisateurs.push({ id: crypto.randomBytes(6).toString('hex'), nom, sel, hash, role, sections: role === 'admin' ? SECTIONS : sections, boutique: btqChoix(b.boutique, role), actif: true, v: 1, defaut: false }); });
       } else {
         if (!cible) throw new Err(404, 'Compte introuvable.');
         if (b.action === 'modifier') { const sections = secs(b.sections), role = b.role === 'admin' ? 'admin' : b.role === 'utilisateur' ? 'utilisateur' : cible.role, actif = typeof b.actif === 'boolean' ? b.actif : cible.actif !== false;
           const apres = L.map(u => u.id === cible.id ? { ...u, role, actif } : u); if (!admins(apres)) throw new Err(400, 'Il faut garder au moins un administrateur actif.'); if (cible.id === moi.id && (!actif || role !== 'admin')) throw new Err(400, 'Vous ne pouvez pas retirer vos propres droits d’administrateur.');
-          sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === cible.id ? { ...u, role, actif, sections: role === 'admin' ? SECTIONS : (sections || u.sections || []), v: (u.v || 0) + 1 } : u); }); }
+          sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === cible.id ? { ...u, role, actif, sections: role === 'admin' ? SECTIONS : (sections || u.sections || []), boutique: btqChoix(b.boutique, role, u.boutique || ''), v: (u.v || 0) + 1 } : u); }); }
         else if (b.action === 'motdepasse') { if (typeof b.motdepasse !== 'string' || b.motdepasse.length < 3 || b.motdepasse.length > 200) throw new Err(400, 'Mot de passe : 3 caractères minimum.');
           const sel = crypto.randomBytes(16).toString('base64'), hash = await scrypt(b.motdepasse, sel); sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === cible.id ? { ...u, sel, hash, v: (u.v || 0) + 1, defaut: false } : u); }); }
         else if (b.action === 'supprimer') { if (cible.id === moi.id) throw new Err(400, 'Vous ne pouvez pas supprimer votre propre compte.'); if (!admins(L.filter(u => u.id !== cible.id))) throw new Err(400, 'Il faut garder au moins un administrateur actif.'); sauver(x => { x.utilisateurs = x.utilisateurs.filter(u => u.id !== cible.id); }); }
@@ -847,19 +861,19 @@ async function route(req, res, u) {
       return envoyer({ exclus: (s2.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
     if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); const g = gestion(); if (!g) return envoyer({ vide: true });
       /* people without Équipe/Comptabilité/Tableau de bord do not receive salaries and hours; without Comptabilité/Stock/Tableau de bord, no bills */
-      const v = { ...g }; if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|fournisseurs|pointages|caisses|comptesPlats|commandes|reglages|tout)$/))) {
-      const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 };
-      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin'])) n[k] = gSection(k, b[k], g[k] || {}); if (n.commandes) gardeCommandes(moi, n.commandes, g.commandes || []); Object.assign(g, n); }
-        else { const v = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); if (sec === 'commandes') gardeCommandes(moi, v, g.commandes || []); g[sec] = v; } }
+      const v = vueBoutique({ ...g }, moi); if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|fournisseurs|pointages|caisses|comptesPlats|commandes|demandes|reglages|tout)$/))) {
+      const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 }, bq = boutiqueDe(moi);
+      try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin']) && !(bq && k === 'reglages')) n[k] = gSection(k, b[k], g[k] || {}); if (bq) { const E = empsDe({ employes: n.employes ? fusionBoutique('employes', n.employes, g.employes, bq) : g.employes }, bq); for (const k of Object.keys(n)) if (Array.isArray(n[k])) n[k] = fusionBoutique(k, n[k], g[k], bq, E); } if (n.commandes) gardeCommandes(moi, n.commandes, g.commandes || []); Object.assign(g, n); }
+        else { let v = gSection(sec, sec === 'reglages' ? b.valeur : b.liste, g[sec] || {}); if (bq && Array.isArray(v)) v = fusionBoutique(sec, v, g[sec], bq, empsDe(g, bq)); if (sec === 'commandes') gardeCommandes(moi, v, g.commandes || []); g[sec] = v; } }
       catch (e) { if (e instanceof Err) throw e; throw new Err(400, `Données « ${sec} » invalides : vérifiez les champs.`); }
-      g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(g);
+      g.maj = new Date().toISOString(); ecrire(FG, g); return envoyer(vueBoutique(g, moi));
     }
     if (m === 'GET' && p === '/api/admin/ventes') {
       const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.');
       const v = ventesImportees(), cle = f => { const x = k(f, 'apiKey', s); return { defini: !!x, fin: x ? x.slice(-4) : '' }; };
-      const lignes = [...lignesSite(), ...v.lignes.map(({ h, ...x }) => x)].filter(x => { const j = jourParis(x.d); return j >= de && j <= a; });
+      const bv = boutiqueDe(moi), lignes = [...lignesSite(), ...v.lignes.map(({ h, ...x }) => x)].filter(x => { const j = jourParis(x.d); return j >= de && j <= a && (!bv || x.b === bv); });
       return envoyer({ lignes: lignes.slice(-150000), imports: v.imports, caisseAuto: Object.fromEntries(Object.keys(BOUTIQUES).map(bt => { const x = (s.caissePush || {})[bt]; return [bt, x ? { fin: x.fin, le: x.le, dernier: x.dernier || '' } : null]; })), url: BASE + '/api/caisse/ventes', ia: { fournisseur: s.ia?.fournisseur || '', modele: s.ia?.modele || '', cles: { openai: cle('openai'), anthropic: cle('anthropic') } } });
     }
     if (m === 'POST' && p === '/api/admin/ventes/import') {

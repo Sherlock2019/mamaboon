@@ -462,3 +462,7 @@ main.large{max-width:1400px}
 .pertes-k>div{display:flex;flex-direction:column;gap:2px;background:#f4f8ee;border:1px solid #dfe9d4;border-radius:12px;padding:10px 12px}
 .pertes-k>div b{font-size:1.35rem}.pertes-k>div span{font-weight:700}.pertes-k>div small{color:#5b6650}
 .lot-vers{display:block;white-space:nowrap}
+/* Ma boutique (store manager) */
+#btq-dem-f{display:block}#btq-dem-f .rang{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}
+#btq-dem-f label{display:flex;flex-direction:column;gap:4px}#btq-dem-f select{min-width:220px}#btq-dem-f input[type=number]{width:110px}
+#btq-dem-f input[name=note]{min-width:260px}.btq h3{margin:14px 0 6px}
