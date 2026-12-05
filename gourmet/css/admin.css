@@ -489,3 +489,5 @@ main.large{max-width:1400px}
 .sm6 .c6-barre{margin:4px 0 8px}.sm6 .v-defile{max-height:72vh;overflow-y:auto}.tl-passe{opacity:.5}.tl-axe{position:sticky;top:0;background:#fff;z-index:2}
 
 .v6-urg-t{margin:18px 0 8px;color:#b3261e}
+
+.c6-titre{text-transform:none;display:inline-block}.c6-titre::first-letter{text-transform:uppercase}
