@@ -455,3 +455,10 @@ main.large{max-width:1400px}
 .f6-svg [data-f6-i]{cursor:pointer;outline:none}.f6-svg [data-f6-i]:hover rect,.f6-svg [data-f6-i]:focus rect{stroke-width:4}
 .f6-svg g.ici rect{stroke-width:5;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
 .f6-n{font:800 16px Montserrat,system-ui,sans-serif;fill:#fff}
+/* V6: V1 tools kept inside the steps; losses by category; delivery history destinations */
+.v6-menus>summary,.v6-outil>summary{font-weight:700}
+.v6-outil>.carte,.v6-menus>.carte{box-shadow:none;margin:8px 0}
+.pertes-k{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:10px 0}
+.pertes-k>div{display:flex;flex-direction:column;gap:2px;background:#f4f8ee;border:1px solid #dfe9d4;border-radius:12px;padding:10px 12px}
+.pertes-k>div b{font-size:1.35rem}.pertes-k>div span{font-weight:700}.pertes-k>div small{color:#5b6650}
+.lot-vers{display:block;white-space:nowrap}
