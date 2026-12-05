@@ -888,3 +888,7 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 @media(min-width:861px){.eqc .champs{grid-template-columns:110px repeat(4,minmax(0,1fr))}}
 
 .f-photos.n1:has(span+span){grid-template-columns:1fr 1fr;place-items:stretch}
+
+/* dish photos fill their frame (owner, 5 Dec 2026) */
+.f-photos img[src*="carte-photo/"],.f-photos img[src*="/api/photos/"],.f-photos img[src*="produits/banh-bao"],.f-photos img[src*="traiteur/the-glace"],.c-prendre img[src*="carte-photo/"],.c-prendre img[src*="/api/photos/"],.c-prendre img[src*="produits/banh-bao"],.c-prendre img[src*="traiteur/the-glace"],.eqm-img img[src*="carte-photo/"],.eqm-img img[src*="/api/photos/"],.eqm-img img[src*="produits/banh-bao"],.eqm-img img[src*="traiteur/the-glace"],.c-photo img[src*="carte-photo/"],.c-photo img[src*="/api/photos/"],.c-photo img[src*="produits/banh-bao"],.c-photo img[src*="traiteur/the-glace"]{object-fit:cover!important;mix-blend-mode:normal}
+.f-photos span:has(img[src*="carte-photo/"]),.f-photos span:has(img[src*="/api/photos/"]),.f-photos span:has(img[src*="banh-bao"]),.f-photos span:has(img[src*="the-glace"]){border-radius:12px}

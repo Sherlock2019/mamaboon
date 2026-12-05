@@ -919,8 +919,7 @@
         if (vue === 'business' && $('.composer-b')) $('.composer-b').open = true;
         /* the composer, team calculator, team menus and ready-made menus straight under Ticket Resto Menu, out of the dish fold (owner, 5 Dec 2026) */
         if (vue === 'business' && $('.composer-b')) $('.composer-b').before(...['#composer', '#calc-equipe', '#menus-equipe', '.idees'].map(q => $(q)).filter(Boolean));
-        /* Composer mon repas at the top, under the Ticket Resto budget box (owner, 5 Dec 2026) */
-        if (vue === 'business' && $('#calc') && $('#composer')) $('#calc').after($('#composer'));
+        /* Composer mon repas follows the Ticket Resto results, which stay right under "Trouver mon menu" (owner, 5 Dec 2026) */
         /* title above the painted frame, in the white space (owner, 3 Dec 2026) */
         if (vue === 'croisiere' && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); }
         /* Menu Gourmet under Menu Croisière, with an invitation above it (owner, 3 Dec 2026) */
@@ -1071,7 +1070,7 @@
       const { nomEn, descEn, ...m } = propre(brut), p = produit(id), avant = p && { nom: p.nom, desc: p.desc, format: p.format };
       if (m.rayon === 'trattoria') {
         const cible = CARTE.flatMap(s => s.plats).find(x => x.id === id) || TRAITEUR.find(x => x.id === id) || [MENU_BANH_BAO, AJOUT].find(x => x.id === id);
-        if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo) cible.photo = m.photo; if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } }
+        if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo && !(CONFIG.imagesPlats !== 'dessins' && m.photo === 'assets/carte/' + id + '.webp' && PHOTOS_REELLES.includes(id))) cible.photo = m.photo; /* a saved drawing path is not a custom photo */ if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } }
         continue;
       }
       if (!rayon(m.rayon) || !Object.hasOwn(rayon(m.rayon).sous, m.sous)) continue;

@@ -435,7 +435,7 @@ const TRAITEUR = [
 /* The four formulas (counter and online) and the ready-made ideas of "Composer mon repas".
    A choice is a list of dish ids from CARTE: its price is always the exact sum (Petit midi has its own price). */
 /* dishes with a real MamaBoon photo (assets/carte-photo/<id>.webp), used when Admin > Menus > "Images des plats" is on Photos réelles (owner, 5 Dec 2026) */
-const PHOTOS_REELLES = ["entrees-0","entrees-1","boons-0","boons-1","boons-2","boons-3","banhmi-0","banhmi-1","banhmi-2","banhmi-3","coms-0","desserts-0","desserts-1"];
+const PHOTOS_REELLES = ["jour-0","entrees-0","entrees-1","boons-0","boons-1","boons-2","boons-3","banhmi-0","banhmi-1","banhmi-2","banhmi-3","coms-0","desserts-0","desserts-1"];
 const MENU_BANH_BAO = { id: 'menu-banhbao', nom: 'Petit midi', prix: 9, dessin: 'bao', couleur: '#fffaf0',
   /* photos instead of the drawing (owner, 5 Dec 2026): bánh bao (free licence, credits-photos.html) and the iced tea from the owner's drinks poster */
   photo: 'assets/produits/banh-bao.webp', boisson: 'assets/traiteur/the-glace.webp',
