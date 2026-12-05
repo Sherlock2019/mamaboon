@@ -362,6 +362,21 @@ main.large{max-width:1400px}
 .wf-6 li{background:#fff;border:1px solid #dfe4cf;border-radius:8px;padding:6px 8px}.wf-6 small{display:block;color:#5d6352}
 .wf-mots{margin:4px 0 8px}.wf-mots summary{cursor:pointer;font-weight:600}.wf-mots dt{font-weight:700;margin-top:4px}.wf-mots dd{margin:0 0 0 1em}
 .wf-but{background:#e6f3df;border-radius:6px;padding:6px 10px;margin:4px 0 8px}
+/* "Comment ça marche": the pipeline, one step at a time (in › rule › out + one example) */
+.x6-fil{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:10px 0}
+.x6-fil button{border:1px solid #cfd5bd;background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer}
+.x6-fil b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#eef1e4;margin-right:4px}
+.x6-fil li.fait button{background:#e6f3df}.x6-fil li.ici button{background:#0b3d1f;color:#fff;border-color:#0b3d1f}.x6-fil li.ici b{background:#f4c430;color:#0b3d1f}
+.x6-pas{border:1px solid #dfe4cf;border-radius:12px;padding:14px;background:#fbfcf6}.x6-pas h3{margin:2px 0 10px;font-size:1.3em}
+.x6-flux{display:grid;grid-template-columns:1fr auto 1.4fr auto 1fr;gap:8px;align-items:stretch}
+.x6-flux>div{background:#fff;border:1px solid #dfe4cf;border-radius:10px;padding:10px}.x6-flux>div.x6-r{border:2px solid #0b3d1f}
+.x6-flux p{margin:4px 0 0}.x6-fl{align-self:center;font-size:1.8em;font-weight:800;color:#0b3d1f}
+.x6-ex{margin:12px 0;padding:10px;border-radius:10px;background:#fff8e1}.x6-ex p{margin:6px 0 0;line-height:2.4}
+.x6-ch{display:inline-block;padding:3px 10px;border-radius:8px;background:#fff;border:1px solid #d8ddc8;font-weight:600;white-space:nowrap}
+.x6-ch.b{background:#0b3d1f;color:#fff;border-color:#0b3d1f}.x6-ch.r{background:#fdecea;color:#b3261e;border-color:#f1b8b2}.x6-ch.v{background:#e6f3df;color:#1b5e20;border-color:#b9dcae}
+.x6-op{display:inline-block;margin:0 6px;font-weight:800}
+.x6-live{margin:10px 0 0;font-size:.9em}
+@media (max-width:760px){.x6-flux{grid-template-columns:1fr}.x6-fl{transform:rotate(90deg);justify-self:center}.x6-ch{white-space:normal}}
 .v5-liste{margin:8px 0 0;padding-left:18px}.v5-liste li{margin:6px 0}.v5-liste .btn{margin-left:8px;padding:4px 10px}
 @media (max-width:700px){.v5-t{grid-template-columns:auto 1fr}.v5-t>.pl-st{grid-column:1/-1}}
 /* Atelier workflow demo card (owner, 4 Dec 2026): scenarios, step chain, one step at a time */
@@ -422,3 +437,11 @@ main.large{max-width:1400px}
 .g-revue li{padding:8px 0;border-bottom:1px solid #eef2ea}
 .g-revue li small{display:block;margin-top:2px}
 .v2-src{display:block;color:#5b6b5e;font-size:.78rem}
+
+/* Atelier guide: the circuit as a coloured cycle (owner, 5 Dec 2026) */
+.f6{margin:14px 0 4px;text-align:center}.f6-t{font-weight:700;margin:0 0 4px}
+.f6-svg{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
+.f6-arc{fill:none;stroke:#0b3d1f;stroke-width:3}
+.f6-t1{font:700 14.5px Montserrat,system-ui,sans-serif}.f6-t2{font:500 12.5px Montserrat,system-ui,sans-serif}
+.f6-c1{font:700 17px Montserrat,system-ui,sans-serif;fill:#0b3d1f}.f6-c2{font:600 14px Montserrat,system-ui,sans-serif;fill:#3b4a2f}.f6-c3{font:700 14px Montserrat,system-ui,sans-serif;fill:#1b5e20}
+.v6-gain{background:#e6f3df;border-radius:8px;padding:6px 10px}

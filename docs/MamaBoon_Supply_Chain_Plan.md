@@ -15,7 +15,8 @@
 | | Rule |
 |---|---|
 | Sites | **Sophia** = central kitchen + shop (Mon–Fri, 9:00–17:00). **Antibes** = shop (Tue–Sat, 11:30–15:30 and 17:30–21:00, **closed Monday**). |
-| Antibes deliveries | **Tuesday and Friday** by default, leaving after 08:00. The **calendar optimiser** (step 2) proposes the fewest trips and kitchen days that leave no service without fresh dishes; the administrator applies it in one click. With 48 h it proposes kitchen Mon, Tue, Wed, Fri and trips Tue, Wed, Fri. |
+| Kitchen days and trips | Chosen **automatically by the calendar optimiser** (step 2): the fewest trips, then the fewest kitchen days, that leave no service without fresh dishes. With 48 h dishes: **kitchen Mon, Tue, Wed, Fri (4 days instead of 5)** and **Antibes trips Tue, Wed, Fri (3 instead of a delivery every open day, 5)**. The old Tue + Fri rhythm left Antibes Thursday uncovered. A calendar the administrator saves by hand still wins. Trips leave after 08:00. |
+| How many days, from sales? | The number of kitchen days and trips is set by **shelf life** and opening calendars; sales volume sizes the **batches**. On 5 December 2026 neither live server had recorded sales (no web orders, no till import), so batch sizes still use demo figures (Sophia ≈ 99 portions/day, Antibes ≈ 66–86). |
 | Sophia supply | Small batches every kitchen day, moved to the shop as an internal transfer, not a trip. |
 | Shop stock | Known at any moment: **expected = last confirmed count + refills received − till and online sales − logged removals**. Each evening count splits the gap into explained (removals) and unexplained (theft, unrecorded sales), which stays open for review. |
 | Before a refill | For each store: can the stock on hand last until the next planned refill? If not, the refill is re-planned (deliver before that day 08:00). |
@@ -198,15 +199,17 @@ The app holds demo suppliers only. *Every value below is to be filled from real 
 
 ### 4.1 Flow (Atelier, 6 steps in plain words)
 
+**How it is explained in the app:** a card "Comment ça marche" asks 6 questions in order: how much is left, how much we will sell, how much to deliver, how much to cook, what to buy, deliver and check. Each question has three boxes (*On part de › Le calcul › Résultat*) and one running example (Bò bún at Antibes). The Atelier user guide shows the same circuit as a coloured **cycle circle**.
+
 0. **À faire aujourd'hui**: the day's actions, who, deadline, button; problems first (out-of-date stock, a store that cannot wait, shortages in the 7-day plan, open count gaps).
-1. **Compter (count)**: expected stock per dish and store = last count + received − sold − removals. Sales and removals count only after the count (by time when known), so a late or retried till import never deducts twice; identical lines count once. A refill counts on the shelf only once the store confirms it; before that it is "on the way". Evening count → total gap = explained + unexplained; unexplained stays open until closed with its cause. Form to log a removal (waste, staff meal, other). *Refunds are not handled yet.*
-2. **Calendrier**: opening days of both stores, kitchen days, trips, supplier receipts; the calendar optimiser.
+1. **Compter (count)**: expected stock per dish and store = last count + received − sold − removals. Sales and removals count only after the count (by time when known), so a late or retried till import never deducts twice; identical lines count once. A refill counts on the shelf only once the store confirms it; before that it is "on the way". Evening count → total gap = explained + unexplained; unexplained stays open until closed with its cause. Form to log a removal (waste, staff meal, other). An unexplained shortfall also raises a red **🚩 Inventaire manquant** flag in Boon Brain (Pilotage) until it is closed. *Refunds are not handled yet.*
+2. **Calendrier**: opening days of both stores, kitchen days, trips, supplier receipts. The optimised calendar is used by default and the gain is shown (kitchen days and trips saved).
 3. **Assez jusqu'à la livraison ? (enough until the next refill?)**: first, can each store wait for its next refill (stock now vs sales until then)? If not, "Livrer maintenant". Then coverage per service within the batch life, the one-day backup for A dishes, and grouped alerts with the latest time to act.
 4. **Cuisiner (cook)**: next kitchen day's production, A dishes first, shared bases once. **7-day plan**: for each kitchen day, needs of both stores → ingredients (each shared ingredient allocated once, A first) → confirmed orders arriving before prep → chef hours vs the schedule. Shortages: day, dish, where, service, cause, act before.
 5. **Acheter (buy)**: the basket is the **shopping list for suppliers**: the chef prepares it, the administrator approves it, then the order leaves. Target: 7 days of ingredients + lead time.
 6. **Vérifier (check)**: stores confirm receipts; 4 pilot figures; decision after 2 weeks.
 
-The demo card explains each step ("À quoi ça sert") and the words used (panier, tournée, plat A, lot, jour de secours, écart).
+The scenario demo was replaced by the explainer above (owner: the scenarios were confusing). A live demo with the real buttons remains as a small link; nothing is saved.
 
 **Components are deducted once:** at the recorded assembly, or at the sale when assembly happens at order time.
 
