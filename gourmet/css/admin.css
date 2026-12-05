@@ -442,6 +442,16 @@ main.large{max-width:1400px}
 .f6{margin:14px 0 4px;text-align:center}.f6-t{font-weight:700;margin:0 0 4px}
 .f6-svg{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
 .f6-arc{fill:none;stroke:#0b3d1f;stroke-width:3}
-.f6-t1{font:700 14.5px Montserrat,system-ui,sans-serif}.f6-t2{font:500 12.5px Montserrat,system-ui,sans-serif}
+.f6-t1{font:700 14px Montserrat,system-ui,sans-serif}.f6-t2{font:500 12.5px Montserrat,system-ui,sans-serif}
 .f6-c1{font:700 17px Montserrat,system-ui,sans-serif;fill:#0b3d1f}.f6-c2{font:600 14px Montserrat,system-ui,sans-serif;fill:#3b4a2f}.f6-c3{font:700 14px Montserrat,system-ui,sans-serif;fill:#1b5e20}
 .v6-gain{background:#e6f3df;border-radius:8px;padding:6px 10px}
+/* guide: lines before/after the numbered steps (to-do list, gain) */
+.g-hors{margin:4px 0}
+/* Atelier step 5: panier contents always shown */
+#v6-panier .v6-pl{margin:6px 0 2px 18px;list-style:disc}#v6-panier .v6-pl li{margin:2px 0}
+#v6-panier select{width:auto;max-width:100%;display:inline-block;margin:4px 6px 4px 0;padding:4px 8px}
+/* guide circle: numbered stops, linked to "Comment ça marche" */
+.f6-aide{margin:0 0 4px;font-size:.85rem;color:#5b6650}
+.f6-svg [data-f6-i]{cursor:pointer;outline:none}.f6-svg [data-f6-i]:hover rect,.f6-svg [data-f6-i]:focus rect{stroke-width:4}
+.f6-svg g.ici rect{stroke-width:5;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+.f6-n{font:800 16px Montserrat,system-ui,sans-serif;fill:#fff}

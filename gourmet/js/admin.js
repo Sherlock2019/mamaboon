@@ -72,13 +72,15 @@
         ['utilisateurs', 'Utilisateurs', 'Les comptes du back office : un nom d’utilisateur et un mot de passe par personne, et les onglets que chacun peut ouvrir.', 'Donner accès au stock ou au planning sans montrer les salaires, les ventes ou les clés de paiement.', ['« Ajouter une personne » : nom, mot de passe, onglets cochés.', 'Changez les onglets d’un compte puis « Enregistrer les droits » : la personne est déconnectée et retrouve ses nouveaux droits.', 'Désactivez un compte quand quelqu’un part ; chacun change son mot de passe dans « Mon compte ».']]];
   /* the Atelier circuit as a coloured cycle (owner, 5 Dec 2026: "add a simplified friendly coloured version of this in the mode
      d'emploi", "or a cycle circle"): 8 stops clockwise, each arrow = what happens next; the centre = what runs all the time */
-  const FLUX6 = () => { const N = [['st', '🟢 Stock', 'de la boutique'], ['q', '🌙 Comptage du soir', 'écart → 🚩 Boon Brain'], ['pl', '📈 Ventes prévues', 'même jour, 4 semaines'], ['pl', '🚚 Combien livrer', '+ 1 jour de secours'],
-      ['pl', '🍳 Plan de cuisine', '7 jours'], ['q', '🥬 Ingrédients ?', 'manque → 🧺 panier'], ['ok', '🍳 Sophia cuisine', 'et livre'], ['st', '✅ « Reçu »', 'à la boutique']];
+  const FLUX6 = () => { const N = [['st', 'Combien il reste ?', '🌙 compté le soir · écart → 🚩'], ['pl', 'Combien on va vendre ?', '📈 même jour, 4 semaines'], ['pl', 'Combien livrer ?', '🚚 + 1 jour de secours'],
+      ['ok', 'Combien cuisiner ?', '🍳 meilleures ventes d’abord'], ['q', 'Quoi acheter ?', '🧺 le panier, validé'], ['st', 'Livrer et vérifier', '✅ la boutique clique « Reçu »']];
     const C = { st: ['#e3f4df', '#5aa646', '#1b5e20'], q: ['#fff4cc', '#e0b100', '#5c4400'], pl: ['#efe9fb', '#8f74d6', '#3d2a7a'], ok: ['#e3f0fb', '#5b9bd5', '#0d3c61'] };
-    const R = 258, cx = 350, cy = 350, ang = k => (-90 + k * 45) * Math.PI / 180, P = (k, r = R) => [cx + r * Math.cos(ang(k)), cy + r * Math.sin(ang(k))];
-    const arc = k => { const d = 19 * Math.PI / 180, a1 = ang(k) + d, a2 = ang(k + 1) - d, p = t => `${(cx + R * Math.cos(t)).toFixed(1)} ${(cy + R * Math.sin(t)).toFixed(1)}`; return `<path d="M ${p(a1)} A ${R} ${R} 0 0 1 ${p(a2)}" class="f6-arc" marker-end="url(#f6-fl)"/>`; };
-    const noeud = ([c, t1, t2], k) => { const [x, y] = P(k), [f, s, tx] = C[c]; return `<g><rect x="${(x - 96).toFixed(1)}" y="${(y - 32).toFixed(1)}" width="192" height="64" rx="16" fill="${f}" stroke="${s}" stroke-width="2.5"/><text x="${x.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" class="f6-t1" fill="${tx}">${t1}</text><text x="${x.toFixed(1)}" y="${(y + 17).toFixed(1)}" text-anchor="middle" class="f6-t2" fill="${tx}">${t2}</text></g>`; };
-    return `<div class="f6"><p class="f6-t">Le circuit de l’Atelier : il tourne chaque jour</p><svg viewBox="0 0 700 700" class="f6-svg" role="img" aria-label="Le circuit : stock, comptage du soir, ventes prévues, combien livrer, plan de cuisine, ingrédients, Sophia cuisine et livre, la boutique clique Reçu, puis retour au stock">
+    const R = 250, cx = 350, cy = 322, ang = k => (-90 + k * 360 / N.length) * Math.PI / 180, P = (k, r = R) => [cx + r * Math.cos(ang(k)), cy + r * Math.sin(ang(k))];
+    /* each arrow starts and ends just outside the boxes (box 192×64 + 8 px), whatever the box's place on the circle */
+    const sort = (k, s) => { const [x0, y0] = P(k); let d = 0; while (d < 0.6) { d += 0.005; const t = ang(k) + s * d; if (Math.abs(cx + R * Math.cos(t) - x0) > 118 || Math.abs(cy + R * Math.sin(t) - y0) > 40) break; } return d; };
+    const arc = k => { const a1 = ang(k) + sort(k, 1), a2 = ang(k + 1) - sort(k + 1, -1), p = t => `${(cx + R * Math.cos(t)).toFixed(1)} ${(cy + R * Math.sin(t)).toFixed(1)}`; return `<path d="M ${p(a1)} A ${R} ${R} 0 0 1 ${p(a2)}" class="f6-arc" marker-end="url(#f6-fl)"/>`; };
+    const noeud = ([c, t1, t2], k) => { const [x, y] = P(k), [f, s, tx] = C[c], xt = (x + 8).toFixed(1); return `<g data-f6-i="${k}" role="button" tabindex="0" aria-label="Étape ${k + 1} : ${t1} (ouvrir dans « Comment ça marche »)"><title>Étape ${k + 1} : ouvrir dans « Comment ça marche »</title><rect x="${(x - 110).toFixed(1)}" y="${(y - 32).toFixed(1)}" width="220" height="64" rx="16" fill="${f}" stroke="${s}" stroke-width="2.5"/><circle cx="${(x - 110).toFixed(1)}" cy="${y.toFixed(1)}" r="17" fill="${s}" stroke="#fff" stroke-width="2.5"/><text x="${(x - 110).toFixed(1)}" y="${(y + 5.5).toFixed(1)}" text-anchor="middle" class="f6-n">${k + 1}</text><text x="${xt}" y="${(y - 5).toFixed(1)}" text-anchor="middle" class="f6-t1" fill="${tx}">${t1}</text><text x="${xt}" y="${(y + 17).toFixed(1)}" text-anchor="middle" class="f6-t2" fill="${tx}">${t2}</text></g>`; };
+    return `<div class="f6"><p class="f6-t">Le circuit de l’Atelier : les 6 étapes, chaque jour</p><p class="f6-aide">Cliquez une étape pour l’ouvrir dans « Comment ça marche ».</p><svg viewBox="0 0 700 646" class="f6-svg" role="group" aria-label="Le circuit en 6 étapes, les mêmes que « Comment ça marche » : 1 combien il reste, 2 combien on va vendre, 3 combien livrer, 4 combien cuisiner, 5 quoi acheter, 6 livrer et vérifier, puis retour à l’étape 1">
       <defs><marker id="f6-fl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0b3d1f"/></marker></defs>
       ${N.map((x, k) => arc(k)).join('')}
       <circle cx="${cx}" cy="${cy}" r="118" fill="#f6faef" stroke="#cfe3c4" stroke-width="2"/>
@@ -87,9 +89,20 @@
       <text x="${cx}" y="${cy + 18}" text-anchor="middle" class="f6-c2">🗑️ chaque perte notée</text>
       <text x="${cx}" y="${cy + 46}" text-anchor="middle" class="f6-c3">mettent le stock à jour</text>
       ${N.map(noeud).join('')}</svg></div>`; };
+  /* steps written "N · Titre : …" are the app's numbered steps: they alone go in the numbered list (prefix dropped, so the list
+     number = the step number); lines before them (e.g. the to-do list) and after them (e.g. the gain) are plain paragraphs */
+  const etapesHtml = etapes => { const num = e => /^\d+ · /.test(e), i0 = etapes.findIndex(num);
+    if (i0 < 0) return `<ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol>`;
+    const i1 = etapes.length - [...etapes].reverse().findIndex(num), p = l => l.map(e => `<p class="g-hors">${e}</p>`).join('');
+    return `${p(etapes.slice(0, i0))}<ol start="${etapes[i0].match(/^\d+/)[0]}">${etapes.slice(i0, i1).map(e => `<li>${e.replace(/^\d+ · /, '')}</li>`).join('')}</ol>${p(etapes.slice(i1))}`; };
+  /* a click (or Enter) on a stop of the circle opens that step in the explainer ("Comment ça marche"), unfolding it if needed */
+  const f6Aller = g => { const k = g.dataset.f6I, bt = () => document.querySelector(`#wf [data-wf-i="${k}"]`); if (!document.getElementById('wf')) return;
+    if (!bt()) document.getElementById('wf-plie')?.click(); const b = bt(); if (b) { b.click(); document.getElementById('wf')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+  document.addEventListener('click', e => { const g = e.target.closest && e.target.closest('[data-f6-i]'); if (g) f6Aller(g); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-f6-i]')) { e.preventDefault(); f6Aller(e.target.closest('[data-f6-i]')); } });
   const blocGuide = () => { const x = onglet !== 'guide' && GUIDE().find(([k]) => k === onglet); if (!x) return ''; const [, t, quoi, pb, etapes, schema] = x;
     /* opens unfolded on every tab (owner, 4 Dec 2026: "open mode d'emploi by default on every tab"); a fold lasts until the tab changes */
-    return `<details class="carte guide-tab" open><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl>${schema === 'flux6' ? FLUX6() : ''}</details>`; };
+    return `<details class="carte guide-tab" open><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd>${etapesHtml(etapes)}</dd></dl>${schema === 'flux6' ? FLUX6() : ''}</details>`; };
   const cadre = contenu => {
     if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
     $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
@@ -137,7 +150,7 @@
       cadre(`<h1>Mode d’emploi</h1><p>Pour chaque onglet : ce que c’est, le problème qu’il règle, et comment s’en servir. Le système fonctionne sans IA : chaque calcul suit une règle simple, expliquée dans « Boon Brain · Boon OS · moteurs ».</p>
         <nav class="guide-sommaire">${GV.map(([k, t]) => `<a href="#guide-${k}">${t}</a>`).join('')}</nav>
         ${GV.map(([k, t, quoi, pb, etapes]) => `<section class="carte guide" id="guide-${k}"><div class="g-tete"><h2>${t}</h2><button type="button" data-guide-o="${k}">Ouvrir l’onglet</button></div>
-          <dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd><ol>${etapes.map(e => `<li>${e}</li>`).join('')}</ol></dd></dl></section>`).join('')}`);
+          <dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd>${etapesHtml(etapes)}</dd></dl></section>`).join('')}`);
       $$('[data-guide-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.guideO; afficher(); scrollTo(0, 0); }; });
     },
     equipe() { window.mbGestion('equipe'); },
