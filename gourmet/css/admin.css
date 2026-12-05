@@ -485,3 +485,7 @@ main.large{max-width:1400px}
 .sm6-chip.warn{background:#b8860b;border-color:#b8860b}.sm6-chip.on:disabled{opacity:.85}
 
 .tl-lane{height:26px}.tl-lib{width:118px;font-size:.8em;display:flex;align-items:center;gap:4px}.tl-ic{font-size:1.6em;line-height:1}.tl-piste{height:20px}.tl-b{top:2px;height:16px;line-height:16px}.tl-frais-sophia,.tl-frais-antibes{height:20px}.sm6-mode b,.sm6-mode .btn{font-size:1.05em}
+
+.sm6 .c6-barre{margin:4px 0 8px}.sm6 .v-defile{max-height:72vh;overflow-y:auto}.tl-passe{opacity:.5}.tl-axe{position:sticky;top:0;background:#fff;z-index:2}
+
+.v6-urg-t{margin:18px 0 8px;color:#b3261e}
