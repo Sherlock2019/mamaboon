@@ -434,7 +434,11 @@ const TRAITEUR = [
 
 /* The four formulas (counter and online) and the ready-made ideas of "Composer mon repas".
    A choice is a list of dish ids from CARTE: its price is always the exact sum (Petit midi has its own price). */
+/* dishes with a real MamaBoon photo (assets/carte-photo/<id>.webp), used when Admin > Menus > "Images des plats" is on Photos réelles (owner, 5 Dec 2026) */
+const PHOTOS_REELLES = ["entrees-0","entrees-1","boons-0","boons-1","boons-2","boons-3","banhmi-0","banhmi-1","banhmi-2","banhmi-3","coms-0","desserts-0","desserts-1"];
 const MENU_BANH_BAO = { id: 'menu-banhbao', nom: 'Petit midi', prix: 9, dessin: 'bao', couleur: '#fffaf0',
+  /* photos instead of the drawing (owner, 5 Dec 2026): bánh bao (free licence, credits-photos.html) and the iced tea from the owner's drinks poster */
+  photo: 'assets/produits/banh-bao.webp', boisson: 'assets/traiteur/the-glace.webp',
   lignes: ['Bánh bao porc, salade croquante', 'Thé glacé maison'] };
 /* The only add-on: one per formula at most (checked by the server too). On sale when its base dessert is. */
 const AJOUT = { id: 'menu-mango', base: 'desserts-1', nom: 'Mama Mango Coco avec une formule', desc: 'Perles de tapioca au lait de coco, coulis de mangue.', prix: 3.5 };
@@ -556,7 +560,7 @@ const PHOTOS_AUSSI = ['traiteur/pho', null, 'traiteur/baie-halong', null, 'bubbl
 const PLATS_VENTE = () => [
   ...CARTE.flatMap(s => s.plats.filter(p => p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: p.prix, format: '1 part', rayon: 'trattoria', sous: s.id, plat: true, photo: p.photo || (s.id === 'aussi' ? (PHOTOS_AUSSI[p.id.split('-')[1]] ? 'assets/' + PHOTOS_AUSSI[p.id.split('-')[1]] + (PHOTOS_AUSSI[p.id.split('-')[1]].includes('.') ? '' : '.webp') : '') : 'assets/carte/' + p.id + '.webp'), dessin: 'bol', couleur: '#88c013' }))),
   ...TRAITEUR.filter(t => t.id && t.id.startsWith('t-')).map(t => ({ id: t.id, nom: t.nom, vn: '', desc: t.desc, prix: t.prix, format: '1 part', rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo })),
-  { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: '', dessin: 'bao', couleur: '#fffaf0' },
+  { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: MENU_BANH_BAO.photo || '', dessin: 'bao', couleur: '#fffaf0' },
   { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' },
   ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: m.cat === 'b' ? '1 boisson' : m.cat ? '1 part' : '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
 ];

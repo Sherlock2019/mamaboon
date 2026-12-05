@@ -884,3 +884,7 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 @media(max-width:620px){.yt-bientot-a{display:block;font-size:.6em;margin-top:4px}}
 
 .tickets>.compose{margin:40px 0 10px}.tickets>.eqm{padding:30px 0 0}.tickets>.idees{margin-top:30px}
+
+@media(min-width:861px){.eqc .champs{grid-template-columns:110px repeat(4,minmax(0,1fr))}}
+
+.f-photos.n1:has(span+span){grid-template-columns:1fr 1fr;place-items:stretch}
