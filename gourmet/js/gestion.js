@@ -2306,44 +2306,48 @@
   const hTxt6 = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
   const reg6 = () => (G.d && G.d.reglages) || {};
   const auto6 = () => G.v6b ? G.v6b.auto : !((reg6().v6Tour || []).length || (reg6().v6Cuisine || []).length);
-  const smart6 = R => { const O = optCalc6(), K = V6.cuisine, T = V6.tour, pret = V6.pret, traj = V6.trajet, arr = pret + traj / 60, H = O.H, M = O.manque(K, T), b6 = G.v6b, adm = estAdmin(), auto = auto6();
+  const recul6 = (D, d) => { let e = 0; while (e < 7 && !D.includes((d - e + 7) % 7)) e++; return e; };
+  const age6 = (b, d, K, T) => { if (b === 'sophia') return recul6(K, d); const e1 = recul6(T, d); if (e1 > 6) return 99; const e2 = recul6(K, (d - e1 + 7) % 7); return e2 > 6 ? 99 : e1 + e2; };
+  const manque6 = (K, T) => { const H = optCalc6().H, pret = V6.pret, o = []; for (const b of ['sophia', 'antibes']) for (let d = 0; d < 7; d++) { if (!V6.hor[b].j.includes(d)) continue; const e = age6(b, d, K, T);
+    for (const [nom, fin] of SERV6[b]) if (e > 6 || e * 24 + fin - pret > H) o.push([b, d, nom]); } return o; };
+  const smart6 = R => { const O = optCalc6(), K = V6.cuisine, T = V6.tour, pret = V6.pret, traj = V6.trajet, arr = pret + traj / 60, H = O.H, M = manque6(K, T), b6 = G.v6b, adm = estAdmin(), auto = auto6();
     const h0 = 5, h1 = 22, X = h => ((Math.max(h0, Math.min(h1, h)) - h0) / (h1 - h0) * 100).toFixed(2) + '%', W = (a, z) => ((Math.min(h1, z) - Math.max(h0, a)) / (h1 - h0) * 100).toFixed(2) + '%';
     const bar = (a, z, cls, lib, tip) => z <= h0 || a >= h1 || z <= a ? '' : `<span class="tl-b ${cls}" style="left:${X(a)};width:${W(a, z)}" title="${esc(tip || lib)}">${lib}</span>`;
     const depuis = (D, j) => { let e = 0; while (e < 7 && !D.includes((jw(j) - e + 7) % 7)) e++; return e; };
     const ouvA = servH6('antibes')[0][0], tard = V6.tour.length && arr > ouvA;
-    let ko = 0, okN = 0;
-    const lane = (lib, cls, html) => `<div class="tl-lane"><span class="tl-lib ${cls}">${lib}</span><div class="tl-piste">${html}</div></div>`;
+    let ko = 0, okN = 0, perdu = 0;
+    const lane = (lib, cls, html) => `<div class="tl-lane"><span class="tl-lib ${cls}">${lib.replace(/^(\S+) /, '<span class="tl-ic" aria-hidden="true">$1</span> ')}</span><div class="tl-piste">${html}</div></div>`;
     const jour = j => { const w = jw(j), cu = K.includes(w), tr = T.includes(w);
-      const shop = b => { if (!ouvert6(b, j)) return `<span class="tl-ferme">fermée</span>`; const e = depuis(b === 'sophia' ? K : T, j), fin = e > 6 ? -1 : pret + H - e * 24, deb = e === 0 ? pret : h0;
+      const shop = b => { if (!ouvert6(b, j)) return `<span class="tl-ferme">fermée</span>`; const e = age6(b, jw(j), K, T), fin = e > 6 ? -1 : pret + H - e * 24, deb = (b === 'sophia' ? K : T).includes(jw(j)) ? (b === 'sophia' ? pret : arr) : h0;
         const band = e <= 6 && fin > h0 ? bar(deb, fin, 'tl-frais-' + b, '', `plats frais jusqu’à ${fin >= 24 ? 'demain' : hTxt6(fin)}`) : '';
-        return band + servH6(b).map(([a, z]) => { const ok = e <= 6 && e * 24 + z - pret <= H; ok ? okN++ : ko++; return bar(a, z, ok ? 'tl-ok' : 'tl-ko', ok ? '✓' : '✗ rien de frais', `${BTQ[b]} ${hTxt6(a)}-${hTxt6(z)} : ${ok ? 'plats frais' : 'aucun plat frais'}`); }).join(''); };
+        return band + servH6(b).map(([a, z], si) => { const ok = e <= 6 && e * 24 + z - pret <= H; if (ok) okN++; else { ko++; perdu += prevB6(b, j) * (((SERV6[b] || [])[si] || [])[2] || 1); } return bar(a, z, ok ? 'tl-ok' : 'tl-ko', ok ? '✓' : '✗ rien de frais', `${BTQ[b]} ${hTxt6(a)}-${hTxt6(z)} : ${ok ? 'plats frais' : 'aucun plat frais'}`); }).join(''); };
       return `<div class="tl-jour${j === auj() ? ' tl-auj' : ''}" data-tl-j="${j}"><div class="tl-d">${jc6(j)}</div><div class="tl-lanes">
         ${lane('🍳 Production', 'c-prod', cu ? bar(Math.max(h0, pret - 3), pret, 'tl-prod', `lots prêts ${hTxt6(pret)}`) : '')}
-        ${lane('🚚 Tournée', 'c-liv', tr ? bar(pret, arr, 'tl-liv' + (tard ? ' tl-tard' : ''), `${hTxt6(pret)} → ${hTxt6(arr)}`, `départ ${hTxt6(pret)}, arrivée à Antibes ${hTxt6(arr)}`) : '')}
+        ${lane('🚚 Livraisons', 'c-liv', tr ? bar(pret, arr, 'tl-liv' + (tard ? ' tl-tard' : ''), `${hTxt6(pret)} → ${hTxt6(arr)}`, `départ ${hTxt6(pret)}, arrivée à Antibes ${hTxt6(arr)}`) : '')}
         ${lane('🏪 Sophia', 'c-so', shop('sophia'))}${lane('🏪 Antibes', 'c-an', shop('antibes'))}</div></div>`; };
     const ax = [6, 8, 10, 12, 14, 16, 18, 20, 22].map(h => `<span style="left:${X(h)}">${h} h</span>`).join('');
     const tlns = R.J.map(jour).join('');
     const ruptures = Object.keys(BTQ).map(b => ({ b, n: G.d.recettes.filter(r => moyJour(r, b) > 0).map(r => tient6(r, b)).filter(t => t && !t.ok).length }));
-    const chip = (attr, d, on, off, tip) => `<button type="button" class="sm6-chip${on ? ' on' : ''}" ${attr}="${d}" aria-pressed="${on}"${off ? ' disabled' : ''}${tip ? ` title="${tip}"` : ''}>${NOMS_J[d]}</button>`;
+    const chip = (attr, d, on, off, tip) => `<button type="button" class="sm6-chip${on ? ' on' : ''}${on && tip && !off ? ' warn' : ''}" ${attr}="${d}" aria-pressed="${on}"${off ? ' disabled' : ''}${tip ? ` title="${tip}"` : ''}>${NOMS_J[d]}</button>`;
     const ctl = adm ? `<div class="sm6-ctl">
-        <div class="sm6-mode">Mode : <b class="${auto ? 'ok' : ''}">${auto ? '🔄 Auto (optimiseur)' : '✋ Manuel'}</b> <button type="button" class="btn vert" data-sm6-auto>🔄 Auto-sync</button><small>L’optimiseur choisit le moins de jours de cuisine et de tournées sans jamais laisser un service sans plats frais, et suit les heures d’ouverture et la durée de vie des plats.</small></div>
-        <div class="sm6-l"><b>Jours de production</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-k', d, K.includes(d), d > 4 && !K.includes(d), d > 4 ? 'Cuisine fermée le week-end' : '')).join('')}</div>
-        <div class="sm6-l"><b>Tournées Antibes</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-t', d, T.includes(d), !K.includes(d) || !V6.hor.antibes.j.includes(d), !V6.hor.antibes.j.includes(d) ? 'Antibes fermée' : !K.includes(d) ? 'Pas de cuisine ce jour : cocher d’abord la production' : '')).join('')}</div>
+        <div class="sm6-mode">Mode : <b class="${auto ? 'ok' : ''}">${auto ? '🔄 Auto-sync · auto optimiseur' : '✋ Manuel'}</b> <button type="button" class="btn${auto ? ' vert' : ''}" data-sm6-auto aria-pressed="${auto}">🔄 Auto-sync</button> <button type="button" class="btn${auto ? '' : ' vert'}" data-sm6-man aria-pressed="${!auto}">✋ Mode manuel</button><small>${auto ? 'Auto : l’optimiseur choisit le moins de jours de cuisine et de livraisons sans jamais laisser un service sans plats frais. Passez en mode manuel pour choisir vous-même les jours et voir l’effet sur les ventes des boutiques.' : 'Manuel : cochez les jours de production et de livraison, week-end compris. La frise se met à jour tout de suite : en rouge, les services des boutiques sans plats frais, et les ventes perdues.'}</small></div>
+        <div class="sm6-l"><b>Jours de production</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-k', d, K.includes(d), auto, auto ? 'Passez en mode manuel pour changer' : !V6.hor.sophia.j.includes(d) ? 'Boutique de Sophia fermée : cuisine ce jour = heures en plus' : '')).join('')}</div>
+        <div class="sm6-l"><b>Livraisons Antibes</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-t', d, T.includes(d), auto, auto ? 'Passez en mode manuel pour changer' : !V6.hor.antibes.j.includes(d) ? 'Antibes fermée ce jour' : !K.includes(d) ? 'Pas de cuisine ce jour : la livraison apporte les plats du dernier jour de cuisine' : '')).join('')}</div>
         <div class="sm6-sl"><label>Lots prêts et départ <input type="range" min="5" max="11" step="0.5" value="${pret}" data-sm6-r="pret"><output>${hTxt6(pret)}</output></label>
           <label>Temps de trajet vers Antibes <input type="range" min="15" max="180" step="15" value="${traj}" data-sm6-r="trajet"><output>${traj} min</output></label>
           <label>Marge de fraîcheur <input type="range" min="0" max="24" step="2" value="${V6.marge}" data-sm6-r="marge"><output>${V6.marge} h</output></label></div>
         <p class="aide">Durée de vie retenue par le calendrier : <b>${nb(H, 0)} h</b> (plat A le plus court${V6.marge ? ` moins ${V6.marge} h de marge` : ''}). La marge ne peut que raccourcir la durée des fiches, jamais l’allonger.</p>
-        ${b6 ? `<p class="sm6-apercu">Aperçu non enregistré : toute la page (alertes, production, tournées) est calculée avec ces réglages. <button type="button" class="btn vert" data-sm6-ok>Enregistrer</button> <button type="button" class="btn" data-sm6-non>Annuler</button></p>` : ''}</div>` : '';
+        ${b6 ? `<p class="sm6-apercu">Aperçu non enregistré : toute la page (alertes, production, livraisons) est calculée avec ces réglages. <button type="button" class="btn vert" data-sm6-ok>Enregistrer</button> <button type="button" class="btn" data-sm6-non>Annuler</button></p>` : ''}</div>` : '';
     return `<div class="sm6" id="v6-smart"><h4>📅 Calendrier intelligent : production et livraisons</h4>
-      <p class="sm6-res">${M.length ? `<span class="down">✗ ${M.length} service(s) sans plats frais sur la semaine : ${M.map(([b, d, n]) => `${nomB6(b)} ${NOMS_J[d]} ${n}`).join(', ')}</span>` : '<span class="ok">✓ La production et les tournées couvrent tous les services des deux boutiques</span>'}${tard ? ` · <span class="down">🚚 arrivée à Antibes ${hTxt6(arr)}, après l’ouverture (${hTxt6(ouvA)})</span>` : V6.tour.length ? ` · <span class="ok">🚚 arrivée à Antibes ${hTxt6(arr)}, avant l’ouverture</span>` : ''}
+      <p class="sm6-res">${ko ? `<span class="down">✗ ${ko} service(s) sans plats frais sur les 7 prochains jours (en rouge) · ≈ ${nb(perdu, 0)} portions de ventes perdues</span>` : '<span class="ok">✓ La production et les livraisons couvrent tous les services des deux boutiques</span>'}${tard ? ` · <span class="down">🚚 arrivée à Antibes ${hTxt6(arr)}, après l’ouverture (${hTxt6(ouvA)})</span>` : V6.tour.length ? ` · <span class="ok">🚚 arrivée à Antibes ${hTxt6(arr)}, avant l’ouverture</span>` : ''}
         · Stock des boutiques : ${ruptures.map(x => x.n ? `<span class="down">${nomB6(x.b)} : ${x.n} plat(s) ne tiennent pas jusqu’à la prochaine livraison</span>` : `<span class="ok">${nomB6(x.b)} tient</span>`).join(' · ')}</p>
       ${ctl}
       <div class="v-defile"><div class="tl"><div class="tl-axe"><span class="tl-d"></span><div class="tl-lanes"><div class="tl-lane"><span class="tl-lib"></span><div class="tl-piste tl-ticks">${ax}</div></div></div></div>${tlns}</div></div>
-      <p class="tl-leg"><span class="tl-b tl-prod">production</span> <span class="tl-b tl-liv">tournée</span> <span class="tl-b tl-frais-sophia">fraîcheur Sophia</span> <span class="tl-b tl-frais-antibes">fraîcheur Antibes</span> <span class="tl-b tl-ok">✓ service avec plats frais</span> <span class="tl-b tl-ko">✗ service sans plats frais</span></p></div>`; };
+      <p class="tl-leg"><span class="tl-b tl-prod">production</span> <span class="tl-b tl-liv">livraison</span> <span class="tl-b tl-frais-sophia">fraîcheur Sophia</span> <span class="tl-b tl-frais-antibes">fraîcheur Antibes</span> <span class="tl-b tl-ok">✓ service avec plats frais</span> <span class="tl-b tl-ko">✗ service sans plats frais</span></p></div>`; };
   const brancherSmart6 = () => { if (!$('#v6-smart')) return;
     const brouillon = () => G.v6b || (G.v6b = { auto: auto6(), K: [...V6.cuisine], T: [...V6.tour], pret: V6.pret, trajet: V6.trajet, marge: V6.marge });
     const maj = () => { G.memo = null; rendre(); };
-    $$('[data-sm6-k]').forEach(b => { b.onclick = () => { const B = brouillon(), d = +b.dataset.sm6K; B.auto = false; B.K = B.K.includes(d) ? B.K.filter(x => x !== d) : [...B.K, d].sort(); B.T = B.T.filter(x => B.K.includes(x)); maj(); }; });
+    $$('[data-sm6-k]').forEach(b => { b.onclick = () => { const B = brouillon(), d = +b.dataset.sm6K; B.auto = false; B.K = B.K.includes(d) ? B.K.filter(x => x !== d) : [...B.K, d].sort(); maj(); }; });
     $$('[data-sm6-t]').forEach(b => { b.onclick = () => { const B = brouillon(), d = +b.dataset.sm6T; B.auto = false; B.T = B.T.includes(d) ? B.T.filter(x => x !== d) : [...B.T, d].sort(); maj(); }; });
     $$('[data-sm6-r]').forEach(i => { const o = i.parentElement.querySelector('output'), k = i.dataset.sm6R, f = v => k === 'pret' ? hTxt6(v) : k === 'trajet' ? v + ' min' : v + ' h';
       i.oninput = () => { o.textContent = f(+i.value); }; i.onchange = () => { brouillon()[k] = +i.value; maj(); }; });
@@ -2352,6 +2356,7 @@
       rg.v6Cuisine = auto ? [] : B.K; rg.v6Tour = auto ? [] : B.T; rg.v6Pret = B.pret; rg.v6Trajet = B.trajet; rg.v6MargeH = B.marge;
       G.v6b = null; G.memo = null; await sauver('reglages'); rendre(); A().dire(auto ? 'Calendrier synchronisé automatiquement : l’optimiseur choisit les jours.' : 'Calendrier enregistré : production, tournées et alertes sont recalculées.'); };
     const a = $('[data-sm6-auto]'); if (a) a.onclick = A().action(() => enr(true));
+    const mn = $('[data-sm6-man]'); if (mn) mn.onclick = () => { brouillon().auto = false; maj(); };
     const ok = $('[data-sm6-ok]'); if (ok) ok.onclick = A().action(() => enr(auto6()));
     const non = $('[data-sm6-non]'); if (non) non.onclick = () => { G.v6b = null; maj(); }; };
   const optCalc6 = () => memo('optc6', () => { const A_ = G.d.recettes.filter(r => classe(r) === 'A'), H = Math.max(12, 24 * Math.min(...(A_.length ? A_ : [{}]).map(r => Math.min(consJ(r), cycleMax()))) - V6.marge);
@@ -2362,7 +2367,7 @@
     L.sort((a, b) => a.M.length - b.M.length || a.T.length - b.T.length || a.K.length - b.K.length);
     return { H, best: L[0], manque, ancien: { K: [0, 1, 2, 3, 4], T: [1, 4], M: manque([0, 1, 2, 3, 4], [1, 4]) } }; });
   const optBest6 = () => optCalc6().best;
-  const opt6 = () => { const o = optCalc6(), sauve = !!(((G.d.reglages || {}).v6Tour || []).length || ((G.d.reglages || {}).v6Cuisine || []).length); return { ...o, sauve, actuel: { K: V6.cuisine, T: V6.tour, M: o.manque(V6.cuisine, V6.tour) } }; };
+  const opt6 = () => { const o = optCalc6(), sauve = !!(((G.d.reglages || {}).v6Tour || []).length || ((G.d.reglages || {}).v6Cuisine || []).length); return { ...o, sauve, actuel: { K: V6.cuisine, T: V6.tour, M: manque6(V6.cuisine, V6.tour) } }; };
   const utile6 = (r, b, q, P) => { if (q == null) return 0; let v = P > auj() && ouvert6(b, auj()) ? prev6(r, b, auj()) * resteAujourdhui() : 0;
     for (let j = plus(auj(), 1); j < P; j = plus(j, 1)) v += prev6(r, b, j); return Math.max(0, q - v); };
   const regles6 = () => memo('v6', () => { const P = prochDe6(V6.cuisine, plus(auj(), 1)), Pn = prochDe6(V6.cuisine, plus(P, 1)), T = prochDe6(V6.tour, plus(auj(), 1)), T2 = prochDe6(V6.tour, plus(T, 1)), tour = T === P;
@@ -2543,7 +2548,7 @@
       ${plus6(`Production du ${frc(R.P)} plat par plat${R.bases.length ? ' et bases communes' : ''}`, `<div class="v-defile"><table class="v-tab v5-tab"><thead><tr><th>Plat</th><th>Sophia</th><th>Antibes</th><th>+ secours A</th><th>− prêt</th><th>À produire</th></tr></thead><tbody>${R.plats.map(x => `<tr><td>${esc(x.r.nom)} ${badgeAbc(x.r)}<small>fournée de ${nb(x.N, 0)}</small></td><td>${nb(x.besS, 0)}</td><td>${R.tour ? nb(x.besA, 0) : `<small>tournée ${jc(R.T)}</small>`}</td><td>${nb(x.secu, 0)}</td><td>${nb(x.pret, 0)}</td><td>${x.produire ? `<b>${nb(x.produire, 0)}</b><small>${x.arrondi ? (x.produire > x.brut ? 'fournée entière' : '') : `quantité exacte : ${nb(x.entier - x.brut, 0)} en trop ne se vendraient pas avant la date limite`}</small>${x.planifie >= x.produire ? ' <span class="pl-st ok"><span aria-hidden="true">✓</span> planifié</span>' : ''}` : '<span class="ok">✓ couvert</span>'}</td></tr>`).join('')}</tbody></table></div>
         ${R.bases.length ? `<h4>Bases communes</h4><ul class="v5-liste v6-bases">${R.bases.map(x => `<li><b>${esc(x.p.nom)}</b> · ${x.plats.length > 1 ? `<span class="pl-st ok">partagée par ${x.plats.length} plats</span> ` : ''}${x.plats.map(r => esc(r.nom)).join(', ')}${x.q > 0 ? ` · <b>${qte(x.q, x.p.unite)}</b> pour cette production, en une fois` : ''}</li>`).join('')}</ul>` : ''}`)}`;
     return `<h1>Atelier</h1>${blocWorkflow()}${bandeau()}${choixUi()}
-    <section class="carte v5 v6" id="v6"><div class="v5-tete"><h2>Urgences · problèmes à régler tout de suite</h2><p class="aide">Sophia cuisine, sert sa boutique chaque jour de cuisine et livre Antibes le ${V6.tour.map(k => `<b>${JOURS_SEM[k]}</b>`).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Rien n’est stocké à Antibes. Prochaine production : <b>${nomJ(R.P)}</b>${R.tour ? ' (jour de tournée)' : ''} · prochaine tournée : <b>${nomJ(R.T)}</b>.</p></div>${smart6(R)}${cal6(R)}
+    <section class="carte v5 v6" id="v6"><div class="v5-tete"><h2>Smart calendrier production et livraison</h2><p class="aide">Sophia cuisine, sert sa boutique chaque jour de cuisine et livre Antibes le ${V6.tour.map(k => `<b>${JOURS_SEM[k]}</b>`).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Rien n’est stocké à Antibes. Prochaine production : <b>${nomJ(R.P)}</b>${R.tour ? ' (jour de tournée)' : ''} · prochaine tournée : <b>${nomJ(R.T)}</b>.</p></div>${smart6(R)}${cal6(R)}
     ${blocMenus6()}
     ${blocTodo}
     <ol class="v5-l">
