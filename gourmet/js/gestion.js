@@ -471,7 +471,7 @@
     /* an ingredient the user changed since (transfer, reception, count) is saved as it is now: their action wins */
     if (corps.ingredients && G.scenStocks && Object.keys(G.scenStocks).length) corps.ingredients = corps.ingredients.map(i => { const s = G.scenStocks[i.id], bas = (G.scenBas || {})[i.id];
       return s && bas && (i.stocks || {}).sophia === bas.sophia && (i.stocks || {}).antibes === bas.antibes ? { ...i, stocks: { ...s }, stock: Math.round(((s.sophia || 0) + (s.antibes || 0)) * 1000) / 1000 } : i; });
-    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: d.reglages.plats !== false, nouveau: !!d.reglages.nouveau, modulesOff: !!d.reglages.modulesOff, seuilCaisse: d.reglages.seuilCaisse ?? 5, margePlats: d.reglages.margePlats ?? 5, joursBoutique: d.reglages.joursBoutique ?? 3, joursAtelier: d.reglages.joursAtelier ?? 3, stockMin: !!d.reglages.stockMin, minOff: !!d.reglages.minOff, livraisons: { sophia: (d.reglages.livraisons || {}).sophia || 0, antibes: (d.reglages.livraisons || {}).antibes || 0 }, seuils: { sophia: (d.reglages.seuils || {}).sophia || 0, antibes: (d.reglages.seuils || {}).antibes || 0 }, joursCentral: d.reglages.joursCentral || 0, jourCommande: d.reglages.jourCommande || 0, joursLivr: { sophia: (d.reglages.joursLivr || {}).sophia || [], antibes: (d.reglages.joursLivr || {}).antibes || [] }, joursFrais: d.reglages.joursFrais || [], cycleMax: d.reglages.cycleMax || 0, v6Tour: d.reglages.v6Tour || [], v6Cuisine: d.reglages.v6Cuisine || [], atelier: d.reglages.atelier || 'sophia' };
+    if (corps.reglages) corps.reglages = { marge: d.reglages.marge || 0, charges: d.reglages.charges || 0, demo: !!G.demo, auto: !!d.reglages.auto, partSophia: d.reglages.partSophia ?? 60, plats: d.reglages.plats !== false, nouveau: !!d.reglages.nouveau, modulesOff: !!d.reglages.modulesOff, seuilCaisse: d.reglages.seuilCaisse ?? 5, margePlats: d.reglages.margePlats ?? 5, joursBoutique: d.reglages.joursBoutique ?? 3, joursAtelier: d.reglages.joursAtelier ?? 3, stockMin: !!d.reglages.stockMin, minOff: !!d.reglages.minOff, livraisons: { sophia: (d.reglages.livraisons || {}).sophia || 0, antibes: (d.reglages.livraisons || {}).antibes || 0 }, seuils: { sophia: (d.reglages.seuils || {}).sophia || 0, antibes: (d.reglages.seuils || {}).antibes || 0 }, joursCentral: d.reglages.joursCentral || 0, jourCommande: d.reglages.jourCommande || 0, joursLivr: { sophia: (d.reglages.joursLivr || {}).sophia || [], antibes: (d.reglages.joursLivr || {}).antibes || [] }, joursFrais: d.reglages.joursFrais || [], cycleMax: d.reglages.cycleMax || 0, v6Tour: d.reglages.v6Tour || [], v6Cuisine: d.reglages.v6Cuisine || [], v6Pret: d.reglages.v6Pret || 0, v6Trajet: d.reglages.v6Trajet || 0, v6MargeH: d.reglages.v6MargeH || 0, atelier: d.reglages.atelier || 'sophia' };
     const r = await A().api('gestion/tout', corps); Object.assign(G.d, r); G.d.v2 = true; A().dire('Enregistré.');
   };
   const viderDemo = async () => { if (!confirm('Effacer toutes les données de démonstration et commencer avec les vôtres ?')) return;
@@ -825,7 +825,7 @@
     f.onsubmit = A().action(async e => { e.preventDefault(); const v = (tr, n) => tr.querySelector(`[name=${n}]`).value.trim();
       G.d.fournisseurs = $$('#g-fourn-f tbody tr[data-nom]').map(tr => { const nom = tr.dataset.nom, old = G.d.fournisseurs.find(x => x.nom === nom), delai = Math.min(60, Math.max(0, Math.round(+v(tr, 'delai')) || 0));
         G.d.ingredients.filter(i => i.fournisseur === nom).forEach(i => { i.delai = delai; });
-        return { id: (old && old.id) || uid('f'), nom, tel: v(tr, 'tel'), email: v(tr, 'email'), delai, jours: v(tr, 'jours'), secours: v(tr, 'secours'), plan: v(tr, 'plan'), note: (old && old.note) || '', lienPaiement: /^https:\/\/[^\s<>"'`\\]+$/.test(v(tr, 'lien')) ? v(tr, 'lien').slice(0, 300) : '' }; });
+        return { id: (old && old.id) || uid('f'), nom, tel: v(tr, 'tel'), email: v(tr, 'email'), delai, jours: v(tr, 'jours'), secours: v(tr, 'secours'), plan: v(tr, 'plan'), note: (old && old.note) || '', conges: (old && old.conges) || '', lienPaiement: /^https:\/\/[^\s<>"'`\\]+$/.test(v(tr, 'lien')) ? v(tr, 'lien').slice(0, 300) : '' }; });
       await sauver('fournisseurs', 'ingredients'); rendre(); A().dire(`${G.d.fournisseurs.length} fournisseur(s) enregistré(s).`); }); };
   const brancherStock = (P, prodRes) => { brancherFourn();
     $$('[data-shop]').forEach(b => { b.onclick = () => { G.shop = b.dataset.shop; try { localStorage.setItem('mb-g-shop', G.shop); } catch { /* private mode */ } rendre(); }; });
@@ -1812,21 +1812,64 @@
   const fermeP = b => Math.max(...(SERV6[b] || [['', 21]]).map(x => x[1]));
   /* x = share of the last-day portions that would be left at closing; fin = last 3 hours before closing */
   /* order history (owner, 5 Dec 2026): ordered on, expected (supplier lead time), received on, delay, or missed when the expected day has passed */
+/* SUPPLIER HOLIDAYS (owner, 5 Dec 2026: "so we can stock during supplier holidays"): closures stored on the supplier card as
+     "AAAA-MM-JJ:AAAA-MM-JJ;…". A delivery expected during a closure moves to the day after; the last order day to be delivered
+     before the closure = first closed day − lead time − 1. */
+  const congesDe = f => String((f && f.conges) || '').split(';').map(x => x.split(':')).filter(p => /^\d{4}-\d\d-\d\d$/.test(p[0]) && /^\d{4}-\d\d-\d\d$/.test(p[1] || '') && p[0] <= p[1]);
+  const fermeF = (nom, j) => congesDe((G.d.fournisseurs || []).find(x => x.nom === nom)).some(([a, z]) => j >= a && j <= z);
+  const congesJ = j => (G.d.fournisseurs || []).filter(f => congesDe(f).some(([a, z]) => j >= a && j <= z));
+  const delaiF = f => f.delai || Math.max(0, ...G.d.ingredients.filter(i => i.fournisseur === f.nom).map(i => i.delai || 0));
+  const congesProches = (n = 45) => { const A = auj(), L = []; (G.d.fournisseurs || []).forEach(f => congesDe(f).forEach(([a, z]) => { if (z >= A && a <= plus(A, n)) L.push({ f, a, z, jours: ecartJ(a, z) + 1, dernier: plus(a, -delaiF(f) - 1) }); })); return L.sort((x, y) => x.a.localeCompare(y.a)); };
+  const congesBloc = () => { const P = congesProches(45), A = auj(), adm = estAdmin(), L = fournisseursListe(), n = L.reduce((t, x) => t + congesDe(x.f).length, 0);
+    return `<div class="c6-conges" id="v6-conges">${P.length ? `<ul class="c6-al">${P.map(x => `<li class="${x.dernier <= plus(A, 2) ? 'urg' : ''}">🏖️ <b>${esc(x.f.nom)}</b> fermé du ${fr(x.a)} au ${fr(x.z)} (${x.jours} j) : <b>stocker avant</b>, dernière commande ${x.dernier < A ? `<span class="down">dépassée : appeler le secours${x.f.secours ? ' (' + esc(x.f.secours) + ')' : ''}</span>` : 'le ' + fr(x.dernier)} pour ${x.jours} jour(s) de fermeture.</li>`).join('')}</ul>` : ''}
+      <details class="v6-plus"${G.cgOuv ? ' open' : ''} data-cg-fold><summary>🏖️ Congés des fournisseurs (${n} période(s))</summary><div class="v-defile"><table class="v-tab c6-cg"><thead><tr><th>Fournisseur</th><th>Fermetures</th>${adm ? '<th>Ajouter une fermeture</th>' : ''}</tr></thead><tbody>${L.map((x, i) => `<tr><td><b>${esc(x.f.nom)}</b><small>délai ${x.delai} j</small></td><td>${congesDe(x.f).map(([a, z], k) => `<span class="pl-st">${fr(a)} → ${fr(z)}${adm ? ` <button type="button" class="lien" data-cg-del="${i}:${k}" aria-label="Supprimer cette fermeture">✕</button>` : ''}</span>`).join(' ') || '–'}</td>${adm ? `<td><input type="date" data-cg-a="${i}" aria-label="Fermé du"> <input type="date" data-cg-z="${i}" aria-label="au"> <button type="button" class="btn" data-cg-add="${i}">Ajouter</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="3">Aucun fournisseur.</td></tr>'}</tbody></table></div>
+      <p class="aide">Pendant les congés d’un fournisseur, ses livraisons attendues sont décalées après la réouverture, et l’app rappelle la dernière date de commande pour stocker avant.</p></details></div>`; };
+  const brancherConges = () => { const L = fournisseursListe(), fo = $('[data-cg-fold]'); if (fo) fo.ontoggle = () => { G.cgOuv = fo.open; };
+    const save = async (x, list) => { let f = G.d.fournisseurs.find(y => y.nom === x.f.nom); if (!f) { f = { ...x.f, id: uid('f'), delai: x.delai }; G.d.fournisseurs.push(f); }
+      f.conges = list.map(p => p.join(':')).join(';').slice(0, 400); G.memo = null; G.cgOuv = true; await sauver('fournisseurs'); rendre(); };
+    $$('[data-cg-add]').forEach(b => { b.onclick = A().action(async () => { const i = +b.dataset.cgAdd, x = L[i], a = $(`[data-cg-a="${i}"]`).value, z = $(`[data-cg-z="${i}"]`).value || a;
+      if (!a) return A().dire('Choisir la date de début de la fermeture.', false); if (z < a) return A().dire('La fin est avant le début.', false);
+      await save(x, [...congesDe(x.f), [a, z]].sort((p, q) => p[0].localeCompare(q[0]))); A().dire(`Congés de ${x.f.nom} enregistrés.`); }); });
+    $$('[data-cg-del]').forEach(b => { b.onclick = A().action(async () => { const [i, k] = b.dataset.cgDel.split(':').map(Number), x = L[i]; await save(x, congesDe(x.f).filter((_, n) => n !== k)); }); }); };
   const delaiCmd = c => { const f = (G.d.fournisseurs || []).find(x => x.nom === c.fournisseur); return (f && f.delai) || Math.max(0, ...c.lignes.map(([id]) => (ing(id) || {}).delai || 0)); };
-  const suiviCmd = c => { const cmd = c.confirme || c.jour, att = plus(cmd, delaiCmd(c)), A = auj();
+  const suiviCmd = c => { const cmd = c.confirme || c.jour, A = auj(); let att = plus(cmd, delaiCmd(c)); for (let k = 0; k < 90 && fermeF(c.fournisseur, att); k++) att = plus(att, 1);
     if (c.statut === 'annulee') return { cmd, att, cls: '', txt: 'Annulée', k: 'annulee' };
     if (c.statut === 'recue') { const e = ecartJ(att, c.recue || att); return e > 0 ? { cmd, att, e, cls: 'g-manque', txt: `En retard de ${e} j`, k: 'retard' } : { cmd, att, e, cls: 'ok', txt: e < 0 ? `À l’heure (${-e} j d’avance)` : 'À l’heure', k: 'heure' }; }
     const e = ecartJ(att, A); return e > 0 ? { cmd, att, e, cls: 'g-manque', txt: `Manquée : pas reçue, ${e} j de retard`, k: 'manquee' } : { cmd, att, cls: '', txt: e === 0 ? 'En route, attendue aujourd’hui' : 'En route', k: 'route' }; };
   /* production and delivery calendar (owner, 5 Dec 2026: "production and shipping calendar" at the top of the Atelier): 14 days from today,
      kitchen days at Sophia, trips to Antibes, supplier deliveries expected (lead time), late ones in red on today, closed days */
-  const cal6 = R => { const A = auj(), env = G.d.commandes.filter(c => c.statut === 'envoyee').map(c => ({ c, s: suiviCmd(c) }));
-    const cell = j => { const w = jw(j), cu = V6.cuisine.includes(w), tr = V6.tour.includes(w), so = ouvert6('sophia', j), an = ouvert6('antibes', j), it = [];
+  const cal6 = R => { const A = auj(), vue = G.c6vue || '2s', dec = G.c6dec || 0, lundi = j => plus(j, -jw(j));
+    let jours, titre, mois = '';
+    if (vue === 'mois') { const d = new Date(A + 'T12:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + dec); const m0 = d.toISOString().slice(0, 10), e = new Date(d); e.setUTCMonth(e.getUTCMonth() + 1); const fin = plus(e.toISOString().slice(0, 10), -1), deb = lundi(m0);
+      jours = Array.from({ length: Math.ceil((ecartJ(deb, fin) + 1) / 7) * 7 }, (_, k) => plus(deb, k)); mois = m0.slice(0, 7); titre = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
+    else if (vue === 'semaine') { const deb = plus(lundi(A), 7 * dec); jours = Array.from({ length: 7 }, (_, k) => plus(deb, k)); titre = `semaine du ${jc6(deb)} au ${jc6(plus(deb, 6))}`; }
+    else { const deb = plus(A, 14 * dec); jours = Array.from({ length: 14 }, (_, k) => plus(deb, k)); titre = dec ? `du ${jc6(deb)} au ${jc6(plus(deb, 13))}` : '14 prochains jours'; }
+    const env = G.d.commandes.filter(c => c.statut === 'envoyee').map(c => ({ c, s: suiviCmd(c) })), rec = G.d.commandes.filter(c => c.statut === 'recue' && c.recue);
+    const cell = j => { const w = jw(j), cu = V6.cuisine.includes(w), tr = V6.tour.includes(w), so = ouvert6('sophia', j), an = ouvert6('antibes', j), passe = j < A, it = [];
       if (cu) it.push(`<li class="c6-prod${j === R.P ? ' c6-proch' : ''}">🍳 Production${j === R.P ? ' · prochaine' : ''}</li>`);
       if (tr) it.push(`<li class="c6-liv${j === R.T ? ' c6-proch' : ''}">🚚 Livraison Antibes${j === R.T ? ' · prochaine' : ''}</li>`);
-      env.filter(x => x.s.att === j || (j === A && x.s.att < A)).forEach(x => it.push(`<li class="c6-four${x.s.att < A ? ' c6-retard' : ''}">📦 ${esc(x.c.fournisseur || 'Fournisseur')}${x.s.att < A ? ` · en retard (attendue le ${fr(x.s.att)})` : ''}</li>`));
-      const ferme = [!so && 'Sophia', !an && 'Antibes'].filter(Boolean);
-      return `<div class="c6-j${j === A ? ' c6-auj' : ''}${!so && !an ? ' c6-ferme' : ''}" data-c6-j="${j}"><div class="c6-d">${j === A ? 'Aujourd’hui · ' : ''}${jc6(j)}</div><ul>${it.join('') || '<li class="c6-rien">rien de prévu</li>'}</ul>${ferme.length ? `<small>Fermé : ${ferme.join(', ')}</small>` : ''}</div>`; };
-    return `<details class="c6" id="v6-cal" open><summary>📅 Calendrier production et livraisons · prochaine production <b>${jc6(R.P)}</b> · prochaine livraison à Antibes <b>${jc6(R.T)}</b></summary><div class="v-defile"><div class="c6-grille">${Array.from({ length: 14 }, (_, k) => cell(plus(A, k))).join('')}</div></div><p class="aide">🍳 cuisine à Sophia · 🚚 tournée vers Antibes · 📦 livraison fournisseur attendue (selon son délai) · en rouge : en retard.</p></details>`; };
+      if (joursFrais().includes(w)) it.push('<li class="c6-four">🥬 Livraison frais</li>');
+      if (w === jourCmd() - 1) it.push('<li class="c6-four">📦 Livraison sec, surgelé</li>');
+      G.d.commandes.filter(c => (c.statut === 'envoyee' || c.statut === 'recue') && (c.confirme || c.jour) === j).forEach(c => it.push(`<li class="c6-cmd">🛒 Commande ${esc(c.fournisseur || '')}</li>`));
+      if (j === A) G.d.commandes.filter(c => c.statut === 'panier').forEach(c => it.push(`<li class="c6-cmd c6-apasser">🛒 ${esc(c.fournisseur || '')} : à commander (panier)</li>`));
+      congesJ(j).forEach(f => it.push(`<li class="c6-conge">🏖️ ${esc(f.nom)} fermé</li>`));
+      if (!passe) env.filter(x => x.s.att === j || (j === A && x.s.att < A)).forEach(x => it.push(`<li class="c6-four${x.s.att < A ? ' c6-retard' : ''}">📦 ${esc(x.c.fournisseur || 'Fournisseur')}${x.s.att < A ? ` · en retard (attendue le ${fr(x.s.att)})` : ''}</li>`));
+      rec.filter(c => c.recue === j && j <= A).forEach(c => it.push(`<li class="c6-four c6-recu">📦 ${esc(c.fournisseur || 'Fournisseur')} · reçue</li>`));
+      const ferme = [!so && 'Sophia', !an && 'Antibes'].filter(Boolean), hors = mois && j.slice(0, 7) !== mois;
+      /* figures (owner: "past weeks and future weeks predictions based on sales averages"): past days = portions sold per shop
+         (till and online sales), today and later = forecast per shop from the same-weekday averages the planner uses */
+      const nums = passe ? (() => { const v = BS.map(b => [b, vendu6(b, j)]); totV += v.reduce((t, x) => t + x[1], 0); return v.some(x => x[1]) ? `<div class="c6-n c6-vendu" title="Portions vendues">vendu ${v.filter(x => x[1]).map(([b, q]) => `${nomB6(b)} <b>${nb(q, 0)}</b>`).join(' · ')}</div>` : '<div class="c6-n c6-rien">aucune vente</div>'; })()
+        : (() => { const v = BS.map(b => [b, prevB6(b, j)]).filter(x => x[1] > 0); totP += v.reduce((t, x) => t + x[1], 0); return v.length ? `<div class="c6-n c6-prev" title="Portions prévues (moyenne des mêmes jours de semaine)">≈ ${v.map(([b, q]) => `${nomB6(b)} <b>${nb(q, 0)}</b>`).join(' · ')}</div>` : ''; })();
+      return `<div class="c6-j${j === A ? ' c6-auj' : ''}${!so && !an ? ' c6-ferme' : ''}${passe ? ' c6-passe' : ''}${hors ? ' c6-hors' : ''}" data-c6-j="${j}"><div class="c6-d">${j === A ? 'Aujourd’hui · ' : ''}${mois ? +j.slice(8) : jc6(j)}</div>${nums}<ul>${it.join('') || '<li class="c6-rien">rien de prévu</li>'}</ul>${ferme.length ? `<small>Fermé : ${ferme.join(', ')}</small>` : ''}</div>`; };
+    const BS = Object.keys(BTQ); let totP = 0, totV = 0; const cases = jours.map(cell).join('');
+    const vb = (k, t) => `<button type="button" class="sm6-chip${vue === k ? ' on' : ''}" data-c6-vue="${k}" aria-pressed="${vue === k}">${t}</button>`;
+    return `<details class="c6" id="v6-cal"${G.c6ferme ? '' : ' open'}><summary>📅 Calendrier production et livraisons · prochaine production <b>${jc6(R.P)}</b> · prochaine livraison à Antibes <b>${jc6(R.T)}</b></summary>${congesBloc()}
+      <div class="c6-barre"><span class="c6-vues">${vb('semaine', 'Semaine')}${vb('2s', '2 semaines')}${vb('mois', 'Mois')}</span><span class="c6-nav"><button type="button" class="btn" data-c6-nav="-1" aria-label="Période précédente">‹</button><b class="c6-titre">${titre}</b><button type="button" class="btn" data-c6-nav="1" aria-label="Période suivante">›</button>${dec ? '<button type="button" class="lien" data-c6-nav="0">Aujourd’hui</button>' : ''}</span></div>
+      <div class="v-defile"><div class="c6-grille${mois ? ' c6-mois' : ''}">${mois ? NOMS_J.map(n => `<div class="c6-entete">${n}</div>`).join('') : ''}${cases}</div></div><p class="c6-tot">Sur la période : ${totV ? `<b>${nb(totV, 0)}</b> portions vendues (jours passés)` : jours[0] < A ? 'aucune vente enregistrée les jours passés' : ''}${totV || jours[0] < A ? ' · ' : ''}${totP ? `<b>≈ ${nb(totP, 0)}</b> portions prévues (aujourd’hui et après, moyenne des mêmes jours de semaine)` : 'rien de prévu'}</p><p class="aide">🍳 cuisine à Sophia · 🚚 tournée vers Antibes · 🥬📦 livraison fournisseur (jours habituels, attendue selon son délai, ou reçue) · 🛒 commande passée ou à passer · 🏖️ fournisseur fermé · en rouge : en retard. Les jours passés montrent le calendrier prévu.</p></details>`; };
+  const vendu6 = (b, j) => (memo('vj6:' + b, () => { const m = {}; ventesB6(b).forEach(({ l }) => { const d = l.j || String(l.d || '').slice(0, 10); if (d) m[d] = (m[d] || 0) + (Number(l.q) || 0); }); return m; }))[j] || 0;
+  const prevB6 = (b, j) => ouvert6(b, j) ? memo(`pb6:${b}:${j}`, () => G.d.recettes.reduce((t, r) => t + prev6(r, b, j), 0)) : 0;
+  const brancherCal6 = () => { const d = $('#v6-cal'); if (d) d.ontoggle = () => { G.c6ferme = !d.open; }; $$('[data-c6-vue]').forEach(b => { b.onclick = () => { G.c6vue = b.dataset.c6Vue; G.c6dec = 0; rendre(); }; });
+    $$('[data-c6-nav]').forEach(b => { b.onclick = () => { const n = +b.dataset.c6Nav; G.c6dec = n ? (G.c6dec || 0) + n : 0; rendre(); }; }); };
   const histo6 = () => { const H = G.d.commandes.filter(c => c.statut !== 'panier').map(c => ({ c, s: suiviCmd(c) })).sort((x, y) => (y.s.cmd || '').localeCompare(x.s.cmd || '') || String(y.c.id).localeCompare(String(x.c.id)));
     if (!H.length) return '<div class="v6-histo" id="v6-histo"><h4>📜 Historique des commandes</h4><p class="aide">Aucune commande passée pour l’instant.</p></div>';
     const n = kk => H.filter(x => x.s.k === kk).length, R = H.filter(x => x.s.k === 'retard'), moyR = R.length ? Math.round(R.reduce((t, x) => t + x.s.e, 0) / R.length * 10) / 10 : 0;
@@ -2186,7 +2229,8 @@
      calendar (step 2, calendar optimiser) */
   /* kitchen and trip days: the calendar the owner saved, else the OPTIMISED one (owner, 5 Dec 2026: "optimize production: maintain
      sales with minimum refill days and minimum central production days"): fewest trips, then fewest kitchen days, every service covered */
-  const V6 = { get tour() { const x = ((G.d && G.d.reglages) || {}).v6Tour || []; return x.length ? x : G.d ? optBest6().T : [1, 4]; }, get cuisine() { const x = ((G.d && G.d.reglages) || {}).v6Cuisine || []; return x.length ? x : G.d ? optBest6().K : [0, 1, 2, 3, 4]; }, pret: 8, ingJ: 7,
+  const V6 = { get tour() { const b = G.v6b, x = b ? (b.auto ? [] : b.T) : ((G.d && G.d.reglages) || {}).v6Tour || []; return x.length || (b && !b.auto) ? x : G.d ? optBest6().T : [1, 4]; }, get cuisine() { const b = G.v6b, x = b ? (b.auto ? [] : b.K) : ((G.d && G.d.reglages) || {}).v6Cuisine || []; return x.length || (b && !b.auto) ? x : G.d ? optBest6().K : [0, 1, 2, 3, 4]; },
+    get pret() { const b = G.v6b, v = b ? b.pret : ((G.d && G.d.reglages) || {}).v6Pret; return v >= 5 ? v : 8; }, get trajet() { const b = G.v6b, v = b ? b.trajet : ((G.d && G.d.reglages) || {}).v6Trajet; return v > 0 ? v : 60; }, get marge() { const b = G.v6b; return Math.max(0, Math.min(24, (b ? b.marge : ((G.d && G.d.reglages) || {}).v6MargeH) || 0)); }, ingJ: 7,
     hor: { sophia: { j: [0, 1, 2, 3, 4], txt: '9:00-17:00', fin: 17, serv: 1 }, antibes: { j: [1, 2, 3, 4, 5], txt: '11:30-15:30 · 17:30-21:00', fin: 21, serv: 2 } } };
   const ouvert6 = (b, j) => ((V6.hor[b] || {}).j || []).includes(jw(j));
   const prochDe6 = (jours, de) => { for (let k = 0; k < 8; k++) { const j = plus(de, k); if (jours.includes(jw(j))) return j; } return de; };
@@ -2251,7 +2295,66 @@
   /* CALENDAR OPTIMISER: every set of kitchen days (Monday to Friday) and of Antibes trips (on a kitchen day when Antibes is open)
      is tried over a week; a service is covered when the latest supply before it is still within the shortest life of the A dishes
      (hours from 08:00 to the end of the service). Kept: everything covered, then the fewest trips, then the fewest kitchen days. */
-  const optCalc6 = () => memo('optc6', () => { const A_ = G.d.recettes.filter(r => classe(r) === 'A'), H = 24 * Math.min(...(A_.length ? A_ : [{}]).map(r => Math.min(consJ(r), cycleMax())));
+  /* SMART CALENDAR (owner, 5 Dec 2026): one line per day from 5 h to 22 h - production (ready at the departure time), trip to
+     Antibes (departure → arrival), and each shop's services coloured by freshness: green when the latest supply is still within
+     the shelf life used by the calendar, red when the shop is open with nothing fresh (same rule as the optimiser). Auto-sync =
+     the optimiser chooses the days; chips and sliders make a preview (nothing saved) until "Enregistrer". The freshness margin
+     can only shorten the shelf life of the dish sheets, never extend it. */
+  const nomB6 = b => String(BTQ[b] || b).split(' ')[0];
+  const hm6 = s => { const [h, m] = String(s).trim().split(':'); return (+h || 0) + (+m || 0) / 60; };
+  const servH6 = b => String(V6.hor[b].txt).split('·').map(x => x.split('-').map(hm6));
+  const hTxt6 = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+  const reg6 = () => (G.d && G.d.reglages) || {};
+  const auto6 = () => G.v6b ? G.v6b.auto : !((reg6().v6Tour || []).length || (reg6().v6Cuisine || []).length);
+  const smart6 = R => { const O = optCalc6(), K = V6.cuisine, T = V6.tour, pret = V6.pret, traj = V6.trajet, arr = pret + traj / 60, H = O.H, M = O.manque(K, T), b6 = G.v6b, adm = estAdmin(), auto = auto6();
+    const h0 = 5, h1 = 22, X = h => ((Math.max(h0, Math.min(h1, h)) - h0) / (h1 - h0) * 100).toFixed(2) + '%', W = (a, z) => ((Math.min(h1, z) - Math.max(h0, a)) / (h1 - h0) * 100).toFixed(2) + '%';
+    const bar = (a, z, cls, lib, tip) => z <= h0 || a >= h1 || z <= a ? '' : `<span class="tl-b ${cls}" style="left:${X(a)};width:${W(a, z)}" title="${esc(tip || lib)}">${lib}</span>`;
+    const depuis = (D, j) => { let e = 0; while (e < 7 && !D.includes((jw(j) - e + 7) % 7)) e++; return e; };
+    const ouvA = servH6('antibes')[0][0], tard = V6.tour.length && arr > ouvA;
+    let ko = 0, okN = 0;
+    const lane = (lib, cls, html) => `<div class="tl-lane"><span class="tl-lib ${cls}">${lib}</span><div class="tl-piste">${html}</div></div>`;
+    const jour = j => { const w = jw(j), cu = K.includes(w), tr = T.includes(w);
+      const shop = b => { if (!ouvert6(b, j)) return `<span class="tl-ferme">fermée</span>`; const e = depuis(b === 'sophia' ? K : T, j), fin = e > 6 ? -1 : pret + H - e * 24, deb = e === 0 ? pret : h0;
+        const band = e <= 6 && fin > h0 ? bar(deb, fin, 'tl-frais-' + b, '', `plats frais jusqu’à ${fin >= 24 ? 'demain' : hTxt6(fin)}`) : '';
+        return band + servH6(b).map(([a, z]) => { const ok = e <= 6 && e * 24 + z - pret <= H; ok ? okN++ : ko++; return bar(a, z, ok ? 'tl-ok' : 'tl-ko', ok ? '✓' : '✗ rien de frais', `${BTQ[b]} ${hTxt6(a)}-${hTxt6(z)} : ${ok ? 'plats frais' : 'aucun plat frais'}`); }).join(''); };
+      return `<div class="tl-jour${j === auj() ? ' tl-auj' : ''}" data-tl-j="${j}"><div class="tl-d">${jc6(j)}</div><div class="tl-lanes">
+        ${lane('🍳 Production', 'c-prod', cu ? bar(Math.max(h0, pret - 3), pret, 'tl-prod', `lots prêts ${hTxt6(pret)}`) : '')}
+        ${lane('🚚 Tournée', 'c-liv', tr ? bar(pret, arr, 'tl-liv' + (tard ? ' tl-tard' : ''), `${hTxt6(pret)} → ${hTxt6(arr)}`, `départ ${hTxt6(pret)}, arrivée à Antibes ${hTxt6(arr)}`) : '')}
+        ${lane('🏪 Sophia', 'c-so', shop('sophia'))}${lane('🏪 Antibes', 'c-an', shop('antibes'))}</div></div>`; };
+    const ax = [6, 8, 10, 12, 14, 16, 18, 20, 22].map(h => `<span style="left:${X(h)}">${h} h</span>`).join('');
+    const tlns = R.J.map(jour).join('');
+    const ruptures = Object.keys(BTQ).map(b => ({ b, n: G.d.recettes.filter(r => moyJour(r, b) > 0).map(r => tient6(r, b)).filter(t => t && !t.ok).length }));
+    const chip = (attr, d, on, off, tip) => `<button type="button" class="sm6-chip${on ? ' on' : ''}" ${attr}="${d}" aria-pressed="${on}"${off ? ' disabled' : ''}${tip ? ` title="${tip}"` : ''}>${NOMS_J[d]}</button>`;
+    const ctl = adm ? `<div class="sm6-ctl">
+        <div class="sm6-mode">Mode : <b class="${auto ? 'ok' : ''}">${auto ? '🔄 Auto (optimiseur)' : '✋ Manuel'}</b> <button type="button" class="btn vert" data-sm6-auto>🔄 Auto-sync</button><small>L’optimiseur choisit le moins de jours de cuisine et de tournées sans jamais laisser un service sans plats frais, et suit les heures d’ouverture et la durée de vie des plats.</small></div>
+        <div class="sm6-l"><b>Jours de production</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-k', d, K.includes(d), d > 4 && !K.includes(d), d > 4 ? 'Cuisine fermée le week-end' : '')).join('')}</div>
+        <div class="sm6-l"><b>Tournées Antibes</b> ${[0, 1, 2, 3, 4, 5, 6].map(d => chip('data-sm6-t', d, T.includes(d), !K.includes(d) || !V6.hor.antibes.j.includes(d), !V6.hor.antibes.j.includes(d) ? 'Antibes fermée' : !K.includes(d) ? 'Pas de cuisine ce jour : cocher d’abord la production' : '')).join('')}</div>
+        <div class="sm6-sl"><label>Lots prêts et départ <input type="range" min="5" max="11" step="0.5" value="${pret}" data-sm6-r="pret"><output>${hTxt6(pret)}</output></label>
+          <label>Temps de trajet vers Antibes <input type="range" min="15" max="180" step="15" value="${traj}" data-sm6-r="trajet"><output>${traj} min</output></label>
+          <label>Marge de fraîcheur <input type="range" min="0" max="24" step="2" value="${V6.marge}" data-sm6-r="marge"><output>${V6.marge} h</output></label></div>
+        <p class="aide">Durée de vie retenue par le calendrier : <b>${nb(H, 0)} h</b> (plat A le plus court${V6.marge ? ` moins ${V6.marge} h de marge` : ''}). La marge ne peut que raccourcir la durée des fiches, jamais l’allonger.</p>
+        ${b6 ? `<p class="sm6-apercu">Aperçu non enregistré : toute la page (alertes, production, tournées) est calculée avec ces réglages. <button type="button" class="btn vert" data-sm6-ok>Enregistrer</button> <button type="button" class="btn" data-sm6-non>Annuler</button></p>` : ''}</div>` : '';
+    return `<div class="sm6" id="v6-smart"><h4>📅 Calendrier intelligent : production et livraisons</h4>
+      <p class="sm6-res">${M.length ? `<span class="down">✗ ${M.length} service(s) sans plats frais sur la semaine : ${M.map(([b, d, n]) => `${nomB6(b)} ${NOMS_J[d]} ${n}`).join(', ')}</span>` : '<span class="ok">✓ La production et les tournées couvrent tous les services des deux boutiques</span>'}${tard ? ` · <span class="down">🚚 arrivée à Antibes ${hTxt6(arr)}, après l’ouverture (${hTxt6(ouvA)})</span>` : V6.tour.length ? ` · <span class="ok">🚚 arrivée à Antibes ${hTxt6(arr)}, avant l’ouverture</span>` : ''}
+        · Stock des boutiques : ${ruptures.map(x => x.n ? `<span class="down">${nomB6(x.b)} : ${x.n} plat(s) ne tiennent pas jusqu’à la prochaine livraison</span>` : `<span class="ok">${nomB6(x.b)} tient</span>`).join(' · ')}</p>
+      ${ctl}
+      <div class="v-defile"><div class="tl"><div class="tl-axe"><span class="tl-d"></span><div class="tl-lanes"><div class="tl-lane"><span class="tl-lib"></span><div class="tl-piste tl-ticks">${ax}</div></div></div></div>${tlns}</div></div>
+      <p class="tl-leg"><span class="tl-b tl-prod">production</span> <span class="tl-b tl-liv">tournée</span> <span class="tl-b tl-frais-sophia">fraîcheur Sophia</span> <span class="tl-b tl-frais-antibes">fraîcheur Antibes</span> <span class="tl-b tl-ok">✓ service avec plats frais</span> <span class="tl-b tl-ko">✗ service sans plats frais</span></p></div>`; };
+  const brancherSmart6 = () => { if (!$('#v6-smart')) return;
+    const brouillon = () => G.v6b || (G.v6b = { auto: auto6(), K: [...V6.cuisine], T: [...V6.tour], pret: V6.pret, trajet: V6.trajet, marge: V6.marge });
+    const maj = () => { G.memo = null; rendre(); };
+    $$('[data-sm6-k]').forEach(b => { b.onclick = () => { const B = brouillon(), d = +b.dataset.sm6K; B.auto = false; B.K = B.K.includes(d) ? B.K.filter(x => x !== d) : [...B.K, d].sort(); B.T = B.T.filter(x => B.K.includes(x)); maj(); }; });
+    $$('[data-sm6-t]').forEach(b => { b.onclick = () => { const B = brouillon(), d = +b.dataset.sm6T; B.auto = false; B.T = B.T.includes(d) ? B.T.filter(x => x !== d) : [...B.T, d].sort(); maj(); }; });
+    $$('[data-sm6-r]').forEach(i => { const o = i.parentElement.querySelector('output'), k = i.dataset.sm6R, f = v => k === 'pret' ? hTxt6(v) : k === 'trajet' ? v + ' min' : v + ' h';
+      i.oninput = () => { o.textContent = f(+i.value); }; i.onchange = () => { brouillon()[k] = +i.value; maj(); }; });
+    const enr = async (auto) => { const B = G.v6b || brouillon(), rg = G.d.reglages || (G.d.reglages = {});
+      if (!auto && (!B.K.length || !B.T.length)) return A().dire('Choisir au moins un jour de production et une tournée.', false);
+      rg.v6Cuisine = auto ? [] : B.K; rg.v6Tour = auto ? [] : B.T; rg.v6Pret = B.pret; rg.v6Trajet = B.trajet; rg.v6MargeH = B.marge;
+      G.v6b = null; G.memo = null; await sauver('reglages'); rendre(); A().dire(auto ? 'Calendrier synchronisé automatiquement : l’optimiseur choisit les jours.' : 'Calendrier enregistré : production, tournées et alertes sont recalculées.'); };
+    const a = $('[data-sm6-auto]'); if (a) a.onclick = A().action(() => enr(true));
+    const ok = $('[data-sm6-ok]'); if (ok) ok.onclick = A().action(() => enr(auto6()));
+    const non = $('[data-sm6-non]'); if (non) non.onclick = () => { G.v6b = null; maj(); }; };
+  const optCalc6 = () => memo('optc6', () => { const A_ = G.d.recettes.filter(r => classe(r) === 'A'), H = Math.max(12, 24 * Math.min(...(A_.length ? A_ : [{}]).map(r => Math.min(consJ(r), cycleMax()))) - V6.marge);
     const manque = (K, T) => { const o = []; for (const [b, D] of [['sophia', K], ['antibes', T]]) for (let d = 0; d < 7; d++) { if (!V6.hor[b].j.includes(d)) continue;
         let e = 0; while (e < 7 && !D.includes((d - e + 7) % 7)) e++; for (const [nom, fin] of SERV6[b]) if (e > 6 || e * 24 + fin - V6.pret > H) o.push([b, d, nom]); } return o; };
     const L = []; for (let m = 1; m < 32; m++) { const K = [0, 1, 2, 3, 4].filter(d => m >> d & 1), TT = K.filter(d => V6.hor.antibes.j.includes(d));
@@ -2398,6 +2501,7 @@
     if (!G.d.heures.some(h => h.jour === R.P) && R.plats.some(x => x.produire > 0)) T_(1, false, 'Administrateur', `Saisir le planning de la cuisine du ${nomJ(R.P)} : personne n’est prévu.`, 'aujourd’hui', '<button type="button" class="lien" data-aller="equipe">Planning (Équipe)</button>');
     if (aC.length) T_(1, false, 'Chef', `Mettre au panier les ingrédients qui manquent (${aC.length}).`, 'aujourd’hui', `<button type="button" class="btn" data-v6-cmd>Panier (${eur(aC.reduce((t, x) => t + x.cmd * prixU(x.i), 0))} HT)</button>`);
     if (P.length) T_(1, false, 'Administrateur', `Vérifier les ${P.length} commande(s) du panier, puis « Commander » chacune.`, 'aujourd’hui', '<button type="button" class="btn" data-v6-aller="v6-panier">Voir le panier</button>');
+    congesProches(30).filter(x => x.dernier <= plus(auj(), 3)).forEach(x => T_(1, false, 'Administrateur', `Stocker avant les congés de ${esc(x.f.nom)} (fermé du ${fr(x.a)} au ${fr(x.z)}) : ${x.dernier < auj() ? 'dernière commande dépassée, voir le secours' : 'dernière commande le ' + fr(x.dernier)}.`, x.dernier < auj() ? 'aujourd’hui' : 'avant le ' + fr(x.dernier), '<button type="button" class="btn" data-v6-aller="v6-conges">Voir les congés</button>'));
     if (revue.length) T_(2, false, 'Administrateur', `Revoir ${revue.length} écart(s) de comptage non expliqué(s).`, 'cette semaine', '<button type="button" class="lien" data-v6-aller="v6-revue">Revoir</button>');
     for (const b of aujO) T_(1, compteAuj(b), 'Boutique', compteAuj(b) ? `${BTQ[b]} : comptage du soir fait.` : `${BTQ[b]} : compter les plats à la fermeture.`, `à ${V6.hor[b].fin} h`, compteAuj(b) ? '' : `<button type="button" class="btn" data-v6-cpt="${b}">Compter ${c1(b)}</button>`);
     todo.sort((a, b) => a.fait - b.fait || b.urg - a.urg);
@@ -2439,12 +2543,12 @@
       ${plus6(`Production du ${frc(R.P)} plat par plat${R.bases.length ? ' et bases communes' : ''}`, `<div class="v-defile"><table class="v-tab v5-tab"><thead><tr><th>Plat</th><th>Sophia</th><th>Antibes</th><th>+ secours A</th><th>− prêt</th><th>À produire</th></tr></thead><tbody>${R.plats.map(x => `<tr><td>${esc(x.r.nom)} ${badgeAbc(x.r)}<small>fournée de ${nb(x.N, 0)}</small></td><td>${nb(x.besS, 0)}</td><td>${R.tour ? nb(x.besA, 0) : `<small>tournée ${jc(R.T)}</small>`}</td><td>${nb(x.secu, 0)}</td><td>${nb(x.pret, 0)}</td><td>${x.produire ? `<b>${nb(x.produire, 0)}</b><small>${x.arrondi ? (x.produire > x.brut ? 'fournée entière' : '') : `quantité exacte : ${nb(x.entier - x.brut, 0)} en trop ne se vendraient pas avant la date limite`}</small>${x.planifie >= x.produire ? ' <span class="pl-st ok"><span aria-hidden="true">✓</span> planifié</span>' : ''}` : '<span class="ok">✓ couvert</span>'}</td></tr>`).join('')}</tbody></table></div>
         ${R.bases.length ? `<h4>Bases communes</h4><ul class="v5-liste v6-bases">${R.bases.map(x => `<li><b>${esc(x.p.nom)}</b> · ${x.plats.length > 1 ? `<span class="pl-st ok">partagée par ${x.plats.length} plats</span> ` : ''}${x.plats.map(r => esc(r.nom)).join(', ')}${x.q > 0 ? ` · <b>${qte(x.q, x.p.unite)}</b> pour cette production, en une fois` : ''}</li>`).join('')}</ul>` : ''}`)}`;
     return `<h1>Atelier</h1>${blocWorkflow()}${bandeau()}${choixUi()}
-    <section class="carte v5 v6" id="v6"><div class="v5-tete"><h2>Urgences · problèmes à régler tout de suite</h2><p class="aide">Sophia cuisine, sert sa boutique chaque jour de cuisine et livre Antibes le ${V6.tour.map(k => `<b>${JOURS_SEM[k]}</b>`).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Rien n’est stocké à Antibes. Prochaine production : <b>${nomJ(R.P)}</b>${R.tour ? ' (jour de tournée)' : ''} · prochaine tournée : <b>${nomJ(R.T)}</b>.</p></div>${cal6(R)}
+    <section class="carte v5 v6" id="v6"><div class="v5-tete"><h2>Urgences · problèmes à régler tout de suite</h2><p class="aide">Sophia cuisine, sert sa boutique chaque jour de cuisine et livre Antibes le ${V6.tour.map(k => `<b>${JOURS_SEM[k]}</b>`).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Rien n’est stocké à Antibes. Prochaine production : <b>${nomJ(R.P)}</b>${R.tour ? ' (jour de tournée)' : ''} · prochaine tournée : <b>${nomJ(R.T)}</b>.</p></div>${smart6(R)}${cal6(R)}
     ${blocMenus6()}
     ${blocTodo}
     <ol class="v5-l">
       ${regle(1, 'Compter : le stock des boutiques', 'Chaque soir, la boutique compte ses plats : l’app compare au stock attendu et garde les écarts à revoir.', st(!revue.length && B.every(b => der(b) >= plus(auj(), -1)), revue.length ? `${revue.length} écart(s) à revoir` : B.map(b => `${c1(b)} : ${der(b) ? 'ventes du ' + fr(der(b)) : 'aucune vente'}`).join(' · ')), corps1, act1)}
-      ${regle(2, 'Calendrier : qui est ouvert quand', 'On prévoit les ventes de chaque boutique avec les 4 derniers mêmes jours de semaine, seulement les jours d’ouverture.', st(true, `production ${jc(R.P)} · tournée ${jc(R.T)}`),
+      ${regle(2, 'Calendrier livraison et production', 'On prévoit les ventes de chaque boutique avec les 4 derniers mêmes jours de semaine, seulement les jours d’ouverture.', st(true, `<button type="button" class="lien" data-v6-aller="v6-cal" title="Voir le calendrier par semaine ou par mois">production ${jc(R.P)} · tournée ${jc(R.T)} · 📅 calendrier</button>`),
         `<div class="v-defile"><table class="v-tab v6-cal"><thead><tr><th></th>${R.J.map(j => `<th>${jc(j)}</th>`).join('')}</tr></thead><tbody>
           ${B.map(b => cal(BTQ[b], j => ouvert6(b, j) ? [`${V6.hor[b].txt}<small>${nb(prevJ(b, j), 0)} portions prévues</small>`, 'ouv'] : ['fermée', 'ferme'])).join('')}
           ${cal('Cuisine (Sophia)', j => V6.cuisine.includes(jw(j)) ? [`🍳 lots de Sophia${V6.tour.includes(jw(j)) ? ' + tournée' : ''}`, 'ouv'] : ['–', 'ferme'])}
@@ -2476,6 +2580,7 @@
     $$('[data-v6-sophia]').forEach(b => { b.onclick = A().action(() => envoyer6('sophia', 'Transfert interne Sophia')); });
     $$('[data-v6-appli]').forEach(b => { b.onclick = A().action(async () => { const [K, T] = b.dataset.v6Appli.split('|').map(x => x.split('').map(Number)); if (!confirm(`Appliquer : cuisine ${K.map(d => NOMS_J[d]).join(', ')} et tournées d’Antibes ${T.map(d => NOMS_J[d]).join(', ')} ?`)) return;
       G.d.reglages.v6Cuisine = K; G.d.reglages.v6Tour = T; await sauver('reglages'); rendre(); A().dire('Calendrier appliqué : production, tournées et alertes sont recalculées.'); }); });
+    brancherCal6(); brancherConges(); brancherSmart6();
     $$('[data-v6-urg]').forEach(b => { b.onclick = A().action(() => envoyer6(b.dataset.v6Urg, b.dataset.v6Urg === 'antibes' ? 'Livraison replanifiée à Antibes' : 'Transfert interne Sophia')); });
     $$('[data-v6-prod]').forEach(b => { b.onclick = A().action(produire6); });
     $$('[data-v6-cmd]').forEach(b => { b.onclick = A().action(commander6); });
