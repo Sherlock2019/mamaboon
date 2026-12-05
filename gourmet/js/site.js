@@ -917,6 +917,8 @@
       { const vue = document.body.dataset.vue || 'traiteur', garder = { traiteur: ['#traiteur', '.trat-hero', '#sauts', '#carte', '.coeur'], business: ['#tickets', '.coeur'] /* no Menu Gourmet slider on Menu Business (owner, 4 Dec 2026) */, croisiere: ['#traiteur', '#yacht', '.coeur'] }[vue] || [];
         [...$('#contenu').children].forEach(x => { if (!garder.some(q => x.matches(q))) x.remove(); });
         if (vue === 'business' && $('.composer-b')) $('.composer-b').open = true;
+        /* the composer, team calculator, team menus and ready-made menus straight under Ticket Resto Menu, out of the dish fold (owner, 5 Dec 2026) */
+        if (vue === 'business' && $('.composer-b')) $('.composer-b').before(...['#composer', '#calc-equipe', '#menus-equipe', '.idees'].map(q => $(q)).filter(Boolean));
         /* title above the painted frame, in the white space (owner, 3 Dec 2026) */
         if (vue === 'croisiere' && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); }
         /* Menu Gourmet under Menu Croisière, with an invitation above it (owner, 3 Dec 2026) */

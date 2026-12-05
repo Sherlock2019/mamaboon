@@ -882,3 +882,5 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .yt-recit{max-width:76ch}.yt-recit p{margin:.55em 0;line-height:1.65;color:#20303a}.yt-recit p:first-child{font-size:1.06em}
 .yt-recit .yt-bientot-p{font-weight:800;color:#0b2545}.yt-prevenir{margin-top:8px;display:inline-flex}
 @media(max-width:620px){.yt-bientot-a{display:block;font-size:.6em;margin-top:4px}}
+
+.tickets>.compose{margin:40px 0 10px}.tickets>.eqm{padding:30px 0 0}.tickets>.idees{margin-top:30px}
