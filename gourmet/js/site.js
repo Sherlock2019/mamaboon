@@ -913,6 +913,8 @@
         placer(); $('#boutique').addEventListener('change', () => { placer(); if ($('#voir-tout')) trouver(); else if ($('#resultats')) $('#resultats').innerHTML = tousMenus(); });
       }
       if (/^#(menus-equipe|calc-equipe)$/.test(location.hash) && $('.composer-b')) $('.composer-b').open = true;
+      /* the Ticket Restaurant budget at the top of the calculators (owner, 5 Dec 2026) */
+      ['#composer', '#calc-equipe'].forEach(q => { const z = $(q), b = z && z.querySelector('.fin .c-bud'), c = z && z.querySelector('.champs'); if (b && c) { b.classList.add('bud-haut'); c.before(b); const i = b.querySelector('input'), e = i && i.nextSibling; if (i) { const g = document.createElement('span'); g.className = 'bud-champ'; i.before(g); g.append(i); if (e && e.nodeType === 3) g.append(e); } } });
       /* one page per kind of menu (owner, 2 Dec 2026); the Traiteur Gourmet carousel is the only shared part */
       { const vue = document.body.dataset.vue || 'traiteur', garder = { traiteur: ['#traiteur', '.trat-hero', '#sauts', '#carte', '.coeur'], business: ['#tickets', '.coeur'] /* no Menu Gourmet slider on Menu Business (owner, 4 Dec 2026) */, croisiere: ['#traiteur', '#yacht', '.coeur'] }[vue] || [];
         [...$('#contenu').children].forEach(x => { if (!garder.some(q => x.matches(q))) x.remove(); });

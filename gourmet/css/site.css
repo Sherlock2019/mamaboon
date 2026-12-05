@@ -889,6 +889,14 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 
 .f-photos.n1:has(span+span){grid-template-columns:1fr 1fr;place-items:stretch}
 
-/* dish photos fill their frame (owner, 5 Dec 2026) */
-.f-photos img[src*="carte-photo/"],.f-photos img[src*="/api/photos/"],.f-photos img[src*="produits/banh-bao"],.f-photos img[src*="traiteur/the-glace"],.c-prendre img[src*="carte-photo/"],.c-prendre img[src*="/api/photos/"],.c-prendre img[src*="produits/banh-bao"],.c-prendre img[src*="traiteur/the-glace"],.eqm-img img[src*="carte-photo/"],.eqm-img img[src*="/api/photos/"],.eqm-img img[src*="produits/banh-bao"],.eqm-img img[src*="traiteur/the-glace"],.c-photo img[src*="carte-photo/"],.c-photo img[src*="/api/photos/"],.c-photo img[src*="produits/banh-bao"],.c-photo img[src*="traiteur/the-glace"]{object-fit:cover!important;mix-blend-mode:normal}
+/* dish photos shown whole, never cropped (owner, 5 Dec 2026) */
+.f-photos img[src*="carte-photo/"],.f-photos img[src*="/api/photos/"],.f-photos img[src*="produits/banh-bao"],.f-photos img[src*="traiteur/the-glace"],.c-prendre img[src*="carte-photo/"],.c-prendre img[src*="/api/photos/"],.c-prendre img[src*="produits/banh-bao"],.c-prendre img[src*="traiteur/the-glace"],.eqm-img img[src*="carte-photo/"],.eqm-img img[src*="/api/photos/"],.eqm-img img[src*="produits/banh-bao"],.eqm-img img[src*="traiteur/the-glace"],.c-photo img[src*="carte-photo/"],.c-photo img[src*="/api/photos/"],.c-photo img[src*="produits/banh-bao"],.c-photo img[src*="traiteur/the-glace"]{object-fit:contain!important;mix-blend-mode:normal}
 .f-photos span:has(img[src*="carte-photo/"]),.f-photos span:has(img[src*="/api/photos/"]),.f-photos span:has(img[src*="banh-bao"]),.f-photos span:has(img[src*="the-glace"]){border-radius:12px}
+
+.c-prendre img[src*="carte-photo/"]{width:108px;height:144px}
+.c-photo img[src*="carte-photo/"]{height:300px}
+@media(max-width:620px){.c-photo img[src*="carte-photo/"]{height:min(110vw,420px)}}
+.f-photos:has(img[src*="carte-photo/"]){height:220px}
+.compose .bud-haut{display:block;margin:18px 0 6px;font-size:18px;line-height:1.9;color:var(--lime)}.compose .bud-haut input{margin:0 6px 0 0;vertical-align:middle}
+.compose .bud-haut input{width:110px;min-height:46px;font-size:20px}
+.compose .bud-champ{display:inline-block;white-space:nowrap}
