@@ -363,6 +363,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
   if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
+  if (/^\/api\/admin\/cv\//.test(p)) return ['equipe'];
   if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
   if (/^\/api\/admin\/keys\/(openai|anthropic)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/(keys|test)\//.test(p)) return ['paiements'];
@@ -623,6 +624,17 @@ async function route(req, res, u) {
     const b = await lireJson(req, 4e6), out = importerVentes(CANAUX_IMPORT.includes(b.canal) ? b.canal : 'caisse', bt, 'Envoi automatique de la caisse', b.lignes);
     sauver(x => { if ((x.caissePush || {})[bt]) x.caissePush[bt].dernier = new Date().toISOString(); }); return envoyer(out);
   }
+  /* CV file of a job application (owner, 6 Dec 2026): PDF/DOC/DOCX up to 5 MB, private, deleted after 180 days */
+  if (m === 'POST' && p === '/api/candidature/cv') {
+    memeSite(req); limite('cvf' + ip, 6, 36e5); limite('cvf*', 300, 36e5);
+    const d = await corps(req, 5e6), z = d.subarray(0, 4);
+    const ext = z.toString('latin1') === '%PDF' ? 'pdf' : z.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])) ? 'doc' : z.equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) && d.includes('word/') ? 'docx' : null;
+    if (!ext) throw new Err(400, 'Le CV doit être un fichier PDF ou Word.');
+    const dir = path.join(DATA, 'cv'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try { const t = Date.now(); for (const f of fs.readdirSync(dir)) { const q = path.join(dir, f); if (t - fs.statSync(q).mtimeMs > 180 * 864e5) fs.unlinkSync(q); } } catch { /* cleanup is best effort */ }
+    const n = crypto.randomBytes(12).toString('hex') + '.' + ext; fs.writeFileSync(path.join(dir, n), d, { mode: 0o600 });
+    return envoyer({ cv: n });
+  }
   if (m === 'POST' && p === '/api/inscription') {
     memeSite(req); limite('ins' + ip, 10, 36e5); limite('ins*', 600, 36e5);
     const b = await lireJson(req);
@@ -798,7 +810,8 @@ async function route(req, res, u) {
       if (b.franchise !== undefined) { const f = b.franchise, S = (v, n) => v === undefined || (typeof v === 'string' && v.length <= n && !/[<>\u0000-\u0008]/.test(v));
         if (!f || typeof f !== 'object' || Array.isArray(f) || (f.actif !== undefined && typeof f.actif !== 'boolean') || !S(f.titre, 80) || !S(f.accroche, 240) || !S(f.intro, 1200) || !S(f.question, 240) || !S(f.bouton, 40) || !S(f.email, 120) || (f.photo !== undefined && f.photo !== '' && !IMG_UP.test(String(f.photo))) || (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email))
           || (f.atouts !== undefined && (!Array.isArray(f.atouts) || f.atouts.length > 4 || f.atouts.some(a => !Array.isArray(a) || a.length !== 2 || !S(a[0], 80) || !S(a[1], 800))))
-          || [f.apports, f.delais].some(l => l !== undefined && (!Array.isArray(l) || l.length > 8 || l.some(a => !a || !S(a, 60))))) throw new Err(400, 'Réglage Franchise invalide.'); }
+          || [f.apports, f.delais].some(l => l !== undefined && (!Array.isArray(l) || l.length > 8 || l.some(a => !a || !S(a, 60))))
+          || (f.ant !== undefined && (!f.ant || typeof f.ant !== 'object' || Array.isArray(f.ant) || Object.keys(f.ant).some(k => !['badge', 'titre', 'accroche', 'bouton', 'post'].includes(k)) || !S(f.ant.badge, 40) || !S(f.ant.titre, 100) || !S(f.ant.accroche, 240) || !S(f.ant.bouton, 40) || !(f.ant.post === undefined || (typeof f.ant.post === 'string' && f.ant.post.length <= 8000 && !/[<\u0000-\u0008]/.test(f.ant.post)))))) throw new Err(400, 'Réglage Franchise invalide.'); }
       /* Boon Market menu entry on/off (owner, 4 Dec 2026: "make boon market hidable and hide it for now"): hidden unless visible === true */
       if (b.market !== undefined && (!b.market || typeof b.market !== 'object' || Array.isArray(b.market) || Object.keys(b.market).some(k => k !== 'visible') || typeof b.market.visible !== 'boolean')) throw new Err(400, 'Réglage Boon Market invalide.');
       if (b.imagesPlats !== undefined && !['dessins', 'photos'].includes(b.imagesPlats)) throw new Err(400, 'Images des plats : dessins ou photos.');
@@ -946,6 +959,10 @@ async function route(req, res, u) {
       if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1500, system: IA_SYS, messages: msgs }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
       else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: IA_SYS }, ...msgs] }); t = r2.choices?.[0]?.message?.content || ''; }
       return envoyer({ texte: String(t).slice(0, 8000) || 'Pas de réponse.' });
+    }
+    if (m === 'GET' && (r = p.match(/^\/api\/admin\/cv\/([0-9a-f]{24}\.(pdf|docx?))$/))) {
+      let d; try { d = fs.readFileSync(path.join(DATA, 'cv', r[1])); } catch { throw new Err(404, 'CV introuvable ou effacé (6 mois).'); }
+      res.writeHead(200, { 'content-type': { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[r[2]], 'content-disposition': 'attachment; filename="cv-' + r[1] + '"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }); return res.end(d);
     }
     if (m === 'POST' && p === '/api/admin/photo') {
       const d = await corps(req, 3e6);

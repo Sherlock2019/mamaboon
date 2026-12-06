@@ -931,3 +931,9 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .fr-preuve img[src*="gault"]{width:96px;height:96px}
 .fr-preuve img[src*="google"]{width:200px;height:auto}
 .fr-ant-resume{background:#fff;border-radius:14px;padding:14px 16px;border:2px solid var(--lime,#b5d334)}
+
+/* franchise link in the menu shines: lime pill + soft light sweep (owner, 6 Dec 2026) */
+#menu li.ouvrez>a{background:linear-gradient(110deg,#7cc4ff 38%,#dff0ff 50%,#7cc4ff 62%);background-size:260% 100%;color:#000;font-size:18px;font-weight:800;letter-spacing:.01em;border-radius:99px;padding:8px 18px;box-shadow:0 0 0 2px var(--lime),0 0 16px rgba(181,211,52,.55);animation:mb-brille 3.6s ease-in-out infinite}
+#menu li.ouvrez>a:hover,#menu li.ouvrez>a:focus-visible{color:#000;box-shadow:0 0 0 3px var(--lime),0 0 22px rgba(181,211,52,.9)}
+@keyframes mb-brille{0%,55%{background-position:100% 0}100%{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){#menu li.ouvrez>a{animation:none}}@media(min-width:861px){#menu>ul>li.ouvrez{display:flex;align-items:center}}
