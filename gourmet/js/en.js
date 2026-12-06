@@ -436,6 +436,7 @@ Disponible Printemps – Été=>Available spring – summer
 De mai à septembre 2027=>May to September 2027
 Appelez-nous pour vos commandes hors saison=>Call us for off-season orders
 Contactez-nous pour vos commandes hors saison=>Contact us for off-season orders
+Voir le port d’Antibes en direct (webcam)=>See the port of Antibes live (webcam)
 Février 2027=>February 2027
 Cocktails=>Cocktails
 Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.=>Sophia prepares the MamaBoon bases. Antibes adds the day's catch when serving.
