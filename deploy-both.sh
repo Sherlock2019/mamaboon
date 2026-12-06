@@ -6,7 +6,8 @@
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 ok=0
-for cible in "$HOME/sshaws.sh|https://mamaboon-gourmet.100-31-100-157.sslip.io" "$HOME/boonaws.sh|https://mamaboon-gourmet.54-211-207-177.sslip.io"; do
+# 6 Dec 2026: MamaBoon removed from 100-31-100-157 (owner); 54-211-207-177 is the only server now.
+for cible in "$HOME/boonaws.sh|https://mamaboon-gourmet.54-211-207-177.sslip.io"; do
   ssh_="${cible%%|*}"; url="${cible##*|}"
   echo "=== $url"
   if ! MB_SSH="$ssh_" bash "$ICI/deploy-gourmet.sh" "$@" 2>&1 | tail -1 | tee /tmp/mb-deploy-last.log | grep -q '^live:'; then echo "FAILED on $url, stopping"; exit 1; fi

@@ -2,10 +2,11 @@
 # A/B deploy of the site and the order server to EC2. The live copy keeps serving until the new one passes its checks.
 #   bash deploy-gourmet.sh            tests, upload, check the new copy, switch
 #   bash deploy-gourmet.sh rollback   put the previous copy back (site + server)
-#   MB_SSH=~/boonaws.sh bash deploy-gourmet.sh   same, on the new EC2 (54.211.207.177)
+# Target: the MamaBoon EC2 54.211.207.177 (~/boonaws.sh). Since 6 Dec 2026 MamaBoon no longer runs on the shared
+# EC2 100-31-100-157 (owner asked to remove it); do not point MB_SSH at ~/sshaws.sh.
 # Orders and settings live in /var/lib/mamaboon and are backed up, never touched, by a deploy.
 set -euo pipefail
-SSH="${MB_SSH:-$HOME/sshaws.sh} -o BatchMode=yes -o ConnectTimeout=15"
+SSH="${MB_SSH:-$HOME/boonaws.sh} -o BatchMode=yes -o ConnectTimeout=15"
 ICI="$(cd "$(dirname "$0")" && pwd)"
 
 if [ "${1:-}" = rollback ]; then
