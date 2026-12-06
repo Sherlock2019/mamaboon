@@ -307,6 +307,12 @@ Le macaron affiché sur notre site met en valeur cette reconnaissance. MamaBoon 
 Une communauté Instagram développée depuis quatre ans.=>An Instagram community built over four years.
 Vous bénéficiez de la visibilité de l’enseigne et d’un canal déjà établi pour présenter vos nouveautés, vos offres et vos événements.=>You benefit from the brand's visibility and an established channel to present your new dishes, offers and events.
 Voir le compte Instagram MamaBoon=>See the MamaBoon Instagram account
+Une excellente réputation sur Google.=>An excellent reputation on Google.
+MamaBoon Antibes réunit=>MamaBoon Antibes has
+plus de 1 000 avis Google, avec une note supérieure à 4,7 sur 5=>more than 1,000 Google reviews, rated above 4.7 out of 5
+. Une confiance déjà acquise auprès des habitués du quartier comme des visiteurs de passage, qui vous accompagne dès le premier jour.=>. Trust already earned with neighbourhood regulars and passing visitors alike, with you from day one.
+Le macaron affiché sur notre site met en valeur cette reconnaissance.=>The badge shown on our site highlights this recognition.
+Plus de 1 000 avis Google=>More than 1,000 Google reviews
 993 avis Google=>993 Google reviews
 Découvrir le Menu Croisière=>Discover the Cruise Menu
 Le Menu Croisière, une nouvelle source de chiffre d’affaires à développer.=>The Cruise Menu, a new source of revenue to develop.
