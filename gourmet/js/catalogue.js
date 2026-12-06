@@ -506,7 +506,7 @@ const sectionsCarte = () => {
 const CROISIERE = {
   accroche: 'Sophia prépare les bases MamaBoon. Antibes ajoute l’arrivage du jour au moment de servir.',
   /* Grand Apéro Croisière for 10, 249 € (owner, 2 Dec 2026) */
-  grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', '24,90 € par personne, sur précommande : grande salade de papaye aux crevettes, langouste et crabe, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 249]],
+  grand: [['grand-apero', 'Grand Apéro Croisière pour 10', 'Grand Cruise Aperitif for 10', '35,00 € par personne, sur précommande : grande salade de papaye aux crevettes, langouste et crabe, herbes fraîches et vinaigrette citronnelle-citron vert · 20 nems assortis au porc et aux crevettes · 10 rouleaux frais crevettes-crabe, coupés en deux · 5 mini bánh mì au porc laqué, coupés en deux · 10 huîtres sur glace.', 350]],
   /* party for six with champagne and cocktails (owner, 3 Dec 2026); price to be set by the owner */
   fete: [['fete-six', 'Yacht Party pour six', 'Yacht Party for Six', 'Tout pour faire la fête à six : 1 bouteille de champagne, 6 cocktails Saïgon Mule ou Virgin, 2 Planches Croisière, Les 5 Rouleaux du Port, salade de papaye aux crevettes, nems maison et glaces artisanales.', null]],
   /* sets for four with champagne: prawn 80 €, spiny lobster 120 € (owner, 2 Dec 2026) */
