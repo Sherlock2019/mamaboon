@@ -949,3 +949,8 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .fr-google .g-logo{width:30px!important;min-width:30px;height:30px}
 /* Menu Croisière: carousel lowered to show more of the painting (owner, 6 Dec 2026) */
 .yacht.a-fond > .yt-slider:first-child{margin-top:clamp(160px,31vw,570px)!important}
+/* yt-titre-bleu: Menu Croisière title = sky-blue pill, black letters, light sweep (owner, 6 Dec 2026) */
+#yacht .eq-tete h2{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:linear-gradient(110deg,#7cc4ff 38%,#dff0ff 50%,#7cc4ff 62%);background-size:260% 100%;color:#000!important;border-radius:99px;padding:8px 22px;box-shadow:0 0 0 2px var(--lime),0 0 16px rgba(124,196,255,.6);animation:mb-brille 3.6s ease-in-out infinite}
+#yacht .eq-tete h2 .ancre{color:#000!important;stroke:#000}
+#yacht .eq-tete h2 .yt-bientot-a{color:#06406e!important}
+@media(prefers-reduced-motion:reduce){#yacht .eq-tete h2{animation:none}}
