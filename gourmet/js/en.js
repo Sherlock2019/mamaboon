@@ -285,6 +285,7 @@ Présentez-nous votre projet=>Tell us about your project
 Le programme de franchise est en préparation. Parlez-nous de votre ville, de votre parcours et du MamaBoon que vous aimeriez y ouvrir. Nous vous recontacterons pour échanger avec vous et vous présenter les conditions du programme.=>The franchise programme is being prepared. Tell us about your town, your background and the MamaBoon you would like to open there. We will get back to you to talk it through and present the programme’s conditions.
 Quels produits, producteurs ou spécialités de votre région aimeriez-vous faire découvrir dans votre MamaBoon ?=>Which products, producers or specialities from your region would you like to showcase in your MamaBoon?
 Présenter mon projet=>Present my project
+Candidature=>Apply
 Ouvrez votre MamaBoon=>Open your MamaBoon
 MamaBoon Antibes cherche son futur franchisé !=>MamaBoon Antibes is looking for its future franchisee!
 Reprenez la toute première boutique MamaBoon, là où tout a commencé.=>Take over the very first MamaBoon shop, where it all began.
