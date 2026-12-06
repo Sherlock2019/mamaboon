@@ -970,3 +970,4 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 @media(min-width:861px){#yacht-titre:has(.yt-photo-port){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center}#yacht-titre .yt-photo-port{max-width:760px;justify-self:end}#yacht-titre .yt-bande{grid-column:1/-1}}
 @media(max-width:860px){#yacht-titre .yt-photo-port{margin-top:18px}}
 /* yt81 */ @media(min-width:861px){#yacht-titre:has(.yt-photo-port){grid-template-columns:minmax(0,640px) minmax(0,1fr)!important;gap:clamp(20px,2.4vw,36px)!important;align-items:start!important}#yacht-titre .yt-photo-port{justify-self:start!important;align-self:start;max-width:740px;margin-top:10px}}
+/* yt82 */ @media(min-width:861px){#yacht-titre:has(.yt-photo-port){grid-template-columns:minmax(0,720px) minmax(0,1fr)!important}#yacht-titre .eq-lieu{flex-wrap:nowrap}}
