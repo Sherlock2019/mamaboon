@@ -307,6 +307,7 @@ Le macaron affiché sur notre site met en valeur cette reconnaissance. MamaBoon 
 Une communauté Instagram développée depuis quatre ans.=>An Instagram community built over four years.
 Vous bénéficiez de la visibilité de l’enseigne et d’un canal déjà établi pour présenter vos nouveautés, vos offres et vos événements.=>You benefit from the brand's visibility and an established channel to present your new dishes, offers and events.
 Voir le compte Instagram MamaBoon=>See the MamaBoon Instagram account
+Découvrir le Menu Croisière=>Discover the Cruise Menu
 Le Menu Croisière, une nouvelle source de chiffre d’affaires à développer.=>The Cruise Menu, a new source of revenue to develop.
 Pensée pour les plaisanciers, les équipages et les groupes en escale à Antibes, cette offre de=>Designed for boaters, crews and groups stopping over in Antibes, this offer of
 planches apéritives vietnamiennes et de box à partager sur précommande=>Vietnamese aperitif platters and sharing boxes on pre-order

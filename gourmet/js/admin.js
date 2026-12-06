@@ -343,7 +343,7 @@
             <label>Titre de la bannière<input name="a_titre" maxlength="100" value="${esc(AF.titre || AD.titre || '')}"></label>
             <label>Phrase sous le titre<textarea name="a_accroche" rows="2" maxlength="240">${esc(AF.accroche || AD.accroche || '')}</textarea></label>
             <label>Texte du bouton<input name="a_bouton" maxlength="40" value="${esc(AF.bouton || AD.bouton || '')}"></label>
-            <label>Annonce<span class="aide">Repères : <b>## </b>titre, <b>### </b>sous-titre, <b>- </b>point de liste, <b>**gras**</b>, <b>[texte](https://lien)</b>, <b>[logos]</b> pour la ligne Gault&amp;Millau, Google, Instagram, <b>&gt; </b>encadré. Une ligne vide sépare les paragraphes ; le dernier paragraphe est mis en avant.</span><textarea name="a_post" rows="24" maxlength="8000">${esc(AF.post || AD.post || '')}</textarea></label>
+            <label>Annonce<span class="aide">Repères : <b>## </b>titre, <b>### </b>sous-titre, <b>- </b>point de liste, <b>**gras**</b>, <b>[texte](https://lien)</b> ou <b>[texte](croisiere.html)</b>, <b>[instagram]</b> pour le logo Instagram, <b>[logos]</b> pour la ligne Gault&amp;Millau, Google, Instagram, <b>&gt; </b>encadré. Une ligne vide sépare les paragraphes ; le dernier paragraphe est mis en avant.</span><textarea name="a_post" rows="24" maxlength="8000">${esc(AF.post || AD.post || '')}</textarea></label>
           </fieldset>
           <h3 class="fr-sous-adm">Section « Ouvrez votre MamaBoon »</h3>
           <label>Titre<input name="titre" maxlength="80" value="${esc(F.titre || D.titre)}"></label>
