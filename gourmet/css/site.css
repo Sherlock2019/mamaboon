@@ -938,3 +938,8 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 @keyframes mb-brille{0%,55%{background-position:100% 0}100%{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){#menu li.ouvrez>a{animation:none}}@media(min-width:861px){#menu>ul>li.ouvrez{display:flex;align-items:center}}
 #menu>ul>li.ouvrez>a{font-size:18px!important}
+
+/* Antibes banner on sky blue (owner, 6 Dec 2026); dark text for contrast */
+.fr-hero.fr-hero-ant{background:linear-gradient(135deg,#9fd3ff 0%,#cfe9ff 50%,#eef8ff 100%);color:var(--vert)}
+.fr-hero.fr-hero-ant .fr-texte h1,.fr-hero.fr-hero-ant .fr-texte p{color:var(--vert)!important}
+.fr-hero.fr-hero-ant .fr-accroche{color:#06406e!important}
