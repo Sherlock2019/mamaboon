@@ -937,3 +937,4 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 #menu li.ouvrez>a:hover,#menu li.ouvrez>a:focus-visible{color:#000;box-shadow:0 0 0 3px var(--lime),0 0 22px rgba(181,211,52,.9)}
 @keyframes mb-brille{0%,55%{background-position:100% 0}100%{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){#menu li.ouvrez>a{animation:none}}@media(min-width:861px){#menu>ul>li.ouvrez{display:flex;align-items:center}}
+#menu>ul>li.ouvrez>a{font-size:18px!important}
