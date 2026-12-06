@@ -436,6 +436,7 @@ Disponible Printemps – Été=>Available spring – summer
 De mai à septembre 2027=>May to September 2027
 Appelez-nous pour vos commandes hors saison=>Call us for off-season orders
 Contactez-nous pour vos commandes hors saison=>Contact us for off-season orders
+Menu Team=>Team Menu
 Voir le port d’Antibes en direct (webcam)=>See the port of Antibes live (webcam)
 Port Vauban en direct · plein écran=>Port Vauban live · full screen
 Février 2027=>February 2027
