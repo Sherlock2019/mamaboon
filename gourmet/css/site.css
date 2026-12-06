@@ -900,3 +900,34 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .compose .bud-haut{display:block;margin:18px 0 6px;font-size:18px;line-height:1.9;color:var(--lime)}.compose .bud-haut input{margin:0 6px 0 0;vertical-align:middle}
 .compose .bud-haut input{width:110px;min-height:46px;font-size:20px}
 .compose .bud-champ{display:inline-block;white-space:nowrap}
+
+/* Antibes takeover text on the franchise page (owner, 6 Dec 2026) */
+.fr-antibes{background:var(--creme,#fcefd0)}
+.fr-ant-in{max-width:880px;margin:0 auto}
+.fr-antibes h2{font:800 clamp(24px,3vw,36px)/1.2 var(--titre);color:var(--vert);margin:0 0 16px}
+.fr-antibes h3{font:800 clamp(19px,2vw,24px)/1.25 var(--titre);color:var(--vert);margin:26px 0 10px}
+.fr-antibes p{font-size:17px;line-height:1.6;margin:0 0 12px}
+.fr-ant-liste{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.fr-ant-liste li{background:#fff;border-left:5px solid var(--lime);border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.55}
+.fr-ant-liste li b{color:var(--vert)}
+.fr-ant-appel{background:var(--vert);color:#fff;border-radius:14px;padding:16px 18px;margin-top:22px!important}
+.fr-ant-appel b{color:var(--lime)}
+.fr-antibes .actions{margin-top:14px}
+
+/* franchise top banner from the owner's design (6 Dec 2026) */
+.fr-texte h2.fr-h{color:#fff;font:800 clamp(30px,4.2vw,56px)/1.05 var(--titre);margin:.15em 0 .35em}
+.fr-sur-lime{background:var(--lime,#b5d334)}
+.fr-hero-ant .fr-texte h1{font-size:clamp(32px,4.4vw,60px)}
+.fr-mosa-ant{transform:none}
+.fr-mosa-ant img:not(.fr-embleme){aspect-ratio:1/1}
+.fr-mosa-ant img:nth-child(1){transform:rotate(-2deg)}.fr-mosa-ant img:nth-child(2){transform:rotate(2deg) translateY(-4px)}.fr-mosa-ant img:nth-child(3){transform:rotate(1deg)}.fr-mosa-ant img:nth-child(4){transform:rotate(-1.5deg) translateY(4px)}
+.fr-hero-ant+.fr-antibes{margin-top:34px}
+.fr-antibes+.fr-hero{margin-top:34px}
+.fr-mosa-ant img:nth-child(3){object-position:50% 0}
+
+.fr-ant-lien{font-weight:700;color:var(--vert);text-decoration:underline;white-space:nowrap}
+.fr-preuves{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 22px;margin:22px 0 6px;padding:16px;background:#fff;border-radius:16px;border:2px solid #eadfb8}
+.fr-preuve{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--vert);font:800 16px var(--titre)}
+.fr-preuve img[src*="gault"]{width:96px;height:96px}
+.fr-preuve img[src*="google"]{width:200px;height:auto}
+.fr-ant-resume{background:#fff;border-radius:14px;padding:14px 16px;border:2px solid var(--lime,#b5d334)}
