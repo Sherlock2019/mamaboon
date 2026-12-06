@@ -947,3 +947,5 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 @media(max-width:560px){.fr-ant-liste li.fr-li-logo{flex-direction:column;align-items:flex-start}.fr-li-logos{flex-direction:row;flex-basis:auto}}
 .fr-google{display:grid;grid-template-columns:auto auto;align-items:center;gap:2px 8px;padding:8px 12px;background:#fff;border:1px solid #dadce0;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.12);text-decoration:none;color:#202124;transition:transform .15s}.fr-google:hover{transform:scale(1.05)}.fr-google .g-logo{grid-row:span 2}.fr-google .g-note{display:flex;align-items:center;gap:5px}.fr-google .g-note b{font:800 20px/1 var(--titre)}.fr-google .g-et{color:#fbbc04;font-size:15px;letter-spacing:1px}.fr-google .g-nb{font-size:13px;font-weight:700;color:#5f6368;white-space:nowrap}
 .fr-google .g-logo{width:30px!important;min-width:30px;height:30px}
+/* Menu Croisière: carousel lowered to show more of the painting (owner, 6 Dec 2026) */
+.yacht.a-fond > .yt-slider:first-child{margin-top:clamp(160px,31vw,570px)!important}
