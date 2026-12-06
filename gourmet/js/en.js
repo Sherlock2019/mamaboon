@@ -337,7 +337,8 @@ Vous reprenez une boutique qui génère déjà du chiffre d’affaires, avec une
 Trois ans d’historique de chiffre d’affaires.=>Three years of revenue history.
 Les ventes réelles vous permettent d’évaluer la reprise, de comprendre la saisonnalité et de bâtir votre prévisionnel.=>Actual sales let you value the takeover, understand the seasonality and build your forecast.
 Une organisation en place.=>An organisation in place.
-Vous bénéficiez de l’enseigne MamaBoon, de l’approvisionnement depuis notre cuisine centrale à Sophia Antipolis et d’un accompagnement à la reprise.=>You benefit from the MamaBoon brand, supplies from our central kitchen in Sophia Antipolis and support with the takeover.
+Vous bénéficiez de l’enseigne MamaBoon, de l’approvisionnement depuis notre cuisine centrale à Sophia Antipolis et d’un accompagnement à la reprise et durant toute la franchise, car=>You benefit from the MamaBoon brand, supplies from our central kitchen in Sophia Antipolis and support with the takeover and throughout the franchise, because
+votre succès, c’est notre succès ! 🤝🚀=>your success is our success! 🤝🚀
 Le Menu Croisière, une nouvelle source de revenus prêt à lancer !=>The Cruise Menu, a new source of revenue ready to launch!
 Pensée pour les plaisanciers, les équipages et les groupes en escale à Antibes, cette offre de planches apéritives vietnamiennes et de box à partager sur précommande permet de viser des commandes de groupe pour les apéritifs et les repas à bord.=>Designed for boaters, crews and groups stopping over in Antibes, this offer of Vietnamese aperitif platters and sharing boxes on pre-order lets you target group orders for aperitifs and meals on board.
 Les chiffres à regarder avant de vous lancer=>The figures to look at before you start
