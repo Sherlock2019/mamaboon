@@ -966,3 +966,6 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
 .yt-vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* yt77 */ #yacht-titre h2.yt-enseigne{margin:clamp(20px,3.2vw,40px) 0 14px!important}
+/* yt80 */ .yt-photo-port{display:block;width:100%;height:auto;aspect-ratio:730/305;object-fit:cover;object-position:50% 55%;border-radius:18px;box-shadow:0 10px 26px rgba(11,37,69,.22)}
+@media(min-width:861px){#yacht-titre:has(.yt-photo-port){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center}#yacht-titre .yt-photo-port{max-width:760px;justify-self:end}#yacht-titre .yt-bande{grid-column:1/-1}}
+@media(max-width:860px){#yacht-titre .yt-photo-port{margin-top:18px}}
