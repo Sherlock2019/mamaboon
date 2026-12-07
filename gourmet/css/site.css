@@ -1000,3 +1000,18 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 
 /* −10 % next to Auto in "Calculer mon menu équipe" (owner, 7 Dec 2026) */
 .remise.remise-q{font-size:24px;padding:8px 18px;align-self:center}
+
+/* hot-sale -10 % (owner, 7 Dec 2026): yellow, flame, tilted, shine + gentle pulse */
+.remise{position:relative;overflow:hidden;background:linear-gradient(135deg,#ffe45c 0%,#f7c934 55%,#ffb800 100%)!important;color:#b3001b!important;font-weight:900;border:2px solid #032F17;transform:rotate(-4deg);box-shadow:0 4px 14px rgba(255,184,0,.55);animation:mb-hot 1.8s ease-in-out infinite}
+.remise::before{content:"🔥 ";}
+.remise::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:mb-shine 2.6s ease-in-out infinite}
+@keyframes mb-hot{0%,100%{box-shadow:0 4px 14px rgba(255,184,0,.55)}50%{box-shadow:0 0 26px 4px rgba(255,214,0,.95)}}
+@keyframes mb-shine{0%{left:-60%}60%,100%{left:130%}}
+@media(prefers-reduced-motion:reduce){.remise,.remise::after{animation:none}}
+.t-yacht .remise{background:#d4af37!important;color:#0b2545!important}
+.remise.remise-q{margin-left:18px;pointer-events:none}
+@media(max-width:480px){.compose .bud-haut .bud-champ{flex-wrap:wrap;row-gap:10px}}
+@media(max-width:620px){.remise.remise-q{margin-left:6px;font-size:18px;padding:6px 12px}}
+/* Livraison rapide: card tag + badge next to "Trouver mon menu" */
+.f-tags .livr{background:#f7c934;color:#032F17;font-weight:800}
+.badge-livr{display:inline-flex;align-items:center;gap:6px;margin-left:14px;padding:8px 16px;border-radius:99px;background:#f7c934;color:#032F17;font:800 16px/1.1 var(--titre);vertical-align:middle;white-space:nowrap}
