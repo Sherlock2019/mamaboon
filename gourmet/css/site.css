@@ -1015,3 +1015,35 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* Livraison rapide: card tag + badge next to "Trouver mon menu" */
 .f-tags .livr{background:#f7c934;color:#032F17;font-weight:800}
 .badge-livr{display:inline-flex;align-items:center;gap:6px;margin-left:14px;padding:8px 16px;border-radius:99px;background:#f7c934;color:#032F17;font:800 16px/1.1 var(--titre);vertical-align:middle;white-space:nowrap}
+
+/* bigger top bar (owner, 7 Dec 2026: "make top bar bigger check all proportion"), ~1.25x, same order and colours */
+@media(min-width:861px){
+  .barre{padding-top:11px!important;padding-bottom:11px!important;gap:10px 18px!important}
+  .barre .langues .drapeau{width:30px;height:20px}.barre .langues .globe{width:26px;height:26px}
+  .barre .langues [data-langue],.barre .l-autres{min-height:44px!important;min-width:48px!important}
+  .barre label.je-suis{font-size:17px!important;padding:6px 7px 6px 14px!important;gap:9px!important}.je-suis svg{width:23px!important;height:23px!important}
+  .barre .je-suis select{font-size:17px!important;padding:6px 30px 6px 12px!important}
+  .barre .ou-top{font-size:17px!important;padding:10px 20px!important}.barre .ou-top svg{width:22px!important;height:22px!important}
+  .barre .app{font-size:17px!important;min-height:46px}.barre .app img{width:36px!important;height:36px!important}
+  .barre .app,.barre>.langues,.barre label.je-suis,.barre .ou-top{flex:none!important}
+  .barre #horaires{font-size:17px!important;white-space:normal;flex:0 1 auto;min-width:0;text-align:right;line-height:1.25}
+}
+@media(min-width:861px) and (max-width:1799px){.barre .app .long{display:none!important}.barre .app .court{display:inline!important}}
+@media(min-width:1440px) and (max-width:1799px){
+  .barre #horaires{font-size:15px!important}
+}
+@media(min-width:1301px) and (max-width:1439px){.barre #horaires{font-size:14px!important;white-space:normal;max-width:240px}}
+@media(min-width:861px) and (max-width:1300px){.barre #horaires{display:none!important}}
+@media(min-width:861px) and (max-width:1439px){
+  .barre{gap:8px 10px!important}
+  .barre .langues [data-langue],.barre .l-autres{min-width:38px!important;padding:4px 5px!important}.barre .langues .drapeau{width:26px;height:17px}
+  .barre label.je-suis,.barre .je-suis select,.barre .ou-top,.barre .app{font-size:15.5px!important}.barre .ou-top{padding:8px 14px!important}
+}
+@media(min-width:861px) and (max-width:1023px){
+  .barre .langues [data-langue],.barre .l-autres{min-width:32px!important;padding:4px 3px!important}.barre .langues{gap:0!important}
+  .barre .ou-top span{display:none!important}.barre .ou-top{padding:8px 10px!important}
+}
+@media(max-width:860px){
+  .barre{padding-top:8px!important;padding-bottom:8px!important}.je-suis svg{width:20px!important;height:20px!important}
+  .barre .je-suis select{font-size:15px!important}
+}
