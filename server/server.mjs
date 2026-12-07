@@ -596,7 +596,11 @@ function limite(cle, max, ms) { const t = Date.now(); if (seaux.size > 20000) se
 
 async function corps(req, max = 60000) { const b = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) throw new Err(413, 'Demande trop grande'); b.push(c); } return Buffer.concat(b); }
 const lireJson = async (req, max) => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req, max)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); return o; };
-const memeSite = req => { const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
+/* extra site addresses allowed to call the API (MB_ORIGINS, comma/space separated https origins), e.g. the shop's own
+   domains while MB_BASE still names the old address (owner, 7 Dec 2026) */
+const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).map(x => x.replace(/\/$/, '')).filter(x => /^https:\/\/[a-z0-9.-]+$/i.test(x))]);
+const origineOk = o => !o || ORIGINES.has(o);
+const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
 async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
@@ -610,7 +614,7 @@ async function route(req, res, u) {
     res.writeHead(200, { 'content-type': { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' }[r[1].split('.')[1]], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }); return res.end(d);
   }
   if (m === 'POST' && p === '/api/suivi') {
-    const o = req.headers.origin; if (o && o !== BASE) throw new Err(403, 'Origine refusée');
+    if (!origineOk(req.headers.origin)) throw new Err(403, 'Origine refusée');
     limite('suivi' + ip, 150, 6e5); limite('suivi*', 30000, 36e5);
     const ua = String(req.headers['user-agent'] || ''); let admin = false; try { exigerAdmin(req, s); admin = true; } catch { /* a visitor */ }
     if (!admin && (s.suiviExclus || []).length && s.suiviExclus.some(x => x.h === hashIp(ip))) admin = true; /* an address the owner excluded */

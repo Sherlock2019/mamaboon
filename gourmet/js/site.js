@@ -153,6 +153,52 @@
       await charger(); if (!courante && liste[0]) choisir(liste[0]); remplir(); if (!courante) et.textContent = 'Radios indisponibles pour le moment'; })();
   }
 
+  /* ── franchise map (owner, 7 Dec 2026): France + a Côte d'Azur zoom, our shops and the cities targeted for a franchise.
+     Inline SVG from real lon/lat (equirectangular, x scaled by cos 46.5°), no map service, nothing to allow in the CSP. ── */
+  const FR_PT = (lon, lat) => [+((lon + 5) * 27.52).toFixed(1), +((51.3 - lat) * 40).toFixed(1)];
+  const FR_CONTOUR = [[2.37,51.05],[2.55,51.09],[3.0,50.78],[3.25,50.7],[3.6,50.5],[4.15,50.0],[4.8,50.15],[4.85,49.8],[5.4,49.6],[6.0,49.45],[6.4,49.47],[7.0,49.15],[7.6,49.05],[8.2,48.97],[7.8,48.5],[7.55,47.95],[7.55,47.58],[7.0,47.45],[6.9,47.35],[6.45,46.95],[6.1,46.6],[6.15,46.25],[6.6,46.4],[6.8,46.4],[6.85,46.15],[7.05,45.9],[6.8,45.65],[7.15,45.25],[6.6,45.1],[6.95,44.55],[6.9,44.4],[7.0,44.15],[7.7,44.1],[7.53,43.79],
+    [7.42,43.74],[7.3,43.69],[7.2,43.66],[7.14,43.55],[7.07,43.57],[7.02,43.55],[6.94,43.5],[6.86,43.43],[6.77,43.41],[6.68,43.33],[6.72,43.26],[6.66,43.2],[6.53,43.17],[6.37,43.13],[6.18,43.09],[6.15,43.03],[6.06,43.08],[5.93,43.1],[5.8,43.11],[5.6,43.17],[5.5,43.2],[5.36,43.25],[5.3,43.34],[5.15,43.33],[4.85,43.35],[4.6,43.45],[4.1,43.55],[3.6,43.35],[3.1,43.05],[3.05,42.6],[3.17,42.43],
+    [2.5,42.35],[1.75,42.5],[1.45,42.6],[0.7,42.85],[0.0,42.7],[-0.75,42.95],[-1.4,43.05],[-1.78,43.37],[-1.55,43.5],[-1.25,44.2],[-1.25,44.65],[-1.1,45.5],[-1.2,45.85],[-1.15,46.16],[-1.8,46.5],[-2.15,46.9],[-2.2,47.27],[-2.9,47.5],[-3.5,47.7],[-4.35,47.8],[-4.7,48.05],[-4.78,48.4],[-4.6,48.6],[-3.9,48.7],[-3.0,48.8],[-2.5,48.6],[-1.95,48.65],[-1.4,48.65],[-1.6,48.9],[-1.95,49.7],[-1.6,49.65],[-1.25,49.7],[-1.15,49.35],[-0.2,49.3],[0.15,49.45],[0.6,49.85],[1.4,50.05],[1.6,50.4],[1.6,50.85],[1.85,50.95]];
+  const FR_CORSE = [[9.4,43.0],[9.55,42.7],[9.55,42.15],[9.35,41.65],[9.15,41.38],[8.75,41.6],[8.6,42.1],[8.55,42.4],[8.8,42.65],[9.3,42.7]];
+  const FR_BOUTIQUES = [['Antibes', 7.125, 43.58], ['Sophia Antipolis', 7.05, 43.62]];
+  /* zone, cities [name, lon, lat, Côte d'Azur zoom label: [dx, dy, anchor, leader line]] — dense around Antibes, so callouts */
+  const FR_ZONES = [
+    ['Côte d’Azur', [['Nice', 7.26, 43.70, [2.9, 3.6, 'start']], ['Cannes', 7.01, 43.55, [0, 5.2, 'middle', 1]], ['Grasse', 6.92, 43.66, [-1.5, .8, 'end']], ['Cagnes-sur-Mer', 7.15, 43.66, [0, -8.1, 'middle', 1]], ['Menton', 7.50, 43.78, [0, -1.6, 'middle']], ['Saint-Raphaël · Fréjus', 6.77, 43.42, [-1.3, .8, 'end']], ['Saint-Tropez', 6.64, 43.27, [-1.3, .8, 'end']], ['Toulon', 5.93, 43.12, [0, -1.6, 'middle']], ['Marseille', 5.37, 43.30, [0, -1.6, 'middle']], ['Aix-en-Provence', 5.45, 43.53, [0, -1.6, 'middle']]]],
+    ['Paris et alentours', [['Paris', 2.35, 48.86], ['Boulogne-Billancourt', 2.24, 48.84], ['La Défense', 2.24, 48.89], ['Versailles', 2.13, 48.80], ['Saint-Denis', 2.36, 48.94]]],
+    ['Biarritz et Pays basque', [['Biarritz', -1.56, 43.48], ['Bayonne', -1.47, 43.49], ['Anglet', -1.52, 43.50], ['Saint-Jean-de-Luz', -1.66, 43.39], ['Hossegor', -1.40, 43.66], ['Dax', -1.05, 43.71], ['Pau', -0.37, 43.30]]],
+    ['Lyon et les Alpes', [['Lyon', 4.83, 45.76], ['Villeurbanne', 4.88, 45.77], ['Annecy', 6.13, 45.90], ['Grenoble', 5.72, 45.19]]],
+    ['Bordeaux', [['Bordeaux', -0.58, 44.84], ['Arcachon', -1.17, 44.66]]],
+    ['Lille', [['Lille', 3.06, 50.63], ['Roubaix', 3.17, 50.69]]],
+    ['Et aussi', [['Toulouse', 1.44, 43.60], ['Montpellier', 3.88, 43.61], ['Nantes', -1.55, 47.22], ['Strasbourg', 7.75, 48.58]]]];
+  /* labels on the France view: [text, lon, lat, side] */
+  const FR_ETIQ = [['Paris et alentours', 2.35, 48.86, 'd'], ['Lille', 3.06, 50.63, 'd'], ['Strasbourg', 7.75, 48.58, 'b'], ['Nantes', -1.55, 47.22, 'd'], ['Lyon', 4.83, 45.76, 'd'], ['Annecy', 6.13, 45.90, 'h'], ['Grenoble', 5.72, 45.19, 'd'], ['Bordeaux', -0.58, 44.84, 'd'], ['Biarritz', -1.56, 43.48, 'h'], ['Pau', -0.37, 43.30, 'b'], ['Toulouse', 1.44, 43.60, 'h'], ['Montpellier', 3.88, 43.61, 'b']];
+  const carteFrance = () => {
+    const d = l => 'M' + l.map(p => FR_PT(...p).join(' ')).join('L') + 'Z', terre = `<path class="fc-terre" d="${d(FR_CONTOUR)}"/><path class="fc-terre" d="${d(FR_CORSE)}"/>`;
+    const etiq = (t, x, y, c, f) => { const o = { d: [f * .55, f * .35, 'start'], g: [-f * .55, f * .35, 'end'], h: [0, -f * .6, 'middle'], b: [0, f * 1.25, 'middle'] }[c || 'd']; return `<text x="${(x + o[0]).toFixed(1)}" y="${(y + o[1]).toFixed(1)}" text-anchor="${o[2]}" font-size="${f}">${esc(t)}</text>`; };
+    const etoile = (x, y, r) => `<path class="fc-shop" d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, q = i % 2 ? r * .45 : r; return (i ? 'L' : 'M') + (x + q * Math.cos(a)).toFixed(2) + ' ' + (y + q * Math.sin(a)).toFixed(2); }).join('')}Z"/>`;
+    const villes = FR_ZONES.flatMap(([z, l]) => l.map(v => [z, ...v]));
+    /* France view */
+    const vF = `<svg class="fc-svg fc-france" viewBox="0 0 410 405" role="img" aria-label="Carte de France : nos boutiques à Antibes et Sophia Antipolis, et les villes ciblées pour une franchise">${terre}
+      <g class="fc-pts">${villes.map(([z, n, lo, la]) => { const [x, y] = FR_PT(lo, la); return `<circle cx="${x}" cy="${y}" r="4"><title>${esc(n)} · ${esc(z)}</title></circle>`; }).join('')}</g>
+      <g class="fc-txt">${FR_ETIQ.map(([t, lo, la, c]) => etiq(t, ...FR_PT(lo, la), c, 12)).join('')}</g>
+      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 9)).join('')}
+      <g class="fc-zone" data-fr-vue="azur" tabindex="0" role="button" aria-label="Zoomer sur la Côte d’Azur"><rect x="${FR_PT(5.2, 0)[0]}" y="${FR_PT(0, 44.05)[1]}" width="${(FR_PT(7.7, 0)[0] - FR_PT(5.2, 0)[0]).toFixed(1)}" height="${(FR_PT(0, 42.95)[1] - FR_PT(0, 44.05)[1]).toFixed(1)}" rx="8"/>${etiq('Côte d’Azur', ...FR_PT(6.45, 44.05), 'h', 13)}</g></svg>`;
+    /* Côte d'Azur zoom: same projection, smaller window */
+    const [ax, ay] = FR_PT(4.9, 44.15), [bx, by] = FR_PT(7.75, 42.95), F = 2.4;
+    const callout = (n, x, y, [dx, dy, an, trait], f = F) => `${trait ? `<line class="fc-trait" x1="${x}" y1="${y}" x2="${(x + dx).toFixed(1)}" y2="${(y + dy + (dy < 0 ? .5 : -f * .8)).toFixed(1)}"/>` : ''}<text x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${an}" font-size="${f}">${esc(n)}</text>`;
+    const vA = `<svg class="fc-svg fc-azur" viewBox="${ax} ${ay} ${(bx - ax).toFixed(1)} ${(by - ay).toFixed(1)}" role="img" aria-label="Zoom Côte d’Azur" hidden>${terre}
+      <g class="fc-pts">${FR_ZONES[0][1].map(([n, lo, la]) => { const [x, y] = FR_PT(lo, la); return `<circle cx="${x}" cy="${y}" r=".75"><title>${esc(n)}</title></circle>`; }).join('')}</g>
+      <g class="fc-txt">${FR_ZONES[0][1].map(([n, lo, la, c]) => callout(n, ...FR_PT(lo, la), c)).join('')}${callout('Antibes', ...FR_PT(7.125, 43.58), [4.3, 4.4, 'start', 1], F * 1.15)}${callout('Sophia Antipolis', ...FR_PT(7.05, 43.62), [-10.1, -6.6, 'middle', 1], F * 1.15)}</g>
+      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 1.7)).join('')}<text class="fc-mer" x="${FR_PT(6.2, 0)[0]}" y="${FR_PT(0, 43.0)[1]}" text-anchor="middle" font-size="${F * 1.1}">Mer Méditerranée</text></svg>`;
+    return `<figure class="fr-carte" aria-labelledby="fc-t"><figcaption><b id="fc-t">Où ouvrir votre MamaBoon ?</b><span class="fc-onglets" role="group" aria-label="Vue de la carte"><button type="button" data-fr-vue="france" aria-pressed="true">France</button><button type="button" data-fr-vue="azur" aria-pressed="false">Côte d’Azur</button></span></figcaption>
+      ${vF}${vA}<p class="fc-leg"><span><i class="fc-l-shop" aria-hidden="true">★</i> Nos boutiques : Antibes, Sophia Antipolis</span><span><i class="fc-l-pt" aria-hidden="true"></i> Villes ciblées pour une franchise</span></p>
+      <ul class="hors-ecran">${FR_ZONES.map(([z, l]) => `<li>${esc(z)} : ${l.map(v => esc(v[0])).join(', ')}</li>`).join('')}</ul></figure>`;
+  };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-fr-vue]'); if (!b) return; const v = b.dataset.frVue, f = b.closest('.fr-carte'); if (!f) return;
+    f.querySelector('.fc-france').toggleAttribute('hidden', v !== 'france'); f.querySelector('.fc-azur').toggleAttribute('hidden', v !== 'azur'); /* SVG has no .hidden property */
+    f.querySelectorAll('.fc-onglets button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.frVue === v))); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('g[data-fr-vue]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+
   /* accepted cards, small drawn badges (owner, 7 Dec 2026) */
   const CARTE_SVG = {
     cb: ['CB', '<rect width="46" height="30" rx="5" fill="#1b4f8c"/><path d="M23 0h18a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H23z" fill="#1aa37a"/><text x="23" y="20.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="14" fill="#fff">CB</text>'],
@@ -1164,8 +1210,8 @@
           <section class="bande fr-antibes" id="antibes-reprise"><div class="fr-ant-in">${postAnt(FA.post)}
             <div class="actions"><a class="btn lime" href="#f-franchise">${esc(FR.bouton)}</a></div>
           </div></section>
-          <section class="fr-hero"><div class="fr-texte"><p class="fr-sur">${esc(FR.sur)}</p><h2 class="fr-h">${esc(FR.titre)}</h2><p class="fr-accroche">${esc(FR.accroche)}</p><figure class="fr-cotes"><img src="assets/franchise/a-vos-cotes-mains.webp" width="480" height="278" alt="" loading="lazy"><figcaption>${esc(FR.legende)}</figcaption></figure><p>${esc(FR.intro)}</p><div class="actions"><a class="btn lime" href="#f-franchise">${esc(FR.bouton)}</a><a class="btn fr-clair" href="rejoindre.html#recrutement">${esc(FR.recrute)}</a></div></div>
-            <div class="fr-visuel">${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(FC.photo || '') ? `<img class="fr-photo" src="${FC.photo}" alt="MamaBoon">` : `<div class="fr-mosaique">${MOSA.map(([f, n]) => `<img src="assets/${f}.webp" alt="${n}" loading="eager">`).join('')}<img class="fr-embleme" src="assets/embleme.png" alt="" aria-hidden="true"></div>`}</div></section>
+          <section class="fr-hero avec-carte"><div class="fr-texte"><p class="fr-sur">${esc(FR.sur)}</p><h2 class="fr-h">${esc(FR.titre)}</h2><p class="fr-accroche">${esc(FR.accroche)}</p><figure class="fr-cotes"><img src="assets/franchise/a-vos-cotes-mains.webp" width="480" height="278" alt="" loading="lazy"><figcaption>${esc(FR.legende)}</figcaption></figure><p>${esc(FR.intro)}</p><div class="actions"><a class="btn lime" href="#f-franchise">${esc(FR.bouton)}</a><a class="btn fr-clair" href="rejoindre.html#recrutement">${esc(FR.recrute)}</a></div></div>
+            ${carteFrance()}<div class="fr-visuel">${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(FC.photo || '') ? `<img class="fr-photo" src="${FC.photo}" alt="MamaBoon">` : `<div class="fr-mosaique">${MOSA.map(([f, n]) => `<img src="assets/${f}.webp" alt="${n}" loading="eager">`).join('')}<img class="fr-embleme" src="assets/embleme.png" alt="" aria-hidden="true"></div>`}</div></section>
           <section class="bande fr-blocs" id="franchise"><ol class="fr-atouts">${FR.atouts.map(([t, d], i) => `<li><span class="fr-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><h2>${esc(t)}</h2><p>${esc(d || '')}</p></li>`).join('')}</ol></section>
           ${FR.pack.trim() ? `<section class="bande fr-antibes fr-pack" id="pack-franchise"><div class="fr-ant-in">${postAnt(FR.pack)}</div></section>` : ''}
           <section class="bande fr-candidature">${formF}</section>`; }
