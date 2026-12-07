@@ -984,10 +984,10 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* yt97 */ iframe.yt-cam{display:block;width:100%;height:auto;aspect-ratio:16/9!important;border:0;background:#0b2545}
 /* yt99 */ .compose .bud-haut .bud-champ{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}.compose .bud-haut .auto-haut{margin-left:12px;min-height:46px;padding:0 22px;font-size:17px;line-height:1}#calc-equipe,#composer{scroll-margin-top:12px}
 
-/* franchise hero "Ouvrez votre MamaBoon": light growth green, yellow CTA (owner, 7 Dec 2026) */
-.fr-hero:not(.fr-hero-ant){background:linear-gradient(135deg,#d6ee9a 0%,#e8f5c4 55%,#f6fbe6 100%);color:var(--vert)}
+/* franchise hero "Ouvrez votre MamaBoon": lime green like the Présenter mon projet button, yellow CTA (owner, 7 Dec 2026) */
+.fr-hero:not(.fr-hero-ant){background:var(--lime,#bad709);border-color:#9cbc00;color:var(--vert)}
 .fr-hero:not(.fr-hero-ant) .fr-texte h2,.fr-hero:not(.fr-hero-ant) .fr-texte p{color:var(--vert)!important}
-.fr-hero:not(.fr-hero-ant) .fr-accroche{color:#2f6b00!important}
+.fr-hero:not(.fr-hero-ant) .fr-accroche{color:var(--vert)!important}
 .fr-hero:not(.fr-hero-ant) .fr-sur{color:#032F17!important}
 .fr-hero:not(.fr-hero-ant) .btn.lime{background:#f7c934;border-color:#f7c934;color:#032F17}
 .fr-hero:not(.fr-hero-ant) .btn.lime:hover{background:#ffd64d;border-color:#ffd64d;color:#032F17}
