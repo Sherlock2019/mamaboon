@@ -297,6 +297,8 @@ function nouvelleCommande(b, s) {
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
   const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail'), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false);
+  /* company and address, optional (owner, 7 Dec 2026) */
+  const societe = texte(b.societe, 100, 'Entreprise', false), adresse = texte(b.adresse, 200, 'Adresse', false);
   if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) throw new Err(400, 'E-mail invalide.');
   if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) throw new Err(400, 'Choisissez un jour de retrait.');
@@ -306,7 +308,7 @@ function nouvelleCommande(b, s) {
   if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
-  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel }, note, lignes, total, journal: [] };
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
 }
 const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));

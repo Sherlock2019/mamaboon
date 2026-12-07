@@ -657,13 +657,16 @@
   };
   const livraison = () => Object.keys(panier).some(platVente) ? `<h2 class="liv">Livraison avec Uber Eats</h2>${routeUber()}` : '';
   const carteOuverte = () => CONFIG.methodes.some(m => m !== 'boutique');
-  const choixReception = () => `<h2 class="liv">Retrait en boutique</h2>${formulaire()}${livraison()}`;
+  /* delivery (Uber Eats) first, pickup in the shop under it (owner, 7 Dec 2026) */
+  const choixReception = () => `${livraison()}<h2 class="liv">Retrait en boutique</h2>${formulaire()}`;
   /* sales closed: same block, the order goes through Zelty until our card payment opens */
-  const choixFerme = () => `<h2 class="liv">Retrait en boutique</h2><button class="btn lime" id="payer-carte" disabled>Payer par carte</button><p class="petit">Le paiement par carte sur ce site ouvre bientôt. En attendant, commandez en ligne.</p>${routeZelty()}${livraison()}<button class="btn contour" id="copier">Copier ma liste</button>`;
+  const choixFerme = () => `${livraison()}<h2 class="liv">Retrait en boutique</h2><button class="btn lime" id="payer-carte" disabled>Payer par carte</button><p class="petit">Le paiement par carte sur ce site ouvre bientôt. En attendant, commandez en ligne.</p>${routeZelty()}<button class="btn contour" id="copier">Copier ma liste</button>`;
   const formulaire = () => Object.keys(panier).some(id => !enVente(id)) ? '<p class="petit">Un article du panier n’est pas encore en vente. Retirez-le pour commander.</p>' : `<form id="caisse"><h2>Vos coordonnées</h2>
     <label>Nom<input name="nom" required maxlength="80" autocomplete="name" value="${esc(saisie.nom || '')}"></label>
     <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(saisie.email || '')}"></label>
     <label>Téléphone<input name="tel" type="tel" required maxlength="25" autocomplete="tel" value="${esc(saisie.tel || '')}"></label>
+    <label>Entreprise (facultatif)<input name="societe" maxlength="100" autocomplete="organization" value="${esc(saisie.societe || '')}"></label>
+    <label>Adresse (facultatif)<input name="adresse" maxlength="200" autocomplete="street-address" value="${esc(saisie.adresse || '')}"></label>
     <label>Jour de retrait<input name="date" type="date" required min="${jour(1)}" max="${jour(21)}" value="${esc(saisie.date || '')}"></label>
     <label>Heure de retrait<select name="heure" required><option value="">Choisir</option>${heures().map(h => `<option${saisie.heure === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
     <label>Message (facultatif)<textarea name="note" maxlength="300" rows="2">${esc(saisie.note || '')}</textarea></label>
