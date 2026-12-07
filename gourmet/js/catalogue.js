@@ -8,6 +8,8 @@
 const COMMANDES_ZELTY = false;
 /* true: a shop without its own Uber Eats page shows the Antibes one. Preview: panier.html?apercu=commande */
 const UBER_PAR_ANTIBES = true;
+/* Uber Direct (courier on request): off for now (owner, 7 Dec 2026); true shows it again in the baskets and the header */
+const UBER_DIRECT = false;
 /* "Vider le panier" button */
 const VIDER_PANIER = true;
 /* MamaBoon Market opening (February 2027): set to true to remove the notice */
