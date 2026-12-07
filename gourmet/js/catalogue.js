@@ -448,7 +448,7 @@ const AJOUT = { id: 'menu-mango', base: 'desserts-1', nom: 'Mama Mango Coco avec
 const FORMULES = [
   { cle: 'petit', id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, desc: 'Bánh bao porc, salade croquante et thé glacé maison', choix: [['', [MENU_BANH_BAO.id]]] },
   { cle: 'banhmi', nom: 'Midi Bánh mì', desc: 'Bánh mì et eau', choix: [['Dalat tofu', ['banhmi-0', 'boissons-0']], ['Hoï An poulet', ['banhmi-1', 'boissons-0']], ['Saïgon porc', ['banhmi-2', 'boissons-0']]] },
-  { cle: 'com', nom: 'Midi Cơm', desc: 'Cơm au choix et eau', choix: [['Saïgon porc', ['coms-0', 'boissons-0']], ['Dalat tofu', ['coms-2', 'boissons-0']]] },
+  { cle: 'com', nom: 'Midi Cơm', desc: 'Cơm au choix et eau', choix: [['Saïgon porc', ['coms-0', 'boissons-0']], ['Dalat tofu', ['coms-2', 'boissons-0']], ['Hanoï bœuf', ['coms-3', 'boissons-0']]] },
   { cle: 'boon', nom: 'Midi Boon Saïgon', desc: 'Boon signature au porc croustillant et eau', choix: [['', ['boons-1', 'boissons-0']]] }
 ];
 const IDEES = [
