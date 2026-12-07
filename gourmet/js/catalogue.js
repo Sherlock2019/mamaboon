@@ -20,7 +20,7 @@ const PARTENAIRES_BIO = { b: [], v: [], p: [], c: [] };
 const ENGAGEMENTS = 'https://mamaboon.fr/missions-et-valeurs/';
 const CONTACT = { email: 'contact@mamaboon.fr', emploi: 'job@mamaboon.fr', whatsapp: '' };
 /* franchise section of "Rejoindre MamaBoon": these are the default texts; the owner changes them in the admin "Franchise" tab (3 Dec 2026) */
-const FRANCHISE_DEF = { actif: true, titre: 'Ouvrez votre MamaBoon, à votre façon, avec la richesse de votre région', accroche: 'Une carte vietnamienne qui a fait ses preuves. Des producteurs de votre région. Un MamaBoon qui ressemble à votre ville.',
+const FRANCHISE_DEF = { actif: true, titre: 'Ouvrez votre MamaBoon, à Votre Façon, avec la Richesse de votre Région', accroche: 'Une carte vietnamienne qui a fait ses preuves. Des producteurs de votre région. Un MamaBoon qui ressemble à votre ville.',
   intro: 'Imaginez un restaurant où l’on revient pour les nems maison, le bánh mì au porc laqué ou le phở, et où l’on découvre au fil des saisons vos spécialités. Avec MamaBoon, vous partez d’une carte déjà exploitée à Antibes et Sophia Antipolis. Vous la faites vivre avec les produits, les artisans et les habitudes de votre région.',
   atouts: [['Des recettes signatures et la liberté de créer', 'Les Boons, bánh mì, nems et phở donnent à chaque MamaBoon son identité. À partir de cette carte commune, vous pouvez créer un plat du jour, choisir vos fournisseurs locaux et proposer des spécialités qui ont du sens chez vous. Près d’un port, imaginez une salade de papaye verte avec l’arrivage du jour. Dans un quartier de bureaux, créez des menus à partager pour les entreprises voisines.'],
     ['Une enseigne reconnue, trois activités à développer', 'MamaBoon figure dans le Guide régional Gault&Millau PACA Corse 2024–2025. Selon votre emplacement et votre clientèle, votre projet peut s’appuyer sur le traiteur vietnamien, les menus d’entreprise et l’épicerie asiatique Boon Market.'],
@@ -447,9 +447,10 @@ const MENU_BANH_BAO = { id: 'menu-banhbao', nom: 'Petit midi', prix: 9, dessin: 
 const AJOUT = { id: 'menu-mango', base: 'desserts-1', nom: 'Mama Mango Coco avec une formule', desc: 'Perles de tapioca au lait de coco, coulis de mangue.', prix: 3.5 };
 const FORMULES = [
   { cle: 'petit', id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, desc: 'Bánh bao porc, salade croquante et thé glacé maison', choix: [['', [MENU_BANH_BAO.id]]] },
-  { cle: 'banhmi', nom: 'Midi Bánh mì', desc: 'Bánh mì et eau', choix: [['Dalat tofu', ['banhmi-0', 'boissons-0']], ['Hoï An poulet', ['banhmi-1', 'boissons-0']], ['Saïgon porc', ['banhmi-2', 'boissons-0']]] },
-  { cle: 'com', nom: 'Midi Cơm', desc: 'Cơm au choix et eau', choix: [['Saïgon porc', ['coms-0', 'boissons-0']], ['Dalat tofu', ['coms-2', 'boissons-0']], ['Hanoï bœuf', ['coms-3', 'boissons-0']]] },
-  { cle: 'boon', nom: 'Midi Boon Saïgon', desc: 'Boon signature au porc croustillant et eau', choix: [['', ['boons-1', 'boissons-0']]] }
+  /* every main dish is in a formula, so the team menus list them all (owner, 7 Dec 2026); new choices go LAST to keep the eq-<cle>-<i> ids */
+  { cle: 'banhmi', nom: 'Midi Bánh mì', desc: 'Bánh mì et eau', choix: [['Dalat tofu', ['banhmi-0', 'boissons-0']], ['Hoï An poulet', ['banhmi-1', 'boissons-0']], ['Saïgon porc', ['banhmi-2', 'boissons-0']], ['Hanoï bœuf', ['banhmi-3', 'boissons-0']]] },
+  { cle: 'com', nom: 'Midi Cơm', desc: 'Cơm au choix et eau', choix: [['Saïgon porc', ['coms-0', 'boissons-0']], ['Dalat tofu', ['coms-2', 'boissons-0']], ['Hanoï bœuf', ['coms-3', 'boissons-0']], ['Hoï An poulet', ['coms-1', 'boissons-0']]] },
+  { cle: 'boon', nom: 'Midi Boon', desc: 'Boon au choix et eau', choix: [['Saïgon porc', ['boons-1', 'boissons-0']], ['Dalat tofu', ['boons-0', 'boissons-0']], ['Hoï An poulet', ['boons-2', 'boissons-0']], ['Hanoï bœuf', ['boons-3', 'boissons-0']]] }
 ];
 const IDEES = [
   { nom: 'Bánh mì Hanoï et eau', choix: [['', ['banhmi-3', 'boissons-0']]] },

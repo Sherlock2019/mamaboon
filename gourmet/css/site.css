@@ -1047,3 +1047,17 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
   .barre{padding-top:8px!important;padding-bottom:8px!important}.je-suis svg{width:20px!important;height:20px!important}
   .barre .je-suis select{font-size:15px!important}
 }
+/* dish filter bar, the same in the four tools (owner, 7 Dec 2026) */
+.fp{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fp label,.calc .fp label{font:800 15px/1.1 var(--titre);color:#032F17}
+.fp select,.fp .fp-porc{min-height:44px;border-radius:99px;border:2px solid #032F17;background:#fff;color:#032F17;font:800 15px/1.1 var(--titre);padding:8px 12px}
+.fp .fp-porc{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;white-space:nowrap}
+.fp .fp-porc input{width:20px;height:20px;accent-color:#032F17;margin:0}
+.fp-cache{display:none!important}
+.fp-vide{font-weight:700;margin:14px 0}
+.fp-ligne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}.fp-ligne>p{margin:0}
+.bud-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:18px 0 6px}.bud-ligne>.bud-haut{margin:0}
+.calc .fp{flex:none}
+@media(max-width:620px){.fp{width:100%}.fp label{flex:1 1 140px}.fp select{width:100%}}
+/* Ticket Resto results: fewer than 4 menus fill the row instead of leaving a gap on the right (owner, 7 Dec 2026) */
+@media(min-width:621px){#resultats .formules:not(.quatre){grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}}
