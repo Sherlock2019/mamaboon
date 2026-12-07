@@ -1123,3 +1123,4 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 @media(max-width:620px){.radio-vol{display:none}.radio-choix{grid-template-columns:1fr}}
 /* franchise package between the blocks and the form (owner, 7 Dec 2026) */
 .fr-pack{padding-top:8px!important;padding-bottom:28px!important}.fr-pack .fr-ant-in>h3:first-child{margin-top:0}
+.fr-pack .fr-ant-in{margin:0} /* left-aligned with the blocks and the form (owner, 7 Dec 2026) */
