@@ -1124,4 +1124,6 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* franchise package between the blocks and the form (owner, 7 Dec 2026) */
 .fr-pack{padding-top:8px!important;padding-bottom:28px!important}.fr-pack .fr-ant-in>h3:first-child{margin-top:0}
 .fr-pack .fr-ant-in{margin:0} /* left-aligned with the blocks and the form (owner, 7 Dec 2026) */
-.fr-menus-in{display:inline-block;line-height:0}.fr-menus-in svg{display:block;border-radius:18px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.fr-menus-in{display:inline-flex;gap:6px;align-items:flex-start}
+.fr-mn{display:flex;flex-direction:column;align-items:center;gap:4px;width:48px}.fr-mn svg{display:block;border-radius:12px;box-shadow:0 3px 9px rgba(0,0,0,.18)}
+.fr-mn small{font:700 9px/1.15 var(--titre);color:#032F17;text-align:center;max-width:50px;letter-spacing:-.01em}
