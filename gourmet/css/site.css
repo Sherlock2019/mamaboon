@@ -1105,3 +1105,5 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .choix-off{opacity:.6;cursor:not-allowed}
 @media(min-width:1280px) and (max-width:1599px){.tete .cartes-ent{gap:3px}.tete .cartes-ent .carte-b{width:32px;height:21px}.tete .liv-ent{padding:6px 10px;font-size:14px}.tete .deliv-ent{padding:8px 10px;font-size:15px}.tete .uber-ent{padding:9px 12px;font-size:15px}}
 @media(min-width:1280px) and (max-width:1399px){.tete .cartes-ent{gap:2px}.tete .cartes-ent .carte-b{width:27px;height:18px}.tete .liv-ent{padding:6px 8px}}
+/* franchise post: site + app point (owner, 7 Dec 2026) */
+.fr-app-in{display:inline-block}.fr-app-in img{display:block;width:72px;height:72px;border-radius:18px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
