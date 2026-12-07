@@ -1054,6 +1054,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .fp .fp-porc{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;white-space:nowrap}
 .fp .fp-porc input{width:20px;height:20px;accent-color:#032F17;margin:0}
 .fp-cache{display:none!important}
+.fp.fp-choix,.fp.fp-carte{margin:6px 0 14px}
 .fp-vide{font-weight:700;margin:14px 0}
 .fp-ligne{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px}.fp-ligne>p{margin:0}
 .bud-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:18px 0 6px}.bud-ligne>.bud-haut{margin:0}
@@ -1110,17 +1111,26 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .fr-app-in .fr-site-mini{display:block;width:160px;height:90px;border-radius:10px;border:2px solid #032F17;box-shadow:0 4px 12px rgba(0,0,0,.18);object-fit:cover}
 .fr-app-in .fr-app-coin{position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:9px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 /* onboard radio under the Port Vauban webcam (owner, 7 Dec 2026) */
-.radio{margin-top:14px;padding:16px 18px;border-radius:18px;background:linear-gradient(135deg,#0b3a63,#0e5a8a);color:#fff;box-shadow:0 10px 26px rgba(4,40,70,.25)}
-.radio-tete{display:flex;align-items:center;gap:12px;margin-bottom:12px}.radio-ico{font-size:28px;line-height:1}
-.radio-tete b{display:block;font:800 18px/1.2 var(--titre)}.radio-tete small{display:block;opacity:.85;font-size:13px}
-.radio-ctrl{display:flex;align-items:center;gap:14px}
-.radio-play{flex:none;width:54px;height:54px;border-radius:50%;border:0;background:#f7c934;color:#032F17;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+/* radio = one slim band (owner 7 Dec 2026): play + station, country, station list, volume */
+.radio{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 12px;border-radius:14px;background:linear-gradient(135deg,#0b3a63,#0e5a8a);color:#fff;box-shadow:0 6px 16px rgba(4,40,70,.22)}
+#contenu > .radio{margin:10px 16px 0}
+.radio-play{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#f7c934;color:#032F17;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .radio-play:hover{background:#ffd84d}.radio-play:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.radio-nom{flex:1;min-width:0}.radio-nom b{display:block;font:800 17px/1.2 var(--titre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.radio-nom small{display:block;opacity:.85;font-size:13px}
-.radio-vol input{width:110px;accent-color:#f7c934}
-.radio-choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.radio-choix .radio-l{grid-column:1/-1}
-.radio-choix select,.radio-choix input{width:100%;min-height:42px;border-radius:12px;border:0;padding:8px 12px;font:600 15px/1.2 var(--texte);color:#032F17;background:#fff}
-@media(max-width:620px){.radio-vol{display:none}.radio-choix{grid-template-columns:1fr}}
+.radio-nom{flex:0 1 150px;min-width:0}.radio-nom b{display:block;font:800 15px/1.2 var(--titre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.radio-nom small{display:block;opacity:.85;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.radio-p{flex:0 1 150px;min-width:0}.radio-l{flex:1 1 180px;min-width:0}
+.radio select{width:100%;min-height:34px;border-radius:10px;border:0;padding:4px 8px;font:600 14px/1.2 var(--texte);color:#032F17;background:#fff}
+.radio-vol{flex:none}.radio-vol input{width:100px;accent-color:#f7c934}
+@media(max-width:620px){.radio{gap:6px;padding:6px 8px}#contenu > .radio{margin:8px 10px 0}.radio-vol{display:none}
+  .radio-play{width:34px;height:34px;font-size:15px}.radio-nom{flex:0 1 62px}.radio-nom b{font-size:13px}.radio-nom small{font-size:10px}
+  .radio-p{flex:0 1 92px}.radio select{min-height:32px;font-size:13px;padding:3px 4px}}
+/* the band inside the desktop menu bar (wide screens, when it fits) */
+#menu>ul>li.radio-li{margin-left:auto;align-self:center;flex:none}
+.radio.sans-vol .radio-vol,.radio.sans-pays .radio-p,.radio.mini .radio-nom{display:none}
+.radio.dans-menu{margin:4px 0;padding:4px 8px;gap:8px;border-radius:12px;box-shadow:none}
+.radio.dans-menu .radio-play{width:30px;height:30px;font-size:13px}.radio.dans-menu .radio-nom{flex:0 1 80px}.radio.dans-menu .radio-nom b{font-size:13px}.radio.dans-menu .radio-nom small{font-size:10px}
+.radio.dans-menu select{min-height:28px;font-size:13px;padding:2px 6px}.radio.dans-menu .radio-p{flex:0 1 110px}.radio.dans-menu .radio-vol input{width:70px}
+/* owner 7 Dec 2026, phones: only the lead text of the Croisière story is kept */
+@media(max-width:620px){.yt-recit p{display:none}}
 /* franchise package between the blocks and the form (owner, 7 Dec 2026) */
 .fr-pack{padding-top:8px!important;padding-bottom:28px!important}.fr-pack .fr-ant-in>h3:first-child{margin-top:0}
 .fr-pack .fr-ant-in{margin:0} /* left-aligned with the blocks and the form (owner, 7 Dec 2026) */

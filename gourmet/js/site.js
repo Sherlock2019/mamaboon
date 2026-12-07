@@ -69,6 +69,8 @@
 
   let boutique = lire('boutique', 'antibes');
   if (!Object.hasOwn(BOUTIQUES, boutique)) boutique = 'antibes';
+  /* owner 7 Dec 2026: Tickets and Menu Team (Boon Business page) are Sophia Antipolis: opening them switches the shop to Sophia */
+  if (document.body.dataset.vue === 'business' && boutique !== 'sophia') { boutique = 'sophia'; ecrire('boutique', boutique); }
   const shop = () => BOUTIQUES[boutique];
   document.body.dataset.boutique = boutique;
 
@@ -118,13 +120,15 @@
      to the visitor's device: our server never carries the audio. Only https streams the browser can play natively. */
   const RADIO_API = ['https://all.api.radio-browser.info', 'https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info'];
   const RADIO_PAYS = [['FR', 'France'], ['IT', 'Italia'], ['ES', 'España'], ['DE', 'Deutschland'], ['GB', 'United Kingdom'], ['US', 'United States'], ['BE', 'Belgique'], ['CH', 'Suisse'], ['MC', 'Monaco'], ['NL', 'Nederland'], ['PT', 'Portugal'], ['RU', 'Россия'], ['VN', 'Việt Nam']];
-  const blocRadio = () => `<div class="radio" id="radio"><div class="radio-tete"><span class="radio-ico" aria-hidden="true">📻</span><div><b>Radio à bord</b><small>La radio passe par votre connexion, directement depuis la station.</small></div></div>
-    <div class="radio-ctrl"><button type="button" class="radio-play" id="radio-play" aria-label="Écouter la radio">▶</button><div class="radio-nom"><b id="radio-station">RMC</b><small id="radio-etat" role="status">Touchez ▶ pour écouter</small></div><label class="radio-vol"><span class="hors-ecran">Volume</span><input type="range" id="radio-vol" min="0" max="1" step="0.05" value="0.8"></label></div>
-    <div class="radio-choix"><label><span class="hors-ecran">Pays</span><select id="radio-pays"></select></label><label><span class="hors-ecran">Chercher une radio</span><input id="radio-q" type="search" placeholder="Chercher une radio…" maxlength="40"></label><label class="radio-l"><span class="hors-ecran">Stations</span><select id="radio-liste"><option value="">Chargement…</option></select></label></div><audio id="radio-audio" preload="none"></audio></div>`;
+  /* owner 7 Dec 2026: a slim one-row band (play + station, country and station pickers, volume); no title, no search */
+  /* default station per shop: RMC at Antibes, BFM Business at Sophia (owner 7 Dec 2026) */
+  const RADIO_DEF = { antibes: { q: 'RMC', url: /\/rmcradio/i, nom: 'RMC', nomRe: /^rmc\b/i, pas: /gold|lounge|story/i }, sophia: { q: 'BFM', url: /\/bfmbusiness/i, nom: 'BFM Business', nomRe: /^bfm business/i, pas: /^$/ } };
+  const blocRadio = (pour = 'antibes') => `<div class="radio radio-band" id="radio" data-pour="${pour}" aria-label="Radio" role="region"><button type="button" class="radio-play" id="radio-play" aria-label="Écouter la radio">▶</button><div class="radio-nom"><b id="radio-station">${RADIO_DEF[pour].nom}</b><small id="radio-etat" role="status">Touchez ▶ pour écouter</small></div>
+    <label class="radio-p"><span class="hors-ecran">Pays</span><select id="radio-pays"></select></label><label class="radio-l"><span class="hors-ecran">Stations</span><select id="radio-liste"><option value="">Chargement…</option></select></label><label class="radio-vol"><span class="hors-ecran">Volume</span><input type="range" id="radio-vol" min="0" max="1" step="0.05" value="0.8"></label><audio id="radio-audio" preload="none"></audio></div>`;
   function lancerRadio() {
     const z = $('#radio'); if (!z) return;
     const au = $('#radio-audio'), bt = $('#radio-play'), et = $('#radio-etat'), nom = $('#radio-station'), sel = $('#radio-liste'), pays = $('#radio-pays');
-    let liste = [], courante = null, delai;
+    let liste = [], courante = null;
     const lang = (navigator.language || 'fr-FR').split('-'), p0 = (lang[1] || { fr: 'FR', it: 'IT', es: 'ES', de: 'DE', en: 'GB', nl: 'NL', pt: 'PT', ru: 'RU', vi: 'VN' }[lang[0]] || 'FR').toUpperCase();
     pays.innerHTML = RADIO_PAYS.map(([c, n]) => `<option value="${c}"${c === (RADIO_PAYS.some(x => x[0] === p0) ? p0 : 'FR') ? ' selected' : ''}>${n}</option>`).join('');
     const jouable = s => /^https:\/\//.test(s.url_resolved || '') && !s.hls && (!s.codec || /mp3|aac/i.test(s.codec));
@@ -139,13 +143,13 @@
     bt.onclick = () => au.paused ? jouer() : pause();
     $('#radio-vol').oninput = e => { au.volume = +e.target.value; };
     sel.onchange = () => { const s = liste[+sel.value]; if (!s) return; choisir(s); jouer(); };
-    pays.onchange = () => charger($('#radio-q').value.trim());
-    $('#radio-q').oninput = e => { clearTimeout(delai); delai = setTimeout(() => charger(e.target.value.trim()), 400); };
+    pays.onchange = () => charger();
     au.onerror = () => { if (au.src) et.textContent = 'Cette radio ne répond pas, choisissez-en une autre.'; };
-    /* RMC by default (France), then the visitor's country list */
-    (async () => { try { const r = await api(new URLSearchParams({ name: 'RMC', countrycode: 'FR', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '10' }));
-        /* the official RMC stream (audio.bfmtv.com/rmcradio…), shown as "RMC"; not RMC Gold / Lounge */
-        const rmc = r.find(s => /\/rmcradio/i.test(s.url_resolved)) || r.find(s => /^rmc\b/i.test(s.name.trim()) && !/gold|lounge|story/i.test(s.name)) || r[0]; if (rmc) { if (/\/rmcradio/i.test(rmc.url_resolved)) rmc.name = 'RMC'; choisir(rmc); } } catch {}
+    /* the shop's default station (RMC / BFM Business, France), then the visitor's country list */
+    const D = RADIO_DEF[z.dataset.pour] || RADIO_DEF.antibes;
+    (async () => { try { const r = await api(new URLSearchParams({ name: D.q, countrycode: 'FR', hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '15' }));
+        /* the official stream (audio.bfmtv.com/rmcradio… or /bfmbusiness…), shown under its plain name; not RMC Gold / Lounge */
+        const s0 = r.find(s => D.url.test(s.url_resolved)) || r.find(s => D.nomRe.test(s.name.trim()) && !D.pas.test(s.name)) || r[0]; if (s0) { if (D.url.test(s0.url_resolved)) s0.name = D.nom; choisir(s0); } } catch {}
       await charger(); if (!courante && liste[0]) choisir(liste[0]); remplir(); if (!courante) et.textContent = 'Radios indisponibles pour le moment'; })();
   }
 
@@ -194,7 +198,7 @@
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.fp; if (!k) return;
     FP[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     $$('[data-fp]').forEach(x => { if (x === e.target) return; if (x.type === 'checkbox') x.checked = FP[x.dataset.fp]; else x.value = FP[x.dataset.fp]; });
-    fpAbonnes.forEach(f => f()); });
+    fpAbonnes.forEach(f => { try { f(); } catch (err) { console.warn('filtre', err); } }); }); /* one tool missing from the page must not stop the others */
 
   /* ── Traiteur Gourmet: dish carousel + Ticket Resto Menu ── */
   const carteTraiteur = d => `<li class="t-carte"><img src="${d.photo}" alt="${esc(d.nom)}"><div><h3>${d.nom}</h3><p>${d.desc}</p><p class="prix">${d.prix ? euro(d.prix) : '<span>Prix en boutique</span>'}</p>${d.id ? btnAjout(d.id) : lienZelty('Commander en ligne', 'btn vert')}</div></li>`;
@@ -251,7 +255,7 @@
     if ($('#vider')) $('#vider').onclick = () => { Object.keys(choisis).forEach(k => delete choisis[k]); majChoix(); };
     $$('.choix-plat').forEach(c => { const p = plats.find(x => x.id === c.dataset.plat), q = choisis[p.id] || 0; c.classList.toggle('pris', q > 0); c.classList.toggle('trop', b > 0 && !q && p.prix > reste); c.querySelector('.n').textContent = q; c.querySelector('[data-moins]').disabled = !q; });
   }
-  const blocChoix = () => `<details class="composer-b" open><summary>Ou choisissez vos plats, le total se calcule tout seul</summary><div class="choix-zone"><div>${platsChoix().map(s => `<h3>${s.nom}</h3><div class="choix-grille">${s.plats.map(p => `<div class="choix-plat" data-plat="${p.id}"><button class="c-prendre" data-plus="${p.id}" aria-label="Ajouter ${esc(p.nom)}"><img src="${esc(photoPlat(p))}" alt="" loading="lazy"><span>${p.nom}</span><b>${euro(p.prix)}</b></button><div class="c-qte"><button data-moins="${p.id}" aria-label="Retirer ${esc(p.nom)}">−</button><span class="n">0</span><button data-plus="${p.id}" aria-label="Encore ${esc(p.nom)}">+</button></div></div>`).join('')}</div>`).join('')}</div><aside class="enseigne" id="recap" aria-live="polite" hidden></aside></div></details>`;
+  const blocChoix = () => `<details class="composer-b" open><summary>Ou choisissez vos plats, le total se calcule tout seul</summary><div class="choix-zone"><div>${barreFP('fp-choix') /* owner 7 Dec 2026 */}${platsChoix().map(s => `<h3>${s.nom}</h3><div class="choix-grille">${s.plats.map(p => `<div class="choix-plat" data-plat="${p.id}"><button class="c-prendre" data-plus="${p.id}" aria-label="Ajouter ${esc(p.nom)}"><img src="${esc(photoPlat(p))}" alt="" loading="lazy"><span>${p.nom}</span><b>${euro(p.prix)}</b></button><div class="c-qte"><button data-moins="${p.id}" aria-label="Retirer ${esc(p.nom)}">−</button><span class="n">0</span><button data-plus="${p.id}" aria-label="Encore ${esc(p.nom)}">+</button></div></div>`).join('')}</div>`).join('')}</div><aside class="enseigne" id="recap" aria-live="polite" hidden></aside></div></details>`;
   function lancerCalcul() {
     $('#calc').onsubmit = e => { e.preventDefault(); trouver(); };
     $('#budget').oninput = () => { $('#c-budget').value = $('#budget').value; $('#c-budget').oninput(); majChoix(); };
@@ -266,7 +270,7 @@
       majChoix();
     });
     /* dish filter: the menu cards and the "choose your dishes" grid follow it */
-    const fpGrille = () => $$('#tickets .choix-grille').forEach(g => { const l = [...g.querySelectorAll('.choix-plat')];
+    const fpGrille = () => $$('.composer-b .choix-grille').forEach(g => { const l = [...g.querySelectorAll('.choix-plat')];
       l.forEach(c => c.classList.toggle('fp-cache', !fpOkPlat(c.dataset.plat))); fpTri(l, c => (platCarte(c.dataset.plat) || {}).prix || 0).forEach(c => g.append(c));
       const vide = l.every(c => c.classList.contains('fp-cache')), h = g.previousElementSibling; g.classList.toggle('fp-cache', vide); if (h && h.tagName === 'H3') h.classList.toggle('fp-cache', vide); });
     fpAbonnes.push(() => { const z = $('#resultats'); if ($('#voir-tout')) trouver(); else if (z) z.innerHTML = tousMenus(); fpGrille(); });
@@ -658,6 +662,8 @@
       boutique = e.target.value; ecrire('boutique', boutique); document.body.dataset.boutique = boutique;
       /* owner 7 Dec 2026: choosing Sophia Antipolis opens Boon Business (not from the basket, where the shop is part of the order) */
       if (boutique === 'sophia' && !['panier'].includes(page) && document.body.dataset.vue !== 'business') { location.href = 'business.html' + (params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : ''); return; }
+      /* owner 7 Dec 2026: and back — choosing Antibes on a Sophia-only page (Boon Business: Ticket Resto, Menus Équipe) opens the Antibes menu */
+      if (boutique === 'antibes' && document.body.dataset.vue === 'business') { location.href = 'index.html' + (params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : ''); return; }
       cadrer();
       $('#horaires').textContent = shop().horaires;
       $('#tel').textContent = shop().tel; $('#tel').href = 'tel:' + shop().tel.replace(/\s/g, '');
@@ -904,7 +910,13 @@
         /* page order: Traiteur Gourmet (dishes + the full menu), then Menu Business, then Menu Croisière */
         if ($('#carte') && $('#tickets')) { $('#carte').after($('#tickets')); if ($('#yacht')) $('#tickets').after($('#yacht')); }
         [['.t-ticket:not(.t-equipe):not(.t-yacht)', 'sophia'], ['.t-equipe', 'sophia'], ['.t-yacht', 'antibes']].forEach(([q, v]) => $$(q).forEach(x => { x.dataset.pour = v; })); lancerMenusEquipe(); lancerCalcEquipe(); document.addEventListener('click', e => { if (e.target.closest('a[href$="#composer"],a[href$="#menus-equipe"],a[href$="#calc-equipe"]') && $('.composer-b')) $('.composer-b').open = true; }); }
-      $('#carte').innerHTML = sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
+      $('#carte').innerHTML = barreFP('fp-carte') + sectionsCarte().map(s => `<section class="carte-section" id="${s.id}"><h2>${s.nom}</h2><ul class="plats">${s.plats.map(platLigne).join('')}</ul>${s.note ? `<p class="note">${s.note}</p>` : ''}</section>`).join('');
+      /* the same dish filter on La carte (owner, 7 Dec 2026): hides dishes and empty sections, orders each section by price */
+      { const fpCarte = () => $$('#carte .carte-section').forEach(x => { const ul = x.querySelector('ul.plats'); if (!ul) return; const l = [...ul.querySelectorAll(':scope > li.plat')];
+          l.forEach(li => li.classList.toggle('fp-cache', !fpOkPlat(li.id.replace(/^plat-/, ''))));
+          fpTri(l, li => (fpPlat(li.id.replace(/^plat-/, '')) || {}).prix || 0).forEach(li => ul.append(li));
+          x.classList.toggle('fp-cache', l.length > 0 && l.every(li => li.classList.contains('fp-cache'))); });
+        fpCarte(); fpAbonnes.push(fpCarte); }
       $('#sauts').innerHTML = (traiteurOn ? '<a href="#traiteur">Menu Gourmet</a><a data-pour="sophia" href="#tickets">Ticket Resto Menu</a><a data-pour="sophia" href="#menus-equipe">Menus Équipe</a><a data-pour="antibes" href="#yacht">Menu Croisière</a>' + (DEJEUNER_EQUIPE ? '<a href="#equipe">Déjeuner d’équipe</a>' : '') + '<a data-pour="sophia" href="#composer">Composer mon repas</a>' : '') + sectionsCarte().map(s => `<a href="#${s.id}">${s.nom}</a>`).join('');
       $$('[data-zelty]').forEach(a => { a.href = lienCmd(shop()); });
       if (petit) {
@@ -1031,6 +1043,20 @@
       /* one page per kind of menu (owner, 2 Dec 2026); the Traiteur Gourmet carousel is the only shared part */
       { const vue = document.body.dataset.vue || 'traiteur', garder = { traiteur: ['#traiteur', '.trat-hero', '#sauts', '#carte', '.coeur'], business: ['#tickets', '.coeur', '#traiteur'] /* Menu Gourmet slider back, under "Autres menus tout prêts" (owner, 7 Dec 2026) */, croisiere: ['#traiteur', '#yacht', '.coeur'] }[vue] || [];
         [...$('#contenu').children].forEach(x => { if (!garder.some(q => x.matches(q))) x.remove(); });
+        /* owner 7 Dec 2026: the radio band on top of the Antibes menu (hidden at Sophia by data-pour) */
+        /* and on Boon Business (Sophia), opening on BFM Business */
+        if ((vue === 'traiteur' || vue === 'business') && !$('#radio')) { const pour = vue === 'business' ? 'sophia' : 'antibes'; $('#contenu').insertAdjacentHTML('afterbegin', blocRadio(pour)); lancerRadio();
+          /* wide screens: the band goes into the free space of the menu bar, right of Notre Histoire, only when it fits (owner 7 Dec 2026) */
+          const r = $('#radio'), ul = $('#menu>ul'), li = document.createElement('li'); li.className = 'radio-li'; li.dataset.pour = pour;
+          const placerRadio = () => { if (!ul) return; if (r.parentNode === li) { $('#contenu').prepend(r); li.remove(); } r.classList.remove('dans-menu', 'sans-vol', 'sans-pays', 'mini'); r.style.width = '';
+            if (innerWidth <= 900 || getComputedStyle(ul).display !== 'flex') return;
+            const vis = [...ul.children].filter(x => x.offsetParent && x.getBoundingClientRect().width), fin = Math.max(...vis.map(x => x.getBoundingClientRect().right)), bas1 = vis.length ? vis[0].getBoundingClientRect().bottom : 0;
+            if (vis.some(x => x.getBoundingClientRect().top >= bas1 - 2)) return; /* the menu already wraps onto a 2nd line (a taller pill like Boon Market is not a wrap) */
+            const libre = ul.getBoundingClientRect().right - fin - 16; if (libre < 170) return;
+            /* the band takes the room there is: volume goes first, then the country picker, then the station name (play + list stay) */
+            const larg = Math.min(500, libre); r.style.width = larg + 'px'; r.classList.toggle('sans-vol', larg < 470); r.classList.toggle('sans-pays', larg < 400); r.classList.toggle('mini', larg < 280);
+            r.classList.add('dans-menu'); li.append(r); ul.append(li); };
+          placerRadio(); addEventListener('resize', () => setTimeout(placerRadio, 80)); document.fonts?.ready.then(placerRadio); }
         if (vue === 'business' && $('.composer-b')) $('.composer-b').open = true;
         /* the composer, team calculator, team menus and ready-made menus straight under Ticket Resto Menu, out of the dish fold (owner, 5 Dec 2026) */
         if (vue === 'business' && $('.composer-b')) $('.composer-b').before(...['#composer', '#calc-equipe', '#menus-equipe', '.idees'].map(q => $(q)).filter(Boolean));
