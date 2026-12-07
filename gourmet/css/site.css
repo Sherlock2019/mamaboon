@@ -1121,3 +1121,5 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .radio-choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.radio-choix .radio-l{grid-column:1/-1}
 .radio-choix select,.radio-choix input{width:100%;min-height:42px;border-radius:12px;border:0;padding:8px 12px;font:600 15px/1.2 var(--texte);color:#032F17;background:#fff}
 @media(max-width:620px){.radio-vol{display:none}.radio-choix{grid-template-columns:1fr}}
+/* franchise package between the blocks and the form (owner, 7 Dec 2026) */
+.fr-pack{padding-top:8px!important;padding-bottom:28px!important}.fr-pack .fr-ant-in>h3:first-child{margin-top:0}

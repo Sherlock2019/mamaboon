@@ -346,10 +346,16 @@
             <label>Annonce<span class="aide">Repères : <b>## </b>titre, <b>### </b>sous-titre, <b>- </b>point de liste, <b>**gras**</b>, <b>[texte](https://lien)</b> ou <b>[texte](croisiere.html)</b>, <b>[gaultmillau]</b>, <b>[google]</b>, <b>[instagram]</b> pour les logos (en début de point : à gauche du texte), <b>[croisiere]</b> (enseigne Menu Croisière) et <b>[engrenages]</b> en début de point pour une icône, <b>!!texte!!</b> pour un texte en gros caractères gras, <b>[bandeau-croisiere]</b> pour le bandeau des plats du Menu Croisière, <b>[logos]</b> pour la ligne Gault&amp;Millau, Google, Instagram, <b>&gt; </b>encadré. Une ligne vide sépare les paragraphes ; le dernier paragraphe est mis en avant.</span><textarea name="a_post" rows="24" maxlength="8000">${esc(AF.post || AD.post || '')}</textarea></label>
           </fieldset>
           <h3 class="fr-sous-adm">Section « Ouvrez votre MamaBoon »</h3>
+          <label>Badge au-dessus du titre<input name="sur" maxlength="40" value="${esc(F.sur || D.sur || '')}"></label>
           <label>Titre<input name="titre" maxlength="80" value="${esc(F.titre || D.titre)}"></label>
           <label>Phrase d’accroche<textarea name="accroche" rows="2" maxlength="240">${esc(F.accroche || D.accroche)}</textarea></label>
+          <label>Légende sous le logo « mains et box »<input name="legende" maxlength="120" value="${esc(F.legende || D.legende || '')}"></label>
           <label>Présentation<textarea name="intro" rows="4" maxlength="1200">${esc(F.intro || D.intro)}</textarea></label>
+          <label>Texte du second bouton (vers les offres d’emploi)<input name="recrute" maxlength="40" value="${esc(F.recrute || D.recrute || '')}"></label>
           <fieldset><legend>Blocs (laissez un titre vide pour retirer le bloc)</legend>${at.map(([t, d], k) => `<div class="fr-atout"><input name="at${k}" maxlength="80" placeholder="Titre" value="${esc(t)}" aria-label="Titre du bloc ${k + 1}"><textarea name="ad${k}" rows="4" maxlength="800" placeholder="Texte" aria-label="Texte du bloc ${k + 1}">${esc(d)}</textarea></div>`).join('')}</fieldset>
+          <label>Pack franchise (entre les blocs et le formulaire)<span class="aide">Mêmes repères que l’annonce : <b>### </b>titre, <b>- </b>point, <b>[gaultmillau]</b> <b>[google]</b> <b>[instagram]</b> <b>[croisiere]</b> <b>[engrenages]</b> <b>[appli]</b> (mini site web) en début de point, <b>**gras**</b>, <b>!!gros!!</b>. Videz le champ pour revenir au pack par défaut.</span><textarea name="pack" rows="12" maxlength="8000">${esc(F.pack || D.pack || '')}</textarea></label>
+          <label>Titre du formulaire<input name="formTitre" maxlength="80" value="${esc(F.formTitre || D.formTitre || '')}"></label>
+          <label>Choix « Expérience », un par ligne<textarea name="experiences" rows="4">${esc((F.experiences && F.experiences.length ? F.experiences : D.experiences || []).join('\n'))}</textarea></label>
           <label>Choix « Apport personnel », un par ligne<textarea name="apports" rows="4">${esc((F.apports && F.apports.length ? F.apports : D.apports).join('\n'))}</textarea></label>
           <label>Choix « Ouverture souhaitée », un par ligne<textarea name="delais" rows="3">${esc((F.delais && F.delais.length ? F.delais : D.delais || []).join('\n'))}</textarea></label>
           <label>Question sous « Votre projet »<input name="question" maxlength="240" value="${esc(F.question || D.question)}"></label>
@@ -362,9 +368,13 @@
       f.onsubmit = action(async e => { e.preventDefault(); const v = n => f[n].value.trim();
         const ant = { badge: v('a_badge'), titre: v('a_titre'), accroche: v('a_accroche'), bouton: v('a_bouton'), post: f.a_post.value.replace(/\r/g, '').trim() };
         Object.keys(ant).forEach(k => { if (ant[k] === (AD[k] || '')) ant[k] = ''; }); /* unchanged = default, so later default updates still show */
-        const franchise = { ant, actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email') };
+        const franchise = { ant, actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email'),
+          sur: v('sur'), legende: v('legende'), recrute: v('recrute'), formTitre: v('formTitre'), pack: f.pack.value.replace(/\r/g, '').trim(), experiences: v('experiences').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8) };
+        /* unchanged = default, so later default updates still show (owner, 7 Dec 2026) */
+        ['sur', 'legende', 'recrute', 'formTitre', 'pack'].forEach(k => { if (franchise[k] === (D[k] || '')) franchise[k] = ''; });
+        if (franchise.experiences.join('\n') === (D.experiences || []).join('\n')) franchise.experiences = [];
         etat = await api('settings', { franchise }); afficher(); dire('Enregistré. La page Ouvrez votre MamaBoon est à jour.'); });
-      $('#fr-def').onclick = action(async () => { if (!confirm('Remettre les textes franchise par défaut ?')) return; etat = await api('settings', { franchise: { ant: { badge: '', titre: '', accroche: '', bouton: '', post: '' }, actif: true, titre: '', accroche: '', intro: '', question: '', bouton: '', atouts: [], apports: [], delais: [], email: '' } }); afficher(); dire('Textes par défaut remis.'); });
+      $('#fr-def').onclick = action(async () => { if (!confirm('Remettre les textes franchise par défaut ?')) return; etat = await api('settings', { franchise: { ant: { badge: '', titre: '', accroche: '', bouton: '', post: '' }, actif: true, titre: '', accroche: '', intro: '', question: '', bouton: '', atouts: [], apports: [], delais: [], email: '', sur: '', legende: '', recrute: '', formTitre: '', pack: '', experiences: [] } }); afficher(); dire('Textes par défaut remis.'); });
     },
     catalogue() {
       const nomR = id => (etat.rayons.find(r => r.id === id) || {}).nom || '', f = sansAccent(filtre.q);
