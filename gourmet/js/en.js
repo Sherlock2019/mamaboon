@@ -561,6 +561,7 @@ Hanoï bœuf=>Hanoi beef
 À emporter=>Takeaway
 Livraison rapide=>Fast delivery
 Entreprise (facultatif)=>Company (optional)
+Paiement en ligne par carte (CB, Visa, Mastercard) : bientôt=>Online card payment (CB, Visa, Mastercard): coming soon
 Livraison=>Delivery
 CycloSophia, à vélo-cargo=>CycloSophia, by cargo bike
 Réunions, formations et déjeuners d’équipe livrés sur la technopole de Sophia Antipolis, sur précommande. Organisez la livraison directement avec CycloSophia :=>Meetings, training days and team lunches delivered across the Sophia Antipolis technology park, pre-ordered. Arrange the delivery directly with CycloSophia:

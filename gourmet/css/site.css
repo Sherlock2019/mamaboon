@@ -1095,3 +1095,13 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .tete .udirect-ent b:last-child{color:#06c167}
 .tete .udirect-ent small{background:#fff;color:#000;border-radius:6px;padding:3px 6px;font:800 10px/1 var(--texte)}
 .resume .wa-btn{background:#25D366!important;border-color:#25D366!important;color:#032F17!important}
+/* accepted cards (owner, 7 Dec 2026): header and basket */
+.cartes-ent{display:inline-flex;align-items:center;gap:5px}
+.carte-b{display:block;border-radius:5px;box-shadow:0 0 0 1px rgba(0,0,0,.18);flex:none}
+#pied .cartes-ent{display:none!important}
+@media(max-width:1439px){.tete .cartes-ent .carte-b{width:38px;height:25px}}
+@media(max-width:1279px){.tete .cartes-ent{display:none!important}}
+.cartes-l{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.choix-off{opacity:.6;cursor:not-allowed}
+@media(min-width:1280px) and (max-width:1599px){.tete .cartes-ent{gap:3px}.tete .cartes-ent .carte-b{width:32px;height:21px}.tete .liv-ent{padding:6px 10px;font-size:14px}.tete .deliv-ent{padding:8px 10px;font-size:15px}.tete .uber-ent{padding:9px 12px;font-size:15px}}
+@media(min-width:1280px) and (max-width:1399px){.tete .cartes-ent{gap:2px}.tete .cartes-ent .carte-b{width:27px;height:18px}.tete .liv-ent{padding:6px 8px}}
