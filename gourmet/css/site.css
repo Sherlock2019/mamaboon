@@ -985,7 +985,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* yt99 */ .compose .bud-haut .bud-champ{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}.compose .bud-haut .auto-haut{margin-left:12px;min-height:46px;padding:0 22px;font-size:17px;line-height:1}#calc-equipe,#composer{scroll-margin-top:12px}
 
 /* franchise hero "Ouvrez votre MamaBoon": owner's colour table (7 Dec 2026) - forest green, cream text, lime CTA */
-.fr-hero:not(.fr-hero-ant){background:#0F613B;color:#FFF8E8}
+.fr-hero:not(.fr-hero-ant){background:#116C42;color:#FFF8E8}
 .fr-hero:not(.fr-hero-ant) .fr-texte h2,.fr-hero:not(.fr-hero-ant) .fr-texte p,.fr-hero:not(.fr-hero-ant) .fr-accroche{color:#FFF8E8!important}
 .fr-hero:not(.fr-hero-ant) .fr-texte p.fr-sur{color:#06351F!important}
 .fr-hero:not(.fr-hero-ant) .btn.lime{background:#B9D600;border-color:#B9D600;color:#06351F}
@@ -994,5 +994,6 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .fr-hero:not(.fr-hero-ant) .btn.fr-clair:hover{background:#FFF8E8;color:#06351F}
 
 /* "À vos côtés" logo in the franchise hero, right of the intro (owner red box, 7 Dec 2026); under the buttons on narrow screens */
-.fr-hero .fr-cotes{float:right;width:250px;max-width:42%;height:auto;margin:4px 0 14px 28px;padding:12px;background:#FFF8E8;border-radius:20px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.fr-hero .fr-cotes{width:250px;max-width:100%;height:auto;padding:12px;background:#FFF8E8;border-radius:20px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+@media(min-width:1101px){.fr-hero:not(.fr-hero-ant) .fr-texte{display:grid;grid-template-columns:minmax(0,62ch) 250px;column-gap:28px;justify-content:start;align-items:start}.fr-hero:not(.fr-hero-ant) .fr-texte>*{grid-column:1/-1}.fr-hero:not(.fr-hero-ant) .fr-texte>.fr-sur{justify-self:start}.fr-hero:not(.fr-hero-ant) .fr-texte>.fr-cotes{grid-column:2;grid-row:4/span 2;align-self:center;margin:0}.fr-hero:not(.fr-hero-ant) .fr-texte>p:not(.fr-sur):not(.fr-accroche){grid-column:1;grid-row:4}.fr-hero:not(.fr-hero-ant) .fr-texte>.actions{grid-column:1;grid-row:5}}
 @media(max-width:1100px){.fr-hero .fr-texte{display:flex;flex-direction:column;align-items:flex-start}.fr-hero .fr-cotes{float:none;order:9;margin:22px 0 0;width:min(260px,80%);max-width:none}}
