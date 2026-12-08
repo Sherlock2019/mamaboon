@@ -210,13 +210,14 @@
   const carteFrance = () => {
     const d = l => 'M' + l.map(p => FR_PT(...p).join(' ')).join('L') + 'Z', terre = `<path class="fc-terre" d="${d(FR_CONTOUR)}"/><path class="fc-terre" d="${d(FR_CORSE)}"/>`;
     const etiq = (t, x, y, c, f) => { const o = { d: [f * .55, f * .35, 'start'], g: [-f * .55, f * .35, 'end'], h: [0, -f * .6, 'middle'], b: [0, f * 1.25, 'middle'] }[c || 'd']; return `<text x="${(x + o[0]).toFixed(1)}" y="${(y + o[1]).toFixed(1)}" text-anchor="${o[2]}" font-size="${f}">${esc(t)}</text>`; };
-    const etoile = (x, y, r) => `<path class="fc-shop" d="${[...Array(10)].map((_, i) => { const a = Math.PI / 5 * i - Math.PI / 2, q = i % 2 ? r * .45 : r; return (i ? 'L' : 'M') + (x + q * Math.cos(a)).toFixed(2) + ' ' + (y + q * Math.sin(a)).toFixed(2); }).join('')}Z"/>`;
+    /* our shops = the MamaBoon logo (hat mascot) instead of a red star (owner, 8 Dec 2026) */
+    const etoile = (x, y, r, n = '') => `<g class="fc-shop-logo"><circle cx="${x}" cy="${y}" r="${(r * 1.12).toFixed(2)}"/><image href="assets/embleme.png" x="${(x - r).toFixed(2)}" y="${(y - r).toFixed(2)}" width="${(2 * r).toFixed(2)}" height="${(2 * r).toFixed(2)}"><title>MamaBoon ${esc(n)}</title></image></g>`;
     const villes = FR_ZONES.flatMap(([z, l]) => l.map(v => [z, ...v]));
     /* France view */
     const vF = `<svg class="fc-svg fc-france" viewBox="0 0 410 405" role="img" aria-label="Carte de France : nos boutiques à Antibes et Sophia Antipolis, et les villes ciblées pour une franchise">${terre}
       <g class="fc-pts">${villes.map(([z, n, lo, la]) => { const [x, y] = FR_PT(lo, la); return `<circle cx="${x}" cy="${y}" r="4"><title>${esc(n)} · ${esc(z)}</title></circle>`; }).join('')}</g>
       <g class="fc-txt">${FR_ETIQ.map(([t, lo, la, c]) => etiq(t, ...FR_PT(lo, la), c, 12)).join('')}</g>
-      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 9)).join('')}
+      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 12, n)).join('')}
       <g class="fc-zone" data-fr-vue="azur" tabindex="0" role="button" aria-label="Zoomer sur la Côte d’Azur"><rect x="${FR_PT(5.2, 0)[0]}" y="${FR_PT(0, 44.05)[1]}" width="${(FR_PT(7.7, 0)[0] - FR_PT(5.2, 0)[0]).toFixed(1)}" height="${(FR_PT(0, 42.95)[1] - FR_PT(0, 44.05)[1]).toFixed(1)}" rx="8"/>${etiq('Côte d’Azur', ...FR_PT(6.45, 44.05), 'h', 13)}</g></svg>`;
     /* Côte d'Azur zoom: same projection, smaller window */
     const [ax, ay] = FR_PT(4.9, 44.15), [bx, by] = FR_PT(7.75, 42.95), F = 2.4;
@@ -224,9 +225,9 @@
     const vA = `<svg class="fc-svg fc-azur" viewBox="${ax} ${ay} ${(bx - ax).toFixed(1)} ${(by - ay).toFixed(1)}" role="img" aria-label="Zoom Côte d’Azur" hidden>${terre}
       <g class="fc-pts">${FR_ZONES[0][1].map(([n, lo, la]) => { const [x, y] = FR_PT(lo, la); return `<circle cx="${x}" cy="${y}" r=".75"><title>${esc(n)}</title></circle>`; }).join('')}</g>
       <g class="fc-txt">${FR_ZONES[0][1].map(([n, lo, la, c]) => callout(n, ...FR_PT(lo, la), c)).join('')}${callout('Antibes', ...FR_PT(7.125, 43.58), [4.3, 4.4, 'start', 1], F * 1.15)}${callout('Sophia Antipolis', ...FR_PT(7.05, 43.62), [-10.1, -6.6, 'middle', 1], F * 1.15)}</g>
-      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 1.7)).join('')}<text class="fc-mer" x="${FR_PT(6.2, 0)[0]}" y="${FR_PT(0, 43.0)[1]}" text-anchor="middle" font-size="${F * 1.1}">Mer Méditerranée</text></svg>`;
+      ${FR_BOUTIQUES.map(([n, lo, la]) => etoile(...FR_PT(lo, la), 2.4, n)).join('')}<text class="fc-mer" x="${FR_PT(6.2, 0)[0]}" y="${FR_PT(0, 43.0)[1]}" text-anchor="middle" font-size="${F * 1.1}">Mer Méditerranée</text></svg>`;
     return `<figure class="fr-carte" aria-labelledby="fc-t"><figcaption><b id="fc-t">Où ouvrir votre MamaBoon ?</b><span class="fc-onglets" role="group" aria-label="Vue de la carte"><button type="button" data-fr-vue="france" aria-pressed="true">France</button><button type="button" data-fr-vue="azur" aria-pressed="false">Côte d’Azur</button></span></figcaption>
-      ${vF}${vA}<p class="fc-leg"><span><i class="fc-l-shop" aria-hidden="true">★</i> Nos boutiques : Antibes, Sophia Antipolis</span><span><i class="fc-l-pt" aria-hidden="true"></i> Villes ciblées pour une franchise</span></p>
+      ${vF}${vA}<p class="fc-leg"><span><img class="fc-l-logo" src="assets/embleme.png" alt="" width="20" height="20" aria-hidden="true"> Nos boutiques : Antibes, Sophia Antipolis</span><span><i class="fc-l-pt" aria-hidden="true"></i> Villes ciblées pour une franchise</span></p>
       <ul class="hors-ecran">${FR_ZONES.map(([z, l]) => `<li>${esc(z)} : ${l.map(v => esc(v[0])).join(', ')}</li>`).join('')}</ul></figure>`;
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-fr-vue]'); if (!b) return; const v = b.dataset.frVue, f = b.closest('.fr-carte'); if (!f) return;

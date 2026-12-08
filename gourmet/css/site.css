@@ -960,7 +960,7 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .fc-zone{cursor:pointer}.fc-zone rect{fill:rgba(230,57,70,.06);stroke:#e63946;stroke-width:1.6;stroke-dasharray:5 4}
 .fc-zone:hover rect,.fc-zone:focus-visible rect{fill:rgba(230,57,70,.14)}.fc-zone:focus{outline:none}
 .fc-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font:700 12.5px/1.3 var(--texte)}
-.fc-leg span{display:inline-flex;align-items:center;gap:6px}.fc-l-shop{color:#e63946;font-style:normal;font-size:16px}
+.fc-leg span{display:inline-flex;align-items:center;gap:6px}.fc-l-shop{color:#e63946;font-style:normal;font-size:16px}.fc-l-logo{width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.3)}.fc-shop-logo circle{fill:#fff;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}.fc-azur .fc-shop-logo circle{filter:drop-shadow(0 .2px .3px rgba(0,0,0,.35))}
 .fc-l-pt{display:inline-block;width:11px;height:11px;border-radius:50%;background:#b5d334;border:2px solid #032F17}
 @media(max-width:1250px){.fr-hero.avec-carte{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}.fr-hero.avec-carte .fr-carte{grid-column:1/-1;grid-row:2;max-width:560px;justify-self:center;width:100%}}
 @media(max-width:860px){.fr-hero.avec-carte{grid-template-columns:1fr}.fr-hero.avec-carte .fr-carte{grid-row:auto}}
