@@ -495,3 +495,11 @@ main.large{max-width:1400px}
 .sm6-res,.sm6-stock{margin:0 0 4px}.sm6-stock small{color:#666}.sm6-note{display:block;color:#666}.sm6-jours{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}.sm6-rows{flex:1 1 420px}.sm6-stats{flex:0 1 auto;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #d9e3c8;border-radius:10px;padding:8px 14px;min-width:220px}.sm6-stats small{color:#555;font-weight:600}.sm6-stats b{font-size:1.5em;color:#0b3d1f;margin-right:4px}
 
 .fr-ant-adm{border:2px solid var(--lime);border-radius:14px;padding:12px 14px;margin:12px 0;display:grid;gap:10px}.fr-ant-adm legend{font:800 17px var(--titre);color:var(--vert);padding:0 6px}.fr-ant-adm .aide{display:block;font-weight:400;font-size:13.5px;margin:4px 0}.fr-ant-adm textarea[name=a_post]{font:14px/1.5 ui-monospace,Consolas,monospace}.fr-sous-adm{margin:14px 0 4px}
+/* Boon Brain: Chantiers + Équipe IA (owner, 8 Dec 2026) */
+.b-chantiers{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.b-ch{border:1px solid #e3dccb;border-left:6px solid #e8a33d;border-radius:14px;padding:12px 14px;background:#fff;display:grid;gap:8px;align-content:start}.b-ch-encours{border-left-color:#f2c94c}.b-ch-fait{border-left-color:#2e9e5b;opacity:.85}
+.b-ch-tete{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.b-ch-tete h3{margin:0;font-size:16.5px;flex:1;min-width:0}.b-ch-tete select{flex:none;width:auto;max-width:140px;min-width:0}
+.b-ch-etapes{margin:0;padding-left:20px;font-size:14px;line-height:1.45}.b-ch-note{display:grid;gap:4px;font-size:13px;font-weight:700}.b-ch-note input{font-weight:400}.b-ch small{color:#6b6455}
+.b-ch-snip pre{white-space:pre-wrap;word-break:break-all;background:#0b3d20;color:#f4f1e6;padding:10px;border-radius:10px;font-size:12px;max-height:180px;overflow:auto}
+.b-ia .v-tab th,.b-ia .v-tab td{text-align:left;vertical-align:top}.b-ia .v-tab td:first-child{white-space:nowrap}
+.b-ia>summary{cursor:pointer;list-style:none}.b-ia>summary::-webkit-details-marker{display:none}.b-ia>summary h2{display:inline-flex;gap:10px;align-items:center;margin:0}.b-ia>summary h2::after{content:"▾";font-size:14px}.b-ia[open]>summary h2::after{content:"▴"}

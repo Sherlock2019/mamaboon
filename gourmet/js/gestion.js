@@ -92,7 +92,7 @@
     /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
     if (!(G.d.destinations || []).length) G.d.destinations = [{ id: 'sophia', nom: 'Sophia Antipolis', type: 'bistro', boutique: 'sophia', actif: true }, { id: 'antibes', nom: 'Antibes', type: 'bistro', boutique: 'antibes', actif: true }];
     G.d.besoins = G.d.besoins || []; G.d.lots = G.d.lots || []; G.d.ecarts = G.d.ecarts || []; G.d.pics = G.d.pics || [];
-    G.d.fournisseurs = G.d.fournisseurs || []; G.d.pointages = G.d.pointages || []; G.d.caisses = G.d.caisses || []; G.d.comptesPlats = G.d.comptesPlats || []; G.d.commandes = G.d.commandes || [];
+    G.d.fournisseurs = G.d.fournisseurs || []; G.d.pointages = G.d.pointages || []; G.d.caisses = G.d.caisses || []; G.d.comptesPlats = G.d.comptesPlats || []; G.d.commandes = G.d.commandes || []; G.d.chantiers = G.d.chantiers || [];
     if (g.vide) stockDemo();
     G.d.ingredients.forEach(i => { if (!i.stocks) { i.stocks = { sophia: i.stock || 0, antibes: 0 }; } somme(i); });
     if (G.demo) scenarioRuptures();
@@ -465,7 +465,7 @@
   /* demo mode: the first save keeps the whole demo set (so nothing disappears), still marked as demo */
   const sauver = async (...secs) => {
     if (G.live) return; /* live demo: the real buttons run, nothing reaches the server, the data is put back at the end */
-    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'demandes', 'reglages'] : secs)) if (d[k] !== undefined) corps[k] = d[k];
+    const d = G.d, corps = {}; for (const k of (G.demo && !d.v2 ? ['ingredients', 'preparations', 'recettes', 'employes', 'heures', 'candidatures', 'depenses', 'destinations', 'besoins', 'lots', 'ecarts', 'pics', 'fournisseurs', 'pointages', 'caisses', 'comptesPlats', 'commandes', 'demandes', 'chantiers', 'reglages'] : secs)) if (d[k] !== undefined) corps[k] = d[k];
     /* the demo shortages are never saved: their lots, counts and orders are left out, the lowered stocks are saved as they were */
     for (const k of ['lots', 'comptesPlats', 'commandes']) if (corps[k]) corps[k] = corps[k].filter(x => !estScen(x));
     /* an ingredient the user changed since (transfer, reception, count) is saved as it is now: their action wins */
@@ -689,6 +689,8 @@
       .map(a => a[4] ? a : [...a, { stock: 'Achats et ruptures', compta: 'Comptabilité', equipe: 'Équipe', atelier: 'Production' }[a[2]] || 'Synthèse'])
       .map((a, k) => [a, k]).sort((x, y) => ({ rouge: 0, orange: 1, jaune: 2 }[x[0][3]] - { rouge: 0, orange: 1, jaune: 2 }[y[0][3]]) || x[1] - y[1]).map(x => x[0]);
     return `<h1>Boon Brain</h1>${bandeau()}<p class="aide">Comment chaque boutique se porte, pourquoi, et ce qu’il faut faire aujourd’hui, ${frc(auj())}.</p>
+      ${chantiersCarte()}
+      ${equipeIA()}
       ${pertesBrain()}
       ${finVieBrain()}
       ${tableauDeBord()}
@@ -1966,6 +1968,40 @@
           <label>Quantité<input name="q" type="number" min="0" step="any" required placeholder="portions, g, ml ou pièces"></label><label>Boutique<select name="b">${Object.entries({ sophia: 'Sophia Antipolis', antibes: 'Antibes' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <label>Motif<select name="motif">${MOTIFS.map(x => `<option>${x}</option>`).join('')}</select></label><button class="btn">Enregistrer la perte</button></form>
         ${(() => { const l = G.d.ecarts.filter(e => e.jour >= plus(auj(), -30)).sort((a, b) => b.jour.localeCompare(a.jour)); return l.length ? `<div class="v-defile"><table class="v-tab"><thead><tr><th>Date</th><th>Catégorie</th><th>Quoi</th><th>Boutique</th><th>Quantité</th><th>Valeur</th><th>Motif</th></tr></thead><tbody>${l.map(e => { const i = ing(e.ref), lt = G.d.lots.find(x => x.id === e.ref); return `<tr><td>${fr(e.jour)}</td><td>${catPerte(e)}</td><td>${esc(i ? i.nom : lt ? 'Lot ' + lt.id.toUpperCase() + ' · ' + (rec(lt.recette)?.nom || '') : rec(e.ref) ? rec(e.ref).nom : e.ref)}</td><td>${SHOPS[e.boutique] || ''}</td><td>${i ? qte(e.qte, i.unite) : nb(e.qte, 0) + ' portion(s)'}</td><td class="${e.valeur > 0 ? 'down' : 'up'}">${eur(e.valeur)}</td><td>${esc(e.motif || '')}</td></tr>`; }).join('')}</tbody></table></div><p class="aide">30 derniers jours · ce mois-ci : <b>${eur(pertesM)}</b>. Un écart d’inventaire positif = du stock manquant au comptage.</p>` : '<p class="aide">Aucune perte enregistrée sur 30 jours.</p>'; })()}</section>`; };
+  /* Boon Brain · the owner's projects (owner, 8 Dec 2026): steps, status and note per project, saved in G.d.chantiers (admin only) */
+  const CHANTIERS = [
+    ['paiement', '💳', 'Configurer le paiement par carte bancaire', ['Choisir le prestataire de paiement (Stancer, Stripe, myPOS, Mollie…) et comparer les frais', 'Ouvrir le compte marchand (Kbis, RIB, pièce d’identité du gérant)', 'Coller les clés dans Admin › Paiements, en mode test', 'Passer une commande test : paiement, e-mail de confirmation, remboursement', 'Passer en mode réel et vérifier le premier vrai paiement']],
+    ['livraison', '🛵', 'Mettre en place la livraison directe', ['Définir les zones (Antibes, Sophia Antipolis), les jours et les créneaux', 'Fixer le prix de la livraison et le minimum de commande', 'Choisir qui livre (salarié, coursier, Uber Direct, Stuart…) et vérifier l’assurance', 'Ajouter l’option « Livraison » au panier et au paiement du site', 'Tester une commande livrée de bout en bout']],
+    ['wordpress', '🌐', 'Intégrer le nouveau site dans mamaboon.fr (WordPress)', ['Sauvegarder le WordPress actuel (fichiers et base de données)', 'Installer l’extension WPCode (ou ouvrir le thème enfant) et coller le snippet ci-dessous dans le pied de page', 'Faire pointer les liens « Commander » du menu WordPress vers le nouveau site', 'Vérifier sur téléphone et sur ordinateur, en HTTPS', 'Quand mamaboon.com mène au nouveau site : remplacer l’adresse du snippet par https://mamaboon.com/']],
+    ['dns', '🔗', 'Faire de mamaboon.com l’adresse du nouveau site', ['Chez le registraire du domaine : changer l’enregistrement A de mamaboon.com et de www vers l’adresse IP du serveur (54.211.207.177 aujourd’hui)', 'Ne pas toucher aux enregistrements des e-mails (MX, SPF, DKIM)', 'Attendre la propagation (de quelques minutes à 24 h)', 'Ajouter le nom de domaine et son certificat HTTPS sur le serveur (équipe technique)', 'Vérifier https://mamaboon.com et https://www.mamaboon.com']]];
+  const SNIPPET_WP = '<!-- MamaBoon : bouton vers la boutique en ligne (WPCode, pied de page) -->\n<a href="https://mamaboon-gourmet.54-211-207-177.sslip.io/" style="position:fixed;right:16px;bottom:16px;z-index:99999;background:#0b3d20;color:#ffd33d;padding:14px 22px;border-radius:999px;font:700 16px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)">Commander en ligne</a>';
+  const chantiersCarte = () => { if (!estAdmin()) return ''; const S = Object.fromEntries((G.d.chantiers || []).map(c => [c.id, c])), ET = { afaire: 'À faire', encours: 'En cours', fait: 'Fait' };
+    const reste = CHANTIERS.filter(([id]) => (S[id]?.etat || 'afaire') !== 'fait').length;
+    return `<section class="carte" id="b-chantiers"><h2>🚧 Chantiers (${reste} à terminer)</h2><p class="aide">Les grands chantiers de MamaBoon, étape par étape. Changez l’état et ajoutez une note : tout s’enregistre.</p>
+      <ol class="b-chantiers">${CHANTIERS.map(([id, ic, t, et]) => { const c = S[id] || {}, e = c.etat || 'afaire';
+        return `<li class="b-ch b-ch-${e}" data-ch="${id}"><div class="b-ch-tete"><h3><span aria-hidden="true">${ic}</span> ${t}</h3><select data-ch-etat="${id}" aria-label="État : ${t}">${Object.entries(ET).map(([k, v]) => `<option value="${k}"${k === e ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+          <ol class="b-ch-etapes">${et.map(s => `<li>${s}</li>`).join('')}</ol>${id === 'wordpress' ? `<details class="b-ch-snip"><summary>Snippet à coller dans WordPress</summary><pre>${esc(SNIPPET_WP)}</pre><button type="button" class="btn" data-ch-copier>Copier le snippet</button></details>` : ''}
+          <label class="b-ch-note">Note <input data-ch-note="${id}" maxlength="400" value="${esc(c.note || '')}" placeholder="Qui, quand, où on en est"></label>${c.maj ? `<small>Mis à jour le ${fr(c.maj)}</small>` : ''}</li>`; }).join('')}</ol></section>`; };
+  const brancherChantiers = () => { const maj = (id, f) => { G.d.chantiers = G.d.chantiers || []; let c = G.d.chantiers.find(x => x.id === id); if (!c) G.d.chantiers.push(c = { id, etat: 'afaire', note: '' }); f(c); c.maj = auj(); return sauver('chantiers'); };
+    $$('[data-ch-etat]').forEach(s => { s.onchange = async () => { await maj(s.dataset.chEtat, c => { c.etat = s.value; }); rendre(); }; });
+    $$('[data-ch-note]').forEach(i => { i.onchange = () => maj(i.dataset.chNote, c => { c.note = i.value.trim().slice(0, 400); }); });
+    const b = $('[data-ch-copier]'); if (b) b.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(SNIPPET_WP) : Promise.reject()).then(() => A().dire('Snippet copié.'), () => A().dire('Copie impossible : sélectionnez le texte du snippet.')); };
+  /* Boon Brain · the MamaBoon AI team, a FUTURE feature (owner, 8 Dec 2026): roles defined, switched on once the server has a GPU */
+  const EQUIPE_IA = [
+    ['👩‍🍳', 'Chef', 'Menus, fiches recettes et fournées, plan de production de l’Atelier sur 7 jours, coût par plat', 'Changer un prix seul'],
+    ['📦', 'Approvisionnement', 'Stock par boutique, ruptures, commandes fournisseurs, réserve de 7 jours, anti-gaspillage', 'Envoyer une commande à un fournisseur'],
+    ['🏪', 'Opérations', 'Les deux boutiques au quotidien : planning, pointages, écarts de caisse, contrôles d’hygiène', 'Modifier une fiche salarié'],
+    ['🛠️', 'Développeur', 'Site, back-office et Boon OS : corrections, tests, nouvelle version prête à publier', 'Toucher au site en ligne'],
+    ['🔍', 'Contrôleur', 'Relit le code et chaque affirmation : prix, allergènes, avis Google, promotions', 'Écrire des fonctions'],
+    ['📣', 'Marketing', 'Instagram, dégustations et promotions, réponses aux avis Google, saison du Menu Croisière', 'Contacter un client lui-même'],
+    ['💼', 'Boon Business', 'Entreprises de Sophia Antipolis, Ticket Restaurant, devis repas d’équipe et traiteur', 'Envoyer un devis'],
+    ['🤝', 'Franchise', 'Candidats franchisés pour Antibes et Sophia, dossier de franchise, questions-réponses', 'Promettre des chiffres'],
+    ['📊', 'Finance', 'Analyse des ventes, marge par plat, résultat du mois à partir des vraies données', 'Inventer un chiffre'],
+    ['⚖️', 'Conformité', 'Allergènes, CGV, document d’information franchise (loi Doubin), règles d’hygiène', 'Donner un avis juridique définitif'],
+    ['🧭', 'Conseiller', 'Note de la semaine : le problème à régler en premier, les questions difficiles', 'Décider à votre place']];
+  const equipeIA = () => !estAdmin() ? '' : `<details class="carte b-ia" id="b-ia"><summary><h2>🤖 Équipe IA MamaBoon <span class="pl-st jaune">fonction à venir</span></h2></summary>
+    <p class="aide">${EQUIPE_IA.length} assistants IA, chacun avec son rôle, prêts à être activés quand le serveur aura une carte graphique (GPU). Ils préparent, proposent et vérifient ; vous décidez, et rien n’est envoyé sans vous. Aujourd’hui, Boon Brain fonctionne sans IA, avec des règles simples.</p>
+    <div class="v-defile"><table class="v-tab"><thead><tr><th>Rôle</th><th>S’occupe de</th><th>Ne fait jamais</th><th>État</th></tr></thead><tbody>${EQUIPE_IA.map(([ic, r, q, n]) => `<tr><td><span aria-hidden="true">${ic}</span> <b>${r}</b></td><td>${q}</td><td>${n}</td><td><span class="pl-st jaune">Rôle défini · attend le serveur GPU</span></td></tr>`).join('')}</tbody></table></div></details>`;
   /* Boon Brain, at the top: this month's losses by category, link to the Atelier's detail */
   const pertesBrain = () => { const m = mois(auj()), o = pertesCat(m), tot = CATS_P.reduce((t, k) => t + o[k].v, 0), n = CATS_P.reduce((t, k) => t + o[k].n, 0);
     return `<section class="carte pertes-brain" id="b-pertes"><div class="g-tete"><h2>🗑️ Pertes et gaspillage · ${nomMois(m)}</h2><button type="button" class="lien" data-aller="atelier">Détail dans l’Atelier</button></div>${n ? `<p class="aide">Total du mois : <b class="${tot > 0 ? 'down' : ''}">${eur(tot)}</b>. Les produits périmés et perdus sont l’argent à récupérer en premier.</p>${pertesTuiles()}` : '<p class="aide">Aucune perte enregistrée ce mois-ci.</p>'}</section>`; };
@@ -2675,7 +2711,7 @@
   /* ── render ── */
   let vueC = 'pilotage';
   const rendre = () => { G.memo = new Map(); if (vueC !== 'atelier') G.vueCmd = null;
-    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : vueC === 'boutique' ? ['Ma boutique', pageBoutique(), brancherBoutique] : ['Boon Brain', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
+    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : vueC === 'boutique' ? ['Ma boutique', pageBoutique(), brancherBoutique] : ['Boon Brain', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); brancherChantiers(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
     const y = scrollY, anc = G.ancre6 && $(G.ancre6), ancY = anc ? anc.getBoundingClientRect().top : 0, dfl = $('.sm6 .v-defile'), dflY = dfl ? dfl.scrollTop : 0; { const g0 = $('#g-corps .guide-tab'); if (g0) $('#g-corps').before(g0); } $('#g-corps').innerHTML = html;
     { const gt = $('main .guide-tab'), h1 = $('#g-corps h1'); if (gt && h1) h1.after(gt); } /* Mode d'emploi right under the tab title */ document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
