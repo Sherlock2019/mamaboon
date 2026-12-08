@@ -339,6 +339,7 @@
           <div class="rang"><label class="depot">Choisir une image<input type="file" id="fr-photo" accept="image/jpeg,image/png,image/webp"></label>${F.photo ? '<button type="button" class="lien" id="fr-photo-x">Revenir à la mosaïque</button>' : ''}</div></section>
         <form id="fr-f" class="carte fr-form"><label class="fr-oui"><input type="checkbox" name="actif"${F.actif !== false ? ' checked' : ''}> Afficher la section franchise sur le site</label>
           <fieldset class="fr-ant-adm"><legend>MamaBoon Antibes (haut de la page)</legend>
+            <label class="fr-oui"><input type="checkbox" name="a_visible"${AF.visible !== false ? ' checked' : ''}> Afficher l’offre de MamaBoon Antibes (menu, pied de page et page franchise quand le visiteur a choisi Antibes)</label>
             <label>Badge<input name="a_badge" maxlength="40" value="${esc(AF.badge || AD.badge || '')}"></label>
             <label>Titre de la bannière<input name="a_titre" maxlength="100" value="${esc(AF.titre || AD.titre || '')}"></label>
             <label>Phrase sous le titre<textarea name="a_accroche" rows="2" maxlength="240">${esc(AF.accroche || AD.accroche || '')}</textarea></label>
@@ -346,6 +347,7 @@
             <label>Annonce<span class="aide">Repères : <b>## </b>titre, <b>### </b>sous-titre, <b>- </b>point de liste, <b>**gras**</b>, <b>[texte](https://lien)</b> ou <b>[texte](croisiere.html)</b>, <b>[gaultmillau]</b>, <b>[google]</b>, <b>[instagram]</b> pour les logos (en début de point : à gauche du texte), <b>[croisiere]</b> (enseigne Menu Croisière) et <b>[engrenages]</b> en début de point pour une icône, <b>!!texte!!</b> pour un texte en gros caractères gras, <b>[bandeau-croisiere]</b> pour le bandeau des plats du Menu Croisière, <b>[logos]</b> pour la ligne Gault&amp;Millau, Google, Instagram, <b>&gt; </b>encadré. Une ligne vide sépare les paragraphes ; le dernier paragraphe est mis en avant.</span><textarea name="a_post" rows="24" maxlength="8000">${esc(AF.post || AD.post || '')}</textarea></label>
           </fieldset>
           <fieldset class="fr-ant-adm"><legend>MamaBoon Sophia Antipolis (haut de la page quand le visiteur a choisi Sophia)</legend>
+            <label class="fr-oui"><input type="checkbox" name="s_visible"${SF.visible !== false ? ' checked' : ''}> Afficher l’offre de MamaBoon Sophia Antipolis (menu, pied de page et page franchise quand le visiteur a choisi Sophia)</label>
             <label>Badge<input name="s_badge" maxlength="40" value="${esc(SF.badge || SD.badge || '')}"></label>
             <label>Titre de la bannière<input name="s_titre" maxlength="100" value="${esc(SF.titre || SD.titre || '')}"></label>
             <label>Phrase sous le titre<textarea name="s_accroche" rows="2" maxlength="240">${esc(SF.accroche || SD.accroche || '')}</textarea></label>
@@ -377,6 +379,8 @@
         Object.keys(ant).forEach(k => { if (ant[k] === (AD[k] || '')) ant[k] = ''; }); /* unchanged = default, so later default updates still show */
         const soph = { badge: v('s_badge'), titre: v('s_titre'), accroche: v('s_accroche'), bouton: v('s_bouton'), post: f.s_post.value.replace(/\r/g, '').trim() };
         Object.keys(soph).forEach(k => { if (soph[k] === (SD[k] || '')) soph[k] = ''; });
+        /* show / hide each shop's offer (owner, 8 Dec 2026) */
+        ant.visible = f.a_visible.checked; soph.visible = f.s_visible.checked;
         const franchise = { ant, soph, actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email'),
           sur: v('sur'), legende: v('legende'), recrute: v('recrute'), formTitre: v('formTitre'), pack: f.pack.value.replace(/\r/g, '').trim(), experiences: v('experiences').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8) };
         /* unchanged = default, so later default updates still show (owner, 7 Dec 2026) */
