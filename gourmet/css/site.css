@@ -138,7 +138,7 @@ button{cursor:pointer}
 .recette li{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--filet);padding:6px 0}
 .recette li a{display:flex;gap:14px;align-items:center;text-decoration:none;font-weight:700}
 .recette li svg{width:62px}.recette li img{width:62px;height:62px;object-fit:cover;border-radius:10px;flex:none}
-.histoire{display:grid;grid-template-columns:300px 1fr;gap:clamp(24px,5vw,70px);align-items:center}
+.histoire:not(li){display:grid;grid-template-columns:300px 1fr;gap:clamp(24px,5vw,70px);align-items:center} /* not the Notre Histoire menu item (it made it 370px wide, 8 Dec 2026) */
 .histoire img{border-radius:24px}
 .histoire p{margin:14px 0 20px;max-width:60ch}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}
@@ -995,6 +995,30 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* yt82 */ @media(min-width:861px){#yacht-titre:has(.yt-photo-port){grid-template-columns:minmax(0,720px) minmax(0,1fr)!important}#yacht-titre .eq-lieu{flex-wrap:nowrap}}
 /* yt83 */ @media(min-width:861px){#yacht-titre .yt-photo-port{align-self:end!important;margin:0 0 4px!important}}
 /* yt84 */ #yacht-titre .eq-lieu{flex-wrap:wrap!important}#yacht-titre .eq-lieu>a,#yacht-titre .eq-lieu>a span{white-space:nowrap}
+/* Sophia Antipolis takeover proposal (owner 8 Dec 2026): green hero, dish mosaic, Menu Business strip */
+.fr-hero.fr-hero-ant.fr-hero-soph{background:linear-gradient(135deg,#cfeaa0 0%,#e6f5cf 50%,#f6fbea 100%)}
+.fr-hero.fr-hero-ant.fr-hero-soph .fr-accroche{color:#032F17!important}
+.fr-mosa-soph img:not(.fr-embleme){aspect-ratio:1/1;object-fit:cover}
+.fr-mosa-soph img:nth-child(1){transform:rotate(-2deg)}.fr-mosa-soph img:nth-child(2){transform:rotate(2deg) translateY(-4px)}.fr-mosa-soph img:nth-child(3){transform:rotate(1deg)}.fr-mosa-soph img:nth-child(4){transform:rotate(-1.5deg) translateY(4px)}
+.fr-biz-tete{display:flex;align-items:center;gap:14px;margin:30px 0 8px;padding-top:18px;border-top:2px solid rgba(3,47,23,.12);font:900 clamp(22px,2.4vw,30px)/1.15 var(--titre);color:#032F17}
+.fr-biz-tete img{width:96px;height:auto;flex:none}.fr-biz-tete small{font:800 .55em/1.3 var(--titre);opacity:.75}
+.fr-gm-ico svg{display:block;width:52px;height:52px}
+.fr-biz.fr-gm{background:#b5d334}
+.fr-tr-in{display:inline-flex;align-items:center;justify-content:center;width:92px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12)}.fr-tr-in img{width:100%;height:auto}
+.fr-biz{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 6px;padding:10px;border-radius:16px;background:#032F17;box-shadow:0 8px 22px rgba(3,47,23,.22)}
+.fr-biz-c{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px 10px;border-radius:12px;background:#FFF8E8;color:#032F17;text-decoration:none;text-align:center;transition:transform .2s}
+.fr-biz-c:hover{transform:translateY(-2px)}.fr-biz-c img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;margin-bottom:4px}
+.fr-biz-c b{font:900 15px/1.2 var(--titre)}.fr-biz-c small{font:700 12px/1.3 var(--texte);opacity:.85}
+@media(max-width:620px){.fr-biz{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Sophia proposal: Ticket Resto Menu formula cards (dish + drink), like the business page (owner 8 Dec 2026) */
+.fr-tk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+.fr-tk-c{display:flex;flex-direction:column;border:1.5px solid var(--filet);border-radius:16px;overflow:hidden;background:#fff;color:#032F17;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.fr-tk-c:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(3,47,23,.15)}
+.fr-tk-c .f-photos{height:130px!important;padding:8px;gap:6px;flex:none}
+.fr-tk-t{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px 12px;background:#f1f6e4;flex:1}
+.fr-tk-livr{font:800 11px/1 var(--titre);padding:5px 9px;border-radius:99px;background:#f7c934;color:#032F17}
+.fr-tk-t b{font:900 17px/1.2 var(--titre)}.fr-tk-t small{font:700 12px/1.3 var(--texte);opacity:.85}
+@media(max-width:620px){.fr-tk{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-tk-c .f-photos{height:100px!important}}
 .fr-bandeau{display:block;margin:14px 0 6px;border-radius:16px;overflow:hidden;background:#1d63b4;box-shadow:0 8px 22px rgba(11,37,69,.2);transition:transform .2s}.fr-bandeau:hover{transform:translateY(-2px)}.fr-bandeau img{display:block;width:100%;height:auto}
 .fr-gros{display:block;margin-top:8px;font-size:clamp(1.25rem,2.4vw,1.6rem);font-weight:800;line-height:1.25;color:#0b5d2a}
 .fr-croisiere-in{display:block;line-height:0}.fr-croisiere-in img{display:block;width:150px;max-width:100%;height:auto}.fr-engrenages{display:inline-block;line-height:0}.fr-engrenages img{width:112px;max-width:100%;height:auto;display:block}
@@ -1136,6 +1160,8 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* radio = one slim band (owner 7 Dec 2026): play + station, country, station list, volume */
 .radio{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 12px;border-radius:14px;background:linear-gradient(135deg,#0b3a63,#0e5a8a);color:#fff;box-shadow:0 6px 16px rgba(4,40,70,.22)}
 #contenu > .radio{margin:10px 16px 0}
+/* wide screens with a full menu bar: right under it, on the right below Notre Histoire (owner 8 Dec 2026) */
+@media(min-width:901px){#contenu > .radio{width:min(560px,calc(100% - 32px));margin:8px 16px 0 auto;padding:4px 8px;gap:8px}#contenu > .radio .radio-play{width:32px;height:32px;font-size:14px}}
 .radio-play{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#f7c934;color:#032F17;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .radio-play:hover{background:#ffd84d}.radio-play:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .radio-nom{flex:0 1 150px;min-width:0}.radio-nom b{display:block;font:800 15px/1.2 var(--titre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.radio-nom small{display:block;opacity:.85;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
