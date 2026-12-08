@@ -3,7 +3,8 @@
 #   bash deploy-gourmet.sh            tests, upload, check the new copy, switch
 #   bash deploy-gourmet.sh rollback   put the previous copy back (site + server)
 # Target: the MamaBoon EC2 54.211.207.177 (~/boonaws.sh). Since 6 Dec 2026 MamaBoon no longer runs on the shared
-# EC2 100-31-100-157 (owner asked to remove it); do not point MB_SSH at ~/sshaws.sh.
+# EC2 100-31-100-157 (owner asked to remove it); do not point MB_SSH at ~/sshaws.sh. Each deploy also copies the
+# new version, STOPPED, to /opt/mamaboon-backup on 100-31 (backup-100.sh; never started there).
 # Orders and settings live in /var/lib/mamaboon and are backed up, never touched, by a deploy.
 set -euo pipefail
 SSH="${MB_SSH:-$HOME/boonaws.sh} -o BatchMode=yes -o ConnectTimeout=15"
@@ -19,6 +20,7 @@ if curl -fs -m 5 http://127.0.0.1:$OLD/api/health >/dev/null; then sed -i "s/ser
 ln -sfn "$P" $R/current.new; mv -T $R/current.new $R/current; ln -sfn "$C" $R/previous
 echo "live: $P, server port $OLD"
 EOF
+  bash "$ICI/backup-100.sh" || echo "note: the 100-31 copy was not updated"
   exit
 fi
 
@@ -45,3 +47,5 @@ if [ -n "$NOW" ]; then sed -i "s/server 127.0.0.1:$NOW;/server 127.0.0.1:$NEW;/"
 ln -sfn $N $R/current.new; mv -T $R/current.new $R/current
 echo "live: $N, server port $NEW (previous copy still running for rollback)"
 EOF
+# push the same version to the stopped copy on 100-31, /opt/mamaboon-backup (owner, 8 Dec 2026); never fails the deploy
+bash "$ICI/backup-100.sh" || echo "note: the 100-31 copy was not updated (the live deploy is fine)"
