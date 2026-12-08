@@ -1002,12 +1002,21 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 /* Sophia banner (owner 8 Dec 2026): the two Business menu logos left of the mosaic, the whole block centred; longer lead text */
 .fr-hero-soph .fr-visuel{max-width:none;justify-self:center;display:flex;align-items:center;justify-content:center;gap:clamp(12px,1.6vw,24px)}
 .fr-hero-soph .fr-mosa-soph{flex:0 1 460px;min-width:0}
-.fr-biz-logos{flex:0 0 clamp(130px,11vw,180px);display:flex;flex-direction:column;gap:16px}
-.fr-bl{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:18px;background:#fff;border:2px solid #b5d334;box-shadow:0 8px 20px rgba(3,47,23,.15);color:#032F17;text-decoration:none;text-align:center;transition:transform .2s}
-.fr-bl:hover{transform:translateY(-2px)}.fr-bl img{width:100%;max-width:140px;height:auto}.fr-bl svg{width:64px;height:64px}
-.fr-bl b{font:900 16px/1.15 var(--titre)}.fr-bl small{font:700 12px/1.2 var(--texte);opacity:.8}
+/* the two tiles = mini copies of the Boon Business blocks, each as tall as one mosaic row (owner 8 Dec 2026) */
+.fr-biz-logos{flex:0 0 clamp(170px,13vw,220px);align-self:stretch;display:grid;grid-template-rows:1fr 1fr;gap:14px}
+.fr-bl{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#fff;border:2px solid #b5d334;box-shadow:0 8px 20px rgba(3,47,23,.18);color:#032F17;text-decoration:none;text-align:center;transition:transform .2s;min-height:0}
+.fr-bl:hover{transform:translateY(-2px)}
+.fr-bl-tete{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px 8px}.fr-bl-tete img{width:62%;max-width:120px;height:auto}.fr-bl-tete b{font:900 clamp(14px,1.1vw,18px)/1.1 var(--titre)}
+.fr-bl-vert{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:10px 8px;background:#032F17;color:#fff6d6;border-top:1px solid #b5d334;min-height:0}
+.fr-bl-bud{font:800 12px/1.3 var(--titre)}.fr-bl-bud i{display:inline-block;font-style:normal;background:#fff;color:#032F17;border-radius:8px;padding:2px 10px;font-size:15px;margin-top:4px}.fr-bl-bud em{font-style:normal;color:#b5d334;font-weight:900}
+.fr-bl-btn{background:#b5d334;color:#032F17;border-radius:9px;padding:5px 10px;font:800 12px/1 var(--titre)}
+.fr-bl-eq .fr-bl-vert{justify-content:flex-start;padding-top:12px}.fr-bl-eq b{font:900 clamp(14px,1.1vw,17px)/1.15 var(--titre);color:#fff6d6}
+.fr-bl-remise{background:linear-gradient(135deg,#ffe066,#f7c934);color:#c0221b;border-radius:99px;padding:4px 12px;font:900 14px/1 var(--titre);box-shadow:0 0 12px rgba(247,201,52,.6)}
+.fr-bl-eq img{width:100%;flex:1 1 0;height:0;min-height:40px;object-fit:cover;border-radius:10px;background:#fff}
+@media(min-width:1500px){.fr-biz-logos{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
+.fr-bl-eq small{font:700 11px/1.2 var(--texte);opacity:.85}
 .fr-hero.fr-hero-ant.fr-hero-soph .fr-accroche{font-size:clamp(20px,2.1vw,30px);line-height:1.25}
-@media(max-width:620px){.fr-hero-soph .fr-visuel{flex-direction:column-reverse}.fr-biz-logos{flex:none;flex-direction:row;width:100%}.fr-bl{flex:1}}
+@media(max-width:620px){.fr-hero-soph .fr-visuel{flex-direction:column-reverse}.fr-biz-logos{flex:none;width:100%;grid-template-rows:none;grid-template-columns:1fr 1fr}.fr-bl-eq img{flex:none;height:90px}}
 .fr-mosa-soph img:nth-child(1){transform:rotate(-2deg)}.fr-mosa-soph img:nth-child(2){transform:rotate(2deg) translateY(-4px)}.fr-mosa-soph img:nth-child(3){transform:rotate(1deg)}.fr-mosa-soph img:nth-child(4){transform:rotate(-1.5deg) translateY(4px)}
 .fr-biz-tete{display:flex;align-items:center;gap:14px;margin:30px 0 8px;padding-top:18px;border-top:2px solid rgba(3,47,23,.12);font:900 clamp(22px,2.4vw,30px)/1.15 var(--titre);color:#032F17}
 .fr-biz-tete img{width:96px;height:auto;flex:none}.fr-biz-tete small{font:800 .55em/1.3 var(--titre);opacity:.75}
@@ -1031,8 +1040,8 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .soph-chiffres svg{width:34px;height:34px;color:#1f3b8c}.soph-chiffres b{font:900 22px/1 var(--titre);color:#1f3b8c}.soph-chiffres span{font:700 12px/1.3 var(--texte)}
 .soph-eco p.soph-source{margin:8px 0 0;font-size:12px;line-height:1.4;opacity:.7}
 .ant-cam{max-width:880px;margin:28px auto 0}
-@media(min-width:1500px){.fr-antibes.fr-avec-cote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,880px) minmax(0,1fr);column-gap:36px;align-items:start}
-  .fr-avec-cote>.fr-ant-in{grid-column:2;grid-row:1;margin:0}.fr-avec-cote>aside{grid-column:1;grid-row:1;margin:0;justify-self:end;width:min(100%,540px);position:sticky;top:90px}
+@media(min-width:1500px){.fr-antibes.fr-avec-cote{display:grid;grid-template-columns:minmax(0,480px) minmax(0,880px) minmax(0,1fr);column-gap:clamp(56px,5vw,96px);align-items:start} /* side column left, a wide gutter, the text to its right (owner 8 Dec 2026) */
+  .fr-avec-cote>.fr-ant-in{grid-column:2;grid-row:1;margin:0}.fr-avec-cote>aside{grid-column:1;grid-row:1;margin:0;justify-self:start;width:min(100%,540px);position:sticky;top:90px} /* against the left edge (owner 8 Dec 2026) */
   .fr-sophia .soph-chiffres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Sophia proposal: Ticket Resto Menu formula cards (dish + drink), like the business page (owner 8 Dec 2026) */
 .fr-tk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 6px}

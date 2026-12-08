@@ -556,6 +556,7 @@ Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.=>Team menus are fo
 Petit midi=>Small lunch
 Reprenez une boutique en activité, avec la cuisine centrale MamaBoon sur place, des menus Entreprise ciblés pour 2 750 entreprises et 46 000 clients potentiels de la Technopole Sophia Antipolis.=>Take over a shop already trading, with the MamaBoon central kitchen on site, and Business menus aimed at the 2,750 companies and 46,000 potential customers of the Sophia Antipolis technology park.
 Formules du midi=>Lunch formulas
+Midi Cơm Hanoï bœuf · 4 à 10 personnes=>Hanoi beef Cơm lunch · 4 to 10 people
 Chercher une radio=>Search a radio
 Un écosystème riche d’entreprises=>A rich business ecosystem
 Travailler à Sophia Antipolis=>Working in Sophia Antipolis
