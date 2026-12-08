@@ -1206,6 +1206,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .radio-r{flex:1 1 150px;min-width:0;margin:0}.radio-r label{display:block}
 .radio-r input{width:100%;min-height:34px;border-radius:10px;border:0;padding:4px 10px;font:600 14px/1.2 var(--texte);color:#032F17;background:#fff}
 .radio.dans-menu .radio-r input{min-height:28px;font-size:13px;padding:2px 8px}
+.radio.dans-menu .radio-vol input{width:60px}.radio.dans-menu .radio-p{flex:0 1 96px;min-width:70px}
 .radio.sans-rech .radio-r{display:none}
 @media(max-width:620px){.radio{gap:6px;padding:6px 8px;flex-wrap:wrap}#contenu > .radio{margin:8px 10px 0}.radio-vol{display:none}
   .radio-r{order:9;flex:1 1 100%}.radio-r input{min-height:32px;font-size:13px}.radio-l{flex:1 1 90px}

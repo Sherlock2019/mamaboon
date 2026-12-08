@@ -180,9 +180,9 @@
       if (vis.some(x => x.getBoundingClientRect().top >= bas1 - 2)) return; /* the menu already wraps onto a 2nd line (a taller pill like Boon Market is not a wrap) */
       const libre = ul.getBoundingClientRect().right - fin - 16; if (libre < 170) return;
       /* the band takes the room there is: volume goes first, then the country picker, then the station name (play + list stay) */
-      /* in the menu bar the volume slider wins over the search box (owner 8 Dec 2026 "replace this with vol slider"):
-         the search goes below 640px, then the country below 460, the volume below 330 */
-      const larg = Math.min(660, libre); r.style.width = larg + 'px'; r.classList.toggle('sans-rech', larg < 640); r.classList.toggle('sans-pays', larg < 460); r.classList.toggle('sans-vol', larg < 330); r.classList.toggle('mini', larg < 280);
+      /* in the menu bar: never the search box, always the country (owner 8 Dec 2026 "replace this with vol slider",
+         "you must keep the country"); the small volume slider when the band is 380px or more */
+      const larg = Math.min(560, libre); r.style.width = larg + 'px'; r.classList.add('sans-rech'); r.classList.toggle('sans-vol', larg < 380); r.classList.toggle('mini', larg < 280);
       r.classList.add('dans-menu'); li.append(r); ul.append(li); };
     placer(); addEventListener('resize', () => setTimeout(placer, 80)); document.fonts?.ready.then(placer);
   }
