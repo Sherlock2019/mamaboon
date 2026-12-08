@@ -1032,9 +1032,8 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .soph-eco{max-width:880px;margin:28px auto 0;color:#032F17}
 .soph-eco-sur{margin:0;font:700 13px/1.3 var(--titre);opacity:.8}.soph-eco h3{margin:2px 0 12px;font:900 24px/1.15 var(--titre)}
 .soph-carte{position:relative;border-radius:18px;overflow:hidden;border:2px solid #b5d334;box-shadow:0 8px 22px rgba(3,47,23,.18);background:#e8eef0}
-/* expanded by default (owner 8 Dec 2026): a tall window where their map fills the box, like their "Plein écran" */
-.soph-carte{height:390px}@media(max-width:620px){.soph-carte{height:360px}} /* their map stops growing at ~460px (minus their 66px bar) */
-.soph-carte iframe{display:block;width:100%;height:760px;border:0;margin-top:-66px}@media(max-width:620px){.soph-carte iframe{height:800px}} /* their map is ~72% of the frame height: frame 620 -> map ~446, minus their 66px top bar = 380 visible, no list bar */ /* the official map: hide its site's top bar (~62-68px) */
+/* a fixed picture of the official map in its expanded view (owner 8 Dec 2026), links to the official map */
+.soph-carte{display:block;max-width:540px}.soph-carte img{display:block;width:100%;height:auto;aspect-ratio:960/840;object-fit:cover} /* their map is ~72% of the frame height: frame 620 -> map ~446, minus their 66px top bar = 380 visible, no list bar */ /* the official map: hide its site's top bar (~62-68px) */
 .soph-nb{position:absolute;left:12px;top:12px;margin:0;padding:8px 14px;border-radius:12px;background:#f7c934;color:#032F17;font:700 15px/1.1 var(--titre);box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none}.soph-nb b{display:block;font:900 26px/1 var(--titre)}
 .soph-lien{display:inline-block;margin:10px 0 4px;font-weight:700;color:#032F17}
 .soph-chiffres{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
