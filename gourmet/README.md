@@ -80,7 +80,7 @@ cd ~/mamaboon-demo && MB_SECRET=$(openssl rand -hex 32) MB_STATIC=gourmet MB_DAT
 
 Then visit http://127.0.0.1:8993/. Try searching `nuoc mam`, switch the shop to Sophia, and compose a meal.
 
-Live: https://mamaboon-gourmet.100-31-100-157.sslip.io/ . Update it with `bash ~/mamaboon-demo/deploy-gourmet.sh`, undo with `bash ~/mamaboon-demo/deploy-gourmet.sh rollback`.
+Live: https://new-mamaboon.fr.com.54-211-207-177.sslip.io/ . Update it with `bash ~/mamaboon-demo/deploy-gourmet.sh`, undo with `bash ~/mamaboon-demo/deploy-gourmet.sh rollback`.
 
 Investor ask: *placeholder, to be defined.*
 

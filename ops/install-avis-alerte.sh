@@ -4,7 +4,7 @@
 # The server reads the key when a slot starts: run deploy-gourmet.sh afterwards (A/B, no downtime).
 set -euo pipefail
 ICI=$(cd "$(dirname "$0")/.." && pwd); SSH=${SSH:-$HOME/mamaboon.sh}
-URL=${MB_URL:-https://mamaboon-gourmet.54-211-207-177.sslip.io}
+URL=${MB_URL:-https://new-mamaboon.fr.com.54-211-207-177.sslip.io}
 CONF=~/.config/mamaboon-alertes.env
 if [ -f "$CONF" ] && grep -q '^MB_ALERTES_JETON=' "$CONF"; then . "$CONF"; J=$MB_ALERTES_JETON; else J=$(openssl rand -hex 32); fi
 # server: back up the env, then set the key (replace or add); the value travels on stdin, never on a command line
