@@ -1255,4 +1255,6 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 @media (prefers-reduced-motion:reduce){#davis .avis-etoiles label{transition:none}#davis .avis-etoiles label:hover{transform:none}}
 /* "Saison 2027" pill above the Menu Croisière sign, moved out of the menu (owner, 10 Dec 2026) */
 #yacht-titre h2.yt-enseigne,#yacht .eq-tete h2.yt-enseigne{width:min(460px,92vw)}
-h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:0 auto 10px;background:#f7c934;color:#032F17;border-radius:99px;padding:6px 18px;font:800 clamp(15px,1.4vw,19px)/1.2 var(--titre);letter-spacing:.02em;box-shadow:0 3px 10px rgba(0,0,0,.15);white-space:nowrap}
+h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;background:#f7c934;color:#032F17;border-radius:99px;padding:6px 18px;font:800 clamp(15px,1.4vw,19px)/1.2 var(--titre);letter-spacing:.02em;box-shadow:0 3px 10px rgba(0,0,0,.15);white-space:nowrap}
+/* menu: "Saison 2027" at the menu's own text size (owner, 10 Dec 2026) */
+#menu>ul>li.croisiere>a .bientot{font-size:1em!important;font-weight:800;padding:3px 11px!important;line-height:1.2;margin-left:6px}

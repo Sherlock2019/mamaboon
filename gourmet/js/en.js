@@ -290,6 +290,7 @@ Candidature=>Apply
 Ouvrez votre MamaBoon=>Open your MamaBoon
 MamaBoon Antibes cherche son futur franchisé !=>MamaBoon Antibes is looking for its future franchisee!
 MamaBoon Sophia Antipolis cherche son futur franchisé !=>MamaBoon Sophia Antipolis is looking for its future franchisee!
+Sophia Antipolis cherche son futur franchisé !=>Sophia Antipolis is looking for its future franchisee!
 🌿 MamaBoon Sophia Antipolis cherche son futur franchisé !=>🌿 MamaBoon Sophia Antipolis is looking for its future franchisee!
 Reprenez une boutique en activité, avec la cuisine centrale MamaBoon sur place.=>Take over a trading shop, with the MamaBoon central kitchen on site.
 Devenez franchisé MamaBoon et reprenez notre boutique de Sophia Antipolis=>Become a MamaBoon franchisee and take over our Sophia Antipolis shop
