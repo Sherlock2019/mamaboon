@@ -176,7 +176,8 @@
     ct.insertAdjacentHTML('afterbegin', blocRadio(boutique === 'sophia' ? 'sophia' : 'antibes')); lancerRadio();
     const r = $('#radio'), li = document.createElement('li'); li.className = 'radio-li';
     const placer = () => { if (!ul) return; if (r.parentNode === li) { ct.prepend(r); li.remove(); } r.classList.remove('dans-menu', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
-      if (innerWidth <= 900 || getComputedStyle(ul).display !== 'flex') return;
+      /* 1270: below it the menu is the swipe strip (owner 10 Dec 2026), the radio stays at the top of the page there */
+      if (innerWidth <= 1270 || getComputedStyle(ul).display !== 'flex') return;
       const vis = [...ul.children].filter(x => x.offsetParent && x.getBoundingClientRect().width), fin = Math.max(...vis.map(x => x.getBoundingClientRect().right)), bas1 = vis.length ? vis[0].getBoundingClientRect().bottom : 0;
       if (vis.some(x => x.getBoundingClientRect().top >= bas1 - 2)) return; /* the menu already wraps onto a 2nd line (a taller pill like Boon Market is not a wrap) */
       const libre = ul.getBoundingClientRect().right - fin - 16; if (libre < 170) return;

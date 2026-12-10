@@ -1261,3 +1261,15 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 #yacht-titre.yt-entete{margin-top:clamp(10px,1.4vw,18px)}
 #yacht-titre h2.yt-enseigne{margin-top:0!important}
 #yacht-titre h2.yt-enseigne .yt-annee{margin-top:0}
+
+/* menu-defile-tel: on phones/tablets the menu band stays on screen as one row you swipe sideways;
+   the Menu button still opens the full list (owner 10 Dec 2026 "on mobile make this band scrollable") */
+@media(max-width:1270px){
+  #menu:not(.ouvert){display:block;padding:0}
+  #menu:not(.ouvert)>ul{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:0 12px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:0 var(--marge);scrollbar-width:none}
+  #menu:not(.ouvert)>ul::-webkit-scrollbar{display:none}
+  #menu:not(.ouvert)>ul>li{flex:none}
+  #menu:not(.ouvert)>ul>li>ul,#menu:not(.ouvert) li.mob,#menu:not(.ouvert) li.sous,#menu:not(.ouvert) li.sous-titre{display:none!important}
+  #menu:not(.ouvert)>ul>li>a{white-space:nowrap;font-size:15px!important;padding:12px 4px!important}
+  #menu:not(.ouvert) li.ouvrez>a,#menu:not(.ouvert) li.market-menu>a{padding:6px 12px!important;font-size:14px!important}
+}
