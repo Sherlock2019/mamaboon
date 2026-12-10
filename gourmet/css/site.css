@@ -1266,6 +1266,8 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(max-width:700px){#yacht .actions .yt-carte{margin-left:0}}
 /* Saison 2027 now sits in the "De mai à septembre" band above the webcam (owner 10 Dec 2026 "move it here") */
 .yt-saison-info .yt-annee{background:#f7c934;color:#032F17;border-radius:99px;padding:4px 14px;font:800 clamp(14px,1.2vw,17px)/1.2 var(--titre);letter-spacing:.02em;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15);margin-left:-8px}
+/* same text size as "De mai à septembre" (owner 10 Dec 2026 "same size") */
+.yt-saison-info .yt-annee{font-size:1em;padding:2px 10px;box-shadow:none}
 
 /* menu-defile-tel: on phones/tablets the menu band stays on screen as one row you swipe sideways;
    the Menu button still opens the full list (owner 10 Dec 2026 "on mobile make this band scrollable") */
