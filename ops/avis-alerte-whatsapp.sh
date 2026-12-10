@@ -8,11 +8,12 @@
 #   --test    send one test message and exit
 set -u
 export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
-CONF=~/.config/mamaboon-alertes.env; [ -f "$CONF" ] || { echo "missing $CONF"; exit 1; }
+CONF=${MB_ALERTES_CONF:-~/.config/mamaboon-alertes.env}; [ -f "$CONF" ] || { echo "missing $CONF"; exit 1; }
 . "$CONF"; [ -f ~/.config/notify-done.env ] && . ~/.config/notify-done.env
 CH="${ALERTE_CHANNEL:-${NOTIFY_CHANNEL:-whatsapp}}"; TGT="${ALERTE_TARGET:-${NOTIFY_TARGET:-${NOTIFY_WHATSAPP:-}}}"
 [ -n "$TGT" ] || { echo "no WhatsApp target"; exit 1; }
-ETAT=~/.local/state/mamaboon-avis-dernier; LOG=~/.local/state/mamaboon-avis-alerte.log; mkdir -p ~/.local/state
+ETAT=${MB_ALERTES_ETAT:-~/.local/state/mamaboon-avis-dernier}; LOG=~/.local/state/mamaboon-avis-alerte.log; mkdir -p ~/.local/state
+PREFIXE=${MB_ALERTES_PREFIXE:-}   # e.g. "TEST · " for an end-to-end check against a test server
 log() { echo "$(date -Is) $*" >> "$LOG"; }
 envoyer() { openclaw message send --channel "$CH" --target "$TGT" -m "$1" >/dev/null 2>&1; }
 
@@ -40,7 +41,7 @@ l.forEach((a, i) => {
 n=0
 for m in "$T"/*.txt; do
   [ -e "$m" ] || break
-  if envoyer "$(cat "$m")"; then cp "${m%.txt}.le" "$ETAT"; n=$((n + 1)); else log "WhatsApp send failed, retry next run"; break; fi
+  if envoyer "$PREFIXE$(cat "$m")"; then cp "${m%.txt}.le" "$ETAT"; n=$((n + 1)); else log "WhatsApp send failed, retry next run"; break; fi
 done
 [ $n -gt 0 ] && log "$n alert(s) sent"
 exit 0
