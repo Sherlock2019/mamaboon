@@ -700,6 +700,7 @@ Coffrets=>Gift boxes
 À offrir=>To give
 Le Vietnam dans l’âme, la France dans l’assiette.=>Vietnam in our soul, France on the plate.
 Donnez votre avis=>Give us your feedback
+Saison 2027=>2027 season
 Votre avis compte=>Your feedback matters
 Dites-nous ce qui vous a plu, ce que nous pouvons améliorer, et les plats ou idées que vous aimeriez.=>Tell us what you liked, what we can do better, and the dishes or ideas you would like.
 Votre note (facultatif)=>Your rating (optional)
