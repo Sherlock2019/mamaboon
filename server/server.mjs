@@ -55,6 +55,9 @@ const F = path.join(DATA, 'settings.json');
 /* newsletter: one file, private */
 const FA = path.join(DATA, 'abonnes.json');
 const abonnes = () => { try { return JSON.parse(fs.readFileSync(FA, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
+/* customer feedback from the footer button (owner, 10 Dec 2026): private, read in Admin › Avis clients */
+const FAV = path.join(DATA, 'avis.json');
+const avisL = () => { try { return JSON.parse(fs.readFileSync(FAV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', bande: '', photos: {} }, v: 1 };
 const CR_THEMES = ['azur', 'marine', 'lagon', 'coucher'], IMG_UP = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/;
@@ -318,7 +321,7 @@ const scrypt = (m, sel) => new Promise((ok, ko) => crypto.scrypt(m, sel, 64, { N
 const cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
 /* user accounts (owner, 3 Dec 2026): a login name + password per person, and the admin tabs each one may open.
    "admin" has every tab and manages the accounts. The first account is admin / dzien (owner's choice), flagged to be changed. */
-const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'paiements', 'zelty', 'boutique'];
+const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'avis', 'paiements', 'zelty', 'boutique'];
 const NOM_U = /^[a-z0-9][a-z0-9._-]{1,29}$/;
 async function comptes(s) {
   if ((s.utilisateurs || []).length) return s.utilisateurs;
@@ -365,6 +368,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
   if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
+  if (/^\/api\/admin\/avis/.test(p)) return ['avis'];
   if (/^\/api\/admin\/cv\//.test(p)) return ['equipe'];
   if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
   if (/^\/api\/admin\/keys\/(openai|anthropic)$/.test(p)) return ['ventes'];
@@ -379,7 +383,7 @@ const CAISSES = ['Zelty', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder'
 const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse', 'uber', 'deliveroo', 'autre'];
 const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
 const SETTINGS_SECTION = { caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
-const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(); return { n: l.length, moyenne: l.length ? Math.round(l.reduce((t, a) => t + a.note, 0) / l.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -655,6 +659,19 @@ async function route(req, res, u) {
     if (!l.some(a => a.email === email)) { l.push({ email, prenom, langue: b.langue === 'en' ? 'en' : 'fr', le: new Date().toISOString(), accord: 'dégustations et promotions, v1', jeton: crypto.randomBytes(18).toString('base64url') }); ecrire(FA, l); }
     return envoyer({ ok: true }); // same answer for a known address
   }
+  if (m === 'POST' && p === '/api/avis') {
+    memeSite(req); limite('avis' + ip, 6, 36e5); limite('avis*', 600, 36e5);
+    const b = await lireJson(req, 8000);
+    if (b.site) return envoyer({ ok: true }); // trap field
+    const note = Number(b.note); if (!Number.isInteger(note) || note < 1 || note > 5) throw new Err(400, 'Choisissez une note de 1 à 5 étoiles.');
+    const message = texte(b.message, 1500, 'Message', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), prenom = texte(b.prenom, 60, 'Prénom', false);
+    if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
+    const page = texte(b.page, 200, 'Page', false);
+    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: ['antibes', 'sophia'].includes(b.boutique) ? b.boutique : 'site', message, prenom, email, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
+    const vieux = new Date(Date.now() - 730 * 864e5).toISOString(); // kept 2 years at most (privacy page)
+    ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
+    return envoyer({ ok: true });
+  }
   if (m === 'POST' && p === '/api/desinscription') {
     memeSite(req); limite('des' + ip, 30, 36e5);
     const j = texte((await lireJson(req)).jeton, 60, 'Lien'), l = abonnes(), r2 = l.filter(a => !egal(a.jeton, j));
@@ -783,6 +800,8 @@ async function route(req, res, u) {
       const t = '\ufeff' + [['email', 'prenom', 'langue', 'inscrit_le', 'lien_desinscription'], ...abonnes().map(a => [a.email, a.prenom, a.langue, a.le, BASE + '/inscription.html?d=' + a.jeton])].map(l => l.map(cel).join(';')).join('\r\n');
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscrits-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
     }
+    if (m === 'GET' && p === '/api/admin/avis') { exigerFort(); return envoyer(avisL().reverse()); }
+    if (m === 'POST' && p === '/api/admin/avis/retirer') { exigerFort(); const id = String((await lireJson(req)).id || ''); ecrire(FAV, avisL().filter(a => a.id !== id)); return envoyer({ ok: true }); }
     if (m === 'POST' && p === '/api/admin/abonnes/retirer') { exigerFort(); const e = String((await lireJson(req)).email || ''); ecrire(FA, abonnes().filter(a => a.email !== e)); return envoyer({ ok: true }); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/hubrise\/(connecter|deconnecter|refs|actif|envoyer)$/))) {
       exigerFort(); const b = await lireJson(req), bt = b.boutique;

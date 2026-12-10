@@ -313,6 +313,23 @@ try {
   t('bad unsubscribe changes nothing', (await P('/api/desinscription', { jeton: 'zzz' })).s === 200 && lu().length === 2); await P('/api/desinscription', { jeton: lu()[0].jeton }); t('unsubscribe', lu().length === 1 && lu()[0].email === 'formule@x.fr');
   await P('/api/admin/abonnes/retirer', { email: 'formule@x.fr' }); t('admin removes', lu().length === 0);
   { const ck = cookie; cookie = ''; t('list closed to public', (await Gt('/api/admin/abonnes')).s === 401 && (await Gt('/api/admin/abonnes.csv')).s === 401); cookie = ck; }
+  /* customer feedback (footer button) */
+  { const av = () => { try { return JSON.parse(fs.readFileSync(D + '/avis.json')); } catch { return []; } };
+    let r1 = await P('/api/avis', { note: 5, boutique: 'sophia', message: 'Bo bún <b>top</b>', prenom: 'Lan', email: 'Lan@Mail.fr', page: '/menu.html?x=1' });
+    t('feedback saved', r1.s === 200 && av().length === 1 && av()[0].note === 5 && av()[0].boutique === 'sophia' && av()[0].email === 'lan@mail.fr' && av()[0].page === '/menu.html?x=1');
+    t('feedback file private', (fs.statSync(D + '/avis.json').mode & 0o77) === 0);
+    t('feedback needs 1-5 stars', (await P('/api/avis', { note: 0 })).s === 400 && (await P('/api/avis', { note: 6 })).s === 400 && (await P('/api/avis', { note: '4.5' })).s === 400);
+    t('feedback bad email refused', (await P('/api/avis', { note: 3, email: 'pas-un-mail' })).s === 400);
+    await P('/api/avis', { note: 2, site: 'robot' }); t('feedback trap field ignored', av().length === 1);
+    await P('/api/avis', { note: 4, boutique: 'paris', page: 'javascript:x' }); t('feedback unknown shop/page cleaned', av().length === 2 && av()[1].boutique === 'site' && av()[1].page === '');
+    r1 = await Gt('/api/admin/avis'); t('admin reads feedback, newest first', r1.s === 200 && r1.b.length === 2 && r1.b[0].note === 4);
+    t('feedback count in admin state', (await Gt('/api/admin/state')).b.avis?.n === 2);
+    { const ck = cookie; cookie = ''; t('feedback list closed to public', (await Gt('/api/admin/avis')).s === 401); cookie = ck; }
+    await P('/api/admin/avis/retirer', { id: av()[0].id }); t('admin removes feedback', av().length === 1 && av()[0].note === 4);
+    await P('/api/admin/avis/retirer', { id: av()[0].id });
+    fs.writeFileSync(D + '/avis.json', JSON.stringify([{ id: 'ancien', le: '2020-01-01T00:00:00.000Z', note: 3, boutique: 'site' }]), { mode: 0o600 });
+    await P('/api/avis', { note: 5 }); t('feedback older than 2 years deleted', av().length === 1 && av()[0].id !== 'ancien');
+    fs.writeFileSync(D + '/avis.json', '[]', { mode: 0o600 }); }
   { const fs0 = JSON.parse(fs.readFileSync(D + '/settings.json')), weak = structuredClone(fs0); delete weak.admin.fort; weak.vente = false; fs.writeFileSync(D + '/settings.json', JSON.stringify(weak)); t('old password: list and opening work', (await Gt('/api/admin/abonnes')).s === 200 && (await P('/api/admin/settings', { vente: true })).s === 200); t('weak password: products still work', (await Gt('/api/admin/state')).s === 200); fs.writeFileSync(D + '/settings.json', JSON.stringify(fs0)); }
   /* sessions, limits */
   const t2 = lien().split('lien=')[1]; t('3-letter password accepted', (await P('/api/admin/setup', { lien: t2, motdepasse: 'abc' })).s === 200); t('password change ends old sessions', (await Gt('/api/admin/state')).s === 401);

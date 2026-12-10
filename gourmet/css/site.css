@@ -1228,3 +1228,27 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .fr-menus-in{display:inline-flex;gap:6px;align-items:flex-start}
 .fr-mn{display:flex;flex-direction:column;align-items:center;gap:4px;width:48px}.fr-mn svg{display:block;border-radius:12px;box-shadow:0 3px 9px rgba(0,0,0,.18)}
 .fr-mn small{font:700 9px/1.15 var(--titre);color:#032F17;text-align:center;max-width:50px;letter-spacing:-.01em}
+/* customer feedback: footer button + dialog (owner, 10 Dec 2026) */
+#pied .pied-avis{margin-top:22px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+#pied .pied-avis span{font-size:1.15em;line-height:1}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#davis{border:0;border-radius:24px;padding:26px 24px;width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;margin:auto;background:#032F17;color:#FCEFD0;box-sizing:border-box}
+#davis::backdrop{background:#000a}
+#davis h2{color:inherit;font-size:26px;margin:0 0 6px}
+#davis p{margin:0 0 12px}
+#davis form{display:grid;gap:12px}#davis form>p{margin:0}
+#davis label{display:grid;gap:5px;font-weight:600;font-size:15px}
+#davis input:not([type=radio]),#davis select,#davis textarea{font:inherit;font-weight:400;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid #c9d8c0;background:#fff;color:#032F17;width:100%;box-sizing:border-box}
+#davis textarea{resize:vertical;min-height:90px}
+#davis .aide{font-size:13px;opacity:.85}
+#davis .avis-err{color:#ffb4a8;font-weight:600;min-height:0}#davis .avis-err:empty{display:none}
+#davis .btn{display:block;width:100%;box-sizing:border-box;margin-top:4px;text-align:center}
+#davis>.btn{margin-top:10px}
+.avis-etoiles{border:0;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}
+#davis .avis-etoiles legend{font-weight:600;font-size:15px;margin-bottom:4px;width:100%;color:inherit;padding:0}
+#davis .avis-etoiles label{position:relative;display:block;cursor:pointer;font-size:40px;font-weight:400;line-height:1;color:#ffffff40;transition:color .12s,transform .12s}
+#davis .avis-etoiles label.on{color:#ffd33d}
+#davis .avis-etoiles label:hover{transform:scale(1.12)}
+.avis-etoiles input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.avis-etoiles label:has(input:focus-visible){outline:3px solid #b5e61d;outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){#davis .avis-etoiles label{transition:none}#davis .avis-etoiles label:hover{transform:none}}

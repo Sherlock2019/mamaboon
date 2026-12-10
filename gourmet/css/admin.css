@@ -503,3 +503,8 @@ main.large{max-width:1400px}
 .b-ch-snip pre{white-space:pre-wrap;word-break:break-all;background:#0b3d20;color:#f4f1e6;padding:10px;border-radius:10px;font-size:12px;max-height:180px;overflow:auto}
 .b-ia .v-tab th,.b-ia .v-tab td{text-align:left;vertical-align:top}.b-ia .v-tab td:first-child{white-space:nowrap}
 .b-ia>summary{cursor:pointer;list-style:none}.b-ia>summary::-webkit-details-marker{display:none}.b-ia>summary h2{display:inline-flex;gap:10px;align-items:center;margin:0}.b-ia>summary h2::after{content:"▾";font-size:14px}.b-ia[open]>summary h2::after{content:"▴"}
+
+/* Avis clients (owner, 10 Dec 2026) */
+.avis-tab td{vertical-align:top}
+.avis-note{color:#e0a800;white-space:nowrap;letter-spacing:1px}.avis-note span{color:#d5d5d5}
+.avis-msg{max-width:46ch;white-space:pre-wrap;overflow-wrap:anywhere}.avis-msg small{display:block;margin-top:4px;color:#777}
