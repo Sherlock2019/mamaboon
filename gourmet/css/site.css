@@ -1238,8 +1238,9 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 #davis p{margin:0 0 12px}
 #davis form{display:grid;gap:12px}#davis form>p{margin:0}
 #davis label{display:grid;gap:5px;font-weight:600;font-size:15px}
-#davis input:not([type=radio]),#davis select,#davis textarea{font:inherit;font-weight:400;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid #c9d8c0;background:#fff;color:#032F17;width:100%;box-sizing:border-box}
-#davis textarea{resize:vertical;min-height:90px}
+#davis input:not([type=radio]):not([type=checkbox]),#davis select,#davis textarea{font:inherit;font-weight:400;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid #c9d8c0;background:#fff;color:#032F17;width:100%;box-sizing:border-box}
+#davis textarea{resize:vertical;min-height:72px}
+#davis label.avis-rappel{display:flex;align-items:center;gap:10px;font-weight:400}#davis .avis-rappel input{width:20px;height:20px;margin:0;flex:none;accent-color:#b5e61d}
 #davis .aide{font-size:13px;opacity:.85}
 #davis .avis-err{color:#ffb4a8;font-weight:600;min-height:0}#davis .avis-err:empty{display:none}
 #davis .btn{display:block;width:100%;box-sizing:border-box;margin-top:4px;text-align:center}

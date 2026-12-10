@@ -40,7 +40,7 @@ const faux = http.createServer(async (q, r) => {
   if (p === '/v1/messages') { etat.ia = JSON.parse(b); return q.headers['x-api-key'] === 'sk-ant-bonnecle1234567890' ? rep({ content: [{ type: 'text', text: 'Réponse Claude' }] }) : rep({}, 401); }
   rep({}, 404);
 }).listen(18994);
-const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_STRIPE_API: 'http://127.0.0.1:18994', MB_PAYPAL_API: 'http://127.0.0.1:18994', MB_MOLLIE_API: 'http://127.0.0.1:18994', MB_HUBRISE_API: 'http://127.0.0.1:18994/hub', MB_HUBRISE_AUTH: 'http://127.0.0.1:18994/hubauth', MB_HUBRISE_ATTENTE: '20', MB_STANCER_API: 'http://127.0.0.1:18994', MB_SQUARE_API: 'http://127.0.0.1:18994', MB_MYPOS_API: 'http://127.0.0.1:18994/mypos', MB_OPENAI_API: 'http://127.0.0.1:18994', MB_ANTHROPIC_API: 'http://127.0.0.1:18994' };
+const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_ALERTES_JETON: 'a'.repeat(40), MB_BASE: U, MB_STRIPE_API: 'http://127.0.0.1:18994', MB_PAYPAL_API: 'http://127.0.0.1:18994', MB_MOLLIE_API: 'http://127.0.0.1:18994', MB_HUBRISE_API: 'http://127.0.0.1:18994/hub', MB_HUBRISE_AUTH: 'http://127.0.0.1:18994/hubauth', MB_HUBRISE_ATTENTE: '20', MB_STANCER_API: 'http://127.0.0.1:18994', MB_SQUARE_API: 'http://127.0.0.1:18994', MB_MYPOS_API: 'http://127.0.0.1:18994/mypos', MB_OPENAI_API: 'http://127.0.0.1:18994', MB_ANTHROPIC_API: 'http://127.0.0.1:18994' };
 const ici = path.dirname(new URL(import.meta.url).pathname);
 const lien = () => execFileSync(process.execPath, [ici + '/server.mjs', 'lien-admin'], { env }).toString().trim();
 const srv = spawn(process.execPath, [ici + '/server.mjs'], { env, stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; srv.stderr.on('data', d => { err += d; });
@@ -324,6 +324,22 @@ try {
     await P('/api/avis', { note: 4, boutique: 'paris', page: 'javascript:x' }); t('feedback unknown shop/page cleaned', av().length === 2 && av()[1].boutique === 'site' && av()[1].page === '');
     r1 = await Gt('/api/admin/avis'); t('admin reads feedback, newest first', r1.s === 200 && r1.b.length === 2 && r1.b[0].note === 4);
     t('feedback count in admin state', (await Gt('/api/admin/state')).b.avis?.n === 2);
+    /* merged form: wish list without stars, reply needs an e-mail */
+    r1 = await P('/api/avis', { plats: 'Bún chả', idees: 'Livraison à Valbonne', rappel: true, email: 'wish@ex.fr', prenom: 'Minh' });
+    t('wish list without stars saved', r1.s === 200 && av().length === 3 && av()[2].note === null && av()[2].plats === 'Bún chả' && av()[2].idees === 'Livraison à Valbonne' && av()[2].rappel === true);
+    t('empty feedback refused', (await P('/api/avis', { boutique: 'sophia', prenom: 'X' })).s === 400);
+    t('reply wanted needs e-mail', (await P('/api/avis', { idees: 'x', rappel: true })).s === 400);
+    t('first name with < refused', (await P('/api/avis', { note: 5, prenom: '<b>' })).s === 400);
+    t('average ignores feedback without stars', (await Gt('/api/admin/state')).b.avis?.moyenne === 4.5);
+    { const bu = Buffer.from(await (await fetch(U + '/api/admin/avis.csv', { headers: { cookie, 'x-real-ip': ip() } })).arrayBuffer()), cv = bu.toString('utf8'); t('feedback CSV with BOM, dish, idea and reply flag', bu[0] === 0xef && bu[1] === 0xbb && bu[2] === 0xbf && cv.includes('"recu_le"') && cv.includes('"Bún chả"') && cv.includes('"oui"')); }
+    { const ck = cookie; cookie = ''; t('feedback CSV closed to public', (await Gt('/api/admin/avis.csv')).s === 401); cookie = ck; }
+    /* WhatsApp alert feed for the owner's PC */
+    const AL = 'Bearer ' + 'a'.repeat(40);
+    r1 = await req('GET', '/api/alertes/avis?apres=2000-01-01', undefined, { authorization: AL });
+    t('alert feed lists new feedback without e-mails', r1.s === 200 && r1.b.length === 3 && !JSON.stringify(r1.b).includes('@') && r1.b[2].email === true && r1.b[2].rappel === true);
+    r1 = await req('GET', '/api/alertes/avis?apres=' + av()[1].le, undefined, { authorization: AL }); t('alert feed only after the given time', r1.s === 200 && r1.b.length === 1 && r1.b[0].plats === 'Bún chả');
+    t('alert feed refuses a wrong key', (await req('GET', '/api/alertes/avis', undefined, { authorization: 'Bearer ' + 'b'.repeat(40) })).s === 401 && (await req('GET', '/api/alertes/avis')).s === 401);
+    await P('/api/admin/avis/retirer', { id: av()[2].id });
     { const ck = cookie; cookie = ''; t('feedback list closed to public', (await Gt('/api/admin/avis')).s === 401); cookie = ck; }
     await P('/api/admin/avis/retirer', { id: av()[0].id }); t('admin removes feedback', av().length === 1 && av()[0].note === 4);
     await P('/api/admin/avis/retirer', { id: av()[0].id });

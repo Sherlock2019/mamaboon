@@ -739,12 +739,15 @@
     $('#pied-avis').onclick = () => {
       let d = $('#davis'); if (!d) { d = document.createElement('dialog'); d.id = 'davis'; d.setAttribute('aria-labelledby', 'davis-titre'); document.body.append(d); }
       const bq = ['antibes', 'sophia'].includes(boutique) ? boutique : 'site';
-      d.innerHTML = `<form id="favis" novalidate><h2 id="davis-titre">Votre avis compte</h2><p>Dites-nous ce qui vous a plu et ce que nous pouvons améliorer.</p>
-        <fieldset class="avis-etoiles"><legend>Votre note</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="note" value="${n}"><span aria-hidden="true">★</span><b class="vh">${n} sur 5</b></label>`).join('')}</fieldset>
+      d.innerHTML = `<form id="favis" novalidate><h2 id="davis-titre">Votre avis compte</h2><p>Dites-nous ce qui vous a plu, ce que nous pouvons améliorer, et les plats ou idées que vous aimeriez.</p>
+        <fieldset class="avis-etoiles"><legend>Votre note (facultatif)</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="note" value="${n}"><span aria-hidden="true">★</span><b class="vh">${n} sur 5</b></label>`).join('')}</fieldset>
         <label>Boutique<select name="boutique"><option value="antibes"${bq === 'antibes' ? ' selected' : ''}>MamaBoon Antibes</option><option value="sophia"${bq === 'sophia' ? ' selected' : ''}>MamaBoon Sophia Antipolis</option><option value="site"${bq === 'site' ? ' selected' : ''}>Le site internet</option></select></label>
-        <label>Votre message<textarea name="message" rows="4" maxlength="1500" placeholder="Un plat, l’accueil, le site, une idée…"></textarea></label>
+        <label>Votre message<textarea name="message" rows="3" maxlength="1500"></textarea></label>
+        <label>Un plat que vous aimeriez voir chez nous<input name="plats" maxlength="600"></label>
+        <label>Une idée pour le site ou la boutique<input name="idees" maxlength="600"></label>
         <label>Prénom (facultatif)<input name="prenom" maxlength="60" autocomplete="given-name"></label>
         <label>E-mail (facultatif, pour vous répondre)<input type="email" name="email" maxlength="120" autocomplete="email"></label>
+        <label class="avis-rappel"><input type="checkbox" name="rappel"><span>Vous pouvez me répondre à cette adresse</span></label>
         <input name="site" class="piege" tabindex="-1" autocomplete="off" aria-hidden="true">
         <p class="aide">Votre avis reste privé : seule l’équipe MamaBoon le lit.</p><p class="avis-err" role="alert"></p>
         <button class="btn lime">Envoyer mon avis</button><button type="button" class="btn contour" data-fermer>Fermer</button></form>`;
@@ -754,9 +757,10 @@
       etoiles.forEach((l, i) => { l.onmouseenter = () => peindre(i + 1); }); f.querySelector('.avis-etoiles').onmouseleave = () => peindre(+(f.note.value || 0));
       const fermer = () => d.close(); d.onclick = x => { if (x.target === d || x.target.closest('[data-fermer]')) fermer(); };
       f.onsubmit = async e => { e.preventDefault(); const err = f.querySelector('.avis-err'); err.textContent = '';
-        if (!f.note.value) { err.textContent = 'Choisissez une note de 1 à 5 étoiles.'; return; }
+        if (!f.note.value && !f.message.value.trim() && !f.plats.value.trim() && !f.idees.value.trim()) { err.textContent = 'Donnez une note, ou écrivez-nous un message, un plat ou une idée.'; return; }
+        if (f.rappel.checked && !f.email.value.trim()) { err.textContent = 'Indiquez votre e-mail pour que nous puissions vous répondre.'; f.email.focus(); return; }
         const btn = f.querySelector('button.lime'); btn.disabled = true;
-        try { const r = await fetch('/api/avis', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ note: +f.note.value, boutique: f.boutique.value, message: f.message.value, prenom: f.prenom.value, email: f.email.value, site: f.site.value, page: location.pathname + location.search, langue: LANGUE }) });
+        try { const r = await fetch('/api/avis', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ note: f.note.value ? +f.note.value : null, boutique: f.boutique.value, message: f.message.value, plats: f.plats.value, idees: f.idees.value, prenom: f.prenom.value, email: f.email.value, rappel: f.rappel.checked, site: f.site.value, page: location.pathname + location.search, langue: LANGUE }) });
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || 'Envoi impossible. Réessayez.');
           d.innerHTML = `<h2 id="davis-titre">Merci pour votre avis !</h2><p>Toute l’équipe MamaBoon le lira.</p><p>Vous pouvez aussi le partager sur Google :</p><a class="btn contour" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=MamaBoon+Antibes">MamaBoon Antibes sur Google</a><a class="btn contour" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=MamaBoon+Sophia+Antipolis">MamaBoon Sophia Antipolis sur Google</a><button type="button" class="btn lime" data-fermer>Fermer</button>`; }
         catch (x) { err.textContent = x.message; btn.disabled = false; } };

@@ -383,7 +383,7 @@ const CAISSES = ['Zelty', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder'
 const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse', 'uber', 'deliveroo', 'autre'];
 const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
 const SETTINGS_SECTION = { caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
-const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(); return { n: l.length, moyenne: l.length ? Math.round(l.reduce((t, a) => t + a.note, 0) / l.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -661,16 +661,32 @@ async function route(req, res, u) {
   }
   if (m === 'POST' && p === '/api/avis') {
     memeSite(req); limite('avis' + ip, 6, 36e5); limite('avis*', 600, 36e5);
-    const b = await lireJson(req, 8000);
-    if (b.site) return envoyer({ ok: true }); // trap field
-    const note = Number(b.note); if (!Number.isInteger(note) || note < 1 || note > 5) throw new Err(400, 'Choisissez une note de 1 à 5 étoiles.');
-    const message = texte(b.message, 1500, 'Message', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), prenom = texte(b.prenom, 60, 'Prénom', false);
+    const b = await lireJson(req, 12000);
+    if (b.site) return envoyer({ ok: true }); // trap field: robots fill it, people never see it; nothing is kept
+    /* merged form (owner, 10 Dec 2026): a rating (stars + message) and a wish list (dish wanted, idea); every field is
+       optional, but the customer must say at least one thing, and asking for a reply needs an e-mail */
+    const note = b.note === undefined || b.note === null || b.note === '' ? null : Number(b.note);
+    if (note !== null && (!Number.isInteger(note) || note < 1 || note > 5)) throw new Err(400, 'Choisissez une note de 1 à 5 étoiles.');
+    const message = texte(b.message, 1500, 'Message', false), plats = texte(b.plats, 600, 'Plat', false), idees = texte(b.idees, 600, 'Idée', false);
+    const email = texte(b.email, 120, 'E-mail', false).toLowerCase(), prenom = texte(b.prenom, 60, 'Prénom', false), rappel = b.rappel === true;
+    if (note === null && !message && !plats && !idees) throw new Err(400, 'Donnez une note, ou écrivez-nous un message, un plat ou une idée.');
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
+    if (/[<>]/.test(prenom)) throw new Err(400, 'Prénom invalide.');
+    if (rappel && !email) throw new Err(400, 'Indiquez votre e-mail pour que nous puissions vous répondre.');
     const page = texte(b.page, 200, 'Page', false);
-    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: ['antibes', 'sophia'].includes(b.boutique) ? b.boutique : 'site', message, prenom, email, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
+    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: ['antibes', 'sophia'].includes(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
     const vieux = new Date(Date.now() - 730 * 864e5).toISOString(); // kept 2 years at most (privacy page)
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
+  }
+  /* the owner's WhatsApp alert (owner, 10 Dec 2026): a job on the owner's PC asks for feedback newer than its last one and
+     sends it through OpenClaw. Bearer key MB_ALERTES_JETON (32+ chars) in the env; no key = route absent. No e-mail sent out. */
+  if (m === 'GET' && p === '/api/alertes/avis') {
+    const j = env.MB_ALERTES_JETON || ''; if (j.length < 32) throw new Err(404, 'Introuvable');
+    limite('alerte' + ip, 240, 36e5);
+    const h = String(req.headers.authorization || ''); if (!h.startsWith('Bearer ') || !egal(h.slice(7), j)) throw new Err(401, 'Clé refusée');
+    const apres = String(u.searchParams.get('apres') || '').slice(0, 40), c = (v, n) => String(v || '').slice(0, n);
+    return envoyer(avisL().filter(a => a.le > apres).slice(-20).map(a => ({ id: a.id, le: a.le, note: a.note ?? null, boutique: a.boutique, message: c(a.message, 300), plats: c(a.plats, 200), idees: c(a.idees, 200), prenom: c(a.prenom, 60), rappel: !!a.rappel, email: !!a.email })));
   }
   if (m === 'POST' && p === '/api/desinscription') {
     memeSite(req); limite('des' + ip, 30, 36e5);
@@ -801,6 +817,11 @@ async function route(req, res, u) {
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscrits-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
     }
     if (m === 'GET' && p === '/api/admin/avis') { exigerFort(); return envoyer(avisL().reverse()); }
+    if (m === 'GET' && p === '/api/admin/avis.csv') {
+      exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
+      const t = '﻿' + [['recu_le', 'note', 'boutique', 'message', 'plat_souhaite', 'idee', 'prenom', 'email', 'reponse_souhaitee', 'page'], ...avisL().reverse().map(a => [a.le, a.note ?? '', a.boutique, a.message, a.plats, a.idees, a.prenom, a.email, a.rappel ? 'oui' : '', a.page])].map(l => l.map(cel).join(';')).join('\r\n');
+      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="avis-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
+    }
     if (m === 'POST' && p === '/api/admin/avis/retirer') { exigerFort(); const id = String((await lireJson(req)).id || ''); ecrire(FAV, avisL().filter(a => a.id !== id)); return envoyer({ ok: true }); }
     if (m === 'POST' && p === '/api/admin/abonnes/retirer') { exigerFort(); const e = String((await lireJson(req)).email || ''); ecrire(FA, abonnes().filter(a => a.email !== e)); return envoyer({ ok: true }); }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/hubrise\/(connecter|deconnecter|refs|actif|envoyer)$/))) {
