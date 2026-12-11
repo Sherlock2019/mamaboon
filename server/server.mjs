@@ -762,7 +762,8 @@ async function route(req, res, u) {
       return envoyer({ ok: true }, 200, { 'set-cookie': session(n, n.utilisateurs.find(u => u.id === 'admin')) });
     }
     if (m === 'POST' && p === '/api/admin/login') {
-      limite('login' + ip, 8, 9e5); limite('login*', 60, 9e5); const b = await lireJson(req), L = await comptes(s);
+      /* owner, 11 Dec 2026: no attempt limit on the admin login — it locked the owner out ("remove password time limit") */
+      const b = await lireJson(req), L = await comptes(s);
       const nom = String(b.nom || 'admin').trim().toLowerCase().slice(0, 30), u = L.find(x => x.nom === nom && x.actif !== false);
       const h = await scrypt(String(b.motdepasse || '').slice(0, 200), u ? u.sel : 'x');
       if (!u || !egal(h, u.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');

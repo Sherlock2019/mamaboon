@@ -349,7 +349,8 @@ try {
   { const fs0 = JSON.parse(fs.readFileSync(D + '/settings.json')), weak = structuredClone(fs0); delete weak.admin.fort; weak.vente = false; fs.writeFileSync(D + '/settings.json', JSON.stringify(weak)); t('old password: list and opening work', (await Gt('/api/admin/abonnes')).s === 200 && (await P('/api/admin/settings', { vente: true })).s === 200); t('weak password: products still work', (await Gt('/api/admin/state')).s === 200); fs.writeFileSync(D + '/settings.json', JSON.stringify(fs0)); }
   /* sessions, limits */
   const t2 = lien().split('lien=')[1]; t('3-letter password accepted', (await P('/api/admin/setup', { lien: t2, motdepasse: 'abc' })).s === 200); t('password change ends old sessions', (await Gt('/api/admin/state')).s === 401);
-  fixe = '9.9.9.9'; let last; for (let i = 0; i < 10; i++) last = await P('/api/admin/login', { motdepasse: 'x' }); t('login limited', last.s === 429);
+  /* owner, 11 Dec 2026: the admin login has NO attempt limit any more (it locked the owner out), so a wrong password keeps answering 401, never 429 */
+  fixe = '9.9.9.9'; let last; for (let i = 0; i < 10; i++) last = await P('/api/admin/login', { motdepasse: 'x' }); t('login not locked out', last.s === 401);
   fixe = ''; t('big body refused', [413, 429].includes((await P('/api/orders', 'x'.repeat(70000)).catch(() => ({ s: 413 }))).s)); t('bad json', [400, 429].includes((await P('/api/orders', '{')).s));
   t('no server crash', !/TypeError|ReferenceError|SyntaxError/.test(err), err.slice(0, 400));
   /* Zelty mode (the live one): shop fully opened in the settings, still no order possible */
