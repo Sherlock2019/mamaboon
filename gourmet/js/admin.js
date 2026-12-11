@@ -349,6 +349,7 @@
         <form id="fr-f" class="carte fr-form"><label class="fr-oui"><input type="checkbox" name="actif"${F.actif !== false ? ' checked' : ''}> Afficher la section franchise sur le site</label>
           <fieldset class="fr-ant-adm"><legend>MamaBoon Antibes (haut de la page)</legend>
             <label class="fr-oui"><input type="checkbox" name="a_visible"${AF.visible !== false ? ' checked' : ''}> Afficher l’offre de MamaBoon Antibes (menu, pied de page et page franchise quand le visiteur a choisi Antibes)</label>
+            <label>Texte dans la barre de menu<input name="a_menu" maxlength="40" value="${esc(AF.menu || '')}" placeholder="Opportunité Franchise"><span class="aide">Court : c’est l’entrée du menu du site et du pied de page. Vide = « Opportunité Franchise ».</span></label>
             <label>Badge<input name="a_badge" maxlength="40" value="${esc(AF.badge || AD.badge || '')}"></label>
             <label>Titre de la bannière<input name="a_titre" maxlength="100" value="${esc(AF.titre || AD.titre || '')}"></label>
             <label>Phrase sous le titre<textarea name="a_accroche" rows="2" maxlength="240">${esc(AF.accroche || AD.accroche || '')}</textarea></label>
@@ -357,6 +358,7 @@
           </fieldset>
           <fieldset class="fr-ant-adm"><legend>MamaBoon Sophia Antipolis (haut de la page quand le visiteur a choisi Sophia)</legend>
             <label class="fr-oui"><input type="checkbox" name="s_visible"${SF.visible !== false ? ' checked' : ''}> Afficher l’offre de MamaBoon Sophia Antipolis (menu, pied de page et page franchise quand le visiteur a choisi Sophia)</label>
+            <label>Texte dans la barre de menu<input name="s_menu" maxlength="40" value="${esc(SF.menu || '')}" placeholder="Opportunité Franchise"><span class="aide">Court : c’est l’entrée du menu du site et du pied de page. Vide = « Opportunité Franchise ».</span></label>
             <label>Badge<input name="s_badge" maxlength="40" value="${esc(SF.badge || SD.badge || '')}"></label>
             <label>Titre de la bannière<input name="s_titre" maxlength="100" value="${esc(SF.titre || SD.titre || '')}"></label>
             <label>Phrase sous le titre<textarea name="s_accroche" rows="2" maxlength="240">${esc(SF.accroche || SD.accroche || '')}</textarea></label>
@@ -385,11 +387,13 @@
       if ($('#fr-photo-x')) $('#fr-photo-x').onclick = action(async () => { etat = await api('settings', { franchise: { photo: '' } }); afficher(); dire('Mosaïque remise.'); });
       f.onsubmit = action(async e => { e.preventDefault(); const v = n => f[n].value.trim();
         const ant = { badge: v('a_badge'), titre: v('a_titre'), accroche: v('a_accroche'), bouton: v('a_bouton'), post: f.a_post.value.replace(/\r/g, '').trim() };
+        const antMenu = v('a_menu'), sophMenu = v('s_menu'); /* menu entry text, kept out of the "unchanged = default" sweep below */
         Object.keys(ant).forEach(k => { if (ant[k] === (AD[k] || '')) ant[k] = ''; }); /* unchanged = default, so later default updates still show */
         const soph = { badge: v('s_badge'), titre: v('s_titre'), accroche: v('s_accroche'), bouton: v('s_bouton'), post: f.s_post.value.replace(/\r/g, '').trim() };
         Object.keys(soph).forEach(k => { if (soph[k] === (SD[k] || '')) soph[k] = ''; });
         /* show / hide each shop's offer (owner, 8 Dec 2026) */
         ant.visible = f.a_visible.checked; soph.visible = f.s_visible.checked;
+        ant.menu = antMenu; soph.menu = sophMenu; /* owner, 11 Dec 2026: short text for the menu entry */
         const franchise = { ant, soph, actif: f.actif.checked, titre: v('titre'), accroche: v('accroche'), intro: v('intro'), question: v('question'), bouton: v('bouton'), atouts: [0, 1, 2, 3].map(k => [v('at' + k), v('ad' + k)]).filter(a => a[0]), apports: v('apports').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), delais: v('delais').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8), email: v('email'),
           sur: v('sur'), legende: v('legende'), recrute: v('recrute'), formTitre: v('formTitre'), pack: f.pack.value.replace(/\r/g, '').trim(), experiences: v('experiences').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8) };
         /* unchanged = default, so later default updates still show (owner, 7 Dec 2026) */
