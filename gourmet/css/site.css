@@ -1318,7 +1318,9 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 /* Menu Croisière pill centred in the menu row, no gap above (owner, 11 Dec 2026) */
 #menu:not(.ouvert)>ul{align-items:center}
 #menu:not(.ouvert)>ul>li.croisiere>a{margin:0}
-/* Radio band in a lighter blue (owner, 11 Dec 2026) */
-.radio{background:linear-gradient(135deg,#1f74b8,#58a9e0)!important;box-shadow:0 6px 16px rgba(31,116,184,.28)!important}
-.radio.dans-menu{box-shadow:none!important}
-.radio-nom small{opacity:.95!important}
+/* Radio band in a lighter blue, ON PHONES ONLY (owner, 11 Dec 2026) */
+@media(max-width:900px){
+  .radio{background:linear-gradient(135deg,#1f74b8,#58a9e0)!important;box-shadow:0 6px 16px rgba(31,116,184,.28)!important}
+  .radio.dans-menu{box-shadow:none!important}
+  .radio-nom small{opacity:.95!important}
+}
