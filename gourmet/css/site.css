@@ -1309,12 +1309,6 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(max-width:860px){.yt-saison-info{padding:10px 14px!important;font-size:15px!important;gap:4px 8px!important;line-height:1.25}
   .yt-saison-info a{display:none!important}
   .yt-saison-info .yt-soleil svg{width:22px}}
-/* "Retrait sur place" button, same shape as the two beside it (owner, 11 Dec 2026) */
-.eq-lieu a.yt-retrait,.yt-retrait{display:inline-flex;align-items:center;gap:8px;background:#0b2545!important;color:#fff!important;border:0!important;border-radius:999px;padding:9px 16px!important;font:800 15px/1.1 var(--titre)!important;text-transform:none!important;letter-spacing:0!important;text-decoration:none!important;min-height:36px}
-.eq-lieu a.yt-retrait span,.yt-retrait span{color:#fff!important;text-transform:none!important;letter-spacing:0!important}
-.yt-retrait svg{width:18px;height:18px;flex:none}
-.eq-lieu a.yt-retrait:hover,.yt-retrait:hover{background:#13396b!important}
-@media(max-width:420px){.yt-retrait{font-size:13px!important;padding:7px 12px!important}}
 /* Menu Croisière pill centred in the menu row, no gap above (owner, 11 Dec 2026) */
 #menu:not(.ouvert)>ul{align-items:center}
 #menu:not(.ouvert)>ul>li.croisiere>a{margin:0}
