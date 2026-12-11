@@ -1300,8 +1300,15 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 #menu li.croisiere .ancre{color:#b4540a!important}
 #menu li.croisiere .bientot{background:#0b2545!important;color:#ffe9b0!important}
 @media(min-width:861px){.yt-saison-info{align-self:stretch;flex-wrap:nowrap!important;white-space:nowrap;justify-content:flex-start;font-size:clamp(.8rem,1.02vw,1.05rem)!important;padding:13px 22px!important}}
-.yt-entete>.yt-saison-info{grid-column:1/-1;align-self:start;justify-self:start;margin:0 0 6px}
-@media(min-width:861px){.yt-entete>.yt-saison-info{width:auto;max-width:100%}}
+/* owner, 11 Dec 2026: band back above the webcam, SMALL so its line fits that column;
+   on phones: compact, two lines, without the off-season contact link */
+@media(min-width:861px){.yt-saison-info{font-size:clamp(10.5px,.78vw,13px)!important;padding:9px 16px!important;gap:6px 10px!important}
+  .yt-saison-info .yt-soleil svg{width:clamp(18px,1.5vw,22px)}}
+/* between 861 and 1400 the column is too narrow for the off-season link to share the line: season + months only */
+@media(min-width:861px) and (max-width:1399px){.yt-saison-info{font-size:13px!important}.yt-saison-info a{display:none!important}}
+@media(max-width:860px){.yt-saison-info{padding:10px 14px!important;font-size:15px!important;gap:4px 8px!important;line-height:1.25}
+  .yt-saison-info a{display:none!important}
+  .yt-saison-info .yt-soleil svg{width:22px}}
 /* "Retrait sur place" button, same shape as the two beside it (owner, 11 Dec 2026) */
 .eq-lieu a.yt-retrait,.yt-retrait{display:inline-flex;align-items:center;gap:8px;background:#0b2545!important;color:#fff!important;border:0!important;border-radius:999px;padding:9px 16px!important;font:800 15px/1.1 var(--titre)!important;text-transform:none!important;letter-spacing:0!important;text-decoration:none!important;min-height:36px}
 .eq-lieu a.yt-retrait span,.yt-retrait span{color:#fff!important;text-transform:none!important;letter-spacing:0!important}
