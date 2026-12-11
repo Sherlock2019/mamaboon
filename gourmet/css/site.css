@@ -1324,3 +1324,11 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
   .radio.dans-menu{box-shadow:none!important}
   .radio-nom small{opacity:.95!important}
 }
+/* Menu Business card in the radio band's blue, white text (owner, 11 Dec 2026) */
+.coeur2 .c-business{background:linear-gradient(135deg,#0b3a63,#0e5a8a)!important}.coeur2 .c-business b,.coeur2 .c-business span{color:#fff!important}
+@media(max-width:900px){.coeur2 .c-business{background:linear-gradient(135deg,#1f74b8,#58a9e0)!important}}
+/* Phones: season band on ONE line, "Saison 2027 ☀ De mai à septembre" (owner, 11 Dec 2026) */
+@media(max-width:860px){.yt-saison-info{flex-wrap:nowrap!important;white-space:nowrap;align-self:stretch;gap:6px!important;padding:10px 12px!important}}
+@media(max-width:400px){.yt-saison-info{font-size:13.5px!important}.yt-saison-info .yt-annee{padding:2px 8px}.yt-saison-info .yt-soleil svg{width:18px}}
+/* Phones: room at the bottom so the floating basket never covers content (radio band) (owner, 11 Dec 2026) */
+@media(max-width:860px){body:has(#lien-panier.flottant) #contenu{padding-bottom:calc(86px + env(safe-area-inset-bottom))}}
