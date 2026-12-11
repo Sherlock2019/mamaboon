@@ -1280,3 +1280,16 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
   #menu:not(.ouvert)>ul>li>a{white-space:nowrap;font-size:15px!important;padding:12px 4px!important}
   #menu:not(.ouvert) li.ouvrez>a,#menu:not(.ouvert) li.market-menu>a{padding:6px 12px!important;font-size:14px!important}
 }
+
+/* Menu Croisière: full ocean-blue nav entry (owner, 11 Dec 2026) */
+#menu li.croisiere>a{background:linear-gradient(160deg,#1a6fbf,#3a95dc);color:#fff!important;border-radius:99px;padding:7px 14px!important;box-shadow:0 2px 6px rgba(11,37,69,.28)}
+#menu li.croisiere>a:hover,#menu li.croisiere:focus-within>a{background:linear-gradient(160deg,#13315c,#2a86d4);color:#fff!important}
+#menu li.croisiere .ancre{color:#fff6d6!important}
+#menu li.croisiere .bientot{background:#fff6d6!important;color:#0b2545!important}
+
+/* Season band bigger + drawn sun logo (owner, 11 Dec 2026) */
+.yt-saison-info{padding:15px 28px!important;gap:8px 14px!important;font-size:clamp(1rem,1.25vw,1.2rem)!important;border-radius:999px;box-shadow:0 6px 18px rgba(255,170,60,.45)!important}
+.yt-saison-info .yt-soleil{display:inline-flex;align-items:center;line-height:0;flex:none}
+.yt-saison-info .yt-soleil svg{width:clamp(28px,2.6vw,38px);height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+@media(max-width:860px){.yt-saison-info{padding:12px 18px!important;border-radius:20px}}
+.yt-saison-info .yt-sep{display:none}
