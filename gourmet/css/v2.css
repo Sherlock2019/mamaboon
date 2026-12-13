@@ -162,3 +162,5 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-caro .v2-cb{background:var(--lime,#bcd80f)}.v2-caro .v2-ce{background:#7cc4f4}
 .v2-caro .v2-clien b{margin:0;font-size:17px;min-height:0}.v2-caro .v2-clien a>span:last-child{font-size:13px;line-height:1.25}
 .v2-caro .v2-cic{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.55)}.v2-caro .v2-cic svg{width:24px;height:24px}
+/* owner, 13 Dec 2026: on phones the Google reviews show in full, date included; the card takes the height of the longest one */
+@media(max-width:999px){.v2-gq blockquote,.v2-gq .v2-gavec blockquote{display:block;-webkit-line-clamp:unset;overflow:visible}.v2-gavec figcaption small{white-space:normal;overflow:visible}}
