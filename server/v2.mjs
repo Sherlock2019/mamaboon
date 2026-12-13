@@ -31,6 +31,8 @@ export const reglagesV2 = s => {
   return { ...d, ...v, boutiques };
 };
 export const uiActive = s => s.ui === 'v2' ? 'v2' : 'v1';
+/* V2 also has its own address (owner, 13 Dec 2026: "have both version live"): always V2 there, with real orders. The admin switch rules the main address. */
+const HOTE_V2 = /^new-mamaboon-v2\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') ? 'v2' : uiActive(s);
 
 const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(r(d - b) / 2) ** 2 + Math.cos(r(b)) * Math.cos(r(d)) * Math.sin(r(c - a) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
@@ -99,14 +101,14 @@ export function creerV2(C) {
   /* ── what a visitor may choose ── */
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
-  const vuePub = (s, essai) => { const R = reglagesV2(s); return { ui: uiActive(s), essai, ouvert: essai || (s.vente && uiActive(s) === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
+  const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
     boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations,
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
   const enCreation = new Map();
   async function commander(b, s, req) {
-    const actif = uiActive(s) === 'v2', moi = admin(req, s), essai = !actif || b.essai === true;
+    const actif = uiDe(req, s) === 'v2', moi = admin(req, s), essai = !actif || b.essai === true;
     if (essai && !moi) throw new Err(403, actif ? 'Connectez-vous à l’administration pour passer une commande d’essai.' : 'Aperçu de la V2 : connectez-vous à l’administration pour passer une commande d’essai.');
     if (!essai && !s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
     const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
@@ -142,7 +144,7 @@ export function creerV2(C) {
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
-      boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
+      ...(HOTE_V2.test(req.headers.host || '') && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, journal: [] };
     ecrireCmd(o);
     if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique'); ecrireCmd(o); return o; }
@@ -178,16 +180,16 @@ export function creerV2(C) {
     /* one small blocking script on every public page: which version, and how to load it. Preview: ?ui=v2, back: ?ui=v1 or ?ui=off */
     if (m === 'GET' && p === '/api/ui.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-      res.end(`(function(){var A=${JSON.stringify(uiActive(s))},U=A;try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2')sessionStorage.setItem('mb-ui',q);U=sessionStorage.getItem('mb-ui')||A}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
+      res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A;try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2')sessionStorage.setItem('mb-ui',q);U=sessionStorage.getItem('mb-ui')||A}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
     }
-    if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiActive(s) !== 'v2' && !!moi), admin: !!moi }); return true; }
+    if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
       const repas = Math.min(500, Math.max(0, parseInt(u.searchParams.get('repas'), 10) || 0)), la = paris(); envoyer({ aujourdhui: la.date, demain: plusJours(la.date, 1), jours: creneaux(b, mode, s, { repas }) }); return true;
     }
     if (m === 'POST' && p === '/api/v2/livraison') {
       memeSite(req); limite('liv' + ip, 60, 6e5); const b = await lireJson(req), bt = existe(b.boutique);
-      const essai = uiActive(s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
+      const essai = uiDe(req, s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
       const d = await devisLivraison(bt, b.mode === 'entreprise' ? 'entreprise' : 'livraison', texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s);
       if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(d); return true;
     }
@@ -217,7 +219,7 @@ export function creerV2(C) {
     if (m === 'POST' && p === '/api/v2/ev') {
       if (req.headers.origin && !C.origineOk(req.headers.origin)) throw new Err(403, 'Origine refusée'); limite('ev' + ip, 300, 6e5);
       let b; try { b = JSON.parse((await corps(req, 2000)).toString('utf8')); } catch { throw new Err(400, 'Illisible'); }
-      if (EV.includes(b?.e) && b.e !== 'paiement' && Object.hasOwn(JOURS, b.b || '') && uiActive(s) === 'v2' && !admin(req, s)) compter(b.e, b.b, b.m ? 'mobile' : 'ordinateur');
+      if (EV.includes(b?.e) && b.e !== 'paiement' && Object.hasOwn(JOURS, b.b || '') && uiDe(req, s) === 'v2' && !admin(req, s)) compter(b.e, b.b, b.m ? 'mobile' : 'ordinateur');
       res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return true;
     }
     /* built-in payment simulator: test orders of a signed-in admin only, never real money */
@@ -274,4 +276,4 @@ export function creerV2(C) {
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */
-export const SIMU = BASE => ({ async creer(o) { return { ref: 'simu-' + o.id, url: `${BASE}/api/pay/simu/start?id=${o.id}&k=${o.jeton}` }; }, async paye(o) { return o.test === true && o.simu === 'ok'; } });
+export const SIMU = BASE => ({ async creer(o) { return { ref: 'simu-' + o.id, url: `${o.site || BASE}/api/pay/simu/start?id=${o.id}&k=${o.jeton}` }; }, async paye(o) { return o.test === true && o.simu === 'ok'; } });

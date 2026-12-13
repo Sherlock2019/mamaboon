@@ -94,7 +94,7 @@ async function appel(url, opt = {}) {
   return b;
 }
 const json = (token, body, extra = {}) => ({ method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
-const retour = o => `${BASE}/commande.html?id=${o.id}&k=${o.jeton}`;
+const retour = o => `${o.site || BASE}/commande.html?id=${o.id}&k=${o.jeton}`;
 const papi = s => API.paypal[s.paypalMode === 'live' ? 'live' : 'sandbox'];
 async function jetonPaypal(s) {
   const b = await appel(papi(s) + '/v1/oauth2/token', { method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(`${k('paypal', 'clientId', s)}:${k('paypal', 'clientSecret', s)}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
@@ -123,7 +123,7 @@ async function statutMypos(id, s) {
 }
 function formulaireMypos(o, s) {
   const c = cfgMypos(s), val = x => String(x).replace(/[<>]/g, '');
-  const l = signerMypos([...teteMypos('IPCPurchase', c), ['Amount', eur(o.total)], ['Currency', 'EUR'], ['OrderID', o.id], ['URL_OK', retour(o)], ['URL_Cancel', BASE + '/panier.html?annule=1'], ['URL_Notify', BASE + '/api/pay/mypos/webhook'], ['CardTokenRequest', '0'], ['PaymentParametersRequired', '3'], ['PaymentMethod', '1'], ['CartItems', '1'], ['Article_1', val('MamaBoon Gourmet ' + o.id)], ['Quantity_1', '1'], ['Price_1', eur(o.total)], ['Currency_1', 'EUR'], ['Amount_1', eur(o.total)]], c);
+  const l = signerMypos([...teteMypos('IPCPurchase', c), ['Amount', eur(o.total)], ['Currency', 'EUR'], ['OrderID', o.id], ['URL_OK', retour(o)], ['URL_Cancel', (o.site || BASE) + '/panier.html?annule=1'], ['URL_Notify', BASE + '/api/pay/mypos/webhook'], ['CardTokenRequest', '0'], ['PaymentParametersRequired', '3'], ['PaymentMethod', '1'], ['CartItems', '1'], ['Article_1', val('MamaBoon Gourmet ' + o.id)], ['Quantity_1', '1'], ['Price_1', eur(o.total)], ['Currency_1', 'EUR'], ['Amount_1', eur(o.total)]], c);
   const e = v => String(v).replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
   return `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Paiement</title><body><form id="p" method="post" action="${e(urlMypos(s))}">${l.map(([n, v]) => `<input type="hidden" name="${n}" value="${e(v)}">`).join('')}<button>Continuer vers le paiement / Continue to payment</button></form><script src="/js/soumettre.js"></script></body></html>`;
 }
@@ -169,7 +169,7 @@ const FOURNISSEURS = {
   },
   stripe: {
     async creer(o, s) {
-      const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, customer_email: o.client.email, success_url: retour(o), cancel_url: BASE + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `MamaBoon Gourmet ${o.id}` });
+      const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, customer_email: o.client.email, success_url: retour(o), cancel_url: (o.site || BASE) + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `MamaBoon Gourmet ${o.id}` });
       lignesPaie(o).forEach((l, i) => { const p = `line_items[${i}]`; f.set(`${p}[price_data][currency]`, 'eur'); f.set(`${p}[price_data][unit_amount]`, l.cents); f.set(`${p}[price_data][product_data][name]`, `${l.nom} (${l.format})`); f.set(`${p}[quantity]`, l.q); });
       const b = await appel(API.stripe + '/v1/checkout/sessions', { method: 'POST', headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s), 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': o.id }, body: f.toString() });
       return { ref: b.id, url: urlSure(b.url) };
@@ -183,7 +183,7 @@ const FOURNISSEURS = {
   paypal: {
     async creer(o, s) {
       const t = await jetonPaypal(s);
-      const b = await appel(papi(s) + '/v2/checkout/orders', json(t, { intent: 'CAPTURE', purchase_units: [{ reference_id: o.id, custom_id: o.id, description: `MamaBoon Gourmet ${o.id}`, amount: { currency_code: 'EUR', value: eur(o.total) } }], payment_source: { paypal: { experience_context: { brand_name: 'MamaBoon Gourmet', locale: o.langue === 'en' ? 'en-GB' : 'fr-FR', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: retour(o), cancel_url: BASE + '/panier.html?annule=1' } } } }, { 'paypal-request-id': o.id }));
+      const b = await appel(papi(s) + '/v2/checkout/orders', json(t, { intent: 'CAPTURE', purchase_units: [{ reference_id: o.id, custom_id: o.id, description: `MamaBoon Gourmet ${o.id}`, amount: { currency_code: 'EUR', value: eur(o.total) } }], payment_source: { paypal: { experience_context: { brand_name: 'MamaBoon Gourmet', locale: o.langue === 'en' ? 'en-GB' : 'fr-FR', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: retour(o), cancel_url: (o.site || BASE) + '/panier.html?annule=1' } } } }, { 'paypal-request-id': o.id }));
       const l = (b.links || []).find(x => x.rel === 'payer-action' || x.rel === 'approve'); if (!l) throw new Err(502, 'PayPal n’a pas renvoyé de page de paiement.');
       return { ref: b.id, url: urlSure(l.href) };
     },

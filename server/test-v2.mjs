@@ -16,7 +16,7 @@ const faux = http.createServer(async (q, r) => {
   if (p === '/hub/location/orders') { if (E.hubPanne) return rep({}, 503); if (q.method === 'GET') return rep(E.hub.filter(x => x.private_ref === u.searchParams.get('private_ref'))); E.hub.push({ id: 'h' + E.hub.length, ...JSON.parse(b) }); return rep(E.hub.at(-1)); }
   rep({}, 404);
 }).listen(18997);
-const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_GEO_API: F + '/geo', MB_STRIPE_API: F, MB_MOLLIE_API: F, MB_HUBRISE_API: F + '/hub', MB_HUBRISE_AUTH: F + '/auth', MB_HUBRISE_ATTENTE: '10' } });
+const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ORIGINS: 'https://new-mamaboon-v2.test', MB_GEO_API: F + '/geo', MB_STRIPE_API: F, MB_MOLLIE_API: F, MB_HUBRISE_API: F + '/hub', MB_HUBRISE_AUTH: F + '/auth', MB_HUBRISE_ATTENTE: '10' } });
 let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', ipn = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' };
 const post = async (p, b, adm = false) => { const r = await fetch(U + p, { method: 'POST', headers: { ...J, 'x-real-ip': '10.0.' + (++ipn >> 8) + '.' + (ipn & 255), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; };
@@ -95,6 +95,10 @@ try {
   await fetch(U + '/api/v2/ev', { method: 'POST', body: JSON.stringify({ e: 'visite', b: 'sophia', m: true }) }); const et = (await get('/api/admin/v2/etat', true)).b; t('funnel counter', et.entonnoir.sophia?.visite?.mobile === 1, et.entonnoir); t('sales by shop and method', et.ventes.sophia.livraison.n === 2 && et.ventes.antibes.retrait.n === 2, et.ventes);
   /* back to V1: orders and settings stay */
   const n1 = nbCmd(); await post('/api/admin/v2/ui', { ui: 'v1' }, true); t('back to V1 keeps everything', nbCmd() === n1 && (await get('/api/ui.js')).b.includes('A="v1"') && (await get('/api/admin/v2/etat', true)).b.reglages.entreprises.length === 1); t('V2 orders closed again', (await post('/api/v2/orders', await base())).s === 403);
+  /* both versions live: V1 on the main address, V2 on its own address, with real orders */
+  { const { request } = await import('node:http'); const hote = (m, p, b, h = 'new-mamaboon-v2.test') => new Promise((oui, non) => { const r = request({ host: '127.0.0.1', port: PORT, path: p, method: m, headers: { ...J, host: h, 'x-real-ip': '10.9.9.9', ...(b ? { origin: 'https://' + h } : {}) } }, x => { let d = ''; x.on('data', c => { d += c; }); x.on('end', () => oui({ s: x.statusCode, d })); }); r.on('error', non); r.end(b ? JSON.stringify(b) : undefined); });
+    t('V2 address shows V2, main shows V1', (await hote('GET', '/api/ui.js')).d.includes('A="v2"') && (await get('/api/ui.js')).b.includes('A="v1"')); t('V2 address open to customers', JSON.parse((await hote('GET', '/api/v2/config')).d).ouvert === true && (await get('/api/v2/config')).b.ouvert === false);
+    const r = await hote('POST', '/api/v2/orders', await base()), o = JSON.parse(r.d); t('real order on the V2 address, back to that address', r.s === 201 && o.url.startsWith('https://new-mamaboon-v2.test/commande.html') && cmd(o.id).test === false, o); t('unknown address refused', (await hote('POST', '/api/v2/orders', await base(), 'new-mamaboon-v2.evil')).s === 403); }
   let trop = 0; for (let i = 0; i < 32; i++) trop += (await fetch(U + '/api/v2/orders', { method: 'POST', headers: { ...J, 'x-real-ip': '9.9.9.9' }, body: '{}' })).status === 429; t('order flood limited', trop === 2, trop);
   t('no server error', !/Error|error:/.test(err.replace(/geocodage.*|.*hubrise.*/g, '')), err.slice(0, 600));
 } catch (e) { ko++; console.log(e, err.slice(0, 1200)); }
