@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
+import { creerV2, SIMU } from './v2.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -149,7 +150,7 @@ const FOURNISSEURS = {
   },
   square: {
     async creer(o, s) {
-      const b = await square(s, '/v2/online-checkout/payment-links', { idempotency_key: o.id, order: { location_id: k('square', 'locationId', s), reference_id: o.id, line_items: o.lignes.map(l => ({ name: `${l.nom} (${l.format})`, quantity: String(l.q), base_price_money: { amount: l.cents, currency: 'EUR' } })) }, checkout_options: { redirect_url: retour(o) }, payment_note: o.id });
+      const b = await square(s, '/v2/online-checkout/payment-links', { idempotency_key: o.id, order: { location_id: k('square', 'locationId', s), reference_id: o.id, line_items: lignesPaie(o).map(l => ({ name: `${l.nom} (${l.format})`, quantity: String(l.q), base_price_money: { amount: l.cents, currency: 'EUR' } })) }, checkout_options: { redirect_url: retour(o) }, payment_note: o.id });
       if (!b.payment_link?.order_id) throw new Err(502, 'Square n’a pas renvoyé de page de paiement.');
       return { ref: b.payment_link.order_id, url: urlSure(b.payment_link.url) };
     },
@@ -169,7 +170,7 @@ const FOURNISSEURS = {
   stripe: {
     async creer(o, s) {
       const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, customer_email: o.client.email, success_url: retour(o), cancel_url: BASE + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `MamaBoon Gourmet ${o.id}` });
-      o.lignes.forEach((l, i) => { const p = `line_items[${i}]`; f.set(`${p}[price_data][currency]`, 'eur'); f.set(`${p}[price_data][unit_amount]`, l.cents); f.set(`${p}[price_data][product_data][name]`, `${l.nom} (${l.format})`); f.set(`${p}[quantity]`, l.q); });
+      lignesPaie(o).forEach((l, i) => { const p = `line_items[${i}]`; f.set(`${p}[price_data][currency]`, 'eur'); f.set(`${p}[price_data][unit_amount]`, l.cents); f.set(`${p}[price_data][product_data][name]`, `${l.nom} (${l.format})`); f.set(`${p}[quantity]`, l.q); });
       const b = await appel(API.stripe + '/v1/checkout/sessions', { method: 'POST', headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s), 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': o.id }, body: f.toString() });
       return { ref: b.id, url: urlSure(b.url) };
     },
@@ -198,13 +199,19 @@ const FOURNISSEURS = {
   },
   mollie: {
     async creer(o, s) {
-      const b = await appel(API.mollie + '/v2/payments', json(k('mollie', 'apiKey', s), { amount: { currency: 'EUR', value: eur(o.total) }, description: `MamaBoon Gourmet ${o.id}`, redirectUrl: retour(o), ...(SECURE ? { webhookUrl: BASE + '/api/pay/mollie/webhook' } : {}), metadata: { commande: o.id }, locale: o.langue === 'en' ? 'en_GB' : 'fr_FR' }, { 'idempotency-key': o.id }));
+      const b = await appel(API.mollie + '/v2/payments', json(k('mollie', 'apiKey', s), { amount: { currency: 'EUR', value: eur(o.total) }, description: `MamaBoon Gourmet ${o.id}`, redirectUrl: retour(o), ...(SECURE ? { webhookUrl: BASE + '/api/pay/mollie/webhook' } : {}), metadata: { commande: o.id }, locale: o.langue === 'en' ? 'en_GB' : 'fr_FR' }, { 'idempotency-key': o.id + (o.essais ? '-' + o.essais : '') }));
       return { ref: b.id, url: urlSure(b._links?.checkout?.href) };
     },
     async paye(o, s) { const b = await appel(`${API.mollie}/v2/payments/${encodeURIComponent(o.paiement.ref)}`, json(k('mollie', 'apiKey', s))); return b.status === 'paid' && b.metadata?.commande === o.id && b.amount?.value === eur(o.total) && b.amount?.currency === 'EUR'; },
     async test(s) { const b = await appel(API.mollie + '/v2/methods', json(k('mollie', 'apiKey', s))); return `Connecté à Mollie (${modeTest('mollie', s) ? 'mode test' : 'mode réel'}), ${b.count ?? 0} moyen(s) de paiement actif(s)`; }
   }
 };
+/* V2: payment simulator for an admin's test orders (see v2.mjs) */
+FOURNISSEURS.simu = SIMU(BASE);
+/* a failed Mollie payment is closed for good: a new one is made only once Mollie says the old one is dead */
+FOURNISSEURS.mollie.relancer = async (o, s) => { const b = await appel(`${API.mollie}/v2/payments/${encodeURIComponent(o.paiement.ref)}`, json(k('mollie', 'apiKey', s))); return ['failed', 'canceled', 'expired'].includes(b.status) ? FOURNISSEURS.mollie.creer({ ...o, essais: (o.essais || 0) + 1 }, s) : null; };
+/* V2 delivery fee: its own line on the provider's page, so the amounts always add up */
+const lignesPaie = o => o.frais ? [...o.lignes, { id: 'livraison', nom: 'Livraison', format: o.livraison?.zone || 'MamaBoon', q: 1, cents: o.frais }] : o.lignes;
 
 /* ── HubRise: sends a paid order to the shop's Zelty till (HubRise "Zelty Bridge") ── */
 const HUB = { api: env.MB_HUBRISE_API || 'https://api.hubrise.com/v1', auth: env.MB_HUBRISE_AUTH || 'https://manager.hubrise.com/oauth2/v1' };
@@ -227,11 +234,12 @@ function corpsHub(o, s) {
   const c = s.hubrise.boutiques[o.boutique] || {}, refs = c.refs || {}, sans = o.lignes.filter(l => !refs[l.id]).map(l => l.nom);
   if (sans.length) throw new Err(409, 'Code Zelty manquant : ' + sans.join(', ').slice(0, 250));
   const m = x => eur(x) + ' EUR';
-  return { status: 'new', service_type: 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note ? { customer_notes: o.note } : {}),
+  return { status: 'new', service_type: o.livraison ? 'delivery' : 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note ? { customer_notes: o.note } : {}),
     items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
     /* unpaid orders carry no payment: a payment would close the sale in Zelty */
     ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
-    customer: { last_name: o.client.nom, email: o.client.email, phone: o.client.tel } };
+    ...(o.frais ? { charges: [{ type: 'delivery', name: 'Livraison', price: m(o.frais) }] } : {}),
+    customer: { last_name: o.client.nom, email: o.client.email, phone: o.client.tel, ...(o.livraison ? { address_1: o.livraison.rue, postal_code: o.livraison.code, city: o.livraison.ville, country: 'FR', ...(o.livraison.acces ? { delivery_notes: o.livraison.acces } : {}) } : {}) } };
 }
 const envois = new Map();
 const marquer = (id, envoi, texte) => { const o = lireCmd(id); o.envoi = { ...envoi, a: new Date().toISOString() }; journal(o, texte); ecrireCmd(o); return o; };
@@ -279,11 +287,8 @@ async function verifier(id, force = false) {
 
 /* ── validation ── */
 const texte = (v, max, nom, oblig = true) => { const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''; if (oblig && !t) throw new Err(400, `${nom} : à remplir`); if (t.length > max) throw new Err(400, `${nom} : trop long`); return t; };
-function nouvelleCommande(b, s) {
-  if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
-  if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
-  if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
-  if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
+/* the basket check, shared by the V1 and V2 checkouts: prices and availability come from the server */
+function validerPanier(b, s) {
   if (!b.items || typeof b.items !== 'object' || Array.isArray(b.items)) throw new Err(400, 'Votre panier est vide.');
   const entrees = Object.entries(b.items); if (!entrees.length || entrees.length > 60) throw new Err(400, 'Votre panier est vide.');
   const liste = produits(s);
@@ -296,6 +301,14 @@ function nouvelleCommande(b, s) {
   if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
   if (!EQUIPE_OK(NB_EQUIPE(b.items))) throw new Err(409, 'Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.');
   if (!BOISSONS_EQUIPE_OK(b.items)) throw new Err(409, 'Menu équipe : une boisson, une entrée et un dessert par personne au maximum.');
+  return lignes;
+}
+function nouvelleCommande(b, s) {
+  if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
+  if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
+  if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
+  if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
+  const lignes = validerPanier(b, s);
   const total = lignes.reduce((t, l) => t + l.cents * l.q, 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
@@ -313,7 +326,7 @@ function nouvelleCommande(b, s) {
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total });
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -358,7 +371,7 @@ const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta', 'boutique']
 const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
   if (/^\/api\/admin\/utilisateurs/.test(p)) return 'admin';
-  if (/^\/api\/admin\/orders/.test(p)) return ['commandes'];
+  if (/^\/api\/admin\/(v2\/)?orders/.test(p)) return ['commandes'];
   if (p === '/api/admin/gestion') return GESTION;
   if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
   if (/^\/api\/admin\/ventes(\/import|\/retirer|\/jeton)$/.test(p)) return ['ventes'];
@@ -504,7 +517,7 @@ const importerVentes = (canal, boutique, fichier, lignes) => {
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
-const lignesSite = () => toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+const lignesSite = () => toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
 /* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),
@@ -608,11 +621,15 @@ const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).
 const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
+const V2 = creerV2({ Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+  composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
+
 async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
+  if (/^\/api\/(ui\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
@@ -776,6 +793,7 @@ async function route(req, res, u) {
       if (dr === 'admin' && moi.role !== 'admin') refus();
       if (Array.isArray(dr) && !peutUn(moi, dr)) refus();
       if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'reglages' && boutiqueDe(moi)) refus(); /* a store manager never changes company-wide settings */ if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
+    if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
     /* own account: change one's password (clears the "default password" flag) */
     if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
       const b = await lireJson(req), h = await scrypt(String(b.ancien || '').slice(0, 200), moi.sel);
@@ -844,7 +862,7 @@ async function route(req, res, u) {
         return envoyer(etatAdmin(sauver(x => { x.hubrise.boutiques[bt] = { ...(x.hubrise.boutiques[bt] || {}), refs: l, refPaiement: rp }; })));
       }
       if (r[1] === 'actif') { if (b.actif === true && !Object.values(s.hubrise.boutiques).some(q => q.jeton)) throw new Err(400, 'Reliez d’abord une boutique.'); return envoyer(etatAdmin(sauver(x => { x.hubrise.actif = b.actif === true; }))); }
-      const o = lireCmd(b.id); if (o.methode !== 'boutique' && !o.payeLe) throw new Err(400, 'Cette commande n’est pas payée.');
+      const o = lireCmd(b.id); if (!['boutique', 'facture'].includes(o.methode) && !o.payeLe) throw new Err(400, 'Cette commande n’est pas payée.');
       const { jeton, ...x } = await envoyerZelty(o.id); return envoyer(x);
     }
     if (m === 'GET' && p === '/api/admin/state') return envoyer({ ...etatAdmin(s), moi: vueU(moi) });
@@ -1048,8 +1066,8 @@ async function route(req, res, u) {
       const b = await lireJson(req), o = lireCmd(r[1]);
       if (b.verifier) { const n = await verifier(o.id, true); const { jeton, ...x } = n; return envoyer(x); }
       if (!['payee', 'prete', 'retiree', 'annulee'].includes(b.statut)) throw new Err(400, 'Statut inconnu');
-      if (b.statut === 'payee') { if (o.methode !== 'boutique') throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
-      if (b.statut === 'prete' && !o.payeLe && o.methode !== 'boutique') throw new Err(400, 'Cette commande n’est pas payée.');
+      if (b.statut === 'payee') { if (!['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
+      if (b.statut === 'prete' && !o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
       o.statut = b.statut; journal(o, 'Statut : ' + b.statut); ecrireCmd(o); const { jeton, ...x } = o; return envoyer(x);
     }
   }

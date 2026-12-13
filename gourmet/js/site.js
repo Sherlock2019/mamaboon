@@ -74,6 +74,8 @@
   const shop = () => BOUTIQUES[boutique];
   document.body.dataset.boutique = boutique;
 
+  /* UI V2 (owner, 13 Dec 2026): chosen in Admin › Version du site, or ?ui=v2 as a preview. Everything below is V1 unless V2() is true. */
+  const V2 = () => window.MB_UI === 'v2' && !!window.MBV2;
   /* ── basket ── */
   let panier = {};
   /* the dessert at the formula price: one per formula in the basket */
@@ -87,10 +89,10 @@
     if (q > 0) panier[id] = Math.min(q, 99); else delete panier[id];
     if (plafonner()) toast(`Un Mama Mango Coco à ${euro(AJOUT.prix)} par formule.`);
     ecrire('panier', panier); majCompteur();
-    if (document.body.dataset.page === 'panier') pages.panier();
+    if (document.body.dataset.page === 'panier' && !V2()) pages.panier();
   };
   const majCompteur = () => {
-    const n = nbArticles();
+    const n = nbArticles(); if (V2()) window.MBV2.maj();
     $('#compteur').textContent = n; $('#montant').textContent = euro(total()); const nb = $('.onglets .nb'); if (nb) nb.textContent = n || '';
     $('#lien-panier').setAttribute('aria-label', `Panier, ${n} article${n > 1 ? 's' : ''}`);
   };
@@ -183,7 +185,7 @@
       if (r.parentNode === ov) ct.prepend(r);
       r.classList.remove('dans-menu', 'dans-barre', 'dans-ouverture', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
       /* 1270: below it the menu is the swipe strip (owner 10 Dec 2026), the radio stays at the top of the page there */
-      if (innerWidth <= 1270) return;
+      if (innerWidth <= 1270 || V2()) return;
       /* Measured 13 Dec 2026: the top strip (.barre) has only ~228px free at 1920 - putting the band
          there broke the opening hours onto 3 lines. This green line carries just the status text, so
          the full band fits. Never the search box, always the country (owner 8 Dec 2026). */
@@ -799,7 +801,7 @@
       boutique = e.target.value; ecrire('boutique', boutique); document.body.dataset.boutique = boutique;
       /* owner 7 Dec 2026: choosing Sophia Antipolis opens Boon Business (not from the basket, where the shop is part of the order) */
       /* franchise page: stay and show that shop's takeover proposal (owner, 8 Dec 2026) */
-      if (page === 'franchise') { location.reload(); return; }
+      if (page === 'franchise' || V2()) { location.reload(); return; }
       if (boutique === 'sophia' && !['panier'].includes(page) && document.body.dataset.vue !== 'business') { location.href = 'business.html' + (params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : ''); return; }
       cadrer();
       $('#horaires').textContent = shop().horaires;
@@ -885,6 +887,7 @@
 
   /* green frame: Market notice + its aisles (desktop menu only) */
   function cadrer() {
+    if (V2()) return; /* V2 has its own header */
     const l = $$('#menu>ul>li.market').filter(x => getComputedStyle(x).display !== 'none'), a0 = $('.avis-market'), a = a0 && getComputedStyle(a0).display !== 'none' ? a0 : null, e = $('#entete'), v = $('.ouverture');
     let c = $('#cadre-market'); if (!c) { c = document.createElement('div'); c.id = 'cadre-market'; c.setAttribute('aria-hidden', 'true'); e.append(c); e.style.position = 'relative'; }
     if ($('.sophia-btn')) $('.sophia-btn').style.left = ''; const bureau = $('#burger').offsetParent === null; c.hidden = !bureau;
@@ -1432,12 +1435,14 @@
       REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
     chargerPanier();
     PRODUITS.forEach(p => { if (Number.isFinite(CONFIG.prix[p.id])) p.prix = CONFIG.prix[p.id]; });
+    if (window.MB_V2) await window.MB_V2;
     cadre();
     const page = document.body.dataset.page;
-    pages[page]();
+    if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, lienCmd, chercher, fpPorc, fpVege, fpTexte, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa });
+    if (!(V2() && window.MBV2.prise)) pages[page]();
     /* owner 8 Dec 2026 ("where is my radio ?"): the radio band on every public page, both shops; not on the cart, order,
        sign-up and admin pages, whose stricter security rules block outside radio servers */
-    if (!/^(panier|commande|inscription|admin)$/.test(page)) radioEnHaut();
+    if (!/^(panier|commande|inscription|admin)$/.test(page) && !(V2() && window.MBV2.prise)) radioEnHaut();
     /* phones: tap a shortened croisière description to read it all */
     document.addEventListener('click', e => { const d = e.target.closest('.yt-groupe .yt-desc'); if (d) d.classList.toggle('tout'); });
     /* click a dish picture to see it big (owner, 2 Dec 2026) */

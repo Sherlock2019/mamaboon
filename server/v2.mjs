@@ -1,0 +1,268 @@
+// MamaBoon V2 (owner, 13 Dec 2026): the version switch, two-step checkout, delivery zones, time slots, tracking, funnel.
+// Everything that decides money or delivery is computed here; the browser only shows it.
+// V1 keeps its own routes in server.mjs, untouched.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
+const POINTS = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; // [lon, lat], French national address base
+const JOUR_MS = 864e5;
+
+/* Example delivery prices from the owner's V2 brief. They stay "example" (delivery closed to customers) until approved in the admin. */
+const ZONES_EX = [{ nom: 'Zone 1', km: 2, min: 15, frais: 2.9 }, { nom: 'Zone 2', km: 5, min: 25, frais: 4.9 }, { nom: 'Zone 3', km: 8, min: 40, frais: 7.9 }];
+export const LIVREURS = { maison: 'Équipe MamaBoon', uber: 'Uber Direct', cyclo: 'CycloSophia' };
+const BTQ = b => ({
+  retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null,
+  livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
+});
+const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: { antibes: BTQ('antibes'), sophia: BTQ('sophia') } });
+export const reglagesV2 = s => {
+  const d = DEF(), v = s.v2 || {};
+  const boutiques = Object.fromEntries(Object.keys(d.boutiques).map(b => { const x = (v.boutiques || {})[b] || {}, D = d.boutiques[b], l = x.livraison || {};
+    return [b, { ...D, ...x, livraison: { ...D.livraison, ...l, livreurs: { ...D.livraison.livreurs, ...(l.livreurs || {}) }, entreprise: { ...D.livraison.entreprise, ...(l.entreprise || {}) } } }]; }));
+  return { ...d, ...v, boutiques };
+};
+export const uiActive = s => s.ui === 'v2' ? 'v2' : 'v1';
+
+const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(r(d - b) / 2) ** 2 + Math.cos(r(b)) * Math.cos(r(d)) * Math.sin(r(c - a) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
+const enMin = h => +h.slice(0, 2) * 60 + +h.slice(3), enH = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const plusJours = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * JOUR_MS).toISOString().slice(0, 10), jourSem = d => new Date(d + 'T12:00:00Z').getUTCDay();
+const REPAS = /^(eq-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/;
+export const nbRepas = l => l.reduce((t, x) => t + (REPAS.test(x.id) ? x.q : 0), 0);
+
+export function creerV2(C) {
+  const { Err, reglages, sauver, ecrire, DATA, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, lireJson, corps, exigerAdmin, HEURES, JOURS, BOUTIQUES, BASE, EMAIL, envoyerZelty } = C;
+  const existe = b => { if (!Object.hasOwn(JOURS, b || '')) throw new Err(400, 'Choisissez une boutique.'); return b; };
+  const admin = (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } };
+
+  /* ── funnel: daily counters only, no personal data ── */
+  const FS = path.join(DATA, 'v2-stats.json'), EV = ['visite', 'produit', 'ajout', 'caisse', 'paiement', 'zone_ko', 'creneau_ko'];
+  const lireStats = () => { try { return JSON.parse(fs.readFileSync(FS, 'utf8')); } catch { return {}; } };
+  let tampon = {}, minuterie = null;
+  const viderStats = () => { clearTimeout(minuterie); minuterie = null; if (!Object.keys(tampon).length) return; const o = lireStats(); for (const [c, n] of Object.entries(tampon)) o[c] = (o[c] || 0) + n; tampon = {};
+    const lim = plusJours(paris().date, -400); for (const c of Object.keys(o)) if (c.slice(0, 10) < lim) delete o[c]; ecrire(FS, o); };
+  const compter = (ev, b, dev) => { const c = `${paris().date}|${b}|${dev}|${ev}`; tampon[c] = (tampon[c] || 0) + 1; minuterie ||= setTimeout(() => { try { viderStats(); } catch (e) { console.error('v2 stats', e.message); } }, 5000); };
+
+  /* ── time slots: opening hours, closed days, preparation time, capacity ── */
+  const occupees = b => toutes().filter(o => o.boutique === b && !o.test && o.statut !== 'annulee' && !(o.statut === 'attente' && Date.now() - Date.parse(o.creeLe) > 18e5));
+  function creneaux(b, mode, s, { repas = 0, cmds = occupees(b) } = {}) {
+    const V = reglagesV2(s).boutiques[b], L = V.livraison, la = paris(), liv = mode !== 'retrait', out = [];
+    const delai = mode === 'entreprise' ? L.entreprise.delaiH * 60 : liv ? L.prep : V.prep;
+    const pris = new Map(); for (const o of cmds) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; x[0]++; x[1] += nbRepas(o.lignes); pris.set(c, x); }
+    for (let n = 0; n <= 21; n++) {
+      const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || V.fermetures.includes(date) || (liv && !L.jours.includes(js))) continue;
+      const libres = [], pleins = [];
+      for (const [de, a] of liv ? [[L.de, L.a]] : HEURES[b]) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
+        if (n * 1440 + m < la.min + delai) continue;
+        const h = enH(m), x = pris.get(date + ' ' + h) || [0, 0];
+        /* one big order may take an empty slot; otherwise both limits hold */
+        (x[0] >= V.cmdMax || (x[0] > 0 && x[1] + repas > V.repasMax) ? pleins : libres).push(h);
+      }
+      if (libres.length || pleins.length) out.push({ date, libres, pleins });
+    }
+    return out;
+  }
+
+  /* ── address → distance → zone ── */
+  const geo = new Map();
+  async function localiser(adresse, b) {
+    const c = adresse.toLowerCase().replace(/\s+/g, ' ').trim(); if (geo.has(c)) return geo.get(c);
+    const [lon, lat] = POINTS[b]; let f = null;
+    try { const r = await fetch(GEO + '?' + new URLSearchParams({ q: adresse, limit: '1', lon, lat }), { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('HTTP ' + r.status); f = ((await r.json()).features || [])[0] || null; } catch (e) { console.error('geocodage', e.message); return { panne: true }; }
+    const p = f && f.properties, x = p && p.score >= .5 && ['housenumber', 'street', 'locality'].includes(p.type) ? { label: p.label, code: p.postcode, ville: p.city, rue: p.name, point: f.geometry.coordinates } : { inconnue: true };
+    if (geo.size > 3000) geo.clear(); geo.set(c, x); return x;
+  }
+  /** Can this address be delivered, at what price? Never throws for "outside the zone": the caller offers pickup. */
+  async function devisLivraison(b, mode, adresse, sousTotal, s) {
+    const V = reglagesV2(s).boutiques[b], L = V.livraison, non = (raison, message) => ({ ok: false, raison, message });
+    if (L.suspendu) return non('suspendu', 'La livraison est suspendue pour le moment. Le retrait en boutique reste possible.');
+    const g = await localiser(adresse, b);
+    if (g.inconnue) return non('adresse', 'Adresse introuvable. Indiquez le numéro, la rue et la ville.');
+    const code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
+    if (g.panne) return non('panne', 'Nous ne pouvons pas vérifier cette adresse pour le moment. Réessayez, ou choisissez le retrait.');
+    const d = Math.round(km(POINTS[b], g.point) * 10) / 10;
+    const E = L.entreprise, z = mode === 'entreprise' ? (E.actif && d <= E.km ? { nom: 'Livraison entreprise', min: E.min, frais: E.frais } : null) : [...L.zones].sort((x, y) => x.km - y.km).find(x => d <= x.km);
+    if (!z || (L.codes.length && !L.codes.includes(code))) return { ...non('zone', `Cette adresse est hors de notre zone de livraison (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`), km: d };
+    const min = Math.round(z.min * 100), gratuit = L.gratuitDes && sousTotal >= L.gratuitDes * 100;
+    return { ok: true, adresse: g.label, ville: g.ville, code, rue: g.rue, km: d, zone: z.nom, min, frais: gratuit ? 0 : Math.round(z.frais * 100), manque: Math.max(0, min - sousTotal) };
+  }
+
+  /* ── what a visitor may choose ── */
+  const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
+  const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
+  const vuePub = (s, essai) => { const R = reglagesV2(s); return { ui: uiActive(s), essai, ouvert: essai || (s.vente && uiActive(s) === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis,
+      livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
+
+  /* ── orders ── */
+  const enCreation = new Map();
+  async function commander(b, s, req) {
+    const actif = uiActive(s) === 'v2', moi = admin(req, s), essai = !actif || b.essai === true;
+    if (essai && !moi) throw new Err(403, actif ? 'Connectez-vous à l’administration pour passer une commande d’essai.' : 'Aperçu de la V2 : connectez-vous à l’administration pour passer une commande d’essai.');
+    if (!essai && !s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
+    const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
+    if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
+    const mode = b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
+    const lignes = validerPanier(b, s), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
+    if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[bt].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
+    const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0);
+    const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail').toLowerCase(), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false), societe = texte(b.societe, 100, 'Entreprise', false), facture = texte(b.facture, 300, 'Facturation', false), acces = texte(b.acces, 300, 'Accès', false);
+    if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
+    if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
+    const etiquettes = (Array.isArray(b.etiquettes) ? b.etiquettes : []).slice(0, 60).map(x => texte(x, 40, 'Prénom', false)).filter(Boolean);
+    /* delivery */
+    let liv = null;
+    if (mode !== 'retrait') {
+      if (!livOuverte(s, V, essai)) throw new Err(409, 'La livraison n’est pas ouverte pour cette boutique. Choisissez le retrait.');
+      if (mode === 'entreprise' && !societe) throw new Err(400, 'Entreprise : à remplir');
+      liv = await devisLivraison(bt, mode, texte(b.adresse, 200, 'Adresse de livraison'), sousTotal, s);
+      if (!liv.ok) throw new Err(409, liv.message);
+      if (liv.manque) throw new Err(409, `Minimum de commande pour ${liv.zone} : ${C.euros(liv.min)}. Il manque ${C.euros(liv.manque)}.`);
+    } else if (!V.retrait) throw new Err(409, 'Le retrait est fermé pour cette boutique.');
+    const frais = liv ? liv.frais : 0, total = sousTotal + frais;
+    if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
+    if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
+    /* payment method */
+    const m = b.methode, R = reglagesV2(s); let compte = null;
+    if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
+    else if (m === 'boutique') { if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
+    else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
+    /* slot: last, with no await afterwards, so two customers cannot take the same last place */
+    const L = creneaux(bt, mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
+    if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
+    const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
+    const o = { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
+      boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
+      ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, journal: [] };
+    ecrireCmd(o);
+    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique'); ecrireCmd(o); return o; }
+    try { o.paiement = await FOURNISSEURS[m].creer(o, s); journal(o, 'Page de paiement créée : ' + m); ecrireCmd(o); return o; }
+    catch (e) { console.error(o.id, m, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
+  }
+  const versPaiement = o => o.statut === 'attente' && o.paiement?.url ? o.paiement.url : retour(o);
+
+  /* ── settings check ── */
+  const N = (v, min, max, nom) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new Err(400, `${nom} : un nombre entre ${min} et ${max}.`); return Math.round(v * 100) / 100; };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/, H = /^([01]\d|2[0-3]):(00|15|30|45)$/, IDP = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  const ids = l => { if (!Array.isArray(l) || l.length > 80 || l.some(x => typeof x !== 'string' || !IDP.test(x))) throw new Err(400, 'Liste de plats invalide.'); return [...new Set(l)]; };
+  function lireBoutique(x) {
+    const L = x?.livraison, E = L?.entreprise; if (!L || !E || !Array.isArray(L.zones)) throw new Err(400, 'Réglages incomplets.');
+    if (!L.zones.length || L.zones.length > 8) throw new Err(400, 'Entre 1 et 8 zones.');
+    if (!H.test(L.de || '') || !H.test(L.a || '') || L.de >= L.a) throw new Err(400, 'Heures de livraison invalides.');
+    const dates = (x.fermetures || []).filter(Boolean); if (dates.length > 60 || dates.some(d => !DATE.test(d))) throw new Err(400, 'Jours de fermeture : dates au format 2026-12-25.');
+    const codes = (L.codes || []).filter(Boolean); if (codes.some(c => !/^\d{5}$/.test(c))) throw new Err(400, 'Codes postaux : 5 chiffres.');
+    const jours = [...new Set(L.jours || [])]; if (jours.some(j => !Number.isInteger(j) || j < 0 || j > 6)) throw new Err(400, 'Jours de livraison invalides.');
+    return { retrait: x.retrait === true, payRetrait: x.payRetrait === true, carte: x.carte === true, prep: N(x.prep, 0, 2880, 'Préparation'), cmdMax: N(x.cmdMax, 1, 500, 'Commandes par créneau'), repasMax: N(x.repasMax, 1, 2000, 'Repas par créneau'), fermetures: dates, indispo: ids(x.indispo || []),
+      note: x.note === null || x.note === undefined ? null : N(x.note, 1, 5, 'Note Google'), avis: x.avis === null || x.avis === undefined ? null : Math.round(N(x.avis, 0, 1e6, 'Nombre d’avis')),
+      livraison: { approuve: L.approuve === true, suspendu: L.suspendu === true, prep: N(L.prep, 0, 2880, 'Préparation livraison'), gratuitDes: L.gratuitDes ? N(L.gratuitDes, 1, 10000, 'Livraison offerte') : null, codes, jours, de: L.de, a: L.a,
+        zones: L.zones.map(z => ({ nom: texte(z.nom, 40, 'Nom de zone'), km: N(z.km, .1, 100, 'Distance'), min: N(z.min, 0, 5000, 'Minimum'), frais: N(z.frais, 0, 200, 'Frais') })),
+        livreurs: Object.fromEntries(Object.keys(LIVREURS).map(k => [k, L.livreurs?.[k] === true])), entreprise: { actif: E.actif === true, min: N(E.min, 0, 5000, 'Minimum entreprise'), frais: N(E.frais, 0, 500, 'Frais entreprise'), km: N(E.km, .1, 200, 'Distance entreprise'), delaiH: N(E.delaiH, 0, 336, 'Délai entreprise') } } };
+  }
+  const FD = path.join(DATA, 'devis.json'), devisL = () => { try { return JSON.parse(fs.readFileSync(FD, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
+
+  /** V2 routes. Returns true when the request was handled. */
+  async function route(req, res, u, s, ip, envoyer) {
+    const p = u.pathname, m = req.method; let r;
+    /* one small blocking script on every public page: which version, and how to load it. Preview: ?ui=v2, back: ?ui=v1 or ?ui=off */
+    if (m === 'GET' && p === '/api/ui.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      res.end(`(function(){var A=${JSON.stringify(uiActive(s))},U=A;try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2')sessionStorage.setItem('mb-ui',q);U=sessionStorage.getItem('mb-ui')||A}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
+    }
+    if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiActive(s) !== 'v2' && !!moi), admin: !!moi }); return true; }
+    if (m === 'GET' && p === '/api/v2/creneaux') {
+      limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
+      const repas = Math.min(500, Math.max(0, parseInt(u.searchParams.get('repas'), 10) || 0)), la = paris(); envoyer({ aujourdhui: la.date, demain: plusJours(la.date, 1), jours: creneaux(b, mode, s, { repas }) }); return true;
+    }
+    if (m === 'POST' && p === '/api/v2/livraison') {
+      memeSite(req); limite('liv' + ip, 60, 6e5); const b = await lireJson(req), bt = existe(b.boutique);
+      const essai = uiActive(s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
+      const d = await devisLivraison(bt, b.mode === 'entreprise' ? 'entreprise' : 'livraison', texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s);
+      if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(d); return true;
+    }
+    if (m === 'POST' && p === '/api/v2/orders') {
+      memeSite(req); limite('cmd' + ip, 30, 6e5); const b = await lireJson(req), cle = b.cle;
+      if (typeof cle !== 'string' || !/^[A-Za-z0-9-]{16,48}$/.test(cle)) throw new Err(400, 'Rechargez la page et recommencez.');
+      /* the same basket sent twice (double tap, lost connection) gives the same order, never a second one */
+      const deja = toutes().find(o => o.cle === cle && o.statut !== 'annulee'); if (deja) { const o = await verifier(deja.id).catch(() => deja); envoyer({ id: o.id, k: o.jeton, url: versPaiement(o), deja: true }); return true; }
+      let x = enCreation.get(cle); if (!x) { x = commander(b, s, req).finally(() => enCreation.delete(cle)); enCreation.set(cle, x); }
+      const o = await x; if (!o.test) compter('paiement', o.boutique, b.mobile ? 'mobile' : 'ordinateur'); envoyer({ id: o.id, k: o.jeton, url: versPaiement(o) }, 201); return true;
+    }
+    if (m === 'POST' && (r = p.match(/^\/api\/v2\/orders\/([^/]+)\/payer$/))) {
+      memeSite(req); limite('pay' + ip, 30, 6e5); const b = await lireJson(req); let o = lireCmd(r[1]); if (!C.egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable');
+      /* ask the provider first: a paid order is never sent to a payment page again */
+      o = await verifier(o.id, true); if (o.payeLe || o.statut !== 'attente') { envoyer({ url: retour(o) }); return true; }
+      if (Date.now() - Date.parse(o.creeLe) > 20 * 36e5) throw new Err(409, 'Cette demande de paiement a expiré. Refaites la commande depuis votre panier.');
+      /* same payment page as before, so there can be only one charge; a provider that closes it gives a new one once the old one is dead */
+      const f = FOURNISSEURS[o.methode]; if (f.relancer) { const n = await f.relancer(o, s); if (n) { o = lireCmd(o.id); o.paiement = n; o.essais = (o.essais || 0) + 1; journal(o, 'Nouvel essai de paiement'); ecrireCmd(o); } }
+      envoyer({ url: o.paiement.url }); return true;
+    }
+    if (m === 'POST' && p === '/api/v2/devis') {
+      memeSite(req); limite('dev' + ip, 6, 36e5); limite('dev*', 300, 36e5); const b = await lireJson(req); if (b.site) { envoyer({ ok: true }); return true; }
+      const d = { id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), boutique: existe(b.boutique), nom: texte(b.nom, 80, 'Nom'), societe: texte(b.societe, 100, 'Entreprise', false), email: texte(b.email, 120, 'E-mail').toLowerCase(), tel: texte(b.tel, 25, 'Téléphone', false), personnes: Number.isInteger(b.personnes) && b.personnes > 0 && b.personnes <= 2000 ? b.personnes : null, date: DATE.test(b.date || '') ? b.date : '', message: texte(b.message, 1500, 'Message', false), fait: false };
+      if (!EMAIL.test(d.email)) throw new Err(400, 'E-mail invalide.'); if (!d.personnes) throw new Err(400, 'Nombre de personnes : à remplir');
+      ecrire(FD, [...devisL(), d].slice(-2000)); envoyer({ ok: true }); return true;
+    }
+    if (m === 'POST' && p === '/api/v2/ev') {
+      if (req.headers.origin && !C.origineOk(req.headers.origin)) throw new Err(403, 'Origine refusée'); limite('ev' + ip, 300, 6e5);
+      let b; try { b = JSON.parse((await corps(req, 2000)).toString('utf8')); } catch { throw new Err(400, 'Illisible'); }
+      if (EV.includes(b?.e) && b.e !== 'paiement' && Object.hasOwn(JOURS, b.b || '') && uiActive(s) === 'v2' && !admin(req, s)) compter(b.e, b.b, b.m ? 'mobile' : 'ordinateur');
+      res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return true;
+    }
+    /* built-in payment simulator: test orders of a signed-in admin only, never real money */
+    if (m === 'GET' && p === '/api/pay/simu/start') {
+      const o = lireCmd(u.searchParams.get('id')); if (o.methode !== 'simu' || !o.test || !C.egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+      if (o.payeLe) { res.writeHead(302, { location: retour(o) }); res.end(); return true; }
+      const ch = `<input type="hidden" name="id" value="${o.id}"><input type="hidden" name="k" value="${o.jeton}">`, bt = 'style="display:block;width:100%;min-height:52px;margin:12px 0;font:700 17px system-ui;border-radius:12px;border:2px solid #033217;cursor:pointer;';
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(`<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulateur de paiement</title><body style="font:17px/1.5 system-ui;max-width:420px;margin:40px auto;padding:0 20px;color:#14231a"><h1 style="font-size:24px">Simulateur de paiement</h1><p>Commande ${o.id}, <b>${C.euros(o.total)}</b>. Aucun argent réel.</p><form method="post" action="/api/pay/simu/fin">${ch}<button name="r" value="ok" ${bt}background:#bad709">Accepter le paiement</button><button name="r" value="non" ${bt}background:#fff">Refuser la carte</button></form></body></html>`); return true;
+    }
+    if (m === 'POST' && p === '/api/pay/simu/fin') {
+      const b = new URLSearchParams((await corps(req, 2000)).toString('utf8')), o = lireCmd(b.get('id')); if (o.methode !== 'simu' || !o.test || !C.egal(b.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+      if (!o.payeLe) { o.simu = b.get('r') === 'ok' ? 'ok' : 'non'; journal(o, 'Simulateur : ' + (o.simu === 'ok' ? 'accepté' : 'refusé')); ecrireCmd(o); await verifier(o.id, true); }
+      res.writeHead(303, { location: retour(o) }); res.end(); return true;
+    }
+    return false;
+  }
+
+  /** Admin routes, called after sign-in and tab rights were checked by server.mjs. */
+  async function routeAdmin(req, res, u, s, envoyer) {
+    const p = u.pathname, m = req.method; let r;
+    if (m === 'GET' && p === '/api/admin/v2/etat') {
+      viderStats(); const st = lireStats(), jours = Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 28)), de = plusJours(paris().date, 1 - jours), ent = {};
+      for (const [c, n] of Object.entries(st)) { const [d, b, dev, e] = c.split('|'); if (d < de) continue; const x = ((ent[b] ||= {})[e] ||= { mobile: 0, ordinateur: 0 }); x[dev] = (x[dev] || 0) + n; }
+      const val = toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.statut !== 'attente') && o.creeLe.slice(0, 10) >= de), K = {}, cl = new Map(); for (const o of toutes()) if (!o.test && o.statut !== 'annulee' && o.statut !== 'attente') cl.set(o.client.email, (cl.get(o.client.email) || 0) + 1);
+      for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
+      envoyer({ ui: uiActive(s), uiLe: s.uiLe || null, reglages: reglagesV2(s), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
+    }
+    if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
+    if (m === 'POST' && p === '/api/admin/v2/reglages') {
+      const b = await lireJson(req), n = {};
+      if (b.boutique !== undefined) { const bt = existe(b.boutique); n.boutiques = { [bt]: lireBoutique(b.reglages) }; }
+      if (b.vedettes !== undefined) { n.vedettes = ids(b.vedettes); if (n.vedettes.length > 12) throw new Err(400, '12 meilleures ventes au maximum.'); }
+      if (b.entreprises !== undefined) { if (!Array.isArray(b.entreprises) || b.entreprises.length > 300) throw new Err(400, 'Liste d’entreprises invalide.'); n.entreprises = b.entreprises.map(e => { const code = String(e?.code || '').trim().toUpperCase(); if (!/^[A-Z0-9-]{6,24}$/.test(code)) throw new Err(400, 'Code entreprise : 6 à 24 lettres ou chiffres.'); return { nom: texte(e.nom, 100, 'Entreprise'), code }; }); if (new Set(n.entreprises.map(e => e.code)).size !== n.entreprises.length) throw new Err(400, 'Deux entreprises ont le même code.'); }
+      sauver(x => { x.v2 = { ...(x.v2 || {}), ...n, boutiques: { ...((x.v2 || {}).boutiques || {}), ...(n.boutiques || {}) } }; }); envoyer({ ok: true, reglages: reglagesV2(reglages()) }); return true;
+    }
+    if (m === 'POST' && p === '/api/admin/v2/devis') { const b = await lireJson(req); ecrire(FD, devisL().map(d => d.id === b.id ? { ...d, fait: b.fait === true } : d)); envoyer({ ok: true }); return true; }
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/v2\/orders\/([^/]+)$/))) {
+      const b = await lireJson(req), o = lireCmd(r[1]); if (!o.v2) throw new Err(400, 'Commande de la V1 : utilisez les boutons habituels.');
+      const du = !o.payeLe && !['boutique', 'facture'].includes(o.methode), S = o.suivi ||= { cuisine: 'recue' };
+      if (b.rembourse === true) { if (!o.payeLe || o.statut !== 'annulee') throw new Err(400, 'Annulez d’abord la commande payée.'); o.rembourseLe = new Date().toISOString(); journal(o, 'Marquée remboursée'); }
+      if (b.cuisine !== undefined) { if (!['recue', 'acceptee', 'preparation', 'prete', 'remise'].includes(b.cuisine)) throw new Err(400, 'Étape inconnue'); if (du) throw new Err(400, 'Cette commande n’est pas payée.'); if (o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.');
+        S.cuisine = b.cuisine; if (b.cuisine === 'prete') o.statut = 'prete'; if (b.cuisine === 'remise') { o.statut = 'retiree'; if (S.livraison) S.livraison = 'livree'; } journal(o, 'Cuisine : ' + b.cuisine); }
+      if (b.livraison !== undefined || b.livreur !== undefined || b.lien !== undefined) { if (!S.livraison) throw new Err(400, 'Cette commande est un retrait.'); if (du) throw new Err(400, 'Cette commande n’est pas payée.');
+        if (b.livreur !== undefined) { if (b.livreur !== '' && !Object.hasOwn(LIVREURS, b.livreur)) throw new Err(400, 'Livreur inconnu'); S.livreur = b.livreur; }
+        if (b.lien !== undefined) { if (b.lien !== '' && !/^https:\/\/[^\s<>"']{4,400}$/.test(b.lien)) throw new Err(400, 'Lien de suivi en https://…'); S.lien = b.lien; }
+        if (b.livraison !== undefined) { if (!['a_prevoir', 'reservee', 'echec', 'en_route', 'livree'].includes(b.livraison)) throw new Err(400, 'Étape inconnue'); if (['reservee', 'en_route'].includes(b.livraison) && !S.livreur) throw new Err(400, 'Choisissez d’abord le livreur.'); S.livraison = b.livraison; if (b.livraison === 'livree') { o.statut = 'retiree'; S.cuisine = 'remise'; } journal(o, 'Livraison : ' + b.livraison + (S.livreur ? ' (' + LIVREURS[S.livreur] + ')' : '')); } }
+      ecrireCmd(o); const { jeton, cle, ...x } = o; envoyer(x); return true;
+    }
+    return false;
+  }
+  process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
+  return { route, routeAdmin };
+}
+
+/* the simulator behaves like a real provider: it is asked, it never tells */
+export const SIMU = BASE => ({ async creer(o) { return { ref: 'simu-' + o.id, url: `${BASE}/api/pay/simu/start?id=${o.id}&k=${o.jeton}` }; }, async paye(o) { return o.test === true && o.simu === 'ok'; } });
