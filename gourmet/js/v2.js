@@ -108,7 +108,16 @@ window.MBV2 = (() => {
   }
   const secondaire = () => `<section class="v2-bloc v2-plusloin"><h2>${T('Plus de MamaBoon', 'More from MamaBoon')}</h2><div class="v2-tuiles">${[...liens().slice(2), ...autres()].map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join('')}</div><details id="v2-radio"><summary>${T('Écouter la radio', 'Listen to the radio')}</summary><div></div></details></section>`;
   const brancherRadio = () => { const d = $('#v2-radio'); d.addEventListener('toggle', () => { if (!d.open || $('#radio')) return; d.lastElementChild.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); }); };
-  const avis = () => { const r = reglage(), u = 'https://www.google.com/maps/search/?api=1&query=MamaBoon+' + (X.boutique() === 'sophia' ? 'Sophia+Antipolis' : 'Antibes'); return `<p class="v2-avis"><a href="${u}" target="_blank" rel="noopener">${r.note ? `<b>★ ${r.note.toLocaleString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR')}</b> ${r.avis ? r.avis + ' ' : ''}${T('avis Google', 'Google reviews')}` : T('Nos avis Google', 'Our Google reviews')}</a><span>Gault&amp;Millau 2024 2025</span></p>`; };
+  /* Google review card (owner, 13 Dec 2026): small, on the home page, phone and desktop. Rating and quotes come from the admin;
+     without a rating it shows the same Google badge as V1, without quotes it stays a badge. */
+  const etoiles = n => `<span class="v2-et" role="img" aria-label="${T(`${n} étoiles sur 5`, `${n} out of 5 stars`)}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+  const avis = () => { const r = reglage(), q = r.citations || [], u = 'https://www.google.com/maps/search/?api=1&query=MamaBoon+' + (X.boutique() === 'sophia' ? 'Sophia+Antipolis' : 'Antibes'), ph = X.photoPlat(plat('entrees-1') || plat(C.vedettes[0]) || {});
+    const note = r.note ? `<b class="v2-gn"><i aria-hidden="true">★</i> ${r.note.toLocaleString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR')}/5</b><small>${r.avis ? r.avis.toLocaleString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR') + ' ' : ''}${T('avis Google', 'Google reviews')}</small>` : `<img src="assets/google-avis.png" width="293" height="66" alt="${T('Google, 993 avis', 'Google, 993 reviews')}">`;
+    const mois = m => m ? new Date(m + '-15T12:00:00').toLocaleDateString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }) : '';
+    return `<aside class="v2-gg" aria-label="${T('Avis Google', 'Google reviews')}"><div class="v2-gt">${ph && !q.length ? `<img class="v2-gp" src="${esc(ph)}" width="44" height="44" alt="">` : ''}<a href="${u}" target="_blank" rel="noopener">${note}</a></div>${q.length ? `<div class="v2-gq">${q.map((c, k) => `<figure${k ? '' : ' class="on"'}><figcaption><i class="v2-ga" aria-hidden="true">${esc([...c.nom][0].toUpperCase())}</i><span><b class="notranslate" translate="no">${esc(c.nom)}</b><small>${etoiles(c.note)} ${mois(c.mois)}</small></span></figcaption><blockquote data-brut>${esc(c.texte)}</blockquote></figure>`).join('')}</div>` : ''}<p class="v2-gm">Gault&amp;Millau 2024 2025</p>${q.length > 1 ? `<button type="button" id="v2-gs" aria-label="${T('Avis suivant', 'Next review')}"><span>1 / ${q.length}</span> ›</button>` : ''}</aside>`; };
+  /* one quote every 6 s; stops on hover, focus, after a tap, and with reduced motion */
+  const brancherAvis = () => { const b = $('#v2-gs'); if (!b) return; const g = b.closest('.v2-gg'), F = $$('.v2-gq figure'); let i = 0; const va = () => { F[i].classList.remove('on'); i = (i + 1) % F.length; F[i].classList.add('on'); b.firstElementChild.textContent = `${i + 1} / ${F.length}`; };
+    const h = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => { if (!document.hidden && !g.matches(':hover') && !g.contains(document.activeElement)) va(); }, 6000); b.onclick = () => { clearInterval(h); va(); }; };
 
   /* ── previous orders, kept on this device ── */
   const mesCmds = () => X.lire('v2-cmds', []), quand = d => new Date(d + 'T12:00:00').toLocaleDateString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -135,7 +144,7 @@ window.MBV2 = (() => {
       $$('.v2-cats a').forEach(a => { a.hidden = !$(a.getAttribute('href')); }); };
     $('#v2-q').oninput = e => { etat.q = e.target.value; aff(); }; $('#v2-max').onchange = e => { etat.max = +e.target.value; aff(); };
     $$('[data-f]').forEach(b => { b.onclick = () => { etat[b.dataset.f] = !etat[b.dataset.f]; b.setAttribute('aria-pressed', etat[b.dataset.f]); aff(); }; });
-    aff(); brancherMode(); brancherTR(); brancherRadio();
+    aff(); brancherMode(); brancherTR(); brancherRadio(); brancherAvis();
     if (location.hash.length > 1) { const c = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (c) setTimeout(() => c.scrollIntoView(), 60); }
   }
 

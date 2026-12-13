@@ -12,8 +12,15 @@ const JOUR_MS = 864e5;
 /* Example delivery prices from the owner's V2 brief. They stay "example" (delivery closed to customers) until approved in the admin. */
 const ZONES_EX = [{ nom: 'Zone 1', km: 2, min: 15, frais: 2.9 }, { nom: 'Zone 2', km: 5, min: 25, frais: 4.9 }, { nom: 'Zone 3', km: 8, min: 40, frais: 7.9 }];
 export const LIVREURS = { maison: 'Équipe MamaBoon', uber: 'Uber Direct', cyclo: 'CycloSophia' };
+/* real Google reviews given by the owner (screenshots, 13 Dec 2026), word for word; « … » = the screenshot was cut there. The list saved in the admin
+   replaces them. The one naming Antibes is shown at Antibes only. */
+const CITATIONS = b => [
+  { texte: 'My first Pho but definitely not my last!! Truly delicious and the owner is really kind and welcoming. Great value for your money, recommend!…', nom: 'Linnea Rosén', note: 5, mois: '2026-12' },
+  { texte: 'Really great food and such a friendly stuff. We chose the place for the vegan option, the Vegan Boon, which was so delicious. The spring rolls were the best I had ever eaten. Thank you!', nom: 'Eliza Clotea', note: 5, mois: '2026-09' },
+  ...(b === 'antibes' ? [{ texte: 'Adorable alley with surprisingly SUPER fresh and flavorful Vietnamese food. Was not expecting to love Asian food in Antibes but this was an awesome meal that felt super healthy and interesting…', nom: 'Ava Johns', note: 5, mois: '2026-05' }] : [])
+];
 const BTQ = b => ({
-  retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null,
+  retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS(b),
   livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
 });
 const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: { antibes: BTQ('antibes'), sophia: BTQ('sophia') } });
@@ -93,7 +100,7 @@ export function creerV2(C) {
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai) => { const R = reglagesV2(s); return { ui: uiActive(s), essai, ouvert: essai || (s.vente && uiActive(s) === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis,
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations,
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -148,6 +155,8 @@ export function creerV2(C) {
   const N = (v, min, max, nom) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new Err(400, `${nom} : un nombre entre ${min} et ${max}.`); return Math.round(v * 100) / 100; };
   const DATE = /^\d{4}-\d{2}-\d{2}$/, H = /^([01]\d|2[0-3]):(00|15|30|45)$/, IDP = /^[a-z0-9][a-z0-9-]{0,39}$/;
   const ids = l => { if (!Array.isArray(l) || l.length > 80 || l.some(x => typeof x !== 'string' || !IDP.test(x))) throw new Err(400, 'Liste de plats invalide.'); return [...new Set(l)]; };
+  /* Google reviews copied by the owner: text, name, stars. Shown on the V2 home card; nothing is shown that was not typed in. */
+  const citations = l => { if (!Array.isArray(l) || l.length > 8) throw new Err(400, 'Avis : 8 au maximum.'); return l.map(c => ({ texte: texte(c?.texte, 220, 'Texte de l’avis'), nom: texte(c?.nom, 60, 'Nom de l’avis'), note: Math.round(N(c?.note, 1, 5, 'Étoiles de l’avis')), mois: /^20\d\d-(0[1-9]|1[0-2])$/.test(c?.mois || '') ? c.mois : '' })); };
   function lireBoutique(x) {
     const L = x?.livraison, E = L?.entreprise; if (!L || !E || !Array.isArray(L.zones)) throw new Err(400, 'Réglages incomplets.');
     if (!L.zones.length || L.zones.length > 8) throw new Err(400, 'Entre 1 et 8 zones.');
@@ -156,7 +165,7 @@ export function creerV2(C) {
     const codes = (L.codes || []).filter(Boolean); if (codes.some(c => !/^\d{5}$/.test(c))) throw new Err(400, 'Codes postaux : 5 chiffres.');
     const jours = [...new Set(L.jours || [])]; if (jours.some(j => !Number.isInteger(j) || j < 0 || j > 6)) throw new Err(400, 'Jours de livraison invalides.');
     return { retrait: x.retrait === true, payRetrait: x.payRetrait === true, carte: x.carte === true, prep: N(x.prep, 0, 2880, 'Préparation'), cmdMax: N(x.cmdMax, 1, 500, 'Commandes par créneau'), repasMax: N(x.repasMax, 1, 2000, 'Repas par créneau'), fermetures: dates, indispo: ids(x.indispo || []),
-      note: x.note === null || x.note === undefined ? null : N(x.note, 1, 5, 'Note Google'), avis: x.avis === null || x.avis === undefined ? null : Math.round(N(x.avis, 0, 1e6, 'Nombre d’avis')),
+      note: x.note === null || x.note === undefined ? null : N(x.note, 1, 5, 'Note Google'), avis: x.avis === null || x.avis === undefined ? null : Math.round(N(x.avis, 0, 1e6, 'Nombre d’avis')), citations: citations(x.citations || []),
       livraison: { approuve: L.approuve === true, suspendu: L.suspendu === true, prep: N(L.prep, 0, 2880, 'Préparation livraison'), gratuitDes: L.gratuitDes ? N(L.gratuitDes, 1, 10000, 'Livraison offerte') : null, codes, jours, de: L.de, a: L.a,
         zones: L.zones.map(z => ({ nom: texte(z.nom, 40, 'Nom de zone'), km: N(z.km, .1, 100, 'Distance'), min: N(z.min, 0, 5000, 'Minimum'), frais: N(z.frais, 0, 200, 'Frais') })),
         livreurs: Object.fromEntries(Object.keys(LIVREURS).map(k => [k, L.livreurs?.[k] === true])), entreprise: { actif: E.actif === true, min: N(E.min, 0, 5000, 'Minimum entreprise'), frais: N(E.frais, 0, 500, 'Frais entreprise'), km: N(E.km, .1, 200, 'Distance entreprise'), delaiH: N(E.delaiH, 0, 336, 'Délai entreprise') } } };
