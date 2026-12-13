@@ -164,3 +164,5 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-caro .v2-cic{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.55)}.v2-caro .v2-cic svg{width:24px;height:24px}
 /* owner, 13 Dec 2026: on phones the Google reviews show in full, date included; the card takes the height of the longest one */
 @media(max-width:999px){.v2-gq blockquote,.v2-gq .v2-gavec blockquote{display:block;-webkit-line-clamp:unset;overflow:visible}.v2-gavec figcaption small{white-space:normal;overflow:visible}}
+/* owner, 13 Dec 2026: on phones a review with a photo shows the full text, then the whole photo full width under it */
+@media(max-width:999px){.v2-gavec{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.v2-gavec .v2-gph{grid-area:auto;display:block;width:100%;min-height:0;margin-top:10px}.v2-gavec .v2-gph img{position:static;display:block;width:100%;height:auto;max-height:340px;object-fit:contain;background:#f2f2ee}}
