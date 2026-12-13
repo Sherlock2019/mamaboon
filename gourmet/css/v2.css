@@ -1,6 +1,6 @@
 /* MamaBoon V2 (owner, 13 Dec 2026). Loaded only when V2 is on; everything is under html[data-ui=v2] or .v2-*, so V1 cannot change. */
 html[data-ui=v2]{scroll-padding-top:120px}
-html[data-ui=v2] #entete,html[data-ui=v2] .onglets,html[data-ui=v2] #lien-panier.flottant{display:none!important}
+html[data-ui=v2] #entete,html[data-ui=v2]:not([data-v3]) .onglets,html[data-ui=v2] #lien-panier.flottant{display:none!important}
 html[data-ui=v2] body{padding-bottom:0;background:#fbfcf7}
 html[data-ui=v2] body.v2-plein{padding-bottom:84px}
 html[data-ui=v2] #toast{bottom:96px;z-index:95}
@@ -191,3 +191,6 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(max-width:999px){html[data-v3] .v2-caro li[data-id]{flex-basis:84vw}html[data-v3] .v2-caro li[data-id] .v2-img{aspect-ratio:1/1}html[data-v3] .v2-caro li[data-id] b{font-size:19px;min-height:0;-webkit-line-clamp:1;margin:12px 14px 2px}html[data-v3] .v2-caro li[data-id] .v2-prix{margin:0 14px;font-size:18px}html[data-v3] .v2-caro li[data-id]>:not(.v2-voir){margin:0 14px 14px}html[data-v3] .v2-caro .v2-clien{flex-basis:60vw}
   .v2-caro-avis{margin:-4px 0 16px}.v2-caro-avis .v2-crev{flex-basis:78vw}}
 @media(min-width:1000px){.v2-caro-avis{display:none}}
+/* V3 (owner, 13 Dec 2026: "Add bottom menu to v3 as v1"): the V1 bottom menu on phones; the basket bar and the idea box sit above it */
+@media(max-width:620px){html[data-v3] body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}html[data-v3] body.v2-plein{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  html[data-v3] body[data-vue=business].v2-plein{padding-bottom:calc(66px + env(safe-area-inset-bottom))}html[data-v3] .v2-bas{bottom:calc(74px + env(safe-area-inset-bottom))}html[data-v3] .v2-idee{bottom:calc(142px + env(safe-area-inset-bottom))}}
