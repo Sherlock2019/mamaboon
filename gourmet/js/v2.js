@@ -65,7 +65,8 @@ window.MBV2 = (() => {
     if (!/^(panier|commande|inscription)$/.test(X.page)) { const poser = () => { const z = $('#v2-rh'); let r = $('#radio');
       /* owner, 13 Dec 2026: on phones the radio sits at the top of the page, just under the header, instead of folded lower down. */
       if (!matchMedia('(min-width:1000px)').matches) { let t = $('#v2-rtop'); if (!t) { $('#contenu').insertAdjacentHTML('beforebegin', '<div id="v2-rtop" class="v2-rtop"></div>'); t = $('#v2-rtop'); }
-        if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { r.classList.remove('sans-rech', 'dans-barre'); t.append(r); }
+        if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { r.classList.remove('dans-barre'); t.append(r); }
+        r.classList.add('sans-rech'); /* owner, 13 Dec 2026: the phone tuner has no search box */
         document.documentElement.classList.add('v2-radio-haut'); return; }
       document.documentElement.classList.remove('v2-radio-haut');
       if (!r) { z.insertAdjacentHTML('afterbegin', X.blocRadio(X.boutique())); X.lancerRadio(); r = $('#radio'); }
@@ -141,6 +142,9 @@ window.MBV2 = (() => {
   const brancherAvis = () => { const b = $('#v2-gs'); if (!b) return; const g = b.closest('.v2-gg'), F = $$('.v2-gq figure'); let i = 0; const va = () => { F[i].classList.remove('on'); i = (i + 1) % F.length; F[i].classList.add('on'); b.firstElementChild.textContent = `${i + 1} / ${F.length}`; };
     const h = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => { if (!document.hidden && !g.matches(':hover') && !g.contains(document.activeElement)) va(); }, 6000); b.onclick = () => { clearInterval(h); va(); }; };
 
+  /* owner, 13 Dec 2026: after the best sellers, the carousel offers Boon Business and the team menu */
+  const caroLiens = () => [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team')]]
+    .map(([h, c, ic, n, d]) => `<li class="v2-clien ${c}"><a href="${h}"><span class="v2-cic">${SVG(ic)}</span><b>${n}</b><span>${d}</span></a></li>`).join('');
   /* best-seller carousel: slides one dish every 4 s; stops on touch, hover, focus, and with reduced motion */
   const brancherCaro = () => { const u = $('#v2-caro ul'); if (!u || u.children.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; let arret = false;
     ['pointerdown', 'focusin', 'wheel'].forEach(e => u.addEventListener(e, () => { arret = true; }, { passive: true }));
@@ -161,7 +165,7 @@ window.MBV2 = (() => {
   function accueil() {
     const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
     /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
-    const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${ved.map(id => { const p = plat(id); return `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`; }).join('')}</ul></div>` : '';
+    const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${ved.map(id => { const p = plat(id); return `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`; }).join('')}${caroLiens()}</ul></div>` : '';
     $('#contenu').innerHTML = `<div class="v2-page"><section class="v2-une">${caro}${titre(T('Votre repas vietnamien,<br> en deux étapes', 'Your Vietnamese meal,<br> in two steps'))}
         <div class="v2-rangee">${choixBtq(true)}<div class="v2-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-v2-mode="retrait">${SVG(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-v2-mode="livraison">${SVG(I.camion)}${T('Livraison', 'Delivery')}</button></div></div><div class="v2-ou" id="v2-ou" hidden></div>
         <div class="v2-go"><a class="v2-b1" href="#la-carte">${T('Commander maintenant', 'Order now')}</a><a class="v2-b2" href="business.html">${SVG(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a></div>${avis()}${derniere()}</section>
