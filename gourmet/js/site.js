@@ -76,6 +76,7 @@
 
   /* UI V2 (owner, 13 Dec 2026): chosen in Admin › Version du site, or ?ui=v2 as a preview. Everything below is V1 unless V2() is true. */
   const V2 = () => window.MB_UI === 'v2' && !!window.MBV2;
+  const radioHaut = () => !!$('#v2-haut #radio'); /* V2 desktop: the one player is already in the top bar */
   /* ── basket ── */
   let panier = {};
   /* the dessert at the formula price: one per formula in the basket */
@@ -1199,7 +1200,7 @@
         if (vue === 'business' && $('#traiteur')) { const ap = $('.idees') || $('#menus-equipe'); if (ap) ap.after($('#traiteur')); $('#traiteur').classList.add('encore', 'encore-biz'); $('#traiteur .bande-tete h2').innerHTML = '<span class="encore-q">Envie de plus ?</span> Voici notre Menu Gourmet'; }
         /* Composer mon repas follows the Ticket Resto results, which stay right under "Trouver mon menu" (owner, 5 Dec 2026) */
         /* title above the painted frame, in the white space (owner, 3 Dec 2026) */
-        if (vue === 'croisiere' && !(V2() && $('#radio')) && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const hs = t.querySelector('h2.yt-enseigne'), lp = t.querySelector('.eq-lieu'); if (hs && lp) lp.before(hs); } /* sign above the Antibes links (owner, 6 Dec 2026) */ t.insertAdjacentHTML('beforeend', '<div class="yt-photo-bloc">' + blocWebcam() + blocRadio() + '</div>'); /* owner's port photo, right of the text (6 Dec 2026) */ { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); lancerRadio(); }
+        if (vue === 'croisiere' && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const hs = t.querySelector('h2.yt-enseigne'), lp = t.querySelector('.eq-lieu'); if (hs && lp) lp.before(hs); } /* sign above the Antibes links (owner, 6 Dec 2026) */ t.insertAdjacentHTML('beforeend', '<div class="yt-photo-bloc">' + blocWebcam() + (radioHaut() ? '' : blocRadio()) + '</div>'); /* owner's port photo, right of the text (6 Dec 2026) */ { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); { if (!radioHaut()) lancerRadio(); }; }
         /* Menu Gourmet under Menu Croisière, with an invitation above it (owner, 3 Dec 2026) */
         if (vue === 'croisiere' && $('#yacht') && $('#traiteur')) {
           /* "Time to relax" drinks and ice creams ABOVE Menu Croisière, full Menu Gourmet under it (owner, 3 Dec 2026) */
