@@ -44,7 +44,7 @@ window.MBV2 = (() => {
   const teinte = h => /^croisiere/.test(h) ? 'n-or' : /^market/.test(h) ? 'n-jaune' : /^franchise/.test(h) ? 'n-bleu' : '';
   function entete() {
     const l = X.GT || X.LANGUE, ici = location.pathname.split('/').pop() || 'index.html', cur = h => h.split('?')[0] === ici ? ' aria-current="page"' : '';
-    $('#entete').insertAdjacentHTML('beforebegin', `<header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? 'Aperçu privé de la V2 : vos commandes sont des essais.' : 'Aperçu de la V2 : les commandes sont fermées.'} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
+    $('#entete').insertAdjacentHTML('beforebegin', `<header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? `Aperçu privé de la ${window.MB_V3 ? 'V3' : 'V2'} : vos commandes sont des essais.` : `Aperçu de la ${window.MB_V3 ? 'V3' : 'V2'} : les commandes sont fermées.`} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
       <div class="v2-barre"><button type="button" class="v2-ic" id="v2-burger" aria-expanded="false" aria-controls="v2-tiroir" aria-label="${T('Menu', 'Menu')}">${SVG(I.menu)}</button>
       <a class="v2-logo logo" href="index.html"><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"></a>
       <div class="v2-badges"><img src="assets/gault-millau.png" width="56" height="56" alt="Gault&amp;Millau 2024 2025"><a class="v2-gl" href="${GOOGLE}" target="_blank" rel="noopener"><img src="assets/google-avis.png" width="178" height="40" alt="${T('Google, 993 avis', 'Google, 993 reviews')}"></a><img class="tr" src="assets/ticket-restaurant.png" width="100" height="42" alt="Ticket Restaurant"><div class="v2-rh" id="v2-rh"></div><a class="v2-tel" href="${X.tel()}">${T('Téléphone', 'Phone')}<b>${X.shop().tel}</b></a></div>
@@ -150,10 +150,18 @@ window.MBV2 = (() => {
   const brancherAvis = () => { const b = $('#v2-gs'); if (!b) return; if (!matchMedia('(min-width:1000px)').matches && $$('.v2-gq figure').length > 1) return brancherAvisTel(b); const g = b.closest('.v2-gg'), F = $$('.v2-gq figure'); let i = 0; const va = () => { F[i].classList.remove('on'); i = (i + 1) % F.length; F[i].classList.add('on'); b.firstElementChild.textContent = `${i + 1} / ${F.length}`; };
     const h = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => { if (!document.hidden && !g.matches(':hover') && !g.contains(document.activeElement)) va(); }, 6000); b.onclick = () => { clearInterval(h); va(); }; };
 
+  /* owner, 13 Dec 2026: Google reviews mixed into the top carousel, between the dishes (no separate review carousel on phones).
+     Only complete quotes (not cut with …), photo ones first, 4 at most. A review that praises a dish goes right after it; the others
+     go one after each dish from the second on. Tap a review to read it in full. */
+  const MOTS_PLAT = [[/\b(nems?|spring rolls?)\b/i, /nem/i], [/\bph[oở]\b/i, /ph[oở]/i], [/b[aá]nh ?m[iì]|bahn ?mi/i, /b[aá]nh mì/i], [/\bboons?\b/i, /boon/i], [/\bc[oơ]m\b/i, /c[oơ]m/i]];
   const carteAvis = c => `<li class="v2-crev"><button type="button" class="v2-rv" aria-expanded="false">${c.photo ? `<span class="v2-img"><img src="${esc(c.photo)}" alt="" loading="lazy"></span>` : ''}<span class="v2-rvt">${etoiles(c.note || 5)}<q data-brut>${esc(c.texte)}</q><b class="notranslate" translate="no">${esc(c.nom)}</b><small>${T('Avis Google', 'Google review')}</small></span></button></li>`;
   const avisCaro = () => { const q = (reglage().citations || []).filter(c => c.texte && !/^\s*(…|\.\.\.)|(…|\.\.\.)\s*$/.test(c.texte) && (c.note || 5) >= 5); return [...q.filter(c => c.photo), ...q.filter(c => !c.photo)]; };
-  /* owner, 13 Dec 2026: big best-seller carousel (dishes only), and just under it a separate Google reviews carousel (phones) */
+  /* V3 (owner, 13 Dec 2026): big best-seller carousel (dishes only), and just under it a separate Google reviews carousel (phones) */
+  const V3 = !!window.MB_V3;
   const caroAvis = () => { const l = avisCaro().slice(0, 8); return l.length ? `<div class="v2-caro v2-caro-avis" id="v2-caro-avis" aria-label="${T('Avis Google', 'Google reviews')}"><ul>${l.map(carteAvis).join('')}</ul></div>` : ''; };
+  const caroMix = plats => { const choix = avisCaro().slice(0, 4), lie = new Map(), libres = [];
+    for (const c of choix) { let k = -1; for (const [mr, mp] of MOTS_PLAT) { if (!mr.test(c.texte)) continue; k = plats.findIndex(([p]) => mp.test(p.nom) && !lie.has(p.id)); if (k >= 0) break; } if (k >= 0) lie.set(plats[k][0].id, c); else libres.push(c); }
+    return plats.map(([p, h], k) => h + (lie.has(p.id) ? carteAvis(lie.get(p.id)) : k >= 1 && libres.length ? carteAvis(libres.shift()) : '')).join('') + libres.map(carteAvis).join(''); };
   /* owner, 13 Dec 2026: after the best sellers, the carousel offers Boon Business and the team menu */
   const caroLiens = () => [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team')]]
     .map(([h, c, ic, n, d]) => `<li class="v2-clien ${c}"><a href="${h}"><span class="v2-cic">${SVG(ic)}</span><b>${n}</b><span>${d}</span></a></li>`).join('');
@@ -178,7 +186,7 @@ window.MBV2 = (() => {
   function accueil() {
     const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
     /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
-    const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${ved.map(id => { const p = plat(id); return `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`; }).join('')}${caroLiens()}</ul></div>${caroAvis()}` : '';
+    const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${(V3 ? l => l.map(([, h]) => h).join('') : caroMix)(ved.map(id => { const p = plat(id); return [p, `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`]; }))}${caroLiens()}</ul></div>${V3 ? caroAvis() : ''}` : '';
     $('#contenu').innerHTML = `<div class="v2-page"><section class="v2-une">${/* owner, 13 Dec 2026: best-seller carousel, title, order buttons, then the reviews carousel */ caro}${titre(T('Votre repas en 2 étapes', 'Your meal in 2 steps'))}
         <div class="v2-rangee">${choixBtq(true)}<div class="v2-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-v2-mode="retrait">${SVG(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-v2-mode="livraison">${SVG(I.camion)}${T('Livraison', 'Delivery')}</button></div></div><div class="v2-ou" id="v2-ou" hidden></div>
         <div class="v2-go"><a class="v2-b1" href="#la-carte">${T('Commander maintenant', 'Order now')}</a><a class="v2-b2" href="business.html">${SVG(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a></div>${avis()}${derniere()}</section>

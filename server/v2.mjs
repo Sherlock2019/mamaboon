@@ -39,7 +39,9 @@ export const reglagesV2 = s => {
     return [b, { ...D, ...x, livraison: { ...D.livraison, ...l, livreurs: { ...D.livraison.livreurs, ...(l.livreurs || {}) }, entreprise: { ...D.livraison.entreprise, ...(l.entreprise || {}) } } }]; }));
   return { ...d, ...v, boutiques };
 };
-export const uiActive = s => s.ui === 'v2' ? 'v2' : 'v1';
+/* V3 (owner, 13 Dec 2026): the V2 site with the big best-seller carousel and the reviews carousel under it; same orders and settings as V2 */
+export const uiActive = s => s.ui === 'v2' || s.ui === 'v3' ? 'v2' : 'v1';
+const uiV3 = (req, s) => !HOTE_V2.test(req.headers.host || '') && s.ui === 'v3';
 /* V2 also has its own address (owner, 13 Dec 2026: "have both version live"): always V2 there, with real orders. The admin switch rules the main address. */
 const HOTE_V2 = /^new-mamaboon-v2\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') ? 'v2' : uiActive(s);
 
@@ -189,7 +191,7 @@ export function creerV2(C) {
     /* one small blocking script on every public page: which version, and how to load it. Preview: ?ui=v2, back: ?ui=v1 or ?ui=off */
     if (m === 'GET' && p === '/api/ui.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-      res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A;try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2')sessionStorage.setItem('mb-ui',q);U=sessionStorage.getItem('mb-ui')||A}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
+      res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A,V3=${uiV3(req, s)};try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2'||q==='v3')sessionStorage.setItem('mb-ui',q);var S=sessionStorage.getItem('mb-ui');if(S){U=S==='v3'?'v2':S;V3=S==='v3'}}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;window.MB_V3=U==='v2'&&V3;if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';if(window.MB_V3)h.dataset.v3='1';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
     }
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
@@ -255,9 +257,9 @@ export function creerV2(C) {
       for (const [c, n] of Object.entries(st)) { const [d, b, dev, e] = c.split('|'); if (d < de) continue; const x = ((ent[b] ||= {})[e] ||= { mobile: 0, ordinateur: 0 }); x[dev] = (x[dev] || 0) + n; }
       const val = toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.statut !== 'attente') && o.creeLe.slice(0, 10) >= de), K = {}, cl = new Map(); for (const o of toutes()) if (!o.test && o.statut !== 'annulee' && o.statut !== 'attente') cl.set(o.client.email, (cl.get(o.client.email) || 0) + 1);
       for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
-      envoyer({ ui: uiActive(s), uiLe: s.uiLe || null, reglages: reglagesV2(s), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
+      envoyer({ ui: s.ui === 'v3' ? 'v3' : uiActive(s), uiLe: s.uiLe || null, reglages: reglagesV2(s), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
-    if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
+    if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2', 'v3'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
     if (m === 'POST' && p === '/api/admin/v2/reglages') {
       const b = await lireJson(req), n = {};
       if (b.boutique !== undefined) { const bt = existe(b.boutique); n.boutiques = { [bt]: lireBoutique(b.reglages) }; }
