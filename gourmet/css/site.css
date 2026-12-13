@@ -1326,3 +1326,24 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(max-width:400px){.yt-saison-info{font-size:13.5px!important}.yt-saison-info .yt-annee{padding:2px 8px}.yt-saison-info .yt-soleil svg{width:18px}}
 /* Phones: room at the bottom so the floating basket never covers content (radio band) (owner, 11 Dec 2026) */
 @media(max-width:860px){body:has(#lien-panier.flottant) #contenu{padding-bottom:calc(86px + env(safe-area-inset-bottom))}}
+/* Selected menu tab fully filled light green, not just the lime underline (owner, 13 Dec 2026).
+   Beats the earlier underline rules (line ~73 and the <=1270px block) by coming last in the file. */
+#menu .actif>a{background:#A9CB26;color:#073C20;box-shadow:none;text-decoration:none;border-radius:10px;padding-top:9px;padding-bottom:9px;margin:5px 2px}
+#menu>ul>li.actif:hover>a,#menu .actif:focus-within>a{background:#bad709;color:#073C20;box-shadow:none;text-decoration:none}
+/* Phones: the menu stacks, so let the filled tab span the row instead of floating as a narrow pill. */
+@media(max-width:620px){#menu .actif>a{margin:3px 0;border-radius:8px}}
+/* Radio band moved onto the green ".ouverture" line, right of "actuellement ouvert" (owner, 13 Dec 2026).
+   The top strip was tried first and rejected: only ~228px free there at 1920, which broke the
+   opening hours onto three lines. This line carries just the status text, so the full band fits. */
+.ouverture .radio.dans-ouverture{margin-left:auto;align-self:center;pointer-events:auto;flex:none}
+/* >=1860px this line is a 25px-tall overlay with pointer-events:none (rule ~line 78):
+   give it height back and re-enable clicks on the band itself. */
+@media(min-width:1860px){
+  /* grow the green header and pull the line back up into it, or its white text lands on white */
+  body:has(.radio.dans-ouverture) .tete{padding-bottom:62px}
+  .ouverture:has(.radio.dans-ouverture){height:auto;min-height:46px;margin-top:-54px;align-items:center}
+}
+/* 1271-1859px the line stacks in a column (rule ~line 313): keep the text, put the band beside it. */
+@media(min-width:1271px) and (max-width:1859px){
+  .ouverture:has(.radio.dans-ouverture){flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px}
+}

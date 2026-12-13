@@ -175,17 +175,23 @@
     /* the station follows the shop: RMC at Antibes on every page, Boon Business included; BFM Business at Sophia (owner, 8 Dec 2026) */
     ct.insertAdjacentHTML('afterbegin', blocRadio(boutique === 'sophia' ? 'sophia' : 'antibes')); lancerRadio();
     const r = $('#radio'), li = document.createElement('li'); li.className = 'radio-li';
-    const placer = () => { if (!ul) return; if (r.parentNode === li) { ct.prepend(r); li.remove(); } r.classList.remove('dans-menu', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
+    /* owner 13 Dec 2026: the band moves OUT of the menu row and onto the green ".ouverture" line,
+       right of "MamaBoon Traiteur : actuellement ouvert". The menu row keeps its full width, so the
+       serre/tres-serre squeeze is no longer triggered by the player. */
+    const placer = () => { const ov = $('.ouverture'); if (!ov) return;
+      if (r.parentNode === li) { ct.prepend(r); li.remove(); }
+      if (r.parentNode === ov) ct.prepend(r);
+      r.classList.remove('dans-menu', 'dans-barre', 'dans-ouverture', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
       /* 1270: below it the menu is the swipe strip (owner 10 Dec 2026), the radio stays at the top of the page there */
-      if (innerWidth <= 1270 || getComputedStyle(ul).display !== 'flex') return;
-      const vis = [...ul.children].filter(x => x.offsetParent && x.getBoundingClientRect().width), fin = Math.max(...vis.map(x => x.getBoundingClientRect().right)), bas1 = vis.length ? vis[0].getBoundingClientRect().bottom : 0;
-      if (vis.some(x => x.getBoundingClientRect().top >= bas1 - 2)) return; /* the menu already wraps onto a 2nd line (a taller pill like Boon Market is not a wrap) */
-      const libre = ul.getBoundingClientRect().right - fin - 16; if (libre < 170) return;
-      /* the band takes the room there is: volume goes first, then the country picker, then the station name (play + list stay) */
-      /* in the menu bar: never the search box, always the country (owner 8 Dec 2026 "replace this with vol slider",
-         "you must keep the country"); the small volume slider when the band is 380px or more */
-      const larg = Math.min(560, libre); r.style.width = larg + 'px'; r.classList.add('sans-rech'); r.classList.toggle('sans-vol', larg < 380); r.classList.toggle('mini', larg < 280);
-      r.classList.add('dans-menu'); li.append(r); ul.append(li); };
+      if (innerWidth <= 1270) return;
+      /* Measured 13 Dec 2026: the top strip (.barre) has only ~228px free at 1920 - putting the band
+         there broke the opening hours onto 3 lines. This green line carries just the status text, so
+         the full band fits. Never the search box, always the country (owner 8 Dec 2026). */
+      const pris = [...ov.children].filter(x => x !== r && x.offsetParent).reduce((t, x) => t + x.getBoundingClientRect().width, 0);
+      const libre = ov.clientWidth - pris - 40; if (libre < 260) return;
+      const larg = Math.min(560, libre);
+      r.style.width = larg + 'px'; r.classList.add('sans-rech'); r.classList.toggle('sans-vol', larg < 380); r.classList.toggle('mini', larg < 300);
+      r.classList.add('dans-ouverture'); ov.append(r); };
     placer(); addEventListener('resize', () => setTimeout(placer, 80)); document.fonts?.ready.then(placer);
   }
 
