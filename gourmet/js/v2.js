@@ -137,6 +137,12 @@ window.MBV2 = (() => {
   const brancherAvis = () => { const b = $('#v2-gs'); if (!b) return; const g = b.closest('.v2-gg'), F = $$('.v2-gq figure'); let i = 0; const va = () => { F[i].classList.remove('on'); i = (i + 1) % F.length; F[i].classList.add('on'); b.firstElementChild.textContent = `${i + 1} / ${F.length}`; };
     const h = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => { if (!document.hidden && !g.matches(':hover') && !g.contains(document.activeElement)) va(); }, 6000); b.onclick = () => { clearInterval(h); va(); }; };
 
+  /* best-seller carousel: slides one dish every 4 s; stops on touch, hover, focus, and with reduced motion */
+  const brancherCaro = () => { const u = $('#v2-caro ul'); if (!u || u.children.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; let arret = false;
+    ['pointerdown', 'focusin', 'wheel'].forEach(e => u.addEventListener(e, () => { arret = true; }, { passive: true }));
+    setInterval(() => { if (arret || document.hidden || u.matches(':hover')) return; const w = u.firstElementChild.getBoundingClientRect().width + 10, fin = u.scrollLeft + u.clientWidth >= u.scrollWidth - 4;
+      u.scrollTo({ left: fin ? 0 : u.scrollLeft + w, behavior: 'smooth' }); }, 4000); };
+
   /* ── previous orders, kept on this device ── */
   const mesCmds = () => X.lire('v2-cmds', []), quand = d => new Date(d + 'T12:00:00').toLocaleDateString(X.LANGUE === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const derniere = filtre => { const o = mesCmds().find(x => x.items && (!filtre || Object.keys(x.items).some(estEq))); return o ? `<button type="button" class="v2-encore" data-v2-refaire="${esc(o.id)}"><b>${T('Commander à nouveau', 'Order again')}</b><span>${Object.entries(o.items).slice(0, 3).map(([id, q]) => q + ' × ' + esc((X.produit(id) || { nom: '?' }).nom.replace(/, menu équipe|, team menu/, ''))).join(', ')}${Object.keys(o.items).length > 3 ? '…' : ''}</span></button>` : ''; };
@@ -150,7 +156,9 @@ window.MBV2 = (() => {
   const SECS = () => [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', T('Phở et plus', 'Phở and more')], ['desserts', 'Desserts'], ['boissons', T('Boissons', 'Drinks')]];
   function accueil() {
     const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
-    $('#contenu').innerHTML = `<div class="v2-page"><section class="v2-une">${titre(T('Votre repas vietnamien,<br> en deux étapes', 'Your Vietnamese meal,<br> in two steps'))}
+    /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
+    const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${ved.map(id => { const p = plat(id); return `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`; }).join('')}</ul></div>` : '';
+    $('#contenu').innerHTML = `<div class="v2-page"><section class="v2-une">${caro}${titre(T('Votre repas vietnamien,<br> en deux étapes', 'Your Vietnamese meal,<br> in two steps'))}
         <div class="v2-rangee">${choixBtq(true)}<div class="v2-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-v2-mode="retrait">${SVG(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-v2-mode="livraison">${SVG(I.camion)}${T('Livraison', 'Delivery')}</button></div></div><div class="v2-ou" id="v2-ou" hidden></div>
         <div class="v2-go"><a class="v2-b1" href="#la-carte">${T('Commander maintenant', 'Order now')}</a><a class="v2-b2" href="business.html">${SVG(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a></div>${avis()}${derniere()}</section>
       ${ved.length ? `<section class="v2-bloc"><h2>${T('Nos meilleures ventes', 'Our bestsellers')}</h2><ul class="v2-plats">${ved.map(id => carte(plat(id))).join('')}</ul></section>` : ''}
@@ -162,7 +170,7 @@ window.MBV2 = (() => {
       $$('.v2-cats a').forEach(a => { a.hidden = !$(a.getAttribute('href')); }); };
     $('#v2-q').oninput = e => { etat.q = e.target.value; aff(); }; $('#v2-max').onchange = e => { etat.max = +e.target.value; aff(); };
     $$('[data-f]').forEach(b => { b.onclick = () => { etat[b.dataset.f] = !etat[b.dataset.f]; b.setAttribute('aria-pressed', etat[b.dataset.f]); aff(); }; });
-    aff(); brancherMode(); brancherTR(); brancherRadio(); brancherAvis();
+    aff(); brancherMode(); brancherTR(); brancherRadio(); brancherAvis(); brancherCaro();
     if (location.hash.length > 1) { const c = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (c) setTimeout(() => c.scrollIntoView(), 60); }
   }
 
