@@ -206,3 +206,5 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(min-width:700px){.v3-qui ul{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
 @media(min-width:1000px){.v2-une>.v3-promesse{max-width:calc(100% - 340px)}}
 @media(min-width:1000px){.v3-promesse .v3-note{display:none}}
+/* V3: the 2-step order block opens the page, so the promise below it gets some air */
+html[data-v3] .v2-une>.v2-go+.v3-promesse{margin-top:22px;padding-top:18px;border-top:1px solid #ffffff26}
