@@ -41,9 +41,10 @@ export const reglagesV2 = s => {
 };
 /* V3 (owner, 13 Dec 2026): the V2 site with the big best-seller carousel and the reviews carousel under it; same orders and settings as V2 */
 export const uiActive = s => s.ui === 'v2' || s.ui === 'v3' ? 'v2' : 'v1';
-const uiV3 = (req, s) => !HOTE_V2.test(req.headers.host || '') && s.ui === 'v3';
+/* V3 has its own address too (owner, 13 Dec 2026: "creat link for v3"): always V3 there, with real orders like the V2 address */
+const uiV3 = (req, s) => HOTE_V3.test(req.headers.host || '') || (!HOTE_V2.test(req.headers.host || '') && s.ui === 'v3');
 /* V2 also has its own address (owner, 13 Dec 2026: "have both version live"): always V2 there, with real orders. The admin switch rules the main address. */
-const HOTE_V2 = /^new-mamaboon-v2\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') ? 'v2' : uiActive(s);
+const HOTE_V2 = /^new-mamaboon-v2\./, HOTE_V3 = /^new-mamaboon-v3\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '') ? 'v2' : uiActive(s);
 
 const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(r(d - b) / 2) ** 2 + Math.cos(r(b)) * Math.cos(r(d)) * Math.sin(r(c - a) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
@@ -155,7 +156,7 @@ export function creerV2(C) {
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
-      ...(HOTE_V2.test(req.headers.host || '') && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
+      ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, journal: [] };
     ecrireCmd(o);
     if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique'); ecrireCmd(o); return o; }
