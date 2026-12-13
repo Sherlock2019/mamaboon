@@ -143,7 +143,7 @@ window.MBV2 = (() => {
   const brancherAvisTel = b => { const u = $('.v2-gq'), F = $$('.v2-gq figure'); let i = 0, arret = false;
     const haut = () => { u.style.height = F[i].offsetHeight + 'px'; b.firstElementChild.textContent = `${i + 1} / ${F.length}`; };
     const aller = k => { i = (k + F.length) % F.length; u.scrollTo({ left: F[i].offsetLeft - u.offsetLeft, behavior: 'smooth' }); haut(); };
-    let t; u.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(u.scrollLeft / u.clientWidth); if (k !== i) { i = k; haut(); } }, 80); }, { passive: true });
+    let t; u.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const k = Math.min(F.length - 1, Math.round(u.scrollLeft / (F[0].offsetWidth + 16))); if (k !== i) { i = k; haut(); } }, 80); }, { passive: true });
     ['pointerdown', 'focusin'].forEach(e => u.addEventListener(e, () => { arret = true; }, { passive: true }));
     b.onclick = () => { arret = true; aller(i + 1); }; haut(); $$('.v2-gq img').forEach(im => im.addEventListener('load', haut)); addEventListener('resize', haut);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!arret && !document.hidden) aller(i + 1); }, 7000); };
