@@ -41,7 +41,7 @@ window.MBV2 = (() => {
   const autres = () => { const F = X.CONFIG.franchise || {}, k = X.boutique() === 'sophia' ? 'soph' : 'ant', off = F.actif === false || (F[k] || {}).visible === false; return [['rejoindre.html', T('MamaBoon recrute', 'Jobs')], ...(off ? [] : [['franchise.html', (F[k] || {}).menu || T('Opportunité Franchise', 'Franchise')]]), ['culture.html', T('Notre histoire', 'Our story')], ['inscription.html', T('Dégustations et promotions', 'Tastings and offers')]]; };
   function entete() {
     const b = X.boutique(), l = X.GT || X.LANGUE, ici = location.pathname.split('/').pop() || 'index.html', cur = h => h.split('?')[0] === ici ? ' aria-current="page"' : '';
-    $('#entete').insertAdjacentHTML('beforebegin', `<header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? 'Aperçu privé de la V2 : vos commandes sont des essais.' : 'Aperçu de la V2 : les commandes sont fermées.'} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
+    $('#entete').insertAdjacentHTML('beforebegin', `<div class="v2-haut" id="v2-haut"><div><span>${esc(X.shop().horaires)}</span></div></div><header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? 'Aperçu privé de la V2 : vos commandes sont des essais.' : 'Aperçu de la V2 : les commandes sont fermées.'} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
       <div class="v2-barre"><button type="button" class="v2-ic" id="v2-burger" aria-expanded="false" aria-controls="v2-tiroir" aria-label="${T('Menu', 'Menu')}">${SVG(I.menu)}</button>
       <a class="v2-logo logo" href="index.html"><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"></a>
       <nav class="v2-nav" aria-label="${T('Menus', 'Menus')}">${liens().slice(0, 4).map(([h, t]) => `<a href="${h}"${cur(h)}>${esc(t)}</a>`).join('')}</nav>
@@ -55,6 +55,10 @@ window.MBV2 = (() => {
     $('#v2-langue').onchange = e => X.choisirLangue(e.target.value);
     $('#v2-dlg').onclick = e => { if (e.target.id === 'v2-dlg' || e.target.closest('[data-v2-ferme]')) $('#v2-dlg').close(); };
     document.addEventListener('click', clic);
+    /* owner, 13 Dec 2026: the radio sits in the light-blue top bar, next to the opening hours, as in V1. Phones keep it folded lower on the page. */
+    if (!/^(panier|commande|inscription)$/.test(X.page)) { const mq = matchMedia('(min-width:1000px)'), poser = () => { const z = $('#v2-haut>div'); let r = $('#radio');
+      if (mq.matches) { if (!r) { z.insertAdjacentHTML('afterbegin', X.blocRadio(X.boutique())); X.lancerRadio(); r = $('#radio'); } else z.prepend(r); r.classList.add('sans-rech', 'dans-barre'); }
+      else if (r && r.closest('#v2-haut')) { r.classList.remove('sans-rech', 'dans-barre'); const d = $('#v2-radio'); if (d) d.lastElementChild.append(r); else $('#contenu').prepend(r); } }; poser(); mq.addEventListener('change', poser); }
   }
   function clic(e) {
     const q = e.target.closest('[data-v2-q]'); if (q) { e.preventDefault(); const id = q.dataset.v2Q; if (q.closest('#v2-idee')) $('#v2-idee').hidden = true; fixer(id, (P()[id] || 0) + Number(q.dataset.d)); return; }

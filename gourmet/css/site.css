@@ -1347,3 +1347,10 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(min-width:1271px) and (max-width:1859px){
   .ouverture:has(.radio.dans-ouverture){flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px}
 }
+/* Radio band in the light-blue top bar, between the app button and the opening hours (owner, 13 Dec 2026) */
+.radio.dans-barre{flex:none;margin:0 auto;padding:3px 8px;gap:8px;border-radius:12px;box-shadow:none}
+.radio.dans-barre .radio-play{width:32px;height:32px;font-size:14px}.radio.dans-barre .radio-nom{flex:0 1 104px}.radio.dans-barre .radio-nom b{font-size:13px}.radio.dans-barre .radio-nom small{font-size:11px}
+.radio.dans-barre .radio-p{flex:0 1 110px;min-width:64px}.radio.dans-barre .radio-l{flex:1 1 100px;min-width:0}.radio.dans-barre .radio-vol input{width:74px}
+.barre .radio.dans-barre select,.radio.dans-barre select{width:100%;max-width:none;min-height:30px;padding:2px 6px;border-radius:9px;background:#fff;color:#032F17!important;font:600 13px/1.2 var(--texte)}
+.barre.avec-radio #horaires{margin-left:0!important}
+@media(min-width:1271px){.barre.radio-serre .app .long{display:none!important}.barre.radio-serre .app .court{display:inline!important}.barre.radio-serre #horaires{max-width:215px;font-size:14.5px!important}}

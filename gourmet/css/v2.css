@@ -110,3 +110,5 @@ html[data-ui=v2] body[data-vue=business] .v2-bas{display:none}html[data-ui=v2] b
 @media(min-width:1000px) and (max-width:1180px){.v2-nav a:nth-child(n+4){display:none}}
 @media(min-width:1000px){.v2-une{position:relative;min-height:232px;align-content:start}.v2-une>:not(.v2-gg){max-width:calc(100% - 350px)}.v2-gg{position:absolute;top:4px;right:0;width:320px;margin:0}.v2-gq blockquote{-webkit-line-clamp:5}}
 @media(prefers-reduced-motion:reduce){.v2-gq figure{transition:none}}
+.v2-haut{display:none}
+@media(min-width:1000px){.v2-haut{display:block;background:#BFE3FA;border-bottom:1px solid #9ccbec}.v2-haut>div{display:flex;align-items:center;justify-content:flex-end;gap:20px;max-width:1280px;min-height:46px;margin:auto;padding:4px 24px;font:700 15px/1.25 var(--texte);color:#032F17}.v2-haut .radio{width:min(500px,50vw);margin:0}#v2-radio{display:none!important}}

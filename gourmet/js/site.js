@@ -182,10 +182,16 @@
        serre/tres-serre squeeze is no longer triggered by the player. */
     const placer = () => { const ov = $('.ouverture'); if (!ov) return;
       if (r.parentNode === li) { ct.prepend(r); li.remove(); }
-      if (r.parentNode === ov) ct.prepend(r);
+      const ba = $('.barre'), hh = $('#horaires'); if (r.parentNode === ov || r.parentNode === ba) ct.prepend(r); ba?.classList.remove('avec-radio', 'radio-serre');
       r.classList.remove('dans-menu', 'dans-barre', 'dans-ouverture', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
       /* 1270: below it the menu is the swipe strip (owner 10 Dec 2026), the radio stays at the top of the page there */
       if (innerWidth <= 1270 || V2()) return;
+      /* owner, 13 Dec 2026 (screenshot, arrow): the band sits in the light-blue top bar, between the app button and the opening hours.
+         When the bar is tight, the app button uses its short label and the hours take two lines. Where it still cannot fit, the green line below is used. */
+      if (ba && hh) { const vis = x => x.getBoundingClientRect().width > 0, place = () => { const g = parseFloat(getComputedStyle(ba).columnGap) || 14, d = Math.max(...[...ba.children].filter(x => x !== hh && vis(x)).map(x => x.getBoundingClientRect().right)); return Math.floor((vis(hh) ? hh.getBoundingClientRect().left : ba.getBoundingClientRect().right - parseFloat(getComputedStyle(ba).paddingRight) + g) - d - 2 * g); };
+        let l = place(); if (l < 380) { ba.classList.add('radio-serre'); l = place(); }
+        if (l >= 230) { const w = Math.min(520, l); r.style.width = w + 'px'; r.classList.add('sans-rech', 'dans-barre'); r.classList.toggle('sans-vol', w < 380); r.classList.toggle('mini', w < 300); ba.classList.add('avec-radio'); hh.before(r); return; }
+        ba.classList.remove('radio-serre'); }
       /* Measured 13 Dec 2026: the top strip (.barre) has only ~228px free at 1920 - putting the band
          there broke the opening hours onto 3 lines. This green line carries just the status text, so
          the full band fits. Never the search box, always the country (owner 8 Dec 2026). */
@@ -194,7 +200,7 @@
       const larg = Math.min(560, libre);
       r.style.width = larg + 'px'; r.classList.add('sans-rech'); r.classList.toggle('sans-vol', larg < 380); r.classList.toggle('mini', larg < 300);
       r.classList.add('dans-ouverture'); ov.append(r); };
-    placer(); addEventListener('resize', () => setTimeout(placer, 80)); document.fonts?.ready.then(placer);
+    placer(); addEventListener('resize', () => setTimeout(placer, 80)); $('#boutique')?.addEventListener('change', () => setTimeout(placer, 80)); document.fonts?.ready.then(placer);
   }
 
   /* ── franchise map (owner, 7 Dec 2026): France + a Côte d'Azur zoom, our shops and the cities targeted for a franchise.
@@ -1193,7 +1199,7 @@
         if (vue === 'business' && $('#traiteur')) { const ap = $('.idees') || $('#menus-equipe'); if (ap) ap.after($('#traiteur')); $('#traiteur').classList.add('encore', 'encore-biz'); $('#traiteur .bande-tete h2').innerHTML = '<span class="encore-q">Envie de plus ?</span> Voici notre Menu Gourmet'; }
         /* Composer mon repas follows the Ticket Resto results, which stay right under "Trouver mon menu" (owner, 5 Dec 2026) */
         /* title above the painted frame, in the white space (owner, 3 Dec 2026) */
-        if (vue === 'croisiere' && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const hs = t.querySelector('h2.yt-enseigne'), lp = t.querySelector('.eq-lieu'); if (hs && lp) lp.before(hs); } /* sign above the Antibes links (owner, 6 Dec 2026) */ t.insertAdjacentHTML('beforeend', '<div class="yt-photo-bloc">' + blocWebcam() + blocRadio() + '</div>'); /* owner's port photo, right of the text (6 Dec 2026) */ { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); lancerRadio(); }
+        if (vue === 'croisiere' && !(V2() && $('#radio')) && $('#yacht > .eq-tete')) { const t = document.createElement('section'); t.className = 'yt-entete'; t.id = 'yacht-titre'; t.append($('#yacht > .eq-tete')); { const hs = t.querySelector('h2.yt-enseigne'), lp = t.querySelector('.eq-lieu'); if (hs && lp) lp.before(hs); } /* sign above the Antibes links (owner, 6 Dec 2026) */ t.insertAdjacentHTML('beforeend', '<div class="yt-photo-bloc">' + blocWebcam() + blocRadio() + '</div>'); /* owner's port photo, right of the text (6 Dec 2026) */ { const bd = (CONFIG.croisiere || {}).bande || ''; if (bd !== 'off') t.insertAdjacentHTML('beforeend', `<img class="yt-bande" src="${/^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/.test(bd) ? bd : 'assets/croisiere/apero-bateau.webp'}" alt="Apéro MamaBoon à bord, au large d’Antibes" loading="lazy">`); } $('#yacht').before(t); lancerRadio(); }
         /* Menu Gourmet under Menu Croisière, with an invitation above it (owner, 3 Dec 2026) */
         if (vue === 'croisiere' && $('#yacht') && $('#traiteur')) {
           /* "Time to relax" drinks and ice creams ABOVE Menu Croisière, full Menu Gourmet under it (owner, 3 Dec 2026) */
