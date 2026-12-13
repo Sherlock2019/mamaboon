@@ -76,7 +76,7 @@
 
   /* UI V2 (owner, 13 Dec 2026): chosen in Admin › Version du site, or ?ui=v2 as a preview. Everything below is V1 unless V2() is true. */
   const V2 = () => window.MB_UI === 'v2' && !!window.MBV2;
-  const radioHaut = () => !!$('#v2-haut #radio'); /* V2 desktop: the one player is already in the top bar */
+  const radioHaut = () => !!$('#v2-rh #radio'); /* V2 desktop: the one player is already in the header */
   /* ── basket ── */
   let panier = {};
   /* the dessert at the formula price: one per formula in the basket */
