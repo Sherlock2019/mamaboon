@@ -155,5 +155,5 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-caro .v2-prix{margin:0 10px;font-weight:800;font-size:14px}
 .v2-caro li>:not(.v2-voir){position:absolute;right:8px;bottom:8px;transform:scale(.8);transform-origin:bottom right}
 /* owner, 13 Dec 2026: radio at the top on phones; the folded copy lower down is then hidden */
-.v2-rtop{padding:10px 14px 0}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
+.v2-rtop{padding:10px 14px 0;background:#032F17}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
 @media(min-width:1000px){.v2-rtop{display:none}}
