@@ -172,4 +172,4 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-caro .v2-prix{margin-right:56px;white-space:nowrap}
 /* owner, 13 Dec 2026: phone reviews as a swipe carousel, every review in full with its photo */
 @media(max-width:999px){.v2-gq{display:flex;align-items:flex-start;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;transition:height .3s}.v2-gq::-webkit-scrollbar{display:none}
-  .v2-gq figure{grid-area:auto;flex:0 0 86%;box-sizing:border-box;padding:12px 12px 14px;border-radius:14px;background:#f4f7ee;visibility:visible;opacity:1;scroll-snap-align:start;padding-bottom:4px}.v2-une>.v2-gg:first-child{margin:0 0 16px}}
+  .v2-gq figure{grid-area:auto;flex:0 0 86%;box-sizing:border-box;padding:12px 12px 14px;border-radius:14px;background:#f4f7ee;visibility:visible;opacity:1;scroll-snap-align:start;padding-bottom:4px}.v2-une>.v2-gg{margin:16px 0 0}}
