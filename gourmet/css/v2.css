@@ -145,7 +145,3 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-gq .v2-gavec{display:grid;grid-template-columns:minmax(0,1fr) 100px;grid-template-rows:auto 1fr;column-gap:12px}.v2-gq .v2-gavec .v2-gph{grid-area:1/2/3/3;position:relative;min-height:74px;margin-top:4px;padding:0;border:0;border-radius:10px;overflow:hidden;background:none;cursor:zoom-in}.v2-gavec blockquote{align-self:start}.v2-gph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.v2-phg{display:block;width:100%;height:auto;border-radius:14px}
 @media(min-width:1280px){.v2-une .v2-gg{width:420px}.v2-une>:not(.v2-gg){max-width:calc(100% - 440px)}.v2-gq .v2-gavec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.v2-gq .v2-gavec blockquote{-webkit-line-clamp:7}}
 @media(max-width:999px){.v2-gavec figcaption small{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-
-/* owner, 13 Dec 2026: radio at the top on phones; the folded copy lower down is then hidden */
-.v2-rtop{padding:10px 14px 0}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
-@media(min-width:1000px){.v2-rtop{display:none}}

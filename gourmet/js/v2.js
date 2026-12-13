@@ -63,11 +63,7 @@ window.MBV2 = (() => {
     /* owner, 13 Dec 2026: the radio sits in the green header, after the Ticket Restaurant badge. Where there is no room it goes to the top of the page
        (or the folded block of the home page); phones keep it folded lower. */
     if (!/^(panier|commande|inscription)$/.test(X.page)) { const poser = () => { const z = $('#v2-rh'); let r = $('#radio');
-      /* owner, 13 Dec 2026: on phones the radio sits at the top of the page, just under the header, instead of folded lower down. */
-      if (!matchMedia('(min-width:1000px)').matches) { let t = $('#v2-rtop'); if (!t) { $('#contenu').insertAdjacentHTML('beforebegin', '<div id="v2-rtop" class="v2-rtop"></div>'); t = $('#v2-rtop'); }
-        if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { r.classList.remove('sans-rech', 'dans-barre'); t.append(r); }
-        document.documentElement.classList.add('v2-radio-haut'); return; }
-      document.documentElement.classList.remove('v2-radio-haut');
+      if (!matchMedia('(min-width:1000px)').matches) { if (r && r.closest('#v2-rh')) ranger(r); return; }
       if (!r) { z.insertAdjacentHTML('afterbegin', X.blocRadio(X.boutique())); X.lancerRadio(); r = $('#radio'); }
       if (z.clientWidth >= 110) { if (r.parentNode !== z) z.append(r); r.classList.add('sans-rech', 'dans-barre'); } else if (r.parentNode === z) ranger(r); };
       const ranger = r => { r.classList.remove('sans-rech', 'dans-barre'); const d = $('#v2-radio'); if (d) d.lastElementChild.append(r); else $('#contenu').prepend(r); };
