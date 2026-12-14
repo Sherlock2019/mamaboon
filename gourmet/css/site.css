@@ -1435,3 +1435,5 @@ dialog.mbc-p{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);height:100dv
 @media(min-width:1280px){.iv{grid-template-columns:minmax(0,1fr) 420px}}
 /* iv-serre: on wide screens the review card sits right after the text, no empty green gap (owner, 14 Dec 2026) */
 @media(min-width:1000px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 320px;justify-content:start}}@media(min-width:1280px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 420px;column-gap:40px}}
+/* phones (owner, 14 Dec 2026): the bottom menu already has Panier with the count, so the round floating basket no longer covers the page */
+@media(max-width:620px){body:has(.onglets) #lien-panier.flottant{display:none!important}body:has(.onglets) #contenu{padding-bottom:0}}
