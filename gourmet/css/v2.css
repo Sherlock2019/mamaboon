@@ -195,7 +195,7 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(max-width:620px){html[data-v3] body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}html[data-v3] body.v2-plein{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
   html[data-v3] body[data-vue=business].v2-plein{padding-bottom:calc(66px + env(safe-area-inset-bottom))}html[data-v3] .v2-bas{bottom:calc(74px + env(safe-area-inset-bottom))}html[data-v3] .v2-idee{bottom:calc(142px + env(safe-area-inset-bottom))}}
 /* V3 (owner, 13 Dec 2026, after gaston-campagne.com): promise + Google rating above the carousel, and "MamaBoon, ce n'est pas un traiteur comme les autres" */
-.v3-promesse{margin:0 0 14px;color:#FCEFD0}.v3-pill{display:inline-block;margin:0 0 8px;padding:5px 12px;border-radius:99px;background:#f7c934;color:#032F17;font:800 12px/1.2 var(--titre)}
+.v3-promesse{margin:0 0 14px;color:#FCEFD0}.v3-logo{display:block;width:auto;height:clamp(56px,15vw,76px);margin:0 0 12px}
 .v3-promesse h2{margin:0 0 6px;color:#FCEFD0;font:800 clamp(24px,6.6vw,36px)/1.12 var(--titre);text-wrap:balance}.v3-promesse>p{margin:0 0 12px;font-size:15px;line-height:1.35}
 .v3-cta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.v3-cta a{padding:9px 18px;border-radius:99px;font:800 15px/1.2 var(--titre);text-decoration:none}.v3-b1{background:var(--lime,#bcd80f);color:#032F17}.v3-b2{border:2px solid #FCEFD0;color:#FCEFD0}
 .v3-note{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:12px;background:#fff;color:#032F17;text-decoration:none}.v3-note i{color:#e8a400;font-style:normal;font-size:18px}.v3-note b{font-size:17px}.v3-note small{font-size:12px;opacity:.75}.v3-note img{display:block;height:30px;width:auto}
@@ -204,14 +204,17 @@ html[data-ui=v2] body{background:#fffdf4}
 .v3-qui h3{margin:0;font:800 18px/1.2 var(--titre);color:#032F17}.v3-qui p{margin:0;font-size:15px;line-height:1.4}.v3-qui a{margin-top:auto;font-weight:800;color:#2f7d3a}.v3-e{font-size:28px;line-height:1}
 @media(max-width:699px){.v3-qui ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.v3-qui ul::-webkit-scrollbar{display:none}.v3-qui li{flex:0 0 78vw;scroll-snap-align:start}}
 @media(min-width:700px){.v3-qui ul{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
-@media(min-width:1000px){.v2-une>.v3-promesse{max-width:calc(100% - 340px)}}
+@media(min-width:1000px){.v2-une>.v3-promesse{max-width:calc(100% - 340px)}}@media(min-width:1280px){.v2-une>.v3-promesse{max-width:calc(100% - 440px)}}
 @media(min-width:1000px){.v3-promesse .v3-note{display:none}}
-/* V3: the 2-step order block opens the page, so the promise below it gets some air */
-html[data-v3] .v2-une>.v2-go+.v3-promesse{margin-top:22px;padding-top:18px;border-top:1px solid #ffffff26}
+/* V3: logo and promise open the page, the 2-step order block comes under them (owner, 14 Dec 2026) */
+html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;border-top:1px solid #ffffff26}
 /* owner, 14 Dec 2026: V2 desktop back to the 13 Dec layout (light-blue bar with radio and hours, title and review card in the banner,
    best sellers in a grid), with the larger review card. Phones keep the carousel. V3 is not touched. */
 .v2-haut{display:none}
 @media(max-width:999px){.v2-ordi{display:none!important}}
 @media(min-width:1000px){.v2-tel-seul,html[data-ui=v2]:not([data-v3]) .v2-caro,html[data-ui=v2]:not([data-v3]) .v2-titre .v2-heures,html[data-ui=v2]:not([data-v3]) .v2-rh{display:none}
   .v2-haut{display:block;background:#BFE3FA;border-bottom:1px solid #9ccbec}.v2-haut>div{display:flex;align-items:center;justify-content:flex-end;gap:20px;max-width:1280px;min-height:46px;margin:auto;padding:4px 24px;font:700 15px/1.25 var(--texte);color:#032F17}.v2-haut .radio{width:min(500px,50vw);margin:0}
-  html[data-ui=v2]:not([data-v3]) .v2-titre h1{display:block;text-wrap:balance}}
+  html[data-ui=v2]:not([data-v3]) .v2-titre h1{display:block;text-wrap:balance}
+  html[data-v3] .v2-une>.v2-go{margin-bottom:22px}}
+/* V3 desktop (owner, 14 Dec 2026): the carousel is below the review card, so it takes the full width of the banner and its cards share it */
+@media(min-width:1000px){html[data-v3] .v2-une{grid-template-columns:minmax(0,1fr)}html[data-v3] .v2-une>.v2-caro{width:100%;max-width:none}html[data-v3] .v2-caro li{flex:1 0 170px}}
