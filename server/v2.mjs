@@ -14,20 +14,28 @@ const ZONES_EX = [{ nom: 'Zone 1', km: 2, min: 15, frais: 2.9 }, { nom: 'Zone 2'
 export const LIVREURS = { maison: 'Équipe MamaBoon', uber: 'Uber Direct', cyclo: 'CycloSophia' };
 /* real Google reviews given by the owner (screenshots, 13 Dec 2026), word for word; « … » = the screenshot was cut there. The list saved in the admin
    replaces them. The one naming Antibes is shown at Antibes only. */
-/* ten real 5-star reviews of the Antibes Google page (owner, 13 Dec 2026), word for word; … = cut; no month when the exact date is unknown */
+/* real 5-star reviews, the nine WITH PHOTOS first, of the Antibes Google page (owner's screenshots, 14 Dec 2026), word for word; … = cut on the screenshot.
+   mois = the month of the visit. Photos: the reviewers' own dishes; pictures where a customer's face shows are left out. */
 const CITATIONS = [
   { texte: 'My first Pho but definitely not my last!! Truly delicious and the owner is really kind and welcoming. Great value for your money, recommend!', nom: 'Linnea Rosén', note: 5, mois: '2026-12' },
+  { texte: 'Best Vietnamese food of my life! Also incredible gluten free menu across the board. We tried the beef bahn mi sandwich, pork boom and tofu curry boom. The booms come with Nem (spring rolls) which were delicious and also gluten free. Highly recommend. Restaurant is on a nice quiet street in Old Town Antibes.', nom: 'Will Tyldesley', note: 5, mois: '2026-05' },
+  { texte: 'Super fresh and delicious Vietnamese cuisine. We had the beef pho and crispy pork boon. Both were great! Highly recommended.', nom: 'Stephen Hwang', note: 5, mois: '2026-11' },
   { texte: 'Really great food and such a friendly stuff. We chose the place for the vegan option, the Vegan Boon, which was so delicious. The spring rolls were the best I had ever eaten. Thank you!', nom: 'Eliza Clotea', note: 5, mois: '2026-09' },
-  { texte: 'Adorable alley with surprisingly SUPER fresh and flavorful Vietnamese food. Was not expecting to love Asian food in Antibes but this was an awesome meal that felt super healthy and interesting…', nom: 'Ava Johns', note: 5, mois: '2026-05' },
+  { texte: 'Adorable alley with surprisingly SUPER fresh and flavorful Vietnamese food. Was not expecting to love Asian food in Antibes but this was an awesome meal that felt super healthy and interesting. Meat was cooked well and the rice bowl was …', nom: 'Ava Johns', note: 5, mois: '2026-05' },
+  { texte: 'Tucked inside an alley in city center of antibes, this place is worth having a meal. Firstly, no nonsense way to order and then the food comes in less than 5 mins. The food itself was delcious, we left no crumbs. We had vegetarian and pork boon. Owner himself was so friendly and nice. Loved the experience', nom: 'Hasini garikapati', note: 5, mois: '2025-10' },
+  { texte: 'Simply Incredible food and very authentic. The owner is fantastic, so welcoming and his passion for what he does is reflected in the food, service and atmosphere. I lived in Vietnam for 8 months and this took me straight back there. The …', nom: 'C J', note: 5, mois: '2024-05' },
+  { texte: 'Fabulous place in a quiet, beautiful alleyway. They were able to accommodate nut and gluten allergies. Perfection— delicious food and the staff was so kind. We will be coming back. MERCI BEAUCOUP! …', nom: 'Evelyn Freja', note: 5, mois: '2026-09' },
+  { texte: 'Good Vietnamese food. Easy but excellent quality and very nice story behind the name of the place.', nom: 'Francesco -NL-', note: 5, mois: '2026-08' },
+  /* then the reviews without photo (owner, 14 Dec 2026: "photo first, then other reviews") */
   { texte: 'Had a delicious gluten-free meal here. The restaurant owner was very knowledgeable about allergens and adapted a dish for my food allergies. Not only was the meal super but the owner was so kind and welcoming…', nom: 'Anna', note: 5, mois: '2026-12' },
   { texte: 'The pho was really good. Good quality ingredients. Loved it!', nom: 'Mihai Leonte', note: 5, mois: '2026-12' },
-  { texte: 'Super fresh and delicious Vietnamese cuisine. We had the beef pho and crispy pork boon. Both were great! Highly recommended.', nom: 'Stephen Hwang', note: 5, mois: '' },
   { texte: 'Amazing food and passionate owner, I recommend !!', nom: 'Mael CORMIER', note: 5, mois: '' },
-  { texte: 'Best Vietnamese food of my life! Also incredible gluten free menu across the board. We tried the beef bahn mi sandwich, pork boom and tofu curry boom…', nom: 'Will Tyldesley', note: 5, mois: '2026-05' },
   { texte: '…Food was vibrant, fresh and delicious and my kids loved it. Pork was amazingly crispy on the outside and succulent inside. Also the spring rolls inside the noodle bowls were outstanding…', nom: 'Darren Grieves', note: 5, mois: '2026-07' },
   { texte: 'Top..simple bon et Qualitatif.', nom: 'Didier BERGERON', note: 5, mois: '' }
 ];
-const AVIS_ANTIBES = new Set(CITATIONS.map(c => c.texte)), PHOTO_AVIS = { [CITATIONS[0].texte]: 'assets/avis-linnea.webp' }; /* the reviewer's own photo, sent by the owner */
+const AVIS_ANTIBES = new Set(CITATIONS.map(c => c.texte));
+const PHOTOS_NOM = { 'Linnea Rosén': ['assets/avis-linnea.webp'], 'Will Tyldesley': ['assets/avis/will-1.webp', 'assets/avis/will-2.webp'], 'Stephen Hwang': ['assets/avis/stephen-1.webp'], 'Eliza Clotea': ['assets/avis/eliza-1.webp'], 'Ava Johns': ['assets/avis/ava-1.webp', 'assets/avis/ava-2.webp'], 'Hasini garikapati': ['assets/avis/hasini-1.webp', 'assets/avis/hasini-2.webp'], 'C J': ['assets/avis/cj-1.webp', 'assets/avis/cj-2.webp'], 'Evelyn Freja': ['assets/avis/evelyn-1.webp'], 'Francesco -NL-': ['assets/avis/francesco-1.webp'] };
+const PHOTO_AVIS = Object.fromEntries(CITATIONS.filter(c => PHOTOS_NOM[c.nom]).map(c => [c.texte, PHOTOS_NOM[c.nom]]));
 const BTQ = b => ({
   retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS,
   livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
@@ -114,7 +122,7 @@ export function creerV2(C) {
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}) })),
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -170,7 +178,7 @@ export function creerV2(C) {
   const DATE = /^\d{4}-\d{2}-\d{2}$/, H = /^([01]\d|2[0-3]):(00|15|30|45)$/, IDP = /^[a-z0-9][a-z0-9-]{0,39}$/;
   const ids = l => { if (!Array.isArray(l) || l.length > 80 || l.some(x => typeof x !== 'string' || !IDP.test(x))) throw new Err(400, 'Liste de plats invalide.'); return [...new Set(l)]; };
   /* Google reviews copied by the owner: text, name, stars. Shown on the V2 home card; nothing is shown that was not typed in. */
-  const citations = l => { if (!Array.isArray(l) || l.length > 20) throw new Err(400, 'Avis : 20 au maximum.'); return l.map(c => ({ texte: texte(c?.texte, 220, 'Texte de l’avis'), nom: texte(c?.nom, 60, 'Nom de l’avis'), note: Math.round(N(c?.note, 1, 5, 'Étoiles de l’avis')), mois: /^20\d\d-(0[1-9]|1[0-2])$/.test(c?.mois || '') ? c.mois : '' })); };
+  const citations = l => { if (!Array.isArray(l) || l.length > 20) throw new Err(400, 'Avis : 20 au maximum.'); return l.map(c => ({ texte: texte(c?.texte, 400, 'Texte de l’avis'), nom: texte(c?.nom, 60, 'Nom de l’avis'), note: Math.round(N(c?.note, 1, 5, 'Étoiles de l’avis')), mois: /^20\d\d-(0[1-9]|1[0-2])$/.test(c?.mois || '') ? c.mois : '', ...(/^https:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co|(www\.)?google\.(com|fr)|maps\.google\.com)\/[^\s"'<>]{1,600}$/.test(c?.lien || '') ? { lien: c.lien } : {}) })); };
   function lireBoutique(x) {
     const L = x?.livraison, E = L?.entreprise; if (!L || !E || !Array.isArray(L.zones)) throw new Err(400, 'Réglages incomplets.');
     if (!L.zones.length || L.zones.length > 8) throw new Err(400, 'Entre 1 et 8 zones.');

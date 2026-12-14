@@ -173,6 +173,22 @@
   }
   /* the band at the top of the page, moved into the free space of the menu bar right of Notre Histoire on wide screens
      when it fits (owner 7-8 Dec 2026); BFM Business on Boon Business and at Sophia, RMC at Antibes */
+  /* Google reviews with the customers' photos, large, on the home page and Menu Business of V1, V2 and V3 (owner, 14 Dec 2026).
+     Texts and photos: /api/v2/config (server/v2.mjs, or the list saved in the admin). Each card opens Google: its own link when the admin has one, else the reviews of the Antibes page. */
+  const GOOGLE_AVIS = 'https://www.google.com/maps/place/MamaBoon/data=!4m8!3m7!1s0x12cdd5a7fdd295ef:0xc86a3caa83b3a35c!8m2!3d43.5801237!4d7.1254842!9m1!1b1';
+  async function avisClients() {
+    const vue = document.body.dataset.vue || 'traiteur'; if (document.body.dataset.page !== 'trattoria' || !/^(traiteur|business)$/.test(vue) || $('#avis-clients')) return;
+    let l = []; try { l = (((await (await fetch('/api/v2/config')).json()).boutiques || {})[boutique] || {}).citations || []; } catch { return; }
+    const av = c => !!(c.photos && c.photos.length); l = [...l.filter(av), ...l.filter(c => !av(c))]; /* photos first, then the others (owner, 14 Dec 2026) */ if (!l.length || $('#avis-clients')) return;
+    const en = LANGUE === 'en', T = (f, e) => en ? e : f, mois = m => m ? new Date(m + '-15T12:00:00').toLocaleDateString(en ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }) : '';
+    const s = document.createElement('section'); s.className = 'av'; s.id = 'avis-clients';
+    s.innerHTML = `<div class="av-tete"><h2 data-brut>${T('Ils ont adoré, en photos', 'They loved it, in pictures')}</h2><a class="av-badge" href="${GOOGLE_AVIS}" target="_blank" rel="noopener"><img src="assets/google-avis.png" width="178" height="40" alt="${T('Google, 993 avis', 'Google, 993 reviews')}"></a><div class="av-fl"><button type="button" data-av="-1" aria-label="${T('Avis précédents', 'Previous reviews')}">‹</button><button type="button" data-av="1" aria-label="${T('Avis suivants', 'Next reviews')}">›</button></div></div>
+      <ul class="av-piste" tabindex="0" aria-label="${T('Avis Google avec photos', 'Google reviews with photos')}">${l.map(c => `<li><a href="${esc(c.lien || GOOGLE_AVIS)}" target="_blank" rel="noopener">${av(c) ? `<span class="av-ph${c.photos.length > 1 ? ' av-2' : ''}">${c.photos.slice(0, 2).map(p => `<img src="${esc(p)}" alt="${T('Plat MamaBoon, photo de', 'MamaBoon dish, photo by')} ${esc(c.nom)}" loading="lazy" width="400" height="300">`).join('')}</span>` : ''}<span class="av-tx${av(c) ? '' : ' av-seul'}"><span class="av-qui"><i aria-hidden="true">${esc([...c.nom][0].toUpperCase())}</i><span><b class="notranslate" translate="no" data-brut>${esc(c.nom)}</b><small data-brut>${[mois(c.mois), 'MamaBoon Antibes'].filter(Boolean).join(' · ')}</small></span></span><span class="av-et" role="img" aria-label="${T(`${c.note} étoiles sur 5`, `${c.note} out of 5 stars`)}">${'★'.repeat(c.note)}</span><q lang="en" data-brut>${esc(c.texte)}</q><span class="av-g" data-brut>${T('Voir sur Google', 'See on Google')} ›</span></span></a></li>`).join('')}</ul>`;
+    const z = $('#contenu'), v2 = V2() && window.MBV2.prise;
+    if (vue === 'business') { const c = !v2 && $('#traiteur'); c ? c.before(s) : z.append(s); }
+    else { const a = v2 ? (window.MB_V3 ? $('.v2-une') : $('#v2-ventes') || $('.v2-une')) : $('#traiteur'); a ? a.after(s) : z.append(s); }
+    const u = s.querySelector('ul'); s.querySelectorAll('[data-av]').forEach(b => { b.onclick = () => { const w = u.firstElementChild.offsetWidth + 18, fin = u.scrollLeft + u.clientWidth >= u.scrollWidth - 4; u.scrollTo({ left: b.dataset.av > 0 && fin ? 0 : u.scrollLeft + b.dataset.av * w, behavior: 'smooth' }); }; });
+  }
   function radioEnHaut() {
     const ct = $('#contenu'), ul = $('#menu>ul'); if (!ct || $('#radio')) return;
     /* the station follows the shop: RMC at Antibes on every page, Boon Business included; BFM Business at Sophia (owner, 8 Dec 2026) */
@@ -1450,6 +1466,7 @@
     /* owner 8 Dec 2026 ("where is my radio ?"): the radio band on every public page, both shops; not on the cart, order,
        sign-up and admin pages, whose stricter security rules block outside radio servers */
     if (!/^(panier|commande|inscription|admin)$/.test(page) && !(V2() && window.MBV2.prise)) radioEnHaut();
+    avisClients();
     /* phones: tap a shortened croisière description to read it all */
     document.addEventListener('click', e => { const d = e.target.closest('.yt-groupe .yt-desc'); if (d) d.classList.toggle('tout'); });
     /* click a dish picture to see it big (owner, 2 Dec 2026) */

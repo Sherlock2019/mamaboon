@@ -218,3 +218,18 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
   html[data-v3] .v2-une>.v2-go{margin-bottom:22px}}
 /* V3 desktop (owner, 14 Dec 2026): the carousel is below the review card, so it takes the full width of the banner and its cards share it */
 @media(min-width:1000px){html[data-v3] .v2-une{grid-template-columns:minmax(0,1fr)}html[data-v3] .v2-une>.v2-caro{width:100%;max-width:none}html[data-v3] .v2-caro li{flex:1 0 170px}}
+/* owner, 14 Dec 2026: review cards open Google; every review has photos */
+.v2-gq figcaption a,.v2-gq blockquote a{color:inherit;text-decoration:none}.v2-gq figcaption a:hover,.v2-gq blockquote a:hover{text-decoration:underline}.v2-gph img+img{display:none}
+.v2-caro .v2-crev{display:flex;flex-direction:column}.v2-caro .v2-crev>.v2-rv{flex:1;height:auto}.v2-caro .v2-crev>.v2-rg{position:static;transform:none;display:flex;align-items:center;min-height:40px;padding:0 12px 4px;font-weight:800;font-size:13px;color:#1d6b2b}
+/* desktop, V2 and V3: the review card fills the right side of the banner, text above, large photos under it */
+@media(min-width:1000px){.v2-une>.v2-gg{display:flex;flex-direction:column;height:430px;box-sizing:border-box;padding:10px 16px 12px}html[data-v3] .v2-une>.v2-gg{height:500px}.v2-une .v2-gq{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  .v2-une .v2-gq figure.v2-gavec{display:flex;flex-direction:column;min-height:0}.v2-une .v2-gq .v2-gavec blockquote{display:block;overflow:visible;font-size:15px}
+  .v2-une .v2-gq .v2-gavec .v2-gph{flex:1;display:flex;gap:3px;min-height:0;margin-top:10px}.v2-une .v2-gph img{position:static;display:block;flex:1;width:0;height:100%}}
+/* V2 desktop: a taller banner, with « Où nous trouver » under the order buttons */
+.v2-ou-btn{display:inline-flex;align-items:center;gap:8px;min-height:50px;margin-top:12px;padding:9px 22px;border:2px solid #FCEFD0;border-radius:14px;color:#FCEFD0;font:800 17px/1.2 var(--texte);text-decoration:none}.v2-ou-btn:hover{background:#0d4a29}
+@media(min-width:1000px){html[data-ui=v2]:not([data-v3]) .v2-une:has(.v2-gg){min-height:472px;align-content:center;row-gap:6px}html[data-ui=v2]:not([data-v3]) .v2-une:has(.v2-gg) h1{font-size:clamp(38px,3.6vw,50px);line-height:1.12}}
+/* V2 and V3 desktop: lighter green banner (owner, 14 Dec 2026) */
+@media(min-width:1000px){.v2-une .v2-gq figure:not(.v2-gavec){align-self:center}.v2-une .v2-gq figure:not(.v2-gavec) blockquote{display:block;overflow:visible;margin-top:14px;font-size:20px}
+  html[data-ui=v2] .v2-une{background:#12693b;box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
+/* narrower desktops: the 320 px review card needs more height for the longest review */
+@media(min-width:1000px) and (max-width:1279px){html[data-ui=v2]:not([data-v3]) .v2-une>.v2-gg{height:480px}html[data-ui=v2]:not([data-v3]) .v2-une:has(.v2-gg){min-height:522px}}
