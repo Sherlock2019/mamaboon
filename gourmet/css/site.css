@@ -1437,3 +1437,7 @@ dialog.mbc-p{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);height:100dv
 @media(min-width:1000px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 320px;justify-content:start}}@media(min-width:1280px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 420px;column-gap:40px}}
 /* phones (owner, 14 Dec 2026): the bottom menu already has Panier with the count, so the round floating basket no longer covers the page */
 @media(max-width:620px){body:has(.onglets) #lien-panier.flottant{display:none!important}body:has(.onglets) #contenu{padding-bottom:0}}
+/* owner, 14 Dec 2026: the fold button of each menu section, easier to see: a green "liste" pill with a downward triangle (upward when open) */
+.pliable h2 button::after{content:"liste\00a0\25BC";flex:none;padding:6px 12px;border:2px solid #2f7d3a;border-radius:99px;background:#eef7e6;color:#2f7d3a;font:800 15px/1 var(--titre);white-space:nowrap}
+.pliable.ouverte h2 button::after{content:"liste\00a0\25B2";background:#2f7d3a;color:#fff}
+:lang(en) .pliable h2 button::after{content:"list\00a0\25BC"}:lang(en) .pliable.ouverte h2 button::after{content:"list\00a0\25B2"}
