@@ -212,10 +212,10 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
    best sellers in a grid), with the larger review card. Phones keep the carousel. V3 is not touched. */
 .v2-haut{display:none}
 @media(max-width:999px){.v2-ordi{display:none!important}}
-@media(min-width:1000px){.v2-tel-seul,html[data-ui=v2]:not([data-v3]) .v2-caro,html[data-ui=v2]:not([data-v3]) .v2-titre .v2-heures,html[data-ui=v2]:not([data-v3]) .v2-rh{display:none}
+@media(min-width:1000px){.v2-tel-seul,html[data-ui=v2]:not([data-v3]) .v2-caro,html[data-ui=v2] .v2-titre .v2-heures,html[data-ui=v2] .v2-rh{display:none}
   .v2-haut{display:block;background:#BFE3FA;border-bottom:1px solid #9ccbec}.v2-haut>div{display:flex;align-items:center;justify-content:flex-end;gap:20px;max-width:1280px;min-height:46px;margin:auto;padding:4px 24px;font:700 15px/1.25 var(--texte);color:#032F17}.v2-haut .radio{width:min(500px,50vw);margin:0}
   html[data-ui=v2]:not([data-v3]) .v2-titre h1{display:block;text-wrap:balance}
-  html[data-v3] .v2-une>.v2-go{margin-bottom:22px}}
+  html[data-v3] .v2-une>.v2-go{margin-bottom:52px}}
 /* V3 desktop (owner, 14 Dec 2026): the carousel is below the review card, so it takes the full width of the banner and its cards share it */
 @media(min-width:1000px){html[data-v3] .v2-une{grid-template-columns:minmax(0,1fr)}html[data-v3] .v2-une>.v2-caro{width:100%;max-width:none}html[data-v3] .v2-caro li{flex:1 0 170px}}
 /* owner, 14 Dec 2026: review cards open Google; every review has photos */
@@ -233,11 +233,24 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
   html[data-ui=v2] .v2-une{background:#12693b;box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
 /* narrower desktops: the 320 px review card needs more height for the longest review */
 @media(min-width:1000px) and (max-width:1279px){html[data-ui=v2]:not([data-v3]) .v2-une>.v2-gg{height:480px}html[data-ui=v2]:not([data-v3]) .v2-une:has(.v2-gg){min-height:522px}}
-/* V2 header on desktop (owner, 14 Dec 2026): opening hours on the left of the light-blue bar, radio on the right; delivery partners and bank cards after Ticket Restaurant */
-@media(min-width:1000px){html[data-ui=v2]:not([data-v3]) .v2-haut>div{justify-content:space-between;max-width:1400px}html[data-ui=v2]:not([data-v3]) .v2-haut span:first-child,html[data-ui=v2]:not([data-v3]) .v2-haut>div>span{order:-1}
-  html[data-ui=v2]:not([data-v3]) .v2-barre{max-width:1400px}html[data-ui=v2]:not([data-v3]) .v2-badges{gap:8px}.v2-badges .uber-ent,.v2-badges .deliv-ent,.v2-badges .cyclo-ent,.v2-badges .cartes-ent{flex:none}.v2-badges .cartes-ent img,.v2-badges .cartes-ent svg{height:auto}html[data-ui=v2]:not([data-v3]) .v2-badges .v2-gl img{height:32px}}
-@media(min-width:1000px) and (max-width:1365px){html[data-ui=v2]:not([data-v3]) .v2-badges .v2-gl{display:none}}
-@media(min-width:1500px){html[data-ui=v2]:not([data-v3]) .v2-barre,html[data-ui=v2]:not([data-v3]) .v2-haut>div{max-width:1480px}}
-@media(min-width:1000px) and (max-width:1279px){html[data-ui=v2]:not([data-v3]) .v2-barre:has(.v2-btq) :is(.uber-ent,.deliv-ent,.cyclo-ent,.cartes-ent){display:none}}
+/* V2 and V3 header on desktop (owner, 14 Dec 2026): opening hours on the left of the light-blue bar, radio right next to them; delivery partners and bank cards after Ticket Restaurant */
+@media(min-width:1000px){html[data-ui=v2] .v2-haut>div{justify-content:flex-start;gap:28px;max-width:1400px}html[data-ui=v2] .v2-haut span:first-child,html[data-ui=v2] .v2-haut>div>span{order:-1}
+  html[data-ui=v2] .v2-barre{max-width:1400px}html[data-ui=v2] .v2-badges{gap:8px}.v2-badges .uber-ent,.v2-badges .deliv-ent,.v2-badges .cyclo-ent,.v2-badges .cartes-ent{flex:none}.v2-badges .cartes-ent img,.v2-badges .cartes-ent svg{height:auto}html[data-ui=v2] .v2-badges .v2-gl img{height:32px}}
+@media(min-width:1000px) and (max-width:1365px){html[data-ui=v2] .v2-badges .v2-gl{display:none}}
+@media(min-width:1500px){html[data-ui=v2] .v2-barre,html[data-ui=v2] .v2-haut>div{max-width:1480px}}
+@media(min-width:1000px) and (max-width:1279px){html[data-ui=v2] .v2-barre:has(.v2-btq) :is(.uber-ent,.deliv-ent,.cyclo-ent,.cartes-ent){display:none}}
 @media(min-width:1000px) and (max-width:1239px){.v2-badges .cartes-ent{display:none}}
-@media(min-width:1280px){html[data-ui=v2]:not([data-v3]) .v2-barre:has(.v2-btq) .v2-gl{display:none}}@media(min-width:1280px) and (max-width:1439px){.v2-barre:has(.v2-btq) .cartes-ent{display:none}}
+@media(min-width:1280px){html[data-ui=v2] .v2-barre:has(.v2-btq) .v2-gl{display:none}}@media(min-width:1280px) and (max-width:1439px){.v2-barre:has(.v2-btq) .cartes-ent{display:none}}
+/* the next review shows at once: with the fade the card was empty for an instant (owner's screenshot, 14 Dec 2026) */
+@media(min-width:1000px){.v2-gq figure{transition:none}}
+/* language: flags (owner, 14 Dec 2026) */
+.v2-lang summary{display:flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;list-style:none;cursor:pointer}.v2-lang summary::-webkit-details-marker{display:none}.v2-lang summary:focus-visible{outline:3px solid var(--chapeau);border-radius:8px}
+.v2-lang .drapeau{display:block;width:33px;height:22px;border-radius:4px;box-shadow:0 0 0 1.5px #fff}.v2-lang .globe{width:24px;height:24px;border-radius:0;box-shadow:none}.v2-lang summary .globe{color:#fff}
+.v2-drap{position:absolute;top:calc(100% + 6px);right:0;z-index:60;display:grid;gap:2px;width:210px;padding:8px;border-radius:14px;background:#fff;box-shadow:0 10px 30px #0003}
+.v2-drap button,.v2-drap label{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:none;color:#032F17;font:700 16px/1.2 var(--texte);text-align:left;cursor:pointer}.v2-drap button:hover,.v2-drap label:hover,.v2-drap [aria-current]{background:#eef6c4}.v2-drap .drapeau{flex:none;width:30px;height:20px;box-shadow:0 0 0 1px #03321733}.v2-drap .globe{width:24px;height:24px;margin:0 3px;box-shadow:none}
+.v2-drap label select{position:static;flex:1;width:100%;min-width:0;opacity:1;border:0;background:none;color:inherit;font:inherit;font-size:16px;cursor:pointer}
+/* delivery options: the partners in their own colours (owner, 14 Dec 2026) */
+.v2-par{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:7px 18px;border-radius:14px;font:800 17px/1.15 var(--titre);text-decoration:none;white-space:nowrap}.v2-par small{font:700 12px/1.2 var(--texte);opacity:.95}.v2-par i{font-style:normal}
+.v2-puber{background:#000;color:#fff}.v2-puber i{color:#06c167}.v2-puber:hover{background:#1f1f1f}.v2-pdeliv{background:#00ccbc;color:#032F17}.v2-pdeliv:hover{background:#1fdccd}.v2-pcyclo{background:#f7c934;color:#032F17}.v2-pcyclo:hover{background:#ffd84d}.v2-liens .v2-b2{min-height:54px}
+.v2-choix .v2-trl{flex:none;width:auto;height:27px;margin-left:auto;background:#fff;border-radius:4px}
+@media(min-width:1000px) and (max-width:1079px){html[data-ui=v2] .v2-barre{gap:10px}html[data-ui=v2] .v2-badges{gap:5px;padding-left:2px}}

@@ -181,7 +181,7 @@ export function creerV2(C) {
     if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
     if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
     /* payment method */
-    const m = b.methode, R = reglagesV2(s); let compte = null;
+    const titreResto = b.methode === 'ticket', m = titreResto ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
     if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
     else if (m === 'boutique') { if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
     else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
@@ -190,11 +190,11 @@ export function creerV2(C) {
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
-    const o = { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
+    const o = { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, journal: [] };
     ecrireCmd(o);
-    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique'); ecrireCmd(o); return o; }
+    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique' + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
     try { o.paiement = await FOURNISSEURS[m].creer(o, s); journal(o, 'Page de paiement créée : ' + m); ecrireCmd(o); return o; }
     catch (e) { console.error(o.id, m, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
   }

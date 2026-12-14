@@ -1371,3 +1371,12 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(max-width:620px){.av{margin:26px 0 0;padding:20px 0 16px 16px;border-radius:0}.v2-page .av{margin:24px -16px 0}.av-fl{display:none}}
 .av-seul{justify-content:center}.av-seul q{font-size:21px}.av-seul .av-g{margin-top:8px}
 .av-tr{font-size:13px;color:#55655b}
+/* Deliveroo badge is a link (owner, 14 Dec 2026) */
+a.deliv-ent{color:#fff!important;text-decoration:none;cursor:pointer;justify-content:center;min-height:40px}a.deliv-ent:hover{background:#00b5a7}
+/* V1 search box: always a real box on computers; the badges and the logo give it the room (owner, 14 Dec 2026) */
+@media(min-width:1271px){.tete .recherche{min-width:170px}}
+@media(min-width:1271px) and (max-width:1599px){.tete .logo img{width:220px!important}.tete .confiance{zoom:.8}}
+@media(min-width:1600px) and (max-width:1859px){.tete .logo img{width:240px!important}}
+@media(min-width:1600px) and (max-width:2299px){.tete .confiance{gap:8px!important}.tete .cartes-ent{gap:3px}.tete .cartes-ent .carte-b{width:32px;height:21px}.tete .liv-ent{padding:6px 10px;font-size:14px}.tete .deliv-ent{padding:8px 10px;font-size:15px}.tete .uber-ent{padding:9px 12px;font-size:15px}.tete .confiance .ga{width:130px!important}.tete .confiance .gm{width:64px!important}.tete .confiance .tr{width:88px}}
+/* Ticket Restaurant next to the bank cards (owner, 14 Dec 2026) */
+.cartes-l .tr-logo{width:auto;height:30px;padding:2px 5px;background:#fff;border-radius:4px;box-sizing:border-box}

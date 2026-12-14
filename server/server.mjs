@@ -234,7 +234,7 @@ function corpsHub(o, s) {
   const c = s.hubrise.boutiques[o.boutique] || {}, refs = c.refs || {}, sans = o.lignes.filter(l => !refs[l.id]).map(l => l.nom);
   if (sans.length) throw new Err(409, 'Code Zelty manquant : ' + sans.join(', ').slice(0, 250));
   const m = x => eur(x) + ' EUR';
-  return { status: 'new', service_type: o.livraison ? 'delivery' : 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note ? { customer_notes: o.note } : {}),
+  return { status: 'new', service_type: o.livraison ? 'delivery' : 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note || o.titreResto ? { customer_notes: [o.titreResto && 'Paiement au retrait en Ticket Restaurant.', o.note].filter(Boolean).join(' ') } : {}),
     items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
     /* unpaid orders carry no payment: a payment would close the sale in Zelty */
     ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
@@ -305,6 +305,8 @@ function validerPanier(b, s) {
 }
 function nouvelleCommande(b, s) {
   if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
+  /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
+  const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
   if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
   if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
   if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
@@ -324,9 +326,9 @@ function nouvelleCommande(b, s) {
   if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
-  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -715,7 +717,7 @@ async function route(req, res, u) {
     if (ZELTY) throw new Err(403, 'Les commandes se font sur la caisse de la boutique.');
     memeSite(req); limite('cmd' + ip, 20, 6e5);
     const o = nouvelleCommande(await lireJson(req), s);
-    if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique'); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
+    if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique' + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
     ecrireCmd(o);
     try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
     catch (e) { console.error(o.id, o.methode, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }

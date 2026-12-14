@@ -48,7 +48,8 @@ const BOUTIQUES = {
     nom: 'Antibes', adresse: '35 rue des Revennes, 06600 Antibes', tel: '04 93 00 13 56',
     horaires: 'Du mardi au samedi, 11h30 à 15h30 et 17h30 à 21h',
     zelty: 'https://mamaboon.zelty-order.fr/restaurants/5700',
-    uber: 'https://www.ubereats.com/fr/store/mamaboon/Xz9kUMhHSAKJ65nlbGmpzw'
+    uber: 'https://www.ubereats.com/fr/store/mamaboon/Xz9kUMhHSAKJ65nlbGmpzw',
+    deliveroo: 'https://deliveroo.fr/fr/menu/nice/antibes-centre-ville/mamaboon-35-rue-des-revennes' /* owner, 14 Dec 2026 */
   },
   sophia: {
     nom: 'Sophia Antipolis', adresse: '1 place Bermond, 06560 Valbonne', tel: '04 93 61 45 92',
