@@ -14,7 +14,7 @@ window.MBCompte = (() => {
     if (btn) btn.innerHTML = moi ? `<b>${T('Bonjour', 'Hello')} ${esc(moi.prenom)} !</b><small>${T('Mon compte et mes commandes', 'My account and orders')}</small>` : `<b>${T('Se connecter ou créer votre compte', 'Sign in or create your account')}</b><small>${T('pour bénéficier de réductions pour nos membres !', 'to enjoy discounts for our members!')}</small>`;
     if (!boite) return;
     boite.innerHTML = moi ? `<p class="mbc-t">${T('Bonjour', 'Hello')} ${esc(moi.prenom)} !</p><p class="mbc-l"><button type="button" class="mbc-b2" data-mbc="compte">${T('Mon compte et mes commandes', 'My account and orders')}</button><button type="button" class="mbc-lien" data-mbc="sortir">${T('Se déconnecter', 'Sign out')}</button></p>`
-      : `<p class="mbc-t">${T('Commandez plus vite la prochaine fois !', 'Order faster next time!')}</p><p class="mbc-s">${T('Avec un compte, vos coordonnées sont déjà remplies et vous retrouvez vos commandes.', 'With an account, your details are already filled in and you can find your orders.')}</p><button type="button" class="mbc-b1" data-mbc="creer">${T('Créer un compte', 'Create an account')}</button><p class="mbc-d">${T('Vous avez déjà un compte ?', 'Already have an account?')} <button type="button" class="mbc-lien" data-mbc="entrer">${T('Se connecter', 'Sign in')}</button></p>`;
+      : `<p class="mbc-t">${T('Commandez plus vite la prochaine fois !', 'Order faster next time!')}</p><p class="mbc-s">${T('Avec un compte, vos coordonnées sont déjà remplies et vous retrouvez vos commandes.', 'With an account, your details are already filled in and you can find your orders.')}</p><p class="mbc-s"><b>${T('Bénéficiez de réductions en rejoignant la famille MamaBoon !', 'Enjoy discounts by joining the MamaBoon family!')}</b></p><button type="button" class="mbc-b1" data-mbc="creer">${T('Créer un compte', 'Create an account')}</button><p class="mbc-d">${T('Vous avez déjà un compte ?', 'Already have an account?')} <button type="button" class="mbc-lien" data-mbc="entrer">${T('Se connecter', 'Sign in')}</button></p>`;
     boite.querySelectorAll('[data-mbc]').forEach(b => { b.onclick = () => b.dataset.mbc === 'sortir' ? sortir() : ouvrir(b.dataset.mbc); });
   }
   const CH = () => [['nom', `${moi.prenom} ${moi.nom}`], ['email', moi.email], ['tel', moi.tel]];
@@ -75,5 +75,7 @@ window.MBCompte = (() => {
       moi = o.connecte ? o : null; dessiner(); remplir(true); if (k === 'creer' || (k === 'entrer' && !moi?.provisoire)) dlg.close(); else ouvrir('compte');
     } catch (e) { er.textContent = e.message; b.disabled = false; }
   }
-  return { brancher, bouton };
+  /** « Mon compte » in the V1 menu. */
+  function menu(en, v) { EN = !!en; charger().then(() => ouvrir(moi ? 'compte' : v || 'choix')); }
+  return { brancher, bouton, menu };
 })();

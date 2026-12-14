@@ -11,7 +11,7 @@ import vm from 'node:vm';
 import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
-import { creerV2, SIMU } from './v2.mjs';
+import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
 
 const env = process.env;
@@ -235,7 +235,7 @@ function corpsHub(o, s) {
   const c = s.hubrise.boutiques[o.boutique] || {}, refs = c.refs || {}, sans = o.lignes.filter(l => !refs[l.id]).map(l => l.nom);
   if (sans.length) throw new Err(409, 'Code Zelty manquant : ' + sans.join(', ').slice(0, 250));
   const m = x => eur(x) + ' EUR';
-  return { status: 'new', service_type: o.livraison ? 'delivery' : 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note || o.titreResto ? { customer_notes: [o.titreResto && 'Paiement au retrait en Ticket Restaurant.', o.note].filter(Boolean).join(' ') } : {}),
+  return { status: 'new', service_type: o.livraison ? 'delivery' : 'collection', channel: 'MamaBoon Gourmet', ref: o.id, private_ref: o.id, expected_time: isoParis(o.date, o.heure), ...(o.note || o.titreResto || o.coursier ? { customer_notes: [o.coursier && `Livraison par ${LIVREURS[o.suivi?.livreur] || 'coursier'}.`, o.titreResto && 'Paiement au retrait en Ticket Restaurant.', o.note].filter(Boolean).join(' ') } : {}),
     items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
     /* unpaid orders carry no payment: a payment would close the sale in Zelty */
     ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
@@ -329,7 +329,7 @@ function nouvelleCommande(b, s) {
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -635,7 +635,7 @@ async function route(req, res, u) {
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -719,8 +719,11 @@ async function route(req, res, u) {
   if (m === 'POST' && p === '/api/orders') {
     if (ZELTY) throw new Err(403, 'Les commandes se font sur la caisse de la boutique.');
     memeSite(req); limite('cmd' + ip, 20, 6e5);
-    const o = nouvelleCommande(await lireJson(req), s), client = COMPTES.qui(req); if (client) o.compte = client.id;
-    if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique' + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
+    let b = await lireJson(req), liv = null;
+    /* V1 with a courier: same order as V2, paid after the shop confirmed the delivery price */
+    if (b?.coursier) { if (b.methode !== 'coursier') throw new Err(400, 'Ce paiement n’est pas possible pour une livraison par coursier.'); if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.'); liv = await V2.coursierDe(b, s); b = { ...b, methode: 'boutique', adresse: liv.adresse }; }
+    const o = nouvelleCommande(b, s), client = COMPTES.qui(req); if (client) o.compte = client.id; if (liv) Object.assign(o, V2.champsCoursier(liv, texte(b.acces, 300, 'Accès', false)));
+    if (o.methode === 'boutique') { journal(o, (liv ? 'Livraison demandée : ' + LIVREURS[liv.livreur] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
     ecrireCmd(o);
     try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
     catch (e) { console.error(o.id, o.methode, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
@@ -1072,6 +1075,7 @@ async function route(req, res, u) {
       const b = await lireJson(req), o = lireCmd(r[1]);
       if (b.verifier) { const n = await verifier(o.id, true); const { jeton, ...x } = n; return envoyer(x); }
       if (!['payee', 'prete', 'retiree', 'annulee'].includes(b.statut)) throw new Err(400, 'Statut inconnu');
+      if (o.coursier && !o.coursier.confirme && b.statut !== 'annulee') throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
       if (b.statut === 'payee') { if (!['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
       if (b.statut === 'prete' && !o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
       o.statut = b.statut; journal(o, 'Statut : ' + b.statut); ecrireCmd(o); const { jeton, ...x } = o; return envoyer(x);

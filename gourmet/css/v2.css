@@ -266,3 +266,8 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 @media(min-width:1280px){html[data-v3] .v2-une:has(>.v2-gg){grid-template-columns:minmax(0,1fr) 420px}html[data-v3] .v2-une>.v2-gg{min-height:440px}}
 /* V2 on computers (owner, 14 Dec 2026): « Menu Ticket Resto » next to « Où nous trouver », jumps to the budget calculator */
 @media(min-width:1000px){.v2-ou-r{display:flex;flex-wrap:wrap;gap:0 12px}}.v2-tr-btn{background:#fff;border-color:#fff;color:#032F17;padding:9px 20px 9px 14px}.v2-tr-btn:hover{background:#eef6d8}
+/* couriers chosen by the customer (owner, 14 Dec 2026) */
+button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3px solid var(--vert);outline-offset:2px}
+.v2-appel{padding:12px 16px;border-radius:14px;background:var(--menthe);font-weight:700}
+.v2-membre{display:inline-flex!important;align-items:center;gap:7px}.v2-membre svg{flex:none;width:18px;height:18px}.v2-nav .v2-membre{background:var(--vert);color:#fff}.v2-nav .v2-membre:hover{background:#0b4a26}
+@media(min-width:1000px) and (max-width:1199px){html[data-ui=v2] .v2-nav>div{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav a{padding:9px 7px;font-size:13.5px}}

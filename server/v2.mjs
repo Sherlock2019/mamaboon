@@ -11,7 +11,10 @@ const JOUR_MS = 864e5;
 
 /* Example delivery prices from the owner's V2 brief. They stay "example" (delivery closed to customers) until approved in the admin. */
 const ZONES_EX = [{ nom: 'Zone 1', km: 2, min: 15, frais: 2.9 }, { nom: 'Zone 2', km: 5, min: 25, frais: 4.9 }, { nom: 'Zone 3', km: 8, min: 40, frais: 7.9 }];
-export const LIVREURS = { maison: 'Équipe MamaBoon', uber: 'Uber Direct', cyclo: 'CycloSophia' };
+export const LIVREURS = { maison: 'Équipe MamaBoon', uber: 'Uber Direct', deliveroo: 'Deliveroo Express', cyclo: 'CycloSophia' };
+/* couriers a customer may choose (owner, 14 Dec 2026): the order is placed once, on our site; the shop confirms the delivery price with the customer */
+export const COURSIERS = ['uber', 'deliveroo', 'cyclo'];
+const KM_COURSIER = 30; // further than this is a typing mistake, not a delivery
 /* real Google reviews given by the owner (screenshots, 13 Dec 2026), word for word; « … » = the screenshot was cut there. The list saved in the admin
    replaces them. The one naming Antibes is shown at Antibes only. */
 /* real 5-star reviews, the nine WITH PHOTOS first, of the Antibes Google page (owner's screenshots, 14 Dec 2026), word for word; … = cut on the screenshot.
@@ -65,7 +68,7 @@ const ID_AVIS = {
 const LIEN_AVIS = Object.fromEntries(CITATIONS.filter(c => ID_AVIS[c.nom]).map(c => [c.texte, `https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1s${ID_AVIS[c.nom]}!2m1!1s0x12cdd5a7fdd295ef:0xc86a3caa83b3a35c!3m1!1s2`]));
 const BTQ = b => ({
   retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS,
-  livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
+  livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, deliveroo: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
 });
 const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: { antibes: BTQ('antibes'), sophia: BTQ('sophia') } });
 export const reglagesV2 = s => {
@@ -145,11 +148,30 @@ export function creerV2(C) {
     return { ok: true, adresse: g.label, ville: g.ville, code, rue: g.rue, km: d, zone: z.nom, min, frais: gratuit ? 0 : Math.round(z.frais * 100), manque: Math.max(0, min - sousTotal) };
   }
 
+  /* ── courier chosen by the customer: the address is checked, the price comes from the courier and is confirmed by the shop ── */
+  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu ? COURSIERS : []; };
+  async function adresseCoursier(b, adresse) {
+    const g = await localiser(adresse, b), code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
+    if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
+    if (g.panne) return { ok: true, coursier: true, adresse, rue: adresse, code, ville: '', km: null }; /* address service down: the shop checks it on the phone */
+    const d = Math.round(km(POINTS[b], g.point) * 10) / 10;
+    if (d > KM_COURSIER) return { ok: false, raison: 'zone', message: `Cette adresse est trop loin de la boutique (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`, km: d };
+    return { ok: true, coursier: true, adresse: g.label, rue: g.rue, code, ville: g.ville, km: d };
+  }
+  async function coursierDe(b, s) {
+    const bt = existe(b.boutique); if (!COURSIERS.includes(b.coursier)) throw new Err(400, 'Choisissez le service de livraison.');
+    if (!coursiersOuverts(s, bt).length) throw new Err(409, 'La livraison est fermée pour le moment. Choisissez le retrait en boutique.');
+    const d = await adresseCoursier(bt, texte(b.adresse, 200, 'Adresse de livraison')); if (!d.ok) throw new Err(409, d.message);
+    return { ...d, livreur: b.coursier, zone: 'Prix à confirmer', frais: 0, manque: 0 };
+  }
+  /* what an order with a courier carries, the same from V1, V2 and V3 */
+  const champsCoursier = (d, acces) => ({ v2: true, mode: 'livraison', frais: 0, coursier: { livreur: d.livreur, confirme: false }, livraison: { zone: d.zone, km: d.km, rue: d.rue, code: d.code, ville: d.ville, acces }, suivi: { cuisine: 'recue', livraison: 'a_prevoir', livreur: d.livreur, lien: '' } });
+
   /* ── what a visitor may choose ── */
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -160,7 +182,7 @@ export function creerV2(C) {
     if (!essai && !s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
     const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
-    const mode = b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
+    const cou = b.mode === 'coursier', mode = cou ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
     const lignes = validerPanier(b, s), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[bt].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
     const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0);
@@ -170,7 +192,10 @@ export function creerV2(C) {
     const etiquettes = (Array.isArray(b.etiquettes) ? b.etiquettes : []).slice(0, 60).map(x => texte(x, 40, 'Prénom', false)).filter(Boolean);
     /* delivery */
     let liv = null;
-    if (mode !== 'retrait') {
+    if (cou) {
+      if (!['coursier', 'facture'].includes(b.methode)) throw new Err(400, 'Ce paiement n’est pas possible pour une livraison par coursier.');
+      liv = await coursierDe(b, s);
+    } else if (mode !== 'retrait') {
       if (!livOuverte(s, V, essai)) throw new Err(409, 'La livraison n’est pas ouverte pour cette boutique. Choisissez le retrait.');
       if (mode === 'entreprise' && !societe) throw new Err(400, 'Entreprise : à remplir');
       liv = await devisLivraison(bt, mode, texte(b.adresse, 200, 'Adresse de livraison'), sousTotal, s);
@@ -181,20 +206,20 @@ export function creerV2(C) {
     if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
     if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
     /* payment method */
-    const titreResto = b.methode === 'ticket', m = titreResto ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
+    const titreResto = b.methode === 'ticket', m = titreResto || (cou && b.methode === 'coursier') ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
     if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
-    else if (m === 'boutique') { if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
+    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
     else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
     /* slot: last, with no await afterwards, so two customers cannot take the same last place */
-    const L = creneaux(bt, mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
+    const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join(''), client = C.clientDe(req);
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
-      ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, journal: [] };
+      ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...(cou ? champsCoursier(liv, acces) : {}), journal: [] };
     ecrireCmd(o);
-    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : 'Commande à payer en boutique' + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
+    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : (cou ? 'Livraison demandée : ' + LIVREURS[b.coursier] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
     try { o.paiement = await FOURNISSEURS[m].creer(o, s); journal(o, 'Page de paiement créée : ' + m); ecrireCmd(o); return o; }
     catch (e) { console.error(o.id, m, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
   }
@@ -236,6 +261,7 @@ export function creerV2(C) {
     }
     if (m === 'POST' && p === '/api/v2/livraison') {
       memeSite(req); limite('liv' + ip, 60, 6e5); const b = await lireJson(req), bt = existe(b.boutique);
+      if (b.mode === 'coursier') { envoyer(coursiersOuverts(s, bt).length ? await adresseCoursier(bt, texte(b.adresse, 200, 'Adresse')) : { ok: false, raison: 'suspendu', message: 'La livraison est fermée pour le moment. Choisissez le retrait en boutique.' }); return true; }
       const essai = uiDe(req, s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
       const d = await devisLivraison(bt, b.mode === 'entreprise' ? 'entreprise' : 'livraison', texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s);
       if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(d); return true;
@@ -308,6 +334,10 @@ export function creerV2(C) {
       const b = await lireJson(req), o = lireCmd(r[1]); if (!o.v2) throw new Err(400, 'Commande de la V1 : utilisez les boutons habituels.');
       const du = !o.payeLe && !['boutique', 'facture'].includes(o.methode), S = o.suivi ||= { cuisine: 'recue' };
       if (b.rembourse === true) { if (!o.payeLe || o.statut !== 'annulee') throw new Err(400, 'Annulez d’abord la commande payée.'); o.rembourseLe = new Date().toISOString(); journal(o, 'Marquée remboursée'); }
+      /* courier order: the shop tells the customer the price, then confirms it here; nothing is cooked or sent before */
+      if (b.frais !== undefined) { if (!o.coursier) throw new Err(400, 'Cette commande n’a pas de coursier à confirmer.'); if (o.payeLe || ['annulee', 'retiree'].includes(o.statut)) throw new Err(400, 'Commande déjà payée ou terminée : le prix ne change plus.');
+        o.frais = Math.round(N(b.frais, 0, 200, 'Prix de la livraison') * 100); o.total = o.lignes.reduce((t, l) => t + l.cents * l.q, 0) + o.frais; o.coursier.confirme = true; o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + C.euros(o.frais)); }
+      if (o.coursier && !o.coursier.confirme && (['preparation', 'prete', 'remise'].includes(b.cuisine) || ['reservee', 'en_route', 'livree'].includes(b.livraison))) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
       if (b.cuisine !== undefined) { if (!['recue', 'acceptee', 'preparation', 'prete', 'remise'].includes(b.cuisine)) throw new Err(400, 'Étape inconnue'); if (du) throw new Err(400, 'Cette commande n’est pas payée.'); if (o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.');
         S.cuisine = b.cuisine; if (b.cuisine === 'prete') o.statut = 'prete'; if (b.cuisine === 'remise') { o.statut = 'retiree'; if (S.livraison) S.livraison = 'livree'; } journal(o, 'Cuisine : ' + b.cuisine); }
       if (b.livraison !== undefined || b.livreur !== undefined || b.lien !== undefined) { if (!S.livraison) throw new Err(400, 'Cette commande est un retrait.'); if (du) throw new Err(400, 'Cette commande n’est pas payée.');
@@ -319,7 +349,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { route, routeAdmin };
+  return { route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */
