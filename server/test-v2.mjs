@@ -1,6 +1,6 @@
 // node server/test-v2.mjs — V2 checkout against fake Stripe, Mollie, HubRise and address servers (no real money, no network)
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
-const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mb2-')), PORT = 18996, U = `http://127.0.0.1:${PORT}`, F = 'http://127.0.0.1:18997';
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mb2-')), MAILD = fs.mkdtempSync(path.join(os.tmpdir(), 'mbmail-')), PORT = 18996, U = `http://127.0.0.1:${PORT}`, F = 'http://127.0.0.1:18997';
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const E = { stripe: {}, mollie: {}, hub: [], hubPanne: false, geoPanne: false, creations: 0, n: 0 };
 /* 1 km north ≈ 0.009° of latitude */
@@ -16,7 +16,7 @@ const faux = http.createServer(async (q, r) => {
   if (p === '/hub/location/orders') { if (E.hubPanne) return rep({}, 503); if (q.method === 'GET') return rep(E.hub.filter(x => x.private_ref === u.searchParams.get('private_ref'))); E.hub.push({ id: 'h' + E.hub.length, ...JSON.parse(b) }); return rep(E.hub.at(-1)); }
   rep({}, 404);
 }).listen(18997);
-const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ORIGINS: 'https://new-mamaboon-v2.test', MB_GEO_API: F + '/geo', MB_STRIPE_API: F, MB_MOLLIE_API: F, MB_HUBRISE_API: F + '/hub', MB_HUBRISE_AUTH: F + '/auth', MB_HUBRISE_ATTENTE: '10' } });
+const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_MAIL_DIR: MAILD, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ORIGINS: 'https://new-mamaboon-v2.test', MB_GEO_API: F + '/geo', MB_STRIPE_API: F, MB_MOLLIE_API: F, MB_HUBRISE_API: F + '/hub', MB_HUBRISE_AUTH: F + '/auth', MB_HUBRISE_ATTENTE: '10' } });
 let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', ipn = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' };
 const post = async (p, b, adm = false) => { const r = await fetch(U + p, { method: 'POST', headers: { ...J, 'x-real-ip': '10.0.' + (++ipn >> 8) + '.' + (ipn & 255), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; };
@@ -59,7 +59,16 @@ try {
     t('details changed', (await cp('/api/compte/modifier', { ...F0, tel: '0600000002', email: 'pirate@example.com' }, 'a')).b.tel === '0600000002' && (await cp('/api/compte', null, 'a')).b.email === 'anna@example.com'); t('changing needs a session', (await cp('/api/compte/modifier', F0)).s === 401);
     await cp('/api/compte/connexion', { email: F0.email, motdepasse: MDP }, 'b'); t('password change needs the current one', (await cp('/api/compte/motdepasse', { ancien: 'non', motdepasse: MDP + '!' }, 'a')).s === 403); t('password changed, other sessions closed', (await cp('/api/compte/motdepasse', { ancien: MDP, motdepasse: MDP + '!' }, 'a')).s === 200 && (await cp('/api/compte', null, 'a')).b.connecte && !(await cp('/api/compte', null, 'b')).b.connecte);
     t('customer list needs the admin', (await get('/api/admin/clients')).s === 401); const ad = (await get('/api/admin/clients', true)).b; t('admin sees accounts without hashes', ad.length === 1 && ad[0].commandes === 1 && !ad[0].hash && !ad[0].sel, ad); const pv = await post('/api/admin/clients/motdepasse', { id: ad[0].id }, true); c = await cp('/api/compte/connexion', { email: F0.email, motdepasse: pv.b.motdepasse }, 'b'); t('temporary password works and is flagged', c.s === 200 && c.b.provisoire && !(await cp('/api/compte', null, 'a')).b.connecte, [pv, c.b]);
-    t('delete needs the password', (await cp('/api/compte/supprimer', { ancien: 'non' }, 'b')).s === 403); t('account deleted, order kept', (await cp('/api/compte/supprimer', { ancien: pv.b.motdepasse }, 'b')).s === 200 && JSON.parse(fs.readFileSync(D + '/clients.json')).length === 0 && cmd(id1).total === 3100); t('other site refused', (await fetch(U + '/api/compte/connexion', { method: 'POST', headers: { ...J, origin: 'https://evil.example' }, body: '{}' })).status === 403); }
+    t('delete needs the password', (await cp('/api/compte/supprimer', { ancien: 'non' }, 'b')).s === 403); t('account deleted, order kept', (await cp('/api/compte/supprimer', { ancien: pv.b.motdepasse }, 'b')).s === 200 && JSON.parse(fs.readFileSync(D + '/clients.json')).length === 0 && cmd(id1).total === 3100); t('other site refused', (await fetch(U + '/api/compte/connexion', { method: 'POST', headers: { ...J, origin: 'https://evil.example' }, body: '{}' })).status === 403);
+    { /* reset link by e-mail (owner, 14 Dec 2026) */ await cp('/api/compte/creer', F0, 'r');
+      const boite = MAILD, avant = fs.readdirSync(boite).length;
+      t('reset: unknown email, same answer, no mail', (await cp('/api/compte/oubli', { email: 'nobody@example.com' })).b.ok === true && fs.readdirSync(boite).length === avant);
+      t('reset: link e-mailed', (await cp('/api/compte/oubli', { email: F0.email })).b.ok === true && fs.readdirSync(boite).length === avant + 1);
+      const eml = fs.readFileSync(path.join(boite, fs.readdirSync(boite).sort().pop()), 'utf8'), corps = Buffer.from(eml.split('\r\n\r\n')[1].replace(/\s/g, ''), 'base64').toString(), jt = (corps.match(/#reinit=([\w-]+)/) || [])[1];
+      t('reset: mail to the customer, token only in the link', /^To: <anna@example\.com>/m.test(eml) && !!jt && !fs.readFileSync(D + '/clients.json', 'utf8').includes(jt));
+      t('reset: weak password refused', (await cp('/api/compte/reinit', { jeton: jt, motdepasse: 'court' })).s === 400);
+      const ok = await cp('/api/compte/reinit', { jeton: jt, motdepasse: 'Nouveau-Mdp-2027' }, 'r'); t('reset: new password set, signed in, old session closed', ok.s === 200 && ok.b.connecte && (await cp('/api/compte/connexion', { email: F0.email, motdepasse: 'Nouveau-Mdp-2027' })).s === 200);
+      t('reset: link works once', (await cp('/api/compte/reinit', { jeton: jt, motdepasse: 'Encore-Un-2028' })).s === 400); } }
   /* couriers chosen by the customer: one order on our site, the shop confirms the price */
   { const K = async (o = {}) => ({ ...(await base({ mode: 'retrait' })), mode: 'coursier', coursier: 'uber', adresse: 'pres sophia', acces: 'Etage 2', methode: 'coursier', ...o });
     t('couriers offered at both shops', ['antibes', 'sophia'].every(b => true) && JSON.stringify((await get('/api/v2/config')).b.boutiques.antibes.coursiers) === '["uber","deliveroo","cyclo"]' && JSON.stringify((await get('/api/config')).b.coursiers.sophia) === '["uber","deliveroo","cyclo"]');

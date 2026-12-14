@@ -1,10 +1,11 @@
 // Customer accounts (owner, 14 Dec 2026): create an account or sign in while checking out, on V1, V2 and V3.
 // Optional: ordering without an account still works. An order placed while signed in is kept in the customer's list.
-// The site sends no e-mail, so an address is never proven: past orders are NOT attached by e-mail address, and a forgotten
-// password is replaced by the shop (admin, « Inscrits »). Passwords are scrypt hashes; the session cookie is HttpOnly.
+// An address is never proven at sign-up, so past orders are NOT attached by e-mail address. A forgotten password: a reset link by
+// e-mail (courriel.mjs, owner 14 Dec 2026), or a temporary password from the shop (admin, « Inscrits »). Passwords are scrypt hashes; the session cookie is HttpOnly.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { envoyerCourriel, courrielActif } from './courriel.mjs';
 
 const DUREE = 180 * 86400; // seconds
 export const motDePasseOk = m => typeof m === 'string' && m.length >= 12 && m.length <= 200 && /\d/.test(m) && /[^\p{L}\p{N}\s]/u.test(m);
@@ -60,6 +61,24 @@ export function creerComptes(C) {
       return envoyer(vue(c), 200, ouvrir(c));
     }
     if (p === '/api/compte/deconnexion') return envoyer({ connecte: false }, 200, cookie('', 0));
+    /* password reset by e-mail: the link holds a one-time token (only its hash is kept), valid 1 hour. The answer never says whether the address has an account. */
+    const empreinte = t => crypto.createHash('sha256').update(String(t)).digest('base64url');
+    if (p === '/api/compte/oubli') {
+      const email = String(b.email || '').trim().toLowerCase().slice(0, 120); limite('cpto' + ip, 6, 36e5); limite('cpto' + email, 3, 36e5); limite('cpto*', 300, 36e5);
+      if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (!courrielActif()) throw new Err(503, 'Envoi d’e-mail indisponible : appelez la boutique.');
+      const c = lire().find(x => x.email === email);
+      if (c) { const jeton = crypto.randomBytes(32).toString('base64url'); changer(c.id, x => { x.reinit = { h: empreinte(jeton), exp: Date.now() + 36e5 }; });
+        const lien = `${SECURE ? 'https' : 'http'}://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}/index.html#reinit=${jeton}`, en = c.langue === 'en';
+        const txt = en ? `Hello ${c.prenom},\n\nTo choose a new password for your MamaBoon account, open this link (valid for 1 hour):\n\n${lien}\n\nIf you did not ask for this, ignore this e-mail: your password stays the same.\n\nMamaBoon Gourmet`
+          : `Bonjour ${c.prenom},\n\nPour choisir un nouveau mot de passe pour votre compte MamaBoon, ouvrez ce lien (valable 1 heure) :\n\n${lien}\n\nSi vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.\n\nMamaBoon Gourmet`;
+        try { await envoyerCourriel(email, en ? 'MamaBoon: reset your password' : 'MamaBoon : réinitialiser votre mot de passe', txt); } catch (e) { console.error('reset e-mail:', e.message); throw new Err(502, 'L’e-mail n’a pas pu partir. Réessayez ou appelez la boutique.'); } }
+      return envoyer({ ok: true });
+    }
+    if (p === '/api/compte/reinit') {
+      limite('cptr' + ip, 20, 36e5); const h = empreinte(String(b.jeton || '').slice(0, 100)), c = lire().find(x => x.reinit && x.reinit.h === h && x.reinit.exp > Date.now());
+      if (!c) throw new Err(400, 'Lien expiré ou déjà utilisé. Demandez-en un nouveau.'); if (!motDePasseOk(b.motdepasse)) throw new Err(400, REGLE);
+      const n = await hacher(b.motdepasse), x = changer(c.id, y => { Object.assign(y, n); y.v++; delete y.provisoire; delete y.reinit; }); return envoyer(vue(x), 200, ouvrir(x));
+    }
     const moi = exiger(req);
     if (p === '/api/compte/modifier') { limite('cptm' + ip, 30, 36e5); const f = fiche(b); return envoyer(vue(changer(moi.id, c => Object.assign(c, f)))); }
     if (!['/api/compte/motdepasse', '/api/compte/supprimer'].includes(p)) throw new Err(404, 'Introuvable');
@@ -70,7 +89,7 @@ export function creerComptes(C) {
   /* admin, « Inscrits »: who has an account, and a temporary password for a customer who forgot theirs */
   async function routeAdmin(req, u, envoyer) {
     const p = u.pathname, m = req.method;
-    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; return envoyer(lire().reverse().map(({ sel, hash, v, ...c }) => ({ ...c, commandes: n[c.id] || 0 }))); }
+    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; return envoyer(lire().reverse().map(({ sel, hash, v, reinit, ...c }) => ({ ...c, commandes: n[c.id] || 0 }))); }
     if (m === 'POST' && p === '/api/admin/clients/motdepasse') {
       const b = await lireJson(req), A = 'abcdefghjkmnpqrstuvwxyz23456789', mdp = [...crypto.randomBytes(12)].map(x => A[x % A.length]).join('') + '-7'; if (!lire().some(c => c.id === b.id)) throw new Err(404, 'Compte introuvable.');
       const h = await hacher(mdp); changer(b.id, c => { Object.assign(c, h); c.v++; c.provisoire = true; }); return envoyer({ motdepasse: mdp });
