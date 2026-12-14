@@ -215,7 +215,7 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 @media(min-width:1000px){.v2-tel-seul,html[data-ui=v2]:not([data-v3]) .v2-caro,html[data-ui=v2] .v2-titre .v2-heures,html[data-ui=v2] .v2-rh{display:none}
   .v2-haut{display:block;background:#BFE3FA;border-bottom:1px solid #9ccbec}.v2-haut>div{display:flex;align-items:center;justify-content:flex-end;gap:20px;max-width:1280px;min-height:46px;margin:auto;padding:4px 24px;font:700 15px/1.25 var(--texte);color:#032F17}.v2-haut .radio{width:min(500px,50vw);margin:0}
   html[data-ui=v2]:not([data-v3]) .v2-titre h1{display:block;text-wrap:balance}
-  html[data-v3] .v2-une>.v2-go{margin-bottom:52px}}
+  html[data-v3] .v2-une>.v2-go{margin-bottom:22px}}
 /* V3 desktop (owner, 14 Dec 2026): the carousel is below the review card, so it takes the full width of the banner and its cards share it */
 @media(min-width:1000px){html[data-v3] .v2-une{grid-template-columns:minmax(0,1fr)}html[data-v3] .v2-une>.v2-caro{width:100%;max-width:none}html[data-v3] .v2-caro li{flex:1 0 170px}}
 /* owner, 14 Dec 2026: review cards open Google; every review has photos */
@@ -254,3 +254,15 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 .v2-puber{background:#000;color:#fff}.v2-puber i{color:#06c167}.v2-puber:hover{background:#1f1f1f}.v2-pdeliv{background:#00ccbc;color:#032F17}.v2-pdeliv:hover{background:#1fdccd}.v2-pcyclo{background:#f7c934;color:#032F17}.v2-pcyclo:hover{background:#ffd84d}.v2-liens .v2-b2{min-height:54px}
 .v2-choix .v2-trl{flex:none;width:auto;height:27px;margin-left:auto;background:#fff;border-radius:4px}
 @media(min-width:1000px) and (max-width:1079px){html[data-ui=v2] .v2-barre{gap:10px}html[data-ui=v2] .v2-badges{gap:5px;padding-left:2px}}
+.v3-cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.v3-membre{display:grid;gap:1px;min-height:50px;padding:7px 20px;border:0;border-radius:14px;background:#f7c934;color:#032F17;text-align:center;cursor:pointer}.v3-membre:hover{background:#ffd84d}.v3-membre:empty{visibility:hidden}.v3-membre b{font:800 16px/1.25 var(--texte)}.v3-membre small{font:700 13.500px/1.25 var(--texte)}
+@media(max-width:699px){.v3-membre{width:100%}}
+/* V3 on computers (owner, 14 Dec 2026): « Boon Business » and « Menu d'équipe » sit on the order-button row, which runs the full width under the review card */
+.v3-bl{display:none}
+@media(min-width:1000px){html[data-v3] .v2-caro .v2-clien{display:none}.v3-bl{display:flex;align-items:center;gap:10px;min-height:50px;padding:5px 18px;border-radius:14px;color:#032F17;text-decoration:none}.v3-bl svg{flex:none;width:24px;height:24px}.v3-bl span{display:grid}.v3-bl b{font:800 16px/1.2 var(--texte)}.v3-bl small{font:600 12.500px/1.25 var(--texte)}.v3-bl.v2-cb{background:var(--lime)}.v3-bl.v2-cb:hover{background:#c8e51f}.v3-bl.v2-ce{background:#7cc4f8}.v3-bl.v2-ce:hover{background:#a5d8fb}
+  html[data-v3] .v2-une:has(>.v2-gg){grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto auto auto 1fr auto auto auto;column-gap:20px}html[data-v3] .v2-une:has(>.v2-gg)>*{grid-column:1;max-width:none}
+  html[data-v3] .v2-une>.v3-promesse{grid-row:1}html[data-v3] .v2-une>.v2-titre{grid-row:2}html[data-v3] .v2-une>.v2-rangee{grid-row:3}html[data-v3] .v2-une>.v2-ou{grid-row:4;align-self:start}
+  html[data-v3] .v2-une:has(>.v2-gg)>.v2-go{grid-column:1/-1;grid-row:5;margin-top:16px}html[data-v3] .v2-une:has(>.v2-gg)>.v2-caro{grid-column:1/-1;grid-row:6}html[data-v3] .v2-une:has(>.v2-gg)>.v2-encore{grid-column:1/-1;grid-row:7}
+  html[data-v3] .v2-une>.v2-gg{position:relative;top:auto;right:auto;grid-column:2;grid-row:1/5;width:auto;justify-self:stretch;align-self:stretch;height:auto;min-height:500px;contain:size}}
+@media(min-width:1280px){html[data-v3] .v2-une:has(>.v2-gg){grid-template-columns:minmax(0,1fr) 420px}html[data-v3] .v2-une>.v2-gg{min-height:440px}}
+/* V2 on computers (owner, 14 Dec 2026): « Menu Ticket Resto » next to « Où nous trouver », jumps to the budget calculator */
+@media(min-width:1000px){.v2-ou-r{display:flex;flex-wrap:wrap;gap:0 12px}}.v2-tr-btn{background:#fff;border-color:#fff;color:#032F17;padding:9px 20px 9px 14px}.v2-tr-btn:hover{background:#eef6d8}

@@ -906,7 +906,7 @@
     <label class="choix"><input type="checkbox" name="cgv" required> <span>J’accepte les <a href="cgv.html" target="_blank">conditions de vente</a></span></label>
     <p class="erreur" id="erreur" role="alert"></p><button class="btn lime" id="payer">${carteOuverte() ? 'Payer et commander' : 'Commander'}</button><p class="petit">Paiement sécurisé sur la page du prestataire : aucun numéro de carte ne passe par notre site.</p></form>`;
   function brancherFormulaire() {
-    const f = $('#caisse'); if (!f) return;
+    const f = $('#caisse'); if (!f) return; window.MBCompte?.brancher(f, f.elements.nom.closest('label'), LANGUE === 'en');
     f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); };
     f.onsubmit = async ev => {
       ev.preventDefault(); if (apercuFerme) { $('#erreur').textContent = 'Aperçu : la vente est fermée, rien n’a été envoyé.'; return; }

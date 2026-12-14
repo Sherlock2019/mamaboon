@@ -12,6 +12,7 @@ import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
 import { creerV2, SIMU } from './v2.mjs';
+import { creerComptes } from './comptes.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -382,7 +383,7 @@ const droitsRoute = (m, p) => {
   if (p === '/api/admin/ia/production') return ['atelier'];
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
-  if (/^\/api\/admin\/abonnes/.test(p)) return ['inscrits'];
+  if (/^\/api\/admin\/(abonnes|clients)/.test(p)) return ['inscrits'];
   if (/^\/api\/admin\/avis/.test(p)) return ['avis'];
   if (/^\/api\/admin\/cv\//.test(p)) return ['equipe'];
   if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
@@ -623,7 +624,8 @@ const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).
 const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
-const V2 = creerV2({ Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const COMPTES = creerComptes({ Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
+const V2 = creerV2({ clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 async function route(req, res, u) {
@@ -632,6 +634,7 @@ async function route(req, res, u) {
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
+  if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
@@ -716,7 +719,7 @@ async function route(req, res, u) {
   if (m === 'POST' && p === '/api/orders') {
     if (ZELTY) throw new Err(403, 'Les commandes se font sur la caisse de la boutique.');
     memeSite(req); limite('cmd' + ip, 20, 6e5);
-    const o = nouvelleCommande(await lireJson(req), s);
+    const o = nouvelleCommande(await lireJson(req), s), client = COMPTES.qui(req); if (client) o.compte = client.id;
     if (o.methode === 'boutique') { journal(o, 'Commande à payer en boutique' + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
     ecrireCmd(o);
     try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
@@ -831,6 +834,7 @@ async function route(req, res, u) {
     // customers' data and money need a password of 12+ characters (set with the one-time link)
     /* owner's choice (2 Dec 2026): any password of 3+ characters unlocks everything; only "no password at all" is refused */
     const exigerFort = () => { /* every account has a password; tab rights are checked above */ };
+    if (/^\/api\/admin\/clients(\/|$)/.test(p)) return COMPTES.routeAdmin(req, u, envoyer);
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {
       exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';

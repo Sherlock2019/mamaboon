@@ -1,0 +1,81 @@
+// Customer accounts (owner, 14 Dec 2026): create an account or sign in while checking out, on V1, V2 and V3.
+// Optional: ordering without an account still works. An order placed while signed in is kept in the customer's list.
+// The site sends no e-mail, so an address is never proven: past orders are NOT attached by e-mail address, and a forgotten
+// password is replaced by the shop (admin, « Inscrits »). Passwords are scrypt hashes; the session cookie is HttpOnly.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const DUREE = 180 * 86400; // seconds
+export const motDePasseOk = m => typeof m === 'string' && m.length >= 12 && m.length <= 200 && /\d/.test(m) && /[^\p{L}\p{N}\s]/u.test(m);
+
+export function creerComptes(C) {
+  const { Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES } = C;
+  const FC = path.join(DATA, 'clients.json'), COOKIE = SECURE ? '__Host-mbc' : 'mbc', MAX = 50000;
+  const lire = () => { try { return JSON.parse(fs.readFileSync(FC, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
+  const changer = (id, fn) => { const l = lire(), c = l.find(x => x.id === id); if (!c) throw new Err(401, 'Connectez-vous.'); fn(c); ecrire(FC, l); return c; };
+  const hacher = async m => { const sel = crypto.randomBytes(16).toString('base64'); return { sel, hash: await scrypt(m, sel) }; };
+  const cookie = (v, age) => ({ 'set-cookie': `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE ? '; Secure' : ''}` });
+  /* signed with its own prefix: a customer session can never be used as an admin session, nor the other way round */
+  const ouvrir = c => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + DUREE * 1000, c: c.id, v: c.v })).toString('base64url'); return cookie(`${t}.${signer('client:' + t)}`, DUREE); };
+  /** The signed-in customer, or null. */
+  function qui(req) {
+    const x = (req.headers.cookie || '').split(/;\s*/).find(y => y.startsWith(COOKIE + '=')); if (!x) return null;
+    const [t, sig] = x.slice(COOKIE.length + 1).split('.'); if (!t || !sig || !egal(sig, signer('client:' + t))) return null;
+    try { const d = JSON.parse(Buffer.from(t, 'base64url')); return d.exp > Date.now() && lire().find(c => c.id === d.c && c.v === d.v) || null; } catch { return null; }
+  }
+  const exiger = req => { const c = qui(req); if (!c) throw new Err(401, 'Connectez-vous à votre compte.'); return c; };
+  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire,
+    commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
+  const sansBalise = (v, max, nom, oblig) => { const t = texte(v, max, nom, oblig); if (/[<>]/.test(t)) throw new Err(400, `${nom} invalide.`); return t; };
+  function fiche(b) {
+    const prenom = sansBalise(b.prenom, 60, 'Prénom'), nom = sansBalise(b.nom, 60, 'Nom'), tel = texte(b.tel, 25, 'Téléphone'), naissance = texte(b.naissance, 10, 'Date de naissance', false), codePostal = texte(b.codePostal, 10, 'Code postal', false), genre = ['femme', 'homme', 'autre'].includes(b.genre) ? b.genre : '';
+    if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
+    if (codePostal && !/^[A-Za-z0-9][A-Za-z0-9 -]{2,9}$/.test(codePostal)) throw new Err(400, 'Code postal invalide.');
+    if (naissance) { const d = new Date(naissance + 'T12:00:00Z'), a = new Date(); if (!/^\d{4}-\d{2}-\d{2}$/.test(naissance) || Number.isNaN(+d) || d.toISOString().slice(0, 10) !== naissance || naissance < '1900-01-01' || d > a) throw new Err(400, 'Date de naissance invalide.');
+      a.setUTCFullYear(a.getUTCFullYear() - 15); if (d > a) throw new Err(400, 'Compte à partir de 15 ans. Demandez à un parent de créer le sien.'); }
+    return { prenom, nom, tel, naissance, codePostal, genre };
+  }
+  const REGLE = 'Mot de passe : au moins 12 caractères, un chiffre et un caractère spécial.';
+
+  async function route(req, u, ip, envoyer) {
+    const p = u.pathname, m = req.method;
+    if (m === 'GET' && p === '/api/compte') { limite('cpt' + ip, 300, 6e5); const c = qui(req); return envoyer(c ? vue(c) : { connecte: false }); }
+    if (m !== 'POST') throw new Err(404, 'Introuvable');
+    memeSite(req); const b = await lireJson(req);
+    if (p === '/api/compte/creer') {
+      limite('cptc' + ip, 10, 36e5); limite('cptc*', 500, 36e5);
+      if (b.site) return envoyer({ ok: true }); // trap field: robots fill it, people never see it
+      const f = fiche(b), email = texte(b.email, 120, 'E-mail').toLowerCase(); if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
+      if (!motDePasseOk(b.motdepasse)) throw new Err(400, REGLE); if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions générales.');
+      const deja = () => { if (lire().some(c => c.email === email)) throw new Err(409, 'Un compte existe déjà avec cet e-mail. Connectez-vous.'); }; deja();
+      const h = await hacher(b.motdepasse); deja(); const l = lire(); if (l.length >= MAX) throw new Err(503, 'Création de compte indisponible pour le moment.');
+      const c = { id: crypto.randomBytes(9).toString('base64url'), email, ...f, ...h, v: 1, le: new Date().toISOString(), cgv: new Date().toISOString(), langue: b.langue === 'en' ? 'en' : 'fr' }; l.push(c); ecrire(FC, l);
+      return envoyer(vue(c), 201, ouvrir(c));
+    }
+    if (p === '/api/compte/connexion') {
+      const email = String(b.email || '').trim().toLowerCase().slice(0, 120); limite('cpti' + ip, 20, 9e5); limite('cpte' + email, 30, 9e5);
+      const c = lire().find(x => x.email === email), h = await scrypt(String(b.motdepasse || '').slice(0, 200), c ? c.sel : 'x');
+      if (!c || !egal(h, c.hash)) throw new Err(401, 'E-mail ou mot de passe incorrect.');
+      return envoyer(vue(c), 200, ouvrir(c));
+    }
+    if (p === '/api/compte/deconnexion') return envoyer({ connecte: false }, 200, cookie('', 0));
+    const moi = exiger(req);
+    if (p === '/api/compte/modifier') { limite('cptm' + ip, 30, 36e5); const f = fiche(b); return envoyer(vue(changer(moi.id, c => Object.assign(c, f)))); }
+    if (!['/api/compte/motdepasse', '/api/compte/supprimer'].includes(p)) throw new Err(404, 'Introuvable');
+    limite('cptp' + ip, 15, 9e5); limite('cptp' + moi.id, 15, 9e5); if (!egal(await scrypt(String(b.ancien || '').slice(0, 200), moi.sel), moi.hash)) throw new Err(403, 'Mot de passe actuel incorrect.');
+    if (p === '/api/compte/motdepasse') { if (!motDePasseOk(b.motdepasse)) throw new Err(400, REGLE); const h = await hacher(b.motdepasse), c = changer(moi.id, x => { Object.assign(x, h); x.v++; delete x.provisoire; }); return envoyer(vue(c), 200, ouvrir(c)); }
+    ecrire(FC, lire().filter(c => c.id !== moi.id)); return envoyer({ connecte: false }, 200, cookie('', 0)); // orders stay, for the accounts, without a link to a person's account
+  }
+  /* admin, « Inscrits »: who has an account, and a temporary password for a customer who forgot theirs */
+  async function routeAdmin(req, u, envoyer) {
+    const p = u.pathname, m = req.method;
+    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; return envoyer(lire().reverse().map(({ sel, hash, v, ...c }) => ({ ...c, commandes: n[c.id] || 0 }))); }
+    if (m === 'POST' && p === '/api/admin/clients/motdepasse') {
+      const b = await lireJson(req), A = 'abcdefghjkmnpqrstuvwxyz23456789', mdp = [...crypto.randomBytes(12)].map(x => A[x % A.length]).join('') + '-7'; if (!lire().some(c => c.id === b.id)) throw new Err(404, 'Compte introuvable.');
+      const h = await hacher(mdp); changer(b.id, c => { Object.assign(c, h); c.v++; c.provisoire = true; }); return envoyer({ motdepasse: mdp });
+    }
+    throw new Err(404, 'Introuvable');
+  }
+  return { route, routeAdmin, qui };
+}
