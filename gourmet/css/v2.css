@@ -271,3 +271,9 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 .v2-appel{padding:12px 16px;border-radius:14px;background:var(--menthe);font-weight:700}
 .v2-membre{display:inline-flex!important;align-items:center;gap:7px}.v2-membre svg{flex:none;width:18px;height:18px}.v2-nav .v2-membre{background:var(--vert);color:#fff}.v2-nav .v2-membre:hover{background:#0b4a26}
 @media(min-width:1000px) and (max-width:1199px){html[data-ui=v2] .v2-nav>div{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav a{padding:9px 7px;font-size:13.5px}}
+/* V3 phones (owner, 14 Dec 2026): Boon Business and Menu d'équipe leave the big carousel (they stretched to the height of the big dish cards)
+   and become two compact buttons under the order buttons, like on desktop */
+@media(max-width:999px){html[data-v3] .v2-caro .v2-clien{display:none}
+  html[data-v3] .v3-bl{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-radius:14px;color:#032F17;text-decoration:none}html[data-v3] .v3-bl svg{flex:none;width:22px;height:22px}
+  html[data-v3] .v3-bl span{display:grid;min-width:0}html[data-v3] .v3-bl b{font:800 15px/1.2 var(--texte)}html[data-v3] .v3-bl small{font:600 12px/1.25 var(--texte)}
+  html[data-v3] .v3-bl.v2-cb{background:var(--lime)}html[data-v3] .v3-bl.v2-ce{background:#7cc4f8}}
