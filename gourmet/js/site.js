@@ -179,6 +179,34 @@
   /* Google reviews with the customers' photos, large, on the home page and Menu Business of V1, V2 and V3 (owner, 14 Dec 2026).
      Texts and photos: /api/v2/config (server/v2.mjs, or the list saved in the admin). Each card opens Google: its own link when the admin has one, else the reviews of the Antibes page. */
   const GOOGLE_AVIS = 'https://www.google.com/maps/search/?api=1&query=MamaBoon+Antibes&query_place_id=ChIJ75XS_afVzRIRXKOzg6o8asg';
+  /* owner, 14 Dec 2026: "add the v3 intro section to v1 above Menu Gourmet". Same texts and buttons as V3's home banner, in V1's own code (V1 loads no V2 file). */
+  function introV3() {
+    const men = $('#traiteur'); if (V2() || !men || $('#intro-v3')) return;
+    const en = LANGUE === 'en', T = (f, e) => en ? e : f, svg = d => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const I = { sac: '<path d="M5 8h14l1 12H4Z M8.5 8V6.5a3.500 3.500 0 0 1 7 0V8"/>', camion: '<path d="M2 6h12v10H2Z M14 10h4l4 3v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>', equipe: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.500"/><path d="M15.500 14.200A5 5 0 0 1 21 19"/>', lieu: '<path d="M12 22s7-7.300 7-12.500a7 7 0 0 0-14 0C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/>' };
+    const COUL = { uber: ['iv-uber', 'Uber Direct', T('Coursier jusqu’à votre adresse', 'Courier to your address')], deliveroo: ['iv-deliv', 'deliveroo express', T('Coursier jusqu’à votre adresse', 'Courier to your address')], cyclo: ['iv-cyclo', '🚲 CycloSophia', T('À vélo-cargo, Sophia Antipolis', 'By cargo bike, Sophia Antipolis')] };
+    const z = document.createElement('section'); z.id = 'intro-v3'; z.className = 'iv'; z.setAttribute('data-brut', '');
+    z.innerHTML = `<div class="iv-g"><img class="iv-logo" src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"><h2>${T('Le Meilleur du Vietnam et de la France dans votre assiette', 'The best of Vietnam and France on your plate')}</h2><p>${T('Le goût du Vietnam, avec les saveurs des produits locaux.', 'The taste of Vietnam, with the flavours of local produce.')}</p>
+      <div class="iv-l"><a class="iv-ou" href="boutiques.html">${T('Où nous trouver ?', 'Where to find us?')}</a><button type="button" class="iv-membre"></button></div>
+      <h3>${T('Régalez-vous en 2 étapes', 'Enjoy your meal in 2 steps')}</h3>
+      <div class="iv-l"><label class="iv-suis">${svg(I.lieu)}<span>${T('Je suis à', 'I am in')}</span><select>${Object.entries(BOUTIQUES).map(([k, b]) => `<option value="${k}">${esc(b.nom)}</option>`).join('')}</select></label><div class="iv-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-iv="retrait">${svg(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-iv="livraison">${svg(I.camion)}${T('Livraison', 'Delivery')}</button></div></div>
+      <div class="iv-liv" hidden></div></div><aside class="iv-avis" aria-label="${T('Avis Google', 'Google reviews')}" hidden></aside>
+      <div class="iv-go"><a class="iv-b1" href="#carte">${T('Commander maintenant', 'Order now')}</a><a class="iv-b2" href="business.html#calc-equipe">${svg(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a><a class="iv-b1 iv-d" data-pour="sophia" href="business.html">${svg(I.sac)}<span><b>Boon Business</b><small>${T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')}</small></span></a></div>`;
+    men.before(z);
+    const sel = z.querySelector('select'), liv = z.querySelector('.iv-liv');
+    const aff = () => { const m = lire('v2-mode', 'retrait'), l = ((CONFIG.coursiers || {})[boutique] || []).filter(k => COUL[k]), c = lire('v2-coursier', ''); sel.value = boutique; z.querySelectorAll('[data-iv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.iv === m)); liv.hidden = m !== 'livraison';
+      const ap = `<a class="iv-tel" href="${tel()}">${T('Appeler la boutique', 'Call the shop')}</a>`;
+      liv.innerHTML = l.length ? `<p><b>${T('La livraison par :', 'Delivery by:')}</b></p><div class="iv-l">${l.map(k => `<button type="button" class="iv-cou ${COUL[k][0]}" data-iv-cou="${k}" aria-pressed="${c === k}"><b class="notranslate" translate="no">${COUL[k][1]}</b><small>${COUL[k][2]}</small></button>`).join('')}${ap}</div><p>${T('Vous commandez ici, une seule fois. La boutique confirme le prix de la livraison par téléphone.', 'You order here, only once. The shop confirms the delivery price by phone.')}</p>` : `<p>${T('La livraison est fermée pour le moment.', 'Delivery is closed for now.')}</p>${ap}`; };
+    z.addEventListener('click', e => { const m = e.target.closest('[data-iv]'), k = e.target.closest('[data-iv-cou]'); if (m) { ecrire('v2-mode', m.dataset.iv); aff(); }
+      if (k) { ecrire('v2-mode', 'livraison'); ecrire('v2-coursier', k.dataset.ivCou); if (Object.keys(panier).length) { location.href = 'panier.html'; return; } aff(); const n = COUL[k.dataset.ivCou][1].replace(/^🚲 /, ''); toast(T(`Livraison par ${n}. Choisissez vos plats.`, `Delivery by ${n}. Choose your dishes.`)); $('#carte')?.scrollIntoView(); } });
+    /* the header's shop selector stays the only place that changes the shop */
+    sel.onchange = () => { const h = $('#boutique'); h.value = sel.value; h.dispatchEvent(new Event('change', { bubbles: true })); }; $('#boutique')?.addEventListener('change', () => setTimeout(aff)); aff();
+    window.MBCompte?.bouton(z.querySelector('.iv-membre'), en);
+    fetch('/api/v2/config').then(r => r.json()).then(o => { const q = ((o.boutiques || {})[boutique] || {}).citations || []; if (!q.length) return; const LG = LG_AVIS, dit = c => { const t = c.trad || {}, v = t.de !== LG && t[LG]; return v ? [v, T(' · traduit', ' · translated')] : [c.texte, '']; }, mois = m => m ? new Date(m + '-15T12:00:00').toLocaleDateString(en ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }) : '';
+      const a = z.querySelector('.iv-avis'); a.hidden = false; a.innerHTML = `<div class="iv-at"><a href="${GOOGLE_AVIS}" target="_blank" rel="noopener"><img src="assets/google-avis.png" width="178" height="40" alt="${T('Google, 993 avis', 'Google, 993 reviews')}"></a>${q.length > 1 ? `<button type="button" aria-label="${T('Avis suivant', 'Next review')}"></button>` : ''}</div><div class="iv-af"></div><small>Gault&amp;Millau 2024 2025</small>`;
+      const b = a.querySelector('button'); let i = 0; const voir = () => { const c = q[i], [tx, tr] = dit(c), ph = c.photos || (c.photo ? [c.photo] : []); if (b) b.textContent = `${i + 1} / ${q.length} ›`; a.querySelector('.iv-af').innerHTML = `<div class="iv-qui"><i aria-hidden="true">${esc([...c.nom][0].toUpperCase())}</i><span><b class="notranslate" translate="no">${esc(c.nom)}</b><small><em role="img" aria-label="${T(`${c.note} étoiles sur 5`, `${c.note} out of 5 stars`)}">${'★'.repeat(c.note)}</em> ${mois(c.mois)}${tr}</small></span></div><a class="iv-tx${ph.length ? '' : ' iv-seul'}" href="${esc(c.lien || GOOGLE_AVIS)}" target="_blank" rel="noopener">${esc(tx)}</a>${ph.length ? `<div class="iv-ph">${ph.slice(0, 2).map(p => `<img src="${esc(p)}" alt="${T('Plat MamaBoon, photo de', 'MamaBoon dish, photo by')} ${esc(c.nom)}">`).join('')}</div>` : ''}`; };
+      voir(); const va = () => { i = (i + 1) % q.length; voir(); }, h = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => { if (!document.hidden && a.offsetParent && !a.matches(':hover') && !a.contains(document.activeElement)) va(); }, 6000); if (b) b.onclick = () => { clearInterval(h); va(); }; }).catch(() => { /* no review card */ });
+  }
   async function avisClients() {
     const vue = document.body.dataset.vue || 'traiteur'; if (document.body.dataset.page !== 'trattoria' || !/^(traiteur|business)$/.test(vue) || $('#avis-clients')) return;
     let l = []; try { l = (((await (await fetch('/api/v2/config')).json()).boutiques || {})[boutique] || {}).citations || []; } catch { return; }
@@ -865,7 +893,7 @@
   const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', boutique: 'Payer au retrait, en boutique', ticket: 'Ticket Restaurant, au retrait en boutique' };
   /* Ticket Restaurant is offered wherever paying at pickup is open (owner, 14 Dec 2026) */
   const moyens = () => CONFIG.methodes.flatMap(m => m === 'boutique' ? ['boutique', 'ticket'] : [m]), LOGO_TR = '<img class="tr-logo" src="assets/ticket-restaurant.png" width="64" height="27" alt="Ticket Restaurant">';
-  let saisie = {};
+  let saisie = lire('v2-mode', '') === 'livraison' && lire('v2-coursier', '') ? { recep: lire('v2-coursier', '') } : {};
   const jour = n => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); };
   /* everything in the basket is ordered on Zelty; say plainly what Zelty does not offer */
   const surZelty = id => id === 't-bieres' || CARTE.some(s => s.id !== 'aussi' && s.plats.some(p => p.id === id && p.prix && !p.horsZelty));
@@ -907,7 +935,7 @@
     const f = $('#caisse'); if (!f) return; window.MBCompte?.brancher(f, f.elements.nom.closest('label'), LANGUE === 'en');
     const livre = () => { const r = f.elements.recep, v = r.value ?? ''; return v === 'retrait' ? '' : v; };
     const voirRecep = () => { const k = livre(); f.querySelectorAll('.c-ret').forEach(e => { e.hidden = !!k; }); f.querySelectorAll('.c-cou').forEach(e => { e.hidden = !k; }); f.elements.livadr.required = !!k; $('#payer').textContent = !k && carteOuverte() ? 'Payer et commander' : 'Commander'; };
-    f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); }; f.addEventListener('change', e => { if (e.target.name === 'recep') voirRecep(); }); voirRecep();
+    f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); }; f.addEventListener('change', e => { if (e.target.name === 'recep') { voirRecep(); ecrire('v2-mode', livre() ? 'livraison' : 'retrait'); if (livre()) ecrire('v2-coursier', livre()); } }); voirRecep();
     f.onsubmit = async ev => {
       ev.preventDefault(); if (apercuFerme) { $('#erreur').textContent = 'Aperçu : la vente est fermée, rien n’a été envoyé.'; return; }
       const d = Object.fromEntries(new FormData(f)), b = $('#payer'); b.disabled = true; $('#erreur').textContent = '';
@@ -1220,6 +1248,7 @@
         [...$('#contenu').children].forEach(x => { if (!garder.some(q => x.matches(q))) x.remove(); });
         /* owner 7 Dec 2026: the radio band on top of the menu; on Boon Business it opens on BFM Business */
         if (vue === 'traiteur' || vue === 'business') radioEnHaut();
+        if (vue === 'traiteur') introV3();
         if (vue === 'business' && $('.composer-b')) $('.composer-b').open = true;
         /* the composer, team calculator, team menus and ready-made menus straight under Ticket Resto Menu, out of the dish fold (owner, 5 Dec 2026) */
         if (vue === 'business' && $('.composer-b')) $('.composer-b').before(...['#composer', '#calc-equipe', '#menus-equipe', '.idees'].map(q => $(q)).filter(Boolean));
