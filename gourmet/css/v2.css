@@ -208,3 +208,10 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(min-width:1000px){.v3-promesse .v3-note{display:none}}
 /* V3: the 2-step order block opens the page, so the promise below it gets some air */
 html[data-v3] .v2-une>.v2-go+.v3-promesse{margin-top:22px;padding-top:18px;border-top:1px solid #ffffff26}
+/* owner, 14 Dec 2026: V2 desktop back to the 13 Dec layout (light-blue bar with radio and hours, title and review card in the banner,
+   best sellers in a grid), with the larger review card. Phones keep the carousel. V3 is not touched. */
+.v2-haut{display:none}
+@media(max-width:999px){.v2-ordi{display:none!important}}
+@media(min-width:1000px){.v2-tel-seul,html[data-ui=v2]:not([data-v3]) .v2-caro,html[data-ui=v2]:not([data-v3]) .v2-titre .v2-heures,html[data-ui=v2]:not([data-v3]) .v2-rh{display:none}
+  .v2-haut{display:block;background:#BFE3FA;border-bottom:1px solid #9ccbec}.v2-haut>div{display:flex;align-items:center;justify-content:flex-end;gap:20px;max-width:1280px;min-height:46px;margin:auto;padding:4px 24px;font:700 15px/1.25 var(--texte);color:#032F17}.v2-haut .radio{width:min(500px,50vw);margin:0}
+  html[data-ui=v2]:not([data-v3]) .v2-titre h1{display:block;text-wrap:balance}}

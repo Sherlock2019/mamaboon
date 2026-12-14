@@ -44,7 +44,7 @@ window.MBV2 = (() => {
   const teinte = h => /^croisiere/.test(h) ? 'n-or' : /^market/.test(h) ? 'n-jaune' : /^franchise/.test(h) ? 'n-bleu' : '';
   function entete() {
     const l = X.GT || X.LANGUE, ici = location.pathname.split('/').pop() || 'index.html', cur = h => h.split('?')[0] === ici ? ' aria-current="page"' : '';
-    $('#entete').insertAdjacentHTML('beforebegin', `<header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? `Aperçu privé de la ${window.MB_V3 ? 'V3' : 'V2'} : vos commandes sont des essais.` : `Aperçu de la ${window.MB_V3 ? 'V3' : 'V2'} : les commandes sont fermées.`} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
+    $('#entete').insertAdjacentHTML('beforebegin', `${window.MB_V3 ? '' : `<div class="v2-haut" id="v2-haut"><div><span>${esc(X.shop().horaires)}</span></div></div>`}<header class="v2-tete" id="v2-tete">${window.MB_UI_ACTIVE !== 'v2' ? `<p class="v2-apercu" data-brut>${C.admin ? `Aperçu privé de la ${window.MB_V3 ? 'V3' : 'V2'} : vos commandes sont des essais.` : `Aperçu de la ${window.MB_V3 ? 'V3' : 'V2'} : les commandes sont fermées.`} <a href="?ui=off">Revenir à la V1</a></p>` : ''}
       <div class="v2-barre"><button type="button" class="v2-ic" id="v2-burger" aria-expanded="false" aria-controls="v2-tiroir" aria-label="${T('Menu', 'Menu')}">${SVG(I.menu)}</button>
       <a class="v2-logo logo" href="index.html"><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"></a>
       <div class="v2-badges"><img src="assets/gault-millau.png" width="56" height="56" alt="Gault&amp;Millau 2024 2025"><a class="v2-gl" href="${GOOGLE}" target="_blank" rel="noopener"><img src="assets/google-avis.png" width="178" height="40" alt="${T('Google, 993 avis', 'Google, 993 reviews')}"></a><img class="tr" src="assets/ticket-restaurant.png" width="100" height="42" alt="Ticket Restaurant"><div class="v2-rh" id="v2-rh"></div><a class="v2-tel" href="${X.tel()}">${T('Téléphone', 'Phone')}<b>${X.shop().tel}</b></a></div>
@@ -62,7 +62,7 @@ window.MBV2 = (() => {
     document.addEventListener('click', clic);
     /* owner, 13 Dec 2026: the radio sits in the green header, after the Ticket Restaurant badge. Where there is no room it goes to the top of the page
        (or the folded block of the home page); phones keep it folded lower. */
-    if (!/^(panier|commande|inscription)$/.test(X.page)) { const poser = () => { const z = $('#v2-rh'); let r = $('#radio');
+    if (!/^(panier|commande|inscription)$/.test(X.page)) { const poser = () => { /* owner, 14 Dec 2026: V2 desktop has the radio in the light-blue bar again; V3 keeps it in the green header */ const z = $('#v2-haut>div') || $('#v2-rh'); let r = $('#radio');
       /* owner, 13 Dec 2026: on phones the radio sits at the top of the page, just under the header, instead of folded lower down. */
       if (!matchMedia('(min-width:1000px)').matches) { let t = $('#v2-rtop'); if (!t) { $('#contenu').insertAdjacentHTML('beforebegin', '<div id="v2-rtop" class="v2-rtop"></div>'); t = $('#v2-rtop'); }
         if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { r.classList.remove('dans-barre'); t.append(r); }
@@ -70,7 +70,7 @@ window.MBV2 = (() => {
         document.documentElement.classList.add('v2-radio-haut'); return; }
       document.documentElement.classList.remove('v2-radio-haut');
       if (!r) { z.insertAdjacentHTML('afterbegin', X.blocRadio(X.boutique())); X.lancerRadio(); r = $('#radio'); }
-      if (z.clientWidth >= 110) { if (r.parentNode !== z) z.append(r); r.classList.add('sans-rech', 'dans-barre'); } else if (r.parentNode === z) ranger(r); };
+      if (z.clientWidth >= 110) { if (r.parentNode !== z) z.prepend(r); r.classList.add('sans-rech', 'dans-barre'); } else if (r.parentNode === z) ranger(r); };
       const ranger = r => { r.classList.remove('sans-rech', 'dans-barre'); const d = $('#v2-radio'); if (d) d.lastElementChild.append(r); else $('#contenu').prepend(r); };
       poser(); let la = innerWidth; addEventListener('resize', () => { if (innerWidth !== la) { la = innerWidth; poser(); } }); }
   }
@@ -199,11 +199,13 @@ window.MBV2 = (() => {
     const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
     /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
     const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${(V3 ? l => l.map(([, h]) => h).join('') : caroMix)(ved.map(id => { const p = plat(id); return [p, `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`]; }))}${caroLiens()}</ul></div>${V3 ? caroAvis() : ''}` : '';
-    const etapes = `${titre(T('Votre repas en 2 étapes', 'Your meal in 2 steps'))}
+    const court = T('Votre repas en 2 étapes', 'Your meal in 2 steps');
+    /* owner, 14 Dec 2026: V2 desktop = title, order buttons and review card in the banner, best sellers in a grid under it; the carousel is for phones */
+    const etapes = `${titre(V3 ? court : `<span class="v2-tel-seul">${court}</span><span class="v2-ordi">${T('Votre repas vietnamien, en deux étapes', 'Your Vietnamese meal, in two steps')}</span>`)}
         <div class="v2-rangee">${choixBtq(true)}<div class="v2-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-v2-mode="retrait">${SVG(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-v2-mode="livraison">${SVG(I.camion)}${T('Livraison', 'Delivery')}</button></div></div><div class="v2-ou" id="v2-ou" hidden></div>
         <div class="v2-go"><a class="v2-b1" href="#la-carte">${T('Commander maintenant', 'Order now')}</a><a class="v2-b2" href="business.html">${SVG(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a></div>`;
     $('#contenu').innerHTML = `<div class="v2-page"><section class="v2-une">${/* owner, 13 Dec 2026: V2 = best-seller carousel, title, order buttons, reviews. V3 = "Votre repas en 2 étapes" first, right under the radio, then the promise, the big carousel and the reviews */ V3 ? etapes + promesse() + caro : caro + etapes}${avis()}${derniere()}</section>${V3 ? quiSommesNous() : ''}
-      ${/* owner, 13 Dec 2026: the best sellers are in the carousel at the top, so no second list here */ ''}
+      ${/* phones have the best sellers in the carousel at the top, so this list is for desktop */ !V3 && ved.length ? `<section class="v2-bloc v2-ordi" id="v2-ventes"><h2>${T('Nos meilleures ventes', 'Our bestsellers')}</h2><ul class="v2-plats">${ved.map(id => carte(plat(id))).join('')}</ul></section>` : ''}
       <section class="v2-bloc" id="la-carte"><h2>${T('Toute la carte', 'Full menu')}</h2><div class="v2-outils"><label class="v2-cherche">${SVG(I.loupe)}<span class="hors-ecran">${T('Chercher', 'Search')}</span><input type="search" id="v2-q" maxlength="60" placeholder="${T('Plat, ingrédient…', 'Dish, ingredient…')}"></label><div class="v2-filtres"><button type="button" data-f="vege" aria-pressed="false">${T('Végétarien', 'Vegetarian')}</button><button type="button" data-f="sansPorc" aria-pressed="false">${T('Sans porc', 'No pork')}</button><label>${T('Prix max', 'Max price')} <select id="v2-max"><option value="0">${T('Tous', 'Any')}</option>${[10, 12, 15, 18].map(n => `<option value="${n}">${n} €</option>`).join('')}</select></label></div></div>
         <nav class="v2-cats" aria-label="${T('Catégories', 'Categories')}">${SECS().map(([k, n]) => `<a href="#${k}">${n}</a>`).join('')}</nav><div id="v2-liste"></div></section>
       ${blocTR()}${secondaire()}</div>`;
