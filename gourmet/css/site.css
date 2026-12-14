@@ -1441,3 +1441,8 @@ dialog.mbc-p{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);height:100dv
 .pliable h2 button::after{content:"liste\00a0\25BC";flex:none;padding:6px 12px;border:2px solid #2f7d3a;border-radius:99px;background:#eef7e6;color:#2f7d3a;font:800 15px/1 var(--titre);white-space:nowrap}
 .pliable.ouverte h2 button::after{content:"liste\00a0\25B2";background:#2f7d3a;color:#fff}
 :lang(en) .pliable h2 button::after{content:"list\00a0\25BC"}:lang(en) .pliable.ouverte h2 button::after{content:"list\00a0\25B2"}
+/* V1 (owner, 14 Dec 2026): colored category pills above the menu, as on V2/V3 (sticky on phones, under the header) */
+.cats-v1{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;margin:14px 0 0;padding:8px var(--marge);background:#fffdf4;scrollbar-width:none}.cats-v1::-webkit-scrollbar{display:none}
+.cats-v1 a{flex:none;display:flex;align-items:center;min-height:42px;padding:0 16px;border-radius:21px;color:#032F17;font:800 16px/1 var(--titre);text-decoration:none;white-space:nowrap}
+.cats-v1 a:nth-child(6n+1){background:#b9d80c}.cats-v1 a:nth-child(6n+2){background:#f7c934}.cats-v1 a:nth-child(6n+3){background:#7cc4f8}.cats-v1 a:nth-child(6n+4){background:#ffb45c}.cats-v1 a:nth-child(6n+5){background:#8fdcc4}.cats-v1 a:nth-child(6n){background:#ffc2b0}
+#carte .carte-section{scroll-margin-top:70px}
