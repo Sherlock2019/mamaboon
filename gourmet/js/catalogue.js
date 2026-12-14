@@ -571,7 +571,8 @@ const BANNIERE = [
   ['banhmi-saigon', 'Bánh mì Saïgon', 'Porc rôti croustillant, baguette label rouge', 'banhmi-2', 'soleil'],
   ['boon-hoian', 'Boon Hoï An', 'Poulet fermier à la citronnelle', 'boons-2', 'lime']
 ];
-const PHOTOS_AUSSI = ['traiteur/pho', null, 'traiteur/baie-halong', null, 'bubble-tea.png', 'traiteur/mocktails', 'traiteur/mocktails'];
+/* Salade fraîcheur and Mama Riz Coco: free-licence illustration photos (credits-photos.html) until the owner sends their own (14 Dec 2026) */
+const PHOTOS_AUSSI = ['traiteur/pho', 'carte/aussi-1', 'traiteur/baie-halong', 'carte/aussi-3', 'bubble-tea.png', 'traiteur/mocktails', 'traiteur/mocktails'];
 
 /* Everything from the trattoria that has a price and can go in the basket */
 const PLATS_VENTE = () => [

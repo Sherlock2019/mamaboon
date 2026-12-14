@@ -36,6 +36,33 @@ const CITATIONS = [
 const AVIS_ANTIBES = new Set(CITATIONS.map(c => c.texte));
 const PHOTOS_NOM = { 'Linnea Rosén': ['assets/avis-linnea.webp'], 'Will Tyldesley': ['assets/avis/will-1.webp', 'assets/avis/will-2.webp'], 'Stephen Hwang': ['assets/avis/stephen-1.webp'], 'Eliza Clotea': ['assets/avis/eliza-1.webp'], 'Ava Johns': ['assets/avis/ava-1.webp', 'assets/avis/ava-2.webp'], 'Hasini garikapati': ['assets/avis/hasini-1.webp', 'assets/avis/hasini-2.webp'], 'C J': ['assets/avis/cj-1.webp', 'assets/avis/cj-2.webp'], 'Evelyn Freja': ['assets/avis/evelyn-1.webp'], 'Francesco -NL-': ['assets/avis/francesco-1.webp'] };
 const PHOTO_AVIS = Object.fromEntries(CITATIONS.filter(c => PHOTOS_NOM[c.nom]).map(c => [c.texte, PHOTOS_NOM[c.nom]]));
+/* translations shown to visitors in their language (owner, 14 Dec 2026), always marked as translated; the original stays on Google */
+const TRAD_NOM = {
+  'Linnea Rosén': { de: 'en', fr: 'Mon premier phở, mais certainement pas le dernier !! Vraiment délicieux, et le patron est très gentil et accueillant. Excellent rapport qualité-prix, je recommande !' },
+  'Will Tyldesley': { de: 'en', fr: 'La meilleure cuisine vietnamienne de ma vie ! Et un choix sans gluten incroyable sur toute la carte. Nous avons pris le bánh mì au bœuf, le boon au porc et le boon au curry de tofu. Les boons sont servis avec des nems, délicieux et eux aussi sans gluten. Je recommande vivement. Le restaurant est dans une jolie rue calme du vieil Antibes.' },
+  'Stephen Hwang': { de: 'en', fr: 'Cuisine vietnamienne très fraîche et délicieuse. Nous avons pris le phở au bœuf et le boon au porc croustillant. Les deux étaient excellents ! Je recommande vivement.' },
+  'Eliza Clotea': { de: 'en', fr: 'Très bonne cuisine et personnel vraiment sympathique. Nous avons choisi l’adresse pour son option végane, le Boon végan, qui était délicieux. Les nems étaient les meilleurs que j’aie jamais mangés. Merci !' },
+  'Ava Johns': { de: 'en', fr: 'Une ruelle adorable et une cuisine vietnamienne étonnamment SUPER fraîche et pleine de saveurs. Je ne m’attendais pas à adorer un repas asiatique à Antibes, mais c’était un repas génial, qui m’a semblé très sain et intéressant. La viande était bien cuite et le bol de riz était …' },
+  'Hasini garikapati': { de: 'en', fr: 'Niché dans une ruelle du centre d’Antibes, cet endroit mérite qu’on y mange. D’abord, on commande simplement, puis les plats arrivent en moins de 5 minutes. La cuisine était délicieuse, nous n’en avons pas laissé une miette. Nous avons pris un boon végétarien et un boon au porc. Le patron lui-même était si sympathique et gentil. Nous avons adoré l’expérience' },
+  'C J': { de: 'en', fr: 'Une cuisine tout simplement incroyable et très authentique. Le patron est fantastique, très accueillant, et sa passion pour ce qu’il fait se retrouve dans la cuisine, le service et l’ambiance. J’ai vécu 8 mois au Vietnam et je m’y suis retrouvé d’un coup. Le …' },
+  'Evelyn Freja': { de: 'en', fr: 'Un endroit fabuleux dans une belle ruelle calme. Ils ont su s’adapter à des allergies aux fruits à coque et au gluten. La perfection : une cuisine délicieuse et un personnel si gentil. Nous reviendrons. MERCI BEAUCOUP ! …' },
+  'Francesco -NL-': { de: 'en', fr: 'Bonne cuisine vietnamienne. Simple, mais d’excellente qualité, et une très belle histoire derrière le nom du lieu.' },
+  'Anna': { de: 'en', fr: 'J’ai pris un délicieux repas sans gluten ici. Le patron connaissait très bien les allergènes et a adapté un plat à mes allergies alimentaires. Non seulement le repas était super, mais le patron était si gentil et accueillant…' },
+  'Mihai Leonte': { de: 'en', fr: 'Le phở était vraiment bon. Des ingrédients de bonne qualité. J’ai adoré !' },
+  'Mael CORMIER': { de: 'en', fr: 'Une cuisine incroyable et un patron passionné, je recommande !!' },
+  'Darren Grieves': { de: 'en', fr: '…La cuisine était colorée, fraîche et délicieuse, et mes enfants ont adoré. Le porc était incroyablement croustillant à l’extérieur et fondant à l’intérieur. Et les nems dans les bols de nouilles étaient exceptionnels…' },
+  'Didier BERGERON': { de: 'fr', en: 'Top.. simple, good and high quality.' }
+};
+const TRAD = Object.fromEntries(CITATIONS.filter(c => TRAD_NOM[c.nom]).map(c => [c.texte, TRAD_NOM[c.nom]]));
+/* exact Google address of a review (owner, 14 Dec 2026); a link typed in the admin wins; the others open the shop's Google page */
+const ID_AVIS = {
+  'Will Tyldesley': 'Ci9DQUlRQUNvZENodHljRjlvT21sbk0yOWtTMWx4VWxOWlowUkhNa1Z0YkRWdmMzYxAB',
+  'Eliza Clotea': 'Ci9DQUlRQUNvZENodHljRjlvT213MVUwNHRNbWRTY0ZVNVExUnZVRmRqUmpSS1lWRRAB',
+  'Ava Johns': 'Ci9DQUlRQUNvZENodHljRjlvT2poTlpEZDNVMjFNWDJWR2JESlFSbEZGUmxKQ05uYxAB',
+  'Hasini garikapati': 'Ci9DQUlRQUNvZENodHljRjlvT2xRM1psWnBNRFpzZW1remRETnpXa2RRY0VkWU5sRRAB',
+  'Darren Grieves': 'Ci9DQUlRQUNvZENodHljRjlvT25kTVZHbG1hVTVEY1hSdWNuUkhXRkpsTjNGNVRHYxAB'
+};
+const LIEN_AVIS = Object.fromEntries(CITATIONS.filter(c => ID_AVIS[c.nom]).map(c => [c.texte, `https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1s${ID_AVIS[c.nom]}!2m1!1s0x12cdd5a7fdd295ef:0xc86a3caa83b3a35c!3m1!1s2`]));
 const BTQ = b => ({
   retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS,
   livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
@@ -122,7 +149,7 @@ export function creerV2(C) {
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */

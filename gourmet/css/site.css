@@ -1354,6 +1354,9 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 .barre .radio.dans-barre select,.radio.dans-barre select{width:100%;max-width:none;min-height:30px;padding:2px 6px;border-radius:9px;background:#fff;color:#032F17!important;font:600 13px/1.2 var(--texte)}
 .barre.avec-radio #horaires{margin-left:0!important}
 @media(min-width:1271px){.barre.radio-serre .app .long{display:none!important}.barre.radio-serre .app .court{display:inline!important}.barre.radio-serre #horaires{max-width:215px;font-size:14.5px!important}}
+/* V1: opening hours right after « Où nous trouver », radio at the right end (owner, 14 Dec 2026) */
+@media(min-width:861px){.barre #horaires{margin-left:0!important;text-align:left}.barre .radio.dans-barre{margin:0 0 0 auto}}
+#pied .pied-promesse{margin:14px 0 18px;max-width:20em;color:#FCEFD0;font:800 clamp(22px,1.9vw,30px)/1.25 var(--titre);text-wrap:balance}
 /* Google reviews with photos, V1 V2 V3 (owner, 14 Dec 2026) */
 .av{margin:clamp(28px,4vw,48px) var(--marge) 0;padding:clamp(18px,2.4vw,30px);border-radius:28px;background:#032F17;min-width:0}.v2-page .av{margin:30px 0 0}#contenu>.av:last-child{margin-bottom:40px}
 .av-tete{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-bottom:18px}.av-tete h2{margin:0;color:#FCEFD0;font:800 clamp(24px,3vw,36px)/1.15 var(--titre)}.av-badge{display:flex;align-items:center;min-height:44px}.av-badge img{display:block;width:auto;height:38px;border-radius:8px}
@@ -1367,3 +1370,4 @@ h2.yt-enseigne .yt-annee{display:block;width:fit-content;margin:8px auto 0;backg
 @media(hover:hover){.av-piste a:hover{transform:translateY(-3px)}.av-piste a:hover .av-g{text-decoration:underline}}@media(prefers-reduced-motion:reduce){.av-piste a{transition:none}}
 @media(max-width:620px){.av{margin:26px 0 0;padding:20px 0 16px 16px;border-radius:0}.v2-page .av{margin:24px -16px 0}.av-fl{display:none}}
 .av-seul{justify-content:center}.av-seul q{font-size:21px}.av-seul .av-g{margin-top:8px}
+.av-tr{font-size:13px;color:#55655b}

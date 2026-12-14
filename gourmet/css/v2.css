@@ -233,3 +233,11 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
   html[data-ui=v2] .v2-une{background:#12693b;box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
 /* narrower desktops: the 320 px review card needs more height for the longest review */
 @media(min-width:1000px) and (max-width:1279px){html[data-ui=v2]:not([data-v3]) .v2-une>.v2-gg{height:480px}html[data-ui=v2]:not([data-v3]) .v2-une:has(.v2-gg){min-height:522px}}
+/* V2 header on desktop (owner, 14 Dec 2026): opening hours on the left of the light-blue bar, radio on the right; delivery partners and bank cards after Ticket Restaurant */
+@media(min-width:1000px){html[data-ui=v2]:not([data-v3]) .v2-haut>div{justify-content:space-between;max-width:1400px}html[data-ui=v2]:not([data-v3]) .v2-haut span:first-child,html[data-ui=v2]:not([data-v3]) .v2-haut>div>span{order:-1}
+  html[data-ui=v2]:not([data-v3]) .v2-barre{max-width:1400px}html[data-ui=v2]:not([data-v3]) .v2-badges{gap:8px}.v2-badges .uber-ent,.v2-badges .deliv-ent,.v2-badges .cyclo-ent,.v2-badges .cartes-ent{flex:none}.v2-badges .cartes-ent img,.v2-badges .cartes-ent svg{height:auto}html[data-ui=v2]:not([data-v3]) .v2-badges .v2-gl img{height:32px}}
+@media(min-width:1000px) and (max-width:1365px){html[data-ui=v2]:not([data-v3]) .v2-badges .v2-gl{display:none}}
+@media(min-width:1500px){html[data-ui=v2]:not([data-v3]) .v2-barre,html[data-ui=v2]:not([data-v3]) .v2-haut>div{max-width:1480px}}
+@media(min-width:1000px) and (max-width:1279px){html[data-ui=v2]:not([data-v3]) .v2-barre:has(.v2-btq) :is(.uber-ent,.deliv-ent,.cyclo-ent,.cartes-ent){display:none}}
+@media(min-width:1000px) and (max-width:1239px){.v2-badges .cartes-ent{display:none}}
+@media(min-width:1280px){html[data-ui=v2]:not([data-v3]) .v2-barre:has(.v2-btq) .v2-gl{display:none}}@media(min-width:1280px) and (max-width:1439px){.v2-barre:has(.v2-btq) .cartes-ent{display:none}}
