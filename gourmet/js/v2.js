@@ -5,7 +5,7 @@ window.MBV2 = (() => {
   let X, C, T, $, $$, esc, btq, cents, eu;
   const etat = { q: '', cat: '', vege: false, sansPorc: false, max: 0 };
   const SVG = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  const I = { ancre: '<path d="M12 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM12 7v13M6 11H18M7 14a7 7 0 0 0 10 0"/>', sac: '<path d="M5 8h14l1 12H4Z M8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/>', camion: '<path d="M2 6h12v10H2Z M14 10h4l4 3v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>', equipe: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.500"/><path d="M15.500 14.200A5 5 0 0 1 21 19"/>', lieu: '<path d="M12 22s7-7.300 7-12.500a7 7 0 0 0-14 0C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/>', loupe: '<circle cx="11" cy="11" r="7"/><path d="M16.500 16.500 21 21"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', ok: '<path d="m5 13 4 4L19 7"/>' };
+  const I = { bol: '<path d="M3 11h18a9 9 0 0 1-18 0Z M8 7c0-2 2-2 2-4 M13 7c0-2 2-2 2-4"/>', ancre: '<path d="M12 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM12 7v13M6 11H18M7 14a7 7 0 0 0 10 0"/>', sac: '<path d="M5 8h14l1 12H4Z M8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/>', camion: '<path d="M2 6h12v10H2Z M14 10h4l4 3v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>', equipe: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.500"/><path d="M15.500 14.200A5 5 0 0 1 21 19"/>', lieu: '<path d="M12 22s7-7.300 7-12.500a7 7 0 0 0-14 0C5 14.700 12 22 12 22Z"/><circle cx="12" cy="9.500" r="2.500"/>', loupe: '<circle cx="11" cy="11" r="7"/><path d="M16.500 16.500 21 21"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', ok: '<path d="m5 13 4 4L19 7"/>' };
 
   /* ── dishes ── */
   const PLATS = () => CARTE.flatMap(s => s.plats.map(p => ({ ...p, sec: s.id })));
@@ -192,7 +192,7 @@ window.MBV2 = (() => {
   /* owner, 13 Dec 2026: after the best sellers, the carousel offers Boon Business and the team menu */
   /* owner, 15 Dec 2026: at Antibes the extra menu is Menu Croisière (anchor), at Sophia it is Boon Business; both keep Menu d'équipe */
   const LIENS = () => X.boutique() === 'antibes'
-    ? [['croisiere.html', 'v2-cc', I.ancre, T('Menu Croisière', 'Cruise menu'), T('Saison 2027, livré à bord', '2027 season, delivered on board'), T('Livré à bord', 'On board')]]
+    ? [['index.html#la-carte', 'v2-cg', I.bol, T('Menu Gourmet', 'Gourmet menu'), T('Boons, bánh mì, phở, nems', 'Boons, bánh mì, phở, nems'), T('Toute la carte', 'Full menu')], ['croisiere.html', 'v2-cc', I.ancre, T('Menu Croisière', 'Cruise menu'), T('Saison 2027, livré à bord', '2027 season, delivered on board'), T('Livré à bord', 'On board')]]
     : [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Tickets Restaurant, formules du midi', 'Luncheon vouchers, lunch deals'), T('Tickets Restaurant', 'Luncheon vouchers')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]];
   /* owner, 14 Dec 2026: on V3 computers the two links are buttons next to « Commander »; phones keep them as carousel cards */
   const caroBoutons = () => LIENS().map(([h, c, ic, n, d, court]) => `<a class="v3-bl ${c}" href="${h}">${SVG(ic)}<span><b>${n}</b><small>${court || d}</small></span></a>`).join('');
@@ -218,7 +218,8 @@ window.MBV2 = (() => {
   /* V2 welcome screen (owner, 15 Dec 2026, after gaston-campagne.com): big MamaBoon logo, a pill, a large centred title, one line, round order buttons */
   const bienvenue = () => `<section class="v2-bienv"><img class="v2-bv-logo" src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"><p class="v2-bv-pill">${T('Traiteur vietnamien à Antibes et Sophia Antipolis', 'Vietnamese caterer in Antibes and Sophia Antipolis')}</p>
     <h1>${T('Le Meilleur du <em>Vietnam</em> et de la <em>France</em> dans votre assiette', 'The best of <em>Vietnam</em> and <em>France</em> on your plate')}</h1><p class="v2-bv-txt">${T('Boons, bánh mì, phở et nems préparés dans nos cuisines d’Antibes et de Sophia Antipolis, à emporter ou en livraison.', 'Boons, bánh mì, phở and nems made in our kitchens in Antibes and Sophia Antipolis, to take away or delivered.')}</p>
-    <div class="v2-bv-go"><a href="#la-carte"><span aria-hidden="true">↗</span>${T('Commander', 'Order')}</a><a href="boutiques.html"><span aria-hidden="true">${SVG('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}</span>${T('Où nous trouver ?', 'Where to find us?')}</a></div></section>`;
+    <div class="v2-bv-go"><a href="#la-carte"><span aria-hidden="true">↗</span>${T('Commander', 'Order')}</a><a href="boutiques.html"><span aria-hidden="true">${SVG('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}</span>${T('Où nous trouver ?', 'Where to find us?')}</a></div>
+    <button type="button" class="v2-bv-app" data-app><img src="assets/embleme.png" width="30" height="30" alt="">${T('Télécharger l’app MamaBoon', 'Download the MamaBoon app')}</button></section>`;
   function accueil() {
     const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
     /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
