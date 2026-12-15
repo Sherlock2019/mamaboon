@@ -297,9 +297,5 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 .v2-bv-go a+a{background:transparent;color:#FCEFD0;box-shadow:inset 0 0 0 2px #FCEFD0}.v2-bv-go a+a:hover{background:#0d4a29}.v2-bv-go a+a span{background:#f7c934;color:#032F17}
 .v2-bienv :focus-visible{outline:3px solid #f7c934;outline-offset:3px}
 @media(min-width:1000px){.v2-bienv{box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
-/* V2 welcome screen: download-the-app button (owner, 15 Dec 2026: "Dl app missing"); hidden once installed (.app-ok) */
-.v2-bv-app{display:flex;width:fit-content;align-items:center;gap:10px;margin:16px auto 0;min-height:44px;padding:4px 18px 4px 5px;border:0;border-radius:99px;background:#032F17;color:#FCEFD0;font:700 15px/1.2 var(--titre);cursor:pointer;box-shadow:inset 0 0 0 1.5px #f7c934}
-.v2-bv-app:hover{background:#0b3d21}.v2-bv-app img{width:34px;height:34px;border-radius:50%;flex:none}.app-ok .v2-bv-app{display:none!important}
-.v2-bv-app:focus-visible{outline:3px solid #f7c934;outline-offset:3px}
 /* Antibes V2 (owner, 15 Dec 2026): Menu Ticket Restaurant moved up into the order-button row */
 .v2-go>.v2-tr-btn{margin-top:0}
