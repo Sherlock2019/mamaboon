@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { envoyerCourriel, courrielActif } from './courriel.mjs';
 
 const DUREE = 180 * 86400; // seconds
-export const motDePasseOk = m => typeof m === 'string' && m.length >= 12 && m.length <= 200 && /\d/.test(m) && /[^\p{L}\p{N}\s]/u.test(m);
+export const motDePasseOk = m => typeof m === 'string' && m.length >= 6 && m.length <= 200;
 
 export function creerComptes(C) {
   const { Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES } = C;
@@ -37,7 +37,7 @@ export function creerComptes(C) {
       a.setUTCFullYear(a.getUTCFullYear() - 15); if (d > a) throw new Err(400, 'Compte à partir de 15 ans. Demandez à un parent de créer le sien.'); }
     return { prenom, nom, tel, naissance, codePostal, genre };
   }
-  const REGLE = 'Mot de passe : au moins 12 caractères, un chiffre et un caractère spécial.';
+  const REGLE = 'Mot de passe : au moins 6 caractères.';
 
   async function route(req, u, ip, envoyer) {
     const p = u.pathname, m = req.method;

@@ -32,8 +32,8 @@ window.MBCompte = (() => {
   /* ── the panel ── */
   const champ = (n, l, a, o) => `<label>${l}${o ? ' <i>*</i>' : ''}<input name="${n}" ${a}${o ? ' required' : ''}></label>`;
   const mdp = (n, l, ac) => `<label>${l} <i>*</i><span class="mbc-mdp"><input name="${n}" type="password" required maxlength="200" autocomplete="${ac}"><button type="button" data-oeil aria-label="${T('Afficher le mot de passe', 'Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>`;
-  const regles = () => `<div class="mbc-r" aria-live="polite"><p>${T('Votre mot de passe doit contenir :', 'Your password must contain:')}</p><ul><li data-r="0">${T('Au moins 12 caractères', 'At least 12 characters')}</li><li data-r="1">${T('Au moins un chiffre', 'At least one number')}</li><li data-r="2">${T('Au moins un caractère spécial (!, @, #, …)', 'At least one special character (!, @, #, …)')}</li></ul></div>`;
-  const TESTS = [m => m.length >= 12, m => /\d/.test(m), m => /[^\p{L}\p{N}\s]/u.test(m)];
+  const regles = () => `<div class="mbc-r" aria-live="polite"><p>${T('Votre mot de passe doit contenir :', 'Your password must contain:')}</p><ul><li data-r="0">${T('Au moins 6 caractères', 'At least 6 characters')}</li></ul></div>`;
+  const TESTS = [m => m.length >= 6];
   const IND = [['+33', 'France'], ['+377', 'Monaco'], ['+39', 'Italia'], ['+44', 'United Kingdom'], ['+49', 'Deutschland'], ['+32', 'Belgique'], ['+41', 'Suisse'], ['+34', 'España'], ['+31', 'Nederland'], ['+1', 'USA / Canada']];
   /* « 06 12… » + +33 is kept as the customer writes it; any other country gets its code */
   const telDe = d => { const t = d.tel.trim(); return !d.ind || d.ind === '+33' || t.startsWith('+') ? t : `${d.ind} ${t}`; };
