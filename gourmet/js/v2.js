@@ -194,7 +194,7 @@ window.MBV2 = (() => {
   const LIENS = () => X.boutique() === 'antibes'
     /* owner, 15 Dec 2026 (drawings on V2 and V3 at Antibes): no « Menu Gourmet » pill, Menu Croisière only */
     ? [['croisiere.html', 'v2-cc', I.ancre, T('Menu Croisière', 'Cruise menu'), T('Saison 2027, livré à bord', '2027 season, delivered on board'), T('Livré à bord', 'On board')]]
-    : [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Tickets Restaurant, formules du midi', 'Luncheon vouchers, lunch deals'), T('Tickets Restaurant', 'Luncheon vouchers')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]];
+    : [['business.html', 'v2-cb', I.sac, T('Menu Ticket Resto', 'Ticket Resto menu'), T('Tickets Restaurant, formules du midi', 'Luncheon vouchers, lunch deals'), T('Tickets Restaurant', 'Luncheon vouchers')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]];
   /* owner, 14 Dec 2026: on V3 computers the two links are buttons next to « Commander »; phones keep them as carousel cards */
   const caroBoutons = () => LIENS().map(([h, c, ic, n, d, court]) => `<a class="v3-bl ${c}" href="${h}">${SVG(ic)}<span><b>${n}</b><small>${court || d}</small></span></a>`).join('');
   const caroLiens = () => LIENS().map(([h, c, ic, n, d]) => `<li class="v2-clien ${c}"><a href="${h}"><span class="v2-cic">${SVG(ic)}</span><b>${n}</b><span>${d}</span></a></li>`).join('');

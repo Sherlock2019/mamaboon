@@ -191,7 +191,7 @@
       <div class="iv-b"><h3>${T('Régalez-vous en 2 étapes', 'Enjoy your meal in 2 steps')}</h3>
       <div class="iv-l"><label class="iv-suis">${svg(I.lieu)}<span>${T('Je suis à', 'I am in')}</span><select>${Object.entries(BOUTIQUES).map(([k, b]) => `<option value="${k}">${esc(b.nom)}</option>`).join('')}</select></label><div class="iv-modes" role="group" aria-label="${T('Retrait ou livraison', 'Pickup or delivery')}"><button type="button" data-iv="retrait">${svg(I.sac)}${T('Retrait', 'Pickup')}</button><button type="button" data-iv="livraison">${svg(I.camion)}${T('Livraison', 'Delivery')}</button></div></div>
       <div class="iv-liv" hidden></div></div></div><aside class="iv-avis" aria-label="${T('Avis Google', 'Google reviews')}" hidden></aside>
-      <div class="iv-go"><a class="iv-b1" href="#carte">${T('Commander maintenant', 'Order now')}</a><a class="iv-b2" href="business.html#calc-equipe">${svg(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a><a class="iv-b1 iv-d" data-pour="sophia" href="business.html">${svg(I.sac)}<span><b>Boon Business</b><small>${T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')}</small></span></a></div>`;
+      <div class="iv-go"><a class="iv-b1" href="#carte">${T('Commander maintenant', 'Order now')}</a><a class="iv-b2" href="business.html#calc-equipe">${svg(I.equipe)}${T('Commander pour mon équipe', 'Order for my team')}</a><a class="iv-b1 iv-d" data-pour="sophia" href="business.html">${svg(I.sac)}<span><b>${T('Menu Ticket Resto', 'Ticket Resto menu')}</b><small>${T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')}</small></span></a></div>`;
     men.before(z);
     const sel = z.querySelector('select'), liv = z.querySelector('.iv-liv');
     const aff = () => { const m = lire('v2-mode', 'retrait'), l = ((CONFIG.coursiers || {})[boutique] || []).filter(k => COUL[k]), c = lire('v2-coursier', ''); sel.value = boutique; z.querySelectorAll('[data-iv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.iv === m)); liv.hidden = m !== 'livraison';
@@ -748,7 +748,9 @@
   let invite = null;
   addEventListener('beforeinstallprompt', e => { invite = e; });
   addEventListener('appinstalled', () => { document.body.classList.add('app-ok'); toast('App installée. Merci !'); });
+  let appLance = false;
   function lancerApp() {
+    if (appLance) return; appLance = true;
     if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) { document.body.classList.add('app-ok'); return; }
     const K = 'mbg-app-offre', recent = () => { try { return Date.now() - (+localStorage.getItem(K) || 0) < 7 * 864e5; } catch { return true; } };
     document.addEventListener('click', async () => { if (!invite || recent()) return; const i = invite; invite = null;
@@ -1494,6 +1496,7 @@
     PRODUITS.forEach(p => { if (Number.isFinite(CONFIG.prix[p.id])) p.prix = CONFIG.prix[p.id]; });
     if (window.MB_V2) await window.MB_V2;
     cadre();
+    lancerApp(); /* owner, 15 Dec 2026: the install offer on V2 and V3 too (their header skips the V1 one) */
     const page = document.body.dataset.page;
     if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, lienCmd, chercher, fpPorc, fpVege, fpTexte, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa, drapeau });
     if (!(V2() && window.MBV2.prise)) pages[page]();
