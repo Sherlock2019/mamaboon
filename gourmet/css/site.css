@@ -900,6 +900,12 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .compose .bud-haut{display:block;margin:18px 0 6px;font-size:18px;line-height:1.9;color:var(--lime)}.compose .bud-haut input{margin:0 6px 0 0;vertical-align:middle}
 .compose .bud-haut input{width:110px;min-height:46px;font-size:20px}
 .compose .bud-champ{display:inline-block;white-space:nowrap}
+/* compose-tr: the Ticket Restaurant logo, big, on a white square in the top-right of "Composer mon repas" (owner, 15 Dec 2026) */
+.compose-tr{display:grid;place-items:center;background:#fff;border-radius:22px;box-shadow:0 6px 22px rgba(0,0,0,.25);aspect-ratio:1;box-sizing:border-box}
+.compose-tr img{width:100%;height:auto;display:block}
+@media(min-width:1100px){.compose-tr{position:absolute;top:clamp(24px,3vw,44px);right:clamp(30px,4vw,60px);width:clamp(150px,12vw,200px);padding:clamp(14px,1.2vw,20px)}
+  .compose:has(>.compose-tr)>p,.compose:has(>.compose-tr)>.bud-ligne{margin-right:clamp(170px,calc(12vw + 24px),228px)}}
+@media(max-width:1099px){.compose-tr{float:right;width:clamp(92px,22vw,140px);padding:10px;margin:0 0 12px 16px;border-radius:16px}.compose .bud-haut{clear:both}}
 
 /* Antibes takeover text on the franchise page (owner, 6 Dec 2026) */
 .fr-antibes{background:var(--creme,#fcefd0)}
