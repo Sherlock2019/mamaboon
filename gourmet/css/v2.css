@@ -188,7 +188,7 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(max-width:999px){.v2-une>.v2-gg{display:none}}
 .v2-caro .v2-crev>.v2-rv,.v2-caro .v2-clien>a{position:static;transform:none;margin:0}
 /* V3 (owner, 13 Dec 2026): big best-seller cards (one dish fills the phone, the next one peeks), reviews carousel just under; desktop keeps the side review card */
-@media(max-width:999px){html[data-v3] .v2-caro li[data-id]{flex-basis:84vw}html[data-v3] .v2-caro li[data-id] .v2-img{aspect-ratio:1/1}html[data-v3] .v2-caro li[data-id] b{font-size:19px;min-height:0;-webkit-line-clamp:1;margin:12px 14px 2px}html[data-v3] .v2-caro li[data-id] .v2-prix{margin:0 14px;font-size:18px}html[data-v3] .v2-caro li[data-id]>:not(.v2-voir){margin:0 14px 14px}html[data-v3] .v2-caro .v2-clien{flex-basis:60vw}
+@media(max-width:999px){html[data-v3] .v2-caro li[data-id]{flex-basis:84vw}html[data-v3] .v2-caro li[data-id] .v2-img{aspect-ratio:1/1}html[data-v3] .v2-caro li[data-id] b{font-size:19px;min-height:0;-webkit-line-clamp:1;margin:12px 14px 2px}html[data-v3] .v2-caro li[data-id] .v2-prix{margin:0 14px;font-size:18px}html[data-v3] .v2-caro li[data-id]>:not(.v2-voir){margin:0 14px 14px}html[data-ui=v2] .v2-caro .v2-clien{flex-basis:60vw}
   .v2-caro-avis{margin:-4px 0 16px}.v2-caro-avis .v2-crev{flex-basis:78vw}}
 @media(min-width:1000px){.v2-caro-avis{display:none}}
 /* V3 (owner, 13 Dec 2026: "Add bottom menu to v3 as v1"): the V1 bottom menu on phones; the basket bar and the idea box sit above it */
@@ -258,7 +258,7 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 @media(max-width:699px){.v3-membre{width:100%}}
 /* V3 on computers (owner, 14 Dec 2026): « Boon Business » and « Menu d'équipe » sit on the order-button row, which runs the full width under the review card */
 .v3-bl{display:none}
-@media(min-width:1000px){html[data-v3] .v2-caro .v2-clien{display:none}.v3-bl{display:flex;align-items:center;gap:10px;min-height:50px;padding:5px 18px;border-radius:14px;color:#032F17;text-decoration:none}.v3-bl svg{flex:none;width:24px;height:24px}.v3-bl span{display:grid}.v3-bl b{font:800 16px/1.2 var(--texte)}.v3-bl small{font:600 12.500px/1.25 var(--texte)}.v3-bl.v2-cb{background:var(--lime)}.v3-bl.v2-cb:hover{background:#c8e51f}.v3-bl.v2-ce{background:#7cc4f8}.v3-bl.v2-ce:hover{background:#a5d8fb}.v3-bl.v2-cc{background:#f7c934}.v3-bl.v2-cc:hover{background:#ffd84d}
+@media(min-width:1000px){html[data-ui=v2] .v2-caro .v2-clien{display:none}.v3-bl{display:flex;align-items:center;gap:10px;min-height:50px;padding:5px 18px;border-radius:14px;color:#032F17;text-decoration:none}.v3-bl svg{flex:none;width:24px;height:24px}.v3-bl span{display:grid}.v3-bl b{font:800 16px/1.2 var(--texte)}.v3-bl small{font:600 12.500px/1.25 var(--texte)}.v3-bl.v2-cb{background:var(--lime)}.v3-bl.v2-cb:hover{background:#c8e51f}.v3-bl.v2-ce{background:#7cc4f8}.v3-bl.v2-ce:hover{background:#a5d8fb}.v3-bl.v2-cc{background:#f7c934}.v3-bl.v2-cc:hover{background:#ffd84d}
   html[data-v3] .v2-une:has(>.v2-gg){grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto auto auto 1fr auto auto auto;column-gap:20px}html[data-v3] .v2-une:has(>.v2-gg)>*{grid-column:1;max-width:none}
   html[data-v3] .v2-une>.v3-promesse{grid-row:1}html[data-v3] .v2-une>.v2-titre{grid-row:2}html[data-v3] .v2-une>.v2-rangee{grid-row:3}html[data-v3] .v2-une>.v2-ou{grid-row:4;align-self:start}
   html[data-v3] .v2-une:has(>.v2-gg)>.v2-go{grid-column:1/-1;grid-row:5;margin-top:16px}html[data-v3] .v2-une:has(>.v2-gg)>.v2-caro{grid-column:1/-1;grid-row:6}html[data-v3] .v2-une:has(>.v2-gg)>.v2-encore{grid-column:1/-1;grid-row:7}
@@ -273,13 +273,13 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 @media(min-width:1000px) and (max-width:1199px){html[data-ui=v2] .v2-nav>div{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav a{padding:9px 7px;font-size:13.5px}}
 /* V3 phones (owner, 14 Dec 2026): Boon Business and Menu d'équipe leave the big carousel (they stretched to the height of the big dish cards)
    and become two compact buttons under the order buttons, like on desktop */
-@media(max-width:999px){html[data-v3] .v2-caro .v2-clien{display:none}
-  html[data-v3] .v3-bl{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-radius:14px;color:#032F17;text-decoration:none}html[data-v3] .v3-bl svg{flex:none;width:22px;height:22px}
-  html[data-v3] .v3-bl span{display:grid;min-width:0}html[data-v3] .v3-bl b{font:800 15px/1.2 var(--texte)}html[data-v3] .v3-bl small{font:600 12px/1.25 var(--texte)}
-  html[data-v3] .v3-bl.v2-cb{background:var(--lime)}html[data-v3] .v3-bl.v2-cc{background:#f7c934}html[data-v3] .v3-bl.v2-ce{background:#7cc4f8}}
+@media(max-width:999px){html[data-ui=v2] .v2-caro .v2-clien{display:none}
+  html[data-ui=v2] .v3-bl{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-radius:14px;color:#032F17;text-decoration:none}html[data-ui=v2] .v3-bl svg{flex:none;width:22px;height:22px}
+  html[data-ui=v2] .v3-bl span{display:grid;min-width:0}html[data-ui=v2] .v3-bl b{font:800 15px/1.2 var(--texte)}html[data-ui=v2] .v3-bl small{font:600 12px/1.25 var(--texte)}
+  html[data-ui=v2] .v3-bl.v2-cb{background:var(--lime)}html[data-ui=v2] .v3-bl.v2-cc{background:#f7c934}html[data-ui=v2] .v3-bl.v2-ce{background:#7cc4f8}}
 /* V3 phones (owner, 14 Dec 2026): Boon Business as one small pill above the order buttons; Menu d'équipe goes ("Commander pour mon équipe" covers it) */
-@media(max-width:999px){html[data-v3] .v3-bl{order:-1;justify-self:start;min-height:0;gap:6px;padding:5px 14px 5px 10px;border-radius:99px}
-  html[data-v3] .v3-bl svg{width:18px;height:18px}html[data-v3] .v3-bl b{font-size:14px}html[data-v3] .v3-bl small{display:none}}
+@media(max-width:999px){html[data-ui=v2] .v3-bl{order:-1;justify-self:start;min-height:0;gap:6px;padding:5px 14px 5px 10px;border-radius:99px}
+  html[data-ui=v2] .v3-bl svg{width:18px;height:18px}html[data-ui=v2] .v3-bl b{font-size:14px}html[data-ui=v2] .v3-bl small{display:none}}
 /* V2 welcome screen (owner, 15 Dec 2026, after gaston-campagne.com) */
 .v2-bienv{margin:-14px -16px 0;padding:28px 20px 34px;background:#f6eedf;text-align:center;color:#032F17}
 .v2-bv-logo{display:block;width:min(78vw,360px);height:auto;margin:0 auto 22px}
