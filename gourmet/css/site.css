@@ -1440,6 +1440,13 @@ dialog.mbc-p{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);height:100dv
 @media(min-width:1280px){.iv{grid-template-columns:minmax(0,1fr) 420px}}
 /* iv-serre: on wide screens the review card sits right after the text, no empty green gap (owner, 14 Dec 2026) */
 @media(min-width:1000px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 320px;justify-content:start}}@media(min-width:1280px){.iv:has(.iv-avis:not([hidden])){grid-template-columns:fit-content(880px) 420px;column-gap:40px}}
+/* mc-2l: « Accès membre » replaced by the members' button of the home page, two lines, yellow (owner, 14 Dec 2026) */
+#menu .mon-compte a.mc-2l{display:grid!important;gap:1px;justify-items:center;text-align:center;line-height:1.2;background:#f7c934!important;color:#032F17!important;border-radius:12px;text-decoration:none}
+#menu .mon-compte a.mc-2l:hover{background:#ffd84d!important}#menu .mon-compte a.mc-2l b{font:800 15px/1.2 var(--titre)}#menu .mon-compte a.mc-2l small{font:700 12px/1.2 var(--texte)}
+@media(max-width:1270px){#menu .mon-compte a.mc-2l{justify-items:start;text-align:left;margin:6px 10px;padding:10px 14px!important}}
+@media(min-width:1271px){#menu>ul>li.mon-compte>a.mc-2l{padding:6px 14px!important}}
+@media(min-width:1860px){#menu>ul{padding-left:640px}#menu>ul>li.mon-compte{width:318px}#menu>ul>li.mon-compte>a.mc-2l{padding:0 12px!important;align-content:center}#menu .inscription.grande{left:calc(var(--marge) + 328px)}}
+@media(min-width:1271px) and (max-width:1500px){#menu>ul.tres-serre>li.mon-compte>a.mc-2l{padding:5px 9px!important}#menu>ul.tres-serre>li.mon-compte>a.mc-2l b{font-size:13.5px}#menu>ul.tres-serre>li.mon-compte>a.mc-2l small{font-size:10.5px}}
 /* phones (owner, 14 Dec 2026): the bottom menu already has Panier with the count, so the round floating basket no longer covers the page */
 @media(max-width:620px){body:has(.onglets) #lien-panier.flottant{display:none!important}body:has(.onglets) #contenu{padding-bottom:0}}
 /* owner, 14 Dec 2026: the fold button of each menu section, easier to see: a green "liste" pill with a downward triangle (upward when open) */
@@ -1453,3 +1460,6 @@ dialog.mbc-p{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);height:100dv
 #carte .carte-section{scroll-margin-top:70px}
 /* reset password screen (owner, 14 Dec 2026) */
 a.mbc-b1{text-align:center;text-decoration:none;color:inherit;box-sizing:border-box}.mbc-tel+.mbc-tel{margin-top:10px}.mbc-oubli{margin-top:14px}
+/* mc-2l on laptops (15 Dec 2026): the two-line button made the V1 menu row overflow between 1271 and 1599 px; there it becomes a narrow block (bold line on two lines, small line hidden); full text from 1600 px and in the phone menu */
+@media(max-width:1859px){#menu>ul>li.mon-compte>a.mc-2l{min-height:44px;align-content:center}}
+@media(min-width:1271px) and (max-width:1599px){#menu>ul>li.mon-compte>a.mc-2l,#menu>ul.tres-serre>li.mon-compte>a.mc-2l{max-width:150px;padding:4px 10px!important;white-space:normal}#menu>ul>li.mon-compte>a.mc-2l b,#menu>ul.tres-serre>li.mon-compte>a.mc-2l b{font-size:12.5px;line-height:1.15}#menu>ul>li.mon-compte>a.mc-2l small{display:none}}
