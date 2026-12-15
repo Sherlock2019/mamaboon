@@ -1471,6 +1471,3 @@ a.mbc-b1{text-align:center;text-decoration:none;color:inherit;box-sizing:border-
 @media(min-width:1000px){.iv.iv-droite{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-items:start}
   .iv.iv-droite .iv-g{display:contents}.iv.iv-droite .iv-a{grid-column:1;grid-row:1/3}.iv.iv-droite .iv-b{grid-column:2;grid-row:1;min-width:0}
   .iv.iv-droite .iv-b h3{margin-top:0;padding-top:0;border-top:0}.iv.iv-droite .iv-go{grid-column:2;grid-row:2;margin-top:16px}}
-/* « App » install button in the top bar, V1, V2 and V3 (owner, 16 Dec 2026); hidden inside the installed app */
-.app-btn{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:40px;padding:0 13px 0 10px;border:0;border-radius:99px;background:#f7c934;color:#032F17;font:800 15px/1 var(--titre,inherit);cursor:pointer}.app-btn svg{width:18px;height:18px}.app-btn:hover{background:#ffd84d}
-.app-ok .app-btn,body.app-ok [data-app]{display:none!important}
