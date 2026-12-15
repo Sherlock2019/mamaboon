@@ -159,7 +159,7 @@ html[data-ui=v2] body{background:#fffdf4}
 @media(min-width:1000px){.v2-rtop{display:none}}
 /* carousel tiles for Boon Business and the team menu (owner, 13 Dec 2026) */
 .v2-caro .v2-clien a{display:flex;flex-direction:column;justify-content:center;gap:6px;height:100%;min-height:100%;padding:14px 12px;color:#032F17;text-decoration:none}
-.v2-caro .v2-cb{background:var(--lime,#bcd80f)}.v2-caro .v2-ce{background:#7cc4f4}
+.v2-caro .v2-cb{background:var(--lime,#bcd80f)}.v2-caro .v2-ce{background:#7cc4f4}.v2-caro .v2-cc{background:#f7c934}
 .v2-caro .v2-clien b{margin:0;font-size:17px;min-height:0}.v2-caro .v2-clien a>span:last-child{font-size:13px;line-height:1.25}
 .v2-caro .v2-cic{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.55)}.v2-caro .v2-cic svg{width:24px;height:24px}
 /* owner, 13 Dec 2026: on phones the Google reviews show in full, date included; the card takes the height of the longest one */
@@ -258,7 +258,7 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 @media(max-width:699px){.v3-membre{width:100%}}
 /* V3 on computers (owner, 14 Dec 2026): « Boon Business » and « Menu d'équipe » sit on the order-button row, which runs the full width under the review card */
 .v3-bl{display:none}
-@media(min-width:1000px){html[data-v3] .v2-caro .v2-clien{display:none}.v3-bl{display:flex;align-items:center;gap:10px;min-height:50px;padding:5px 18px;border-radius:14px;color:#032F17;text-decoration:none}.v3-bl svg{flex:none;width:24px;height:24px}.v3-bl span{display:grid}.v3-bl b{font:800 16px/1.2 var(--texte)}.v3-bl small{font:600 12.500px/1.25 var(--texte)}.v3-bl.v2-cb{background:var(--lime)}.v3-bl.v2-cb:hover{background:#c8e51f}.v3-bl.v2-ce{background:#7cc4f8}.v3-bl.v2-ce:hover{background:#a5d8fb}
+@media(min-width:1000px){html[data-v3] .v2-caro .v2-clien{display:none}.v3-bl{display:flex;align-items:center;gap:10px;min-height:50px;padding:5px 18px;border-radius:14px;color:#032F17;text-decoration:none}.v3-bl svg{flex:none;width:24px;height:24px}.v3-bl span{display:grid}.v3-bl b{font:800 16px/1.2 var(--texte)}.v3-bl small{font:600 12.500px/1.25 var(--texte)}.v3-bl.v2-cb{background:var(--lime)}.v3-bl.v2-cb:hover{background:#c8e51f}.v3-bl.v2-ce{background:#7cc4f8}.v3-bl.v2-ce:hover{background:#a5d8fb}.v3-bl.v2-cc{background:#f7c934}.v3-bl.v2-cc:hover{background:#ffd84d}
   html[data-v3] .v2-une:has(>.v2-gg){grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto auto auto 1fr auto auto auto;column-gap:20px}html[data-v3] .v2-une:has(>.v2-gg)>*{grid-column:1;max-width:none}
   html[data-v3] .v2-une>.v3-promesse{grid-row:1}html[data-v3] .v2-une>.v2-titre{grid-row:2}html[data-v3] .v2-une>.v2-rangee{grid-row:3}html[data-v3] .v2-une>.v2-ou{grid-row:4;align-self:start}
   html[data-v3] .v2-une:has(>.v2-gg)>.v2-go{grid-column:1/-1;grid-row:5;margin-top:16px}html[data-v3] .v2-une:has(>.v2-gg)>.v2-caro{grid-column:1/-1;grid-row:6}html[data-v3] .v2-une:has(>.v2-gg)>.v2-encore{grid-column:1/-1;grid-row:7}
@@ -276,7 +276,7 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 @media(max-width:999px){html[data-v3] .v2-caro .v2-clien{display:none}
   html[data-v3] .v3-bl{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-radius:14px;color:#032F17;text-decoration:none}html[data-v3] .v3-bl svg{flex:none;width:22px;height:22px}
   html[data-v3] .v3-bl span{display:grid;min-width:0}html[data-v3] .v3-bl b{font:800 15px/1.2 var(--texte)}html[data-v3] .v3-bl small{font:600 12px/1.25 var(--texte)}
-  html[data-v3] .v3-bl.v2-cb{background:var(--lime)}html[data-v3] .v3-bl.v2-ce{background:#7cc4f8}}
+  html[data-v3] .v3-bl.v2-cb{background:var(--lime)}html[data-v3] .v3-bl.v2-cc{background:#f7c934}html[data-v3] .v3-bl.v2-ce{background:#7cc4f8}}
 /* V3 phones (owner, 14 Dec 2026): Boon Business as one small pill above the order buttons; Menu d'équipe goes ("Commander pour mon équipe" covers it) */
 @media(max-width:999px){html[data-v3] .v3-bl.v2-ce{display:none}
   html[data-v3] .v3-bl.v2-cb{order:-1;grid-column:1/-1;justify-self:start;min-height:0;gap:6px;padding:5px 14px 5px 10px;border-radius:99px}
