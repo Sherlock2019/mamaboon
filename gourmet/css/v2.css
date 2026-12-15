@@ -290,3 +290,10 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 .v2-bv-go span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#5aa58a;color:#fff;font-size:24px}.v2-bv-go span svg{width:24px;height:24px}
 .v2-bienv+.v2-une{margin-top:0;border-radius:22px 22px 22px 22px}
 @media(min-width:1000px){.v2-bienv{margin:10px 0 0;border-radius:24px;padding:48px 24px}.v2-bv-go{flex-direction:row;justify-content:center}}
+/* V2 welcome screen in the green theme with yellow (owner, 15 Dec 2026) */
+.v2-bienv{background:#12693b;color:#FCEFD0}.v2-bv-pill{background:#f7c934;color:#032F17}
+.v2-bienv h1{color:#FCEFD0;font-size:clamp(32px,8.6vw,58px);line-height:1.08}.v2-bienv h1 em{color:#f7c934}.v2-bv-txt{color:#FCEFD0}
+.v2-bv-go a{background:#f7c934;color:#032F17;box-shadow:0 3px 12px #00000026}.v2-bv-go a:hover{background:#ffd84d}.v2-bv-go span{background:#032F17;color:#f7c934}
+.v2-bv-go a+a{background:transparent;color:#FCEFD0;box-shadow:inset 0 0 0 2px #FCEFD0}.v2-bv-go a+a:hover{background:#0d4a29}.v2-bv-go a+a span{background:#f7c934;color:#032F17}
+.v2-bienv :focus-visible{outline:3px solid #f7c934;outline-offset:3px}
+@media(min-width:1000px){.v2-bienv{box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
