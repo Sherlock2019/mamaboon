@@ -192,8 +192,8 @@ window.MBV2 = (() => {
   /* owner, 13 Dec 2026: after the best sellers, the carousel offers Boon Business and the team menu */
   /* owner, 15 Dec 2026: at Antibes the extra menu is Menu Croisière (anchor), at Sophia it is Boon Business; both keep Menu d'équipe */
   const LIENS = () => X.boutique() === 'antibes'
-    ? [['croisiere.html', 'v2-cc', I.ancre, T('Menu Croisière', 'Cruise menu'), T('Saison 2027, livré à bord', '2027 season, delivered on board'), T('Livré à bord', 'On board')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]]
-    : [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Ticket Resto, formules du midi', 'Ticket Resto, lunch deals')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]];
+    ? [['croisiere.html', 'v2-cc', I.ancre, T('Menu Croisière', 'Cruise menu'), T('Saison 2027, livré à bord', '2027 season, delivered on board'), T('Livré à bord', 'On board')]]
+    : [['business.html', 'v2-cb', I.sac, 'Boon Business', T('Tickets Restaurant, formules du midi', 'Luncheon vouchers, lunch deals'), T('Tickets Restaurant', 'Luncheon vouchers')], ['business.html#calc-equipe', 'v2-ce', I.equipe, T('Menu d’équipe', 'Team menu'), T('Déjeuner ou plateau pour votre équipe', 'Lunch or tray for your team'), T('Déjeuner ou plateau', 'Lunch or tray')]];
   /* owner, 14 Dec 2026: on V3 computers the two links are buttons next to « Commander »; phones keep them as carousel cards */
   const caroBoutons = () => LIENS().map(([h, c, ic, n, d, court]) => `<a class="v3-bl ${c}" href="${h}">${SVG(ic)}<span><b>${n}</b><small>${court || d}</small></span></a>`).join('');
   const caroLiens = () => LIENS().map(([h, c, ic, n, d]) => `<li class="v2-clien ${c}"><a href="${h}"><span class="v2-cic">${SVG(ic)}</span><b>${n}</b><span>${d}</span></a></li>`).join('');

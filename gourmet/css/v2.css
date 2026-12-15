@@ -278,9 +278,8 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
   html[data-v3] .v3-bl span{display:grid;min-width:0}html[data-v3] .v3-bl b{font:800 15px/1.2 var(--texte)}html[data-v3] .v3-bl small{font:600 12px/1.25 var(--texte)}
   html[data-v3] .v3-bl.v2-cb{background:var(--lime)}html[data-v3] .v3-bl.v2-cc{background:#f7c934}html[data-v3] .v3-bl.v2-ce{background:#7cc4f8}}
 /* V3 phones (owner, 14 Dec 2026): Boon Business as one small pill above the order buttons; Menu d'équipe goes ("Commander pour mon équipe" covers it) */
-@media(max-width:999px){html[data-v3] .v3-bl.v2-ce{display:none}
-  html[data-v3] .v3-bl.v2-cb{order:-1;grid-column:1/-1;justify-self:start;min-height:0;gap:6px;padding:5px 14px 5px 10px;border-radius:99px}
-  html[data-v3] .v3-bl.v2-cb svg{width:18px;height:18px}html[data-v3] .v3-bl.v2-cb b{font-size:14px}html[data-v3] .v3-bl.v2-cb small{display:none}}
+@media(max-width:999px){html[data-v3] .v3-bl{order:-1;justify-self:start;min-height:0;gap:6px;padding:5px 14px 5px 10px;border-radius:99px}
+  html[data-v3] .v3-bl svg{width:18px;height:18px}html[data-v3] .v3-bl b{font-size:14px}html[data-v3] .v3-bl small{display:none}}
 /* V2 welcome screen (owner, 15 Dec 2026, after gaston-campagne.com) */
 .v2-bienv{margin:-14px -16px 0;padding:28px 20px 34px;background:#f6eedf;text-align:center;color:#032F17}
 .v2-bv-logo{display:block;width:min(78vw,360px);height:auto;margin:0 auto 22px}
