@@ -306,7 +306,8 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 @media(min-width:700px){.v2-une .v2-bv-go{flex-direction:row;flex-wrap:wrap;justify-content:flex-start}}
 /* Ticket Resto menu as tab 1 of Business and on the home page (owner, 16 Dec 2026) */
 .v2-types{grid-template-columns:1fr 1fr}.v2-types button:nth-child(1){background:var(--creme)}.v2-types button:nth-child(2){background:#eef6c4}.v2-types button:nth-child(3){background:#fdeeb5}.v2-types button:nth-child(4){background:#d3ebfd}
-@media(min-width:1000px){.v2-types{grid-template-columns:repeat(4,1fr)}}
+.v2-types button:nth-child(3){grid-column:1/-1} /* three tabs since « Composer mon menu » left (owner, 16 Dec 2026) */
+@media(min-width:1000px){.v2-types{grid-template-columns:repeat(3,1fr)}.v2-types button:nth-child(3){grid-column:auto}}
 .v2-tk h2{margin:0}.v2-tk .tr-titre .tr{width:104px}.v2-tk .formule h4{font-size:20px}.v2-tk .formule .btn{width:100%;border-radius:14px}.v2-tk .aide{margin-top:14px}#v2-p-tk .v2-tk{margin-top:20px}
 #v2-p-tk[hidden],#v2-p-eq[hidden],.v2-total[hidden]{display:none}
 @media(max-width:860px){.v2-tk #resultats .formules{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
@@ -324,3 +325,7 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 /* V2/V3 Livraison box: the delivery picture on the right (owner, 16 Dec 2026) */
 #v2-ou::after{content:"";display:block;clear:both}.v2-livimg{float:right;width:150px;height:auto;margin:0 0 10px 14px;border-radius:14px;box-shadow:0 4px 12px #0332172e}
 @media(max-width:620px){.v2-livimg{width:110px}}
+/* members' pill inside the button row, right of « Où nous trouver ? » (owner, 16 Dec 2026): keep its own look, not the round buttons' */
+.v2-bv-go a.v2-mpill{display:grid;min-width:0;gap:1px;justify-items:center;align-content:center;margin:0;padding:10px 24px;border-radius:14px;background:#f7c934;color:#032F17;text-transform:none;box-shadow:0 3px 12px #00000026;align-self:center}
+.v2-bv-go a.v2-mpill:hover{background:#ffd84d}
+@media(min-width:621px){.v2-bv-go{flex-wrap:wrap}.v2-une>.v2-bv-go{max-width:none}.v2-une:has(>.v2-gg)>.v2-bv-go{grid-column:1/-1}} /* the row sits under the review card: full width, so the pill fits right of « Où nous trouver ? » */
