@@ -157,6 +157,10 @@ html[data-ui=v2] body{background:#fffdf4}
 /* owner, 13 Dec 2026: radio at the top on phones; the folded copy lower down is then hidden */
 .v2-rtop{padding:10px 14px 0;background:#075e45}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
 @media(min-width:1000px){.v2-rtop{display:none}}
+/* owner, 16 Dec 2026: on phones the « logo + App » button leaves the top bar for its own line under it (scrolls away; the sticky bar stays as short as before) */
+.v2-appl{display:none}
+@media(max-width:999px){.v2-barre .app-btn{display:none}.v2-appl{display:flex;justify-content:center;padding:8px 14px 0;background:#075e45}.v2-appl .app-btn{min-height:42px;padding:0 18px 0 5px;font-size:16px}.v2-appl+.v2-rtop{padding-top:8px}}
+.app-ok .v2-appl{display:none!important} /* inside the installed app: no install line */
 /* carousel tiles for Boon Business and the team menu (owner, 13 Dec 2026) */
 .v2-caro .v2-clien a{display:flex;flex-direction:column;justify-content:center;gap:6px;height:100%;min-height:100%;padding:14px 12px;color:#032F17;text-decoration:none}
 .v2-caro .v2-cb{background:var(--lime,#bcd80f)}.v2-caro .v2-ce{background:#7cc4f4}.v2-caro .v2-cc{background:#f7c934}
