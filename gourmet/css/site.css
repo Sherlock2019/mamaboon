@@ -1549,3 +1549,5 @@ html:not([data-ui=v2]) body[data-vue=business] .ouverture .inscription{display:n
 .iv-photo{max-width:640px}
 /* V1 green block, Livraison: the delivery picture under the box, above Commander maintenant (owner, 16 Dec 2026) */
 .iv-livimg{display:block;width:auto;height:240px;max-width:100%;object-fit:contain;margin:16px auto 0;border-radius:16px;box-shadow:0 6px 18px #0000003d}.iv-livimg[hidden]{display:none}
+.iv-liv::after{content:"";display:block;clear:both}.iv-liv .iv-livimg{float:right;width:130px;height:auto;margin:0 0 8px 14px;border-radius:14px;box-shadow:0 4px 12px #0332172e}
+@media(max-width:620px){.iv-liv .iv-livimg{width:96px}}
