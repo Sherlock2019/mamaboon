@@ -329,3 +329,8 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 .v2-bv-go a.v2-mpill{display:grid;min-width:0;gap:1px;justify-items:center;align-content:center;margin:0;padding:10px 24px;border-radius:14px;background:#f7c934;color:#032F17;text-transform:none;box-shadow:0 3px 12px #00000026;align-self:center}
 .v2-bv-go a.v2-mpill:hover{background:#ffd84d}
 @media(min-width:621px){.v2-bv-go{flex-wrap:wrap}.v2-une>.v2-bv-go{max-width:none}.v2-une:has(>.v2-gg)>.v2-bv-go{grid-column:1/-1}} /* the row sits under the review card: full width, so the pill fits right of « Où nous trouver ? » */
+/* members' pill in « Plus de MamaBoon » (owner, 16 Dec 2026): the same yellow pill as on the home page, two lines, two tiles wide */
+.v2-tuiles a.v2-tmembre{display:grid;gap:1px;justify-items:center;align-content:center;text-align:center;grid-column:span 2;background:#f7c934;color:#032F17;border-radius:14px}
+.v2-tuiles a.v2-tmembre:hover{background:#ffd84d}.v2-tuiles a.v2-tmembre b{font:800 16px/1.2 var(--titre)}.v2-tuiles a.v2-tmembre small{font:700 13.5px/1.25 var(--texte)}
+@media(max-width:360px){.v2-tuiles a.v2-tmembre{grid-column:1/-1}}
+@media(min-width:1000px){.v2-tuiles a.v2-tmembre{grid-column:span 3}} /* each line on one line, as in the owner's picture */

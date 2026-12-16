@@ -1554,3 +1554,4 @@ html:not([data-ui=v2]) body[data-vue=business] .ouverture .inscription{display:n
 /* « App » install button in the top bar, V1, V2 and V3 (owner, 16 Dec 2026); hidden inside the installed app */
 .app-btn{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:40px;padding:0 13px 0 10px;border:0;border-radius:99px;background:#f7c934;color:#032F17;font:800 15px/1 var(--titre,inherit);cursor:pointer}.app-btn svg{width:18px;height:18px}.app-btn:hover{background:#ffd84d}
 .app-ok .app-btn,body.app-ok [data-app]{display:none!important}
+@media(max-width:380px){.app-btn{gap:3px;padding:0 9px 0 7px;font-size:14px}} /* 360 px phones: the App button fitted 2 px past the edge on V2/V3 Business and basket (16 Dec 2026) */
