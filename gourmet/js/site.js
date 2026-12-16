@@ -235,7 +235,13 @@
     const placer = () => { const ov = $('.ouverture'); if (!ov) return;
       if (r.parentNode === li) { ct.prepend(r); li.remove(); }
       const ba = $('.barre'), hh = $('#horaires'); if (r.parentNode === ov || r.parentNode === ba) ct.prepend(r); ba?.classList.remove('avec-radio', 'radio-serre');
-      r.classList.remove('dans-menu', 'dans-barre', 'dans-ouverture', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
+      ba?.classList.remove('radio-ligne'); r.classList.remove('dans-menu', 'dans-barre', 'dans-barre-mob', 'dans-barre-ligne', 'avec-nom', 'dans-ouverture', 'sans-vol', 'sans-pays', 'sans-rech', 'mini'); r.style.width = '';
+      /* owner, 16 Dec 2026 (V1 phone screenshot, red box: « move the radio up there »): on phones the one radio sits in the
+         light-blue top line next to the flag (and the App button when shown); no band lower down. Tight line: country, then name, fold away. */
+      if (!V2() && innerWidth <= 620 && ba) { r.classList.add('dans-barre', 'dans-barre-mob', 'sans-rech', 'sans-vol'); ba.classList.add('avec-radio'); ba.append(r);
+        /* pages with the « Je suis à » shop picker leave no room on the line: the radio takes its own row inside the same light-blue bar */
+        const w = () => r.getBoundingClientRect().width; if (w() < 150) { r.classList.add('dans-barre-ligne'); ba.classList.add('radio-ligne'); }
+        if (w() < 250) r.classList.add('sans-pays'); if (w() >= 320) r.classList.add('avec-nom'); return; }
       /* 1270: below it the menu is the swipe strip (owner 10 Dec 2026), the radio stays at the top of the page there */
       if (innerWidth <= 1270 || V2()) return;
       /* owner, 13 Dec 2026 (screenshot, arrow): the band sits in the light-blue top bar, after the app button.
