@@ -1471,3 +1471,38 @@ a.mbc-b1{text-align:center;text-decoration:none;color:inherit;box-sizing:border-
 @media(min-width:1000px){.iv.iv-droite{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-items:start}
   .iv.iv-droite .iv-g{display:contents}.iv.iv-droite .iv-a{grid-column:1;grid-row:1/3}.iv.iv-droite .iv-b{grid-column:2;grid-row:1;min-width:0}
   .iv.iv-droite .iv-b h3{margin-top:0;padding-top:0;border-top:0}.iv.iv-droite .iv-go{grid-column:2;grid-row:2;margin-top:16px}}
+/* ── « Toute la carte », V1, V2 and V3 (owner, 16 Dec 2026): the shop's other menus next to the title; diet and price order ── */
+.tc-tete{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:12px}.tc-tete h2{display:flex;align-items:center;gap:10px;margin:0!important}.tc-tete h2::before{content:"";flex:none;width:8px;height:1em;border-radius:4px;background:var(--lime)}
+.tc-menus{display:flex;flex-wrap:wrap;gap:8px}.tc-menus a{display:inline-flex;align-items:center;gap:8px;min-height:46px;box-sizing:border-box;padding:6px 16px;border-radius:14px;color:#032F17;font:800 16px/1.2 var(--texte);text-decoration:none;white-space:nowrap}.tc-menus svg{flex:none}
+.tc-cr{background:#f7c934}.tc-cr:hover{background:#ffd84d}.tc-tr{background:var(--lime)}.tc-tr:hover{background:#c8e51f}.tc-eq{background:#7cc4f8}.tc-eq:hover{background:#a5d8fb}
+.tc-filtres{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tc-filtres label{display:inline-flex;align-items:center;gap:6px;min-height:46px;box-sizing:border-box;padding:0 8px 0 14px;border:1.5px solid var(--filet);border-radius:23px;background:#fff;color:#032F17;font:700 15px var(--texte);white-space:nowrap}.tc-filtres label:focus-within{border-color:var(--chapeau)}.tc-filtres select{min-height:42px;width:auto;border:0;background:none;color:inherit;font:700 16px var(--texte)!important;cursor:pointer}
+@media(max-width:620px){.tc-menus{width:100%;gap:6px}.tc-menus a{flex:1 1 auto;justify-content:center;min-height:44px;padding:6px 10px;gap:6px;font-size:15px}.tc-filtres{width:100%}.tc-filtres label{flex:1 1 100%;justify-content:space-between}}
+/* V1: the menu in V2's layout */
+#la-carte{max-width:1180px;margin:34px auto 0;padding:0 16px;scroll-margin-top:14px}#la-carte .tc-tete h2{font-size:clamp(22px,4.6vw,30px)}
+.tc-outils{display:grid;gap:10px}.tc-cherche{display:flex;align-items:center;gap:8px;padding:0 14px;border:1.5px solid var(--lime);border-radius:14px;background:#fff;color:#4c5b50}.tc-cherche:focus-within{border-color:var(--chapeau)}.tc-cherche input{flex:1;min-width:0;min-height:48px;border:0;outline:0;background:none;font:16px var(--texte);color:#032F17}.tc-vide{margin:20px 0;color:#a3231b;font-weight:700}.tc-vide[hidden],#cats-v1 a[hidden]{display:none}
+#la-carte .carte-section{margin:0;padding:0}#la-carte .tc-nom{display:inline-block;margin:20px 0 10px;padding:6px 16px;border-radius:99px;background:#032F17;color:#FCEFD0;font:800 18px/1.3 var(--titre)}#la-carte .cats-v1{margin:12px -16px 0;padding:8px 16px}body.nav-bureau #la-carte .cats-v1{top:var(--menu-h,0px)}
+@media(min-width:900px){.tc-outils{grid-template-columns:minmax(0,1fr) auto}}
+/* ── V1 home page (owner, 16 Dec 2026, drawings): the blue bar keeps the flags and the radio; shop, address, hours, account and sign-up are in the green block ── */
+.v1-accueil .barre>.je-suis,.v1-accueil .barre>.ou-top,.v1-accueil .barre>#horaires,.v1-accueil .ouverture .inscription{display:none!important}
+.v1-accueil .barre .radio.dans-barre{margin:0 auto 0 10px}
+@media(min-width:861px){.v1-accueil #menu>ul>li.mon-compte,.v1-accueil #menu .inscription.grande{display:none!important}.v1-accueil #menu>ul{padding-left:0}}
+.iv .iv-insc{background:#f7c934;color:#032F17;font-size:15px}.iv .iv-insc:hover{background:#ffd84d}
+.iv-lieu{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.iv .iv-lieu .iv-ou{display:inline-flex;align-items:center;gap:8px;min-height:48px;box-sizing:border-box;padding:6px 18px;border:0;border-radius:99px;background:#f7c934;color:#032F17;font:800 16px/1.2 var(--titre);text-decoration:none;white-space:nowrap}.iv .iv-lieu .iv-ou:hover{background:#ffd84d}.iv-ou svg{width:20px;height:20px;flex:none}.iv-h{font:700 15px/1.3 var(--texte);color:#FCEFD0;max-width:260px}
+@media(max-width:620px){.iv .iv-insc,.iv .iv-lieu,.iv .iv-lieu .iv-ou{width:100%}.iv .iv-lieu .iv-ou{justify-content:center}.iv-h{max-width:none;width:100%;text-align:center}}
+/* « Commander pour mon équipe » in V1's menu row (owner, 16 Dec 2026) */
+@media(min-width:1271px){#menu>ul>li.eq-menu{align-self:center;flex:none}#menu>ul>li.eq-menu>a,#menu>ul>li.eq-menu:hover>a{padding:8px 14px!important;border-radius:12px;background:#7cc4f8;color:#032F17;text-decoration:none;white-space:nowrap}#menu>ul>li.eq-menu:hover>a{background:#a5d8fb}}
+/* V1 home green block (owner, 16 Dec 2026): selector + Retrait/Livraison on one row; address and hours to their right when the screen is wide enough */
+@media(min-width:1400px){.iv.iv-droite{grid-template-columns:minmax(0,1fr) 665px}}
+@media(min-width:1650px){.iv.iv-droite{grid-template-columns:minmax(0,1fr) 890px}.iv.iv-droite .iv-b .iv-l{align-items:flex-start}.iv-lieu{display:grid;justify-items:center;gap:6px}}
+@media(min-width:1271px) and (max-width:1599px){#menu>ul>li.eq-menu>a,#menu>ul>li.eq-menu:hover>a{padding:8px 9px!important}}
+/* Menu Croisiere: the season band sits under the wooden sign (owner, 16 Dec 2026) */
+#yacht-titre .eq-tete .yt-saison-info{width:fit-content;max-width:100%;box-sizing:border-box;margin:0 0 14px!important}
+@media(min-width:861px){#yacht-titre .yt-photo-bloc{align-self:start}}
+/* last squeeze of the V1 menu row, so every entry stays visible without sideways scrolling (16 Dec 2026) */
+@media(min-width:1271px){#menu>ul.serre.tres-serre.mini{gap:0 7px}#menu>ul.serre.tres-serre.mini>li>a:not(.mc-2l){font-size:var(--mf,13px)!important;padding-left:3px!important;padding-right:3px!important}
+#menu>ul.serre.tres-serre.mini>li.ouvrez>a,#menu>ul.serre.tres-serre.mini>li.eq-menu>a,#menu>ul.serre.tres-serre.mini>li.market-menu>a,#menu>ul.serre.tres-serre.mini>li.croisiere>a{padding-left:9px!important;padding-right:9px!important}#menu>ul.serre.tres-serre.mini>li>a .bientot{font-size:10px!important;padding:2px 5px}
+#menu>ul.serre.tres-serre.mini>li.mon-compte>a.mc-2l{max-width:136px;padding:4px 5px!important}#menu>ul.serre.tres-serre.mini>li.mon-compte>a.mc-2l b{font-size:11px}}
+@media(min-width:1860px){body:not(.v1-accueil) #menu>ul.serre.tres-serre.mini{padding-left:545px}#menu>ul.serre.tres-serre.mini>li.mon-compte{width:270px}#menu>ul.serre.tres-serre.mini>li.mon-compte>a.mc-2l{max-width:none}#menu>ul.serre.tres-serre.mini>li.mon-compte>a.mc-2l b{font-size:13px}#menu>ul.serre.tres-serre.mini>li.mon-compte>a.mc-2l small{font-size:11px}#menu:has(>ul.mini) .inscription.grande,#menu>ul.mini .inscription.grande{left:calc(var(--marge) + 278px);width:262px;padding:0 6px;font-size:12px!important}}
+/* V1 home on phones: the account button is in the green block, not in the swipe row as well */
+@media(max-width:860px){.v1-accueil #menu:not(.ouvert)>ul>li.mon-compte{display:none!important}}
+@media(min-width:1650px){.iv-h{max-width:214px;text-align:center}}
