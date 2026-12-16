@@ -60,7 +60,7 @@ html[data-ui=v2] #toast{bottom:96px;z-index:95}
 .v2-pasdispo .v2-img,.v2-pasdispo .v2-tx{opacity:.5}
 .v2-outils{display:grid;gap:10px}.v2-cherche{display:flex;align-items:center;gap:8px;padding:0 14px;border:1.500px solid var(--filet);border-radius:14px;background:#fff;color:var(--gris)}.v2-cherche:focus-within{border-color:var(--chapeau)}.v2-cherche input{flex:1;min-width:0;min-height:48px;border:0;outline:0;background:none;font:16px var(--texte)}
 .v2-filtres{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.v2-filtres button,.v2-filtres label{min-height:44px;display:inline-flex;align-items:center;gap:4px;padding:0 13px;border:1.500px solid var(--filet);border-radius:22px;background:#fff;font:700 15px var(--texte);color:var(--vert)}.v2-filtres button{cursor:pointer}.v2-filtres select{border:0;background:none;font:700 16px var(--texte);color:inherit;min-height:40px}
-.v2-filtres [aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:#fff}
+.v2-filtres [aria-pressed=true]{background:#075e45;border-color:var(--vert);color:#fff}
 .v2-cats{position:sticky;top:58px;z-index:20;display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:8px 16px;background:#fbfcf7;scrollbar-width:none}.v2-cats a{flex:none;display:flex;align-items:center;min-height:42px;padding:0 15px;border-radius:21px;background:#e9efdd;color:var(--vert);font-weight:800;text-decoration:none}.v2-cats a[hidden]{display:none}
 
 .v2-mini{display:grid;gap:0}.v2-mini li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--filet)}.v2-mini li>span:first-child{flex:1;min-width:0;line-height:1.300}.v2-mini b{white-space:nowrap}
@@ -70,10 +70,10 @@ html[data-ui=v2] #toast{bottom:96px;z-index:95}
 .v2-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.v2-tuiles a{display:flex;align-items:center;min-height:52px;padding:10px 14px;border-radius:12px;background:#e9efdd;color:var(--vert);font-weight:700;text-decoration:none;line-height:1.250}
 #v2-radio{margin-top:14px}#v2-radio summary{min-height:44px;font-weight:700;color:var(--vert);cursor:pointer;padding:10px 0}
 
-.v2-bas{position:fixed;z-index:80;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 18px;border-radius:18px;background:var(--vert);color:#fff;font:800 17px var(--texte);text-decoration:none;box-shadow:0 6px 22px #0332174d}.v2-bas[hidden]{display:none}.v2-bas b{margin-left:auto}.v2-bn{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:var(--lime);color:var(--vert)}
+.v2-bas{position:fixed;z-index:80;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 18px;border-radius:18px;background:#075e45;color:#fff;font:800 17px var(--texte);text-decoration:none;box-shadow:0 6px 22px #0332174d}.v2-bas[hidden]{display:none}.v2-bas b{margin-left:auto}.v2-bn{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:var(--lime);color:var(--vert)}
 .v2-idee{position:fixed;z-index:85;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:#fff;border:1px solid var(--filet);box-shadow:0 6px 22px #03321733}.v2-idee[hidden]{display:none}.v2-idee img,.v2-idee .v2-sansphoto{width:44px;height:44px;border-radius:10px;object-fit:cover}.v2-idee>span{flex:1;min-width:0;display:grid;line-height:1.250}.v2-idee>.v2-sansphoto{flex:none}.v2-idee .v2-plus{font-size:15px}
 .v2-x{flex:none;width:44px;height:44px;border:0;background:none;font:400 28px/1 var(--texte);color:var(--vert);cursor:pointer}
-.v2-dlg{width:min(520px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;padding:18px;border:0;border-radius:22px 22px 0 0;color:var(--encre);overflow:auto}.v2-dlg::backdrop{background:#03321799}.v2-dlg>.v2-x{position:sticky;top:0;float:right;background:#fff;border-radius:22px;z-index:2}.v2-dlg h2{font-size:23px;margin:10px 0 6px}.v2-dlg h3{font-size:17px;margin-top:16px}.v2-dlg form{display:grid;gap:12px}.v2-dlg label{font-weight:700;display:grid;gap:4px}
+.v2-dlg{width:min(520px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;padding:18px;border:0;border-radius:22px 22px 0 0;color:var(--encre);overflow:auto}.v2-dlg::backdrop{background:#075e4599}.v2-dlg>.v2-x{position:sticky;top:0;float:right;background:#fff;border-radius:22px;z-index:2}.v2-dlg h2{font-size:23px;margin:10px 0 6px}.v2-dlg h3{font-size:17px;margin-top:16px}.v2-dlg form{display:grid;gap:12px}.v2-dlg label{font-weight:700;display:grid;gap:4px}
 .v2-grande img{width:100%;height:auto;max-height:260px;object-fit:cover;border-radius:16px}.v2-grande .v2-sansphoto{width:100%;height:140px}.v2-all{margin-top:8px}.v2-dlgbas{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:20px}
 .piege{position:absolute!important;left:-9999px}
 
@@ -118,9 +118,9 @@ html[data-ui=v2] body[data-vue=business] .v2-bas{display:none}html[data-ui=v2] b
   .v2-tete .v2-logo{align-self:center;height:auto;margin:0}.v2-tete .v2-logo img{width:auto!important;position:static}}
 /* ── the colours of V1 (owner, 13 Dec 2026: "make it colorfull like v1") ── */
 html[data-ui=v2] body{background:#fffdf4}
-.v2-tete{background:#032F17;border-bottom:0}.v2-tete .v2-ic{color:#fff}.v2-tete .v2-btq{color:#032F17;background:#f7c934;border-radius:99px;padding:0 8px 0 10px}.v2-tete .v2-btq select{color:#032F17}.v2-lang b{background:#fff;border-color:#fff;color:#032F17}.v2-pan{background:var(--lime)!important;color:#032F17!important;border-radius:50%!important}.v2-tete .v2-pan b{background:#f7c934}
+.v2-tete{background:#075e45;border-bottom:0}.v2-tete .v2-ic{color:#fff}.v2-tete .v2-btq{color:#032F17;background:#f7c934;border-radius:99px;padding:0 8px 0 10px}.v2-tete .v2-btq select{color:#032F17}.v2-lang b{background:#fff;border-color:#fff;color:#032F17}.v2-pan{background:var(--lime)!important;color:#032F17!important;border-radius:50%!important}.v2-tete .v2-pan b{background:#f7c934}
 .v2-tiroir{background:#fff;border-top:0}.v2-badges,.v2-nav{display:none}
-.v2-une{margin:-14px -16px 0;padding:14px 16px 16px;background:#032F17;border-radius:0 0 22px 22px}.v2-une h1{color:#FCEFD0}.v2-une>p{color:#FCEFD0}
+.v2-une{margin:-14px -16px 0;padding:14px 16px 16px;background:#075e45;border-radius:0 0 22px 22px}.v2-une h1{color:#FCEFD0}.v2-une>p{color:#FCEFD0}
 .v2-rangee{display:grid;gap:8px}.v2-jesuis{gap:7px;min-height:46px;padding:3px 4px 3px 13px;border-radius:99px;background:#f7c934;color:#032F17;font:800 16px var(--titre);white-space:nowrap}.v2-jesuis select{flex:1;max-width:none;width:100%;min-width:0;min-height:40px;padding:0 10px;border:2px solid #032F17;border-radius:99px;background:#fff;font:800 16px var(--titre);color:#032F17}
 .v2-une .v2-modes{background:#0d4a29;max-width:none}.v2-une .v2-modes button{color:#FCEFD0}.v2-une .v2-modes [aria-pressed=true]{background:#f7c934;color:#032F17}
 .v2-une .v2-go{grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.v2-une .v2-go .v2-b1,.v2-une .v2-go .v2-b2{padding:6px 10px;font-size:15.500px}.v2-une .v2-go .v2-b2{background:#7cc4f8;border-color:#7cc4f8;color:#032F17}.v2-une .v2-go .v2-b2:hover{background:#a5d8fb}.v2-une .v2-gg{border-color:#fff}
@@ -128,7 +128,7 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-bloc>h2{display:flex;align-items:center;gap:10px}.v2-bloc>h2::before{content:"";flex:none;width:8px;height:1em;border-radius:4px;background:var(--lime)}.v2-tr>h2::before{display:none}
 .v2-plat{border-color:#dfe8cf;box-shadow:0 3px 10px #03321712}.v2-plat:hover{border-color:var(--lime)}.v2-prix{font-size:17px}
 .v2-cats{background:#fffdf4}.v2-cats a,.v2-tuiles a{color:#032F17}.v2-cats a:nth-child(6n+1),.v2-tuiles a:nth-child(6n+1){background:#b9d80c}.v2-cats a:nth-child(6n+2),.v2-tuiles a:nth-child(6n+2){background:#f7c934}.v2-cats a:nth-child(6n+3),.v2-tuiles a:nth-child(6n+3){background:#7cc4f8}.v2-cats a:nth-child(6n+4),.v2-tuiles a:nth-child(6n+4){background:#ffb45c}.v2-cats a:nth-child(6n+5),.v2-tuiles a:nth-child(6n+5){background:#8fdcc4}.v2-cats a:nth-child(6n),.v2-tuiles a:nth-child(6n){background:#ffc2b0}
-.v2-sec h3{display:inline-block;padding:6px 16px;border-radius:99px;background:#032F17;color:#FCEFD0}
+.v2-sec h3{display:inline-block;padding:6px 16px;border-radius:99px;background:#075e45;color:#FCEFD0}
 .v2-cherche{border-color:var(--lime)}.v2-types button:nth-child(1){background:#eef6c4}.v2-types button:nth-child(2){background:#fdeeb5}.v2-types button:nth-child(3){background:#d3ebfd}.v2-types button{color:#26402f}.v2-types [aria-pressed=true]{box-shadow:inset 0 0 0 2px #032F17}
 @media(max-width:699px){.v2-une .v2-gm{display:none}}
 @media(min-width:700px){.v2-rangee{display:flex;flex-wrap:wrap;gap:12px}.v2-une .v2-go{display:flex;margin-top:12px}.v2-une .v2-go .v2-b1,.v2-une .v2-go .v2-b2{padding:10px 20px;font-size:17px}.v2-jesuis select{width:auto}}
@@ -155,7 +155,7 @@ html[data-ui=v2] body{background:#fffdf4}
 .v2-caro .v2-prix{margin:0 10px;font-weight:800;font-size:14px}
 .v2-caro li>:not(.v2-voir){position:absolute;right:8px;bottom:8px;transform:scale(.8);transform-origin:bottom right}
 /* owner, 13 Dec 2026: radio at the top on phones; the folded copy lower down is then hidden */
-.v2-rtop{padding:10px 14px 0;background:#032F17}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
+.v2-rtop{padding:10px 14px 0;background:#075e45}.v2-rtop:empty{display:none}.v2-radio-haut #v2-radio{display:none}
 @media(min-width:1000px){.v2-rtop{display:none}}
 /* carousel tiles for Boon Business and the team menu (owner, 13 Dec 2026) */
 .v2-caro .v2-clien a{display:flex;flex-direction:column;justify-content:center;gap:6px;height:100%;min-height:100%;padding:14px 12px;color:#032F17;text-decoration:none}
@@ -269,7 +269,7 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
 /* couriers chosen by the customer (owner, 14 Dec 2026) */
 button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3px solid var(--vert);outline-offset:2px}
 .v2-appel{padding:12px 16px;border-radius:14px;background:var(--menthe);font-weight:700}
-.v2-membre{display:inline-flex!important;align-items:center;gap:7px}.v2-membre svg{flex:none;width:18px;height:18px}.v2-nav .v2-membre{background:var(--vert);color:#fff}.v2-nav .v2-membre:hover{background:#0b4a26}
+.v2-membre{display:inline-flex!important;align-items:center;gap:7px}.v2-membre svg{flex:none;width:18px;height:18px}.v2-nav .v2-membre{background:#075e45;color:#fff}.v2-nav .v2-membre:hover{background:#0b4a26}
 @media(min-width:1000px) and (max-width:1199px){html[data-ui=v2] .v2-nav>div{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav a{padding:9px 7px;font-size:13.5px}}
 /* V3 phones (owner, 14 Dec 2026): Boon Business and Menu d'équipe leave the big carousel (they stretched to the height of the big dish cards)
    and become two compact buttons under the order buttons, like on desktop */
@@ -293,7 +293,7 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 /* V2 welcome screen in the green theme with yellow (owner, 15 Dec 2026) */
 .v2-bienv{background:#12693b;color:#FCEFD0}.v2-bv-pill{background:#f7c934;color:#032F17}
 .v2-bienv h1{color:#FCEFD0;font-size:clamp(32px,8.6vw,58px);line-height:1.08}.v2-bienv h1 em{color:#f7c934}.v2-bv-txt{color:#FCEFD0}
-.v2-bv-go a{background:#f7c934;color:#032F17;box-shadow:0 3px 12px #00000026}.v2-bv-go a:hover{background:#ffd84d}.v2-bv-go span{background:#032F17;color:#f7c934}
+.v2-bv-go a{background:#f7c934;color:#032F17;box-shadow:0 3px 12px #00000026}.v2-bv-go a:hover{background:#ffd84d}.v2-bv-go span{background:#075e45;color:#f7c934}
 .v2-bv-go a+a{background:transparent;color:#FCEFD0;box-shadow:inset 0 0 0 2px #FCEFD0}.v2-bv-go a+a:hover{background:#0d4a29}.v2-bv-go a+a span{background:#f7c934;color:#032F17}
 .v2-bienv :focus-visible{outline:3px solid #f7c934;outline-offset:3px}
 @media(min-width:1000px){.v2-bienv{box-shadow:inset 0 0 0 6px #12693b,inset 0 0 0 7.5px var(--lime)}}
@@ -304,3 +304,18 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 /* V2: the round order buttons sit in the « Votre délicieux repas en deux étapes » block (owner, 16 Dec 2026) */
 .v2-une .v2-bv-go{margin-top:16px}.v2-bv-txt{margin-bottom:0}@media(max-width:699px){.v2-une .v2-bv-go{align-items:stretch}.v2-une .v2-bv-go a{box-sizing:border-box;min-width:0}}
 @media(min-width:700px){.v2-une .v2-bv-go{flex-direction:row;flex-wrap:wrap;justify-content:flex-start}}
+/* Ticket Resto menu as tab 1 of Business and on the home page (owner, 16 Dec 2026) */
+.v2-types{grid-template-columns:1fr 1fr}.v2-types button:nth-child(1){background:var(--creme)}.v2-types button:nth-child(2){background:#eef6c4}.v2-types button:nth-child(3){background:#fdeeb5}.v2-types button:nth-child(4){background:#d3ebfd}
+@media(min-width:1000px){.v2-types{grid-template-columns:repeat(4,1fr)}}
+.v2-tk h2{margin:0}.v2-tk .tr-titre .tr{width:104px}.v2-tk .formule h4{font-size:20px}.v2-tk .formule .btn{width:100%;border-radius:14px}.v2-tk .aide{margin-top:14px}#v2-p-tk .v2-tk{margin-top:20px}
+#v2-p-tk[hidden],#v2-p-eq[hidden],.v2-total[hidden]{display:none}
+@media(max-width:860px){.v2-tk #resultats .formules{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
+html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:flex}html[data-ui=v2] body[data-vue=business].v2-tk-on.v2-plein{padding-bottom:84px}
+@media(max-width:620px){html[data-v3] body[data-vue=business].v2-tk-on.v2-plein{padding-bottom:calc(140px + env(safe-area-inset-bottom))}}
+/* the page shown = yellow pill (owner, 16 Dec 2026) */
+.v2-nav [aria-current],.v2-tiroir [aria-current]{background:#f7c934!important;color:#032F17!important;border-radius:99px}
+/* header band: dark emerald green instead of near-black green (owner, 16 Dec 2026) */
+.v2-tete{background:#075e45}
+/* V2 home block 2: the members' pill under Commander / Où nous trouver (owner, 16 Dec 2026), moved from the menu row */
+.v2-mpill{display:grid;width:fit-content;gap:1px;justify-items:center;text-align:center;margin-top:16px;padding:10px 24px;border-radius:14px;background:#f7c934;color:#032F17;text-decoration:none}.v2-mpill:hover{background:#ffd84d}.v2-mpill b{font:800 16px/1.2 var(--titre)}.v2-mpill small{font:700 13.5px/1.25 var(--texte)}
+@media(max-width:620px){.v2-mpill{width:100%;box-sizing:border-box}}
