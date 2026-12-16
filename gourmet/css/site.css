@@ -1545,3 +1545,7 @@ html:not([data-ui=v2]) body[data-vue=business] .ouverture .inscription{display:n
 @media(min-width:900px){.tc-page{grid-template-columns:minmax(0,1fr) 290px;align-items:start}.tc-page .tc-texte{padding-top:18px}}
 /* « Commander maintenant » bigger and centred in V1's green block (owner, 16 Dec 2026) */
 .iv .iv-go{justify-content:center}.iv .iv-go>a.iv-b1{width:min(100%,560px);min-height:64px;padding:12px 32px;border-radius:18px;font-size:22px;box-shadow:0 6px 18px #0000003d}
+/* the Antibes photo smaller (owner, 16 Dec 2026, red box ~ 60 % of the column) */
+.iv-photo{max-width:640px}
+/* V1 green block, Livraison: the delivery picture under the box, above Commander maintenant (owner, 16 Dec 2026) */
+.iv-livimg{display:block;width:auto;height:240px;max-width:100%;object-fit:contain;margin:16px auto 0;border-radius:16px;box-shadow:0 6px 18px #0000003d}.iv-livimg[hidden]{display:none}

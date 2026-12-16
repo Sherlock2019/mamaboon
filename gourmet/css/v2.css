@@ -319,3 +319,8 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 /* V2 home block 2: the members' pill under Commander / Où nous trouver (owner, 16 Dec 2026), moved from the menu row */
 .v2-mpill{display:grid;width:fit-content;gap:1px;justify-items:center;text-align:center;margin-top:16px;padding:10px 24px;border-radius:14px;background:#f7c934;color:#032F17;text-decoration:none}.v2-mpill:hover{background:#ffd84d}.v2-mpill b{font:800 16px/1.2 var(--titre)}.v2-mpill small{font:700 13.5px/1.25 var(--texte)}
 @media(max-width:620px){.v2-mpill{width:100%;box-sizing:border-box}}
+/* V3 home, Retrait: « Où nous trouver » next to Commander maintenant (owner, 16 Dec 2026) */
+.v2-go .v2-ou-ret{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;box-sizing:border-box;padding:8px 22px;border-radius:16px;background:#f7c934;color:#032F17;font:800 17px/1.2 var(--titre);text-decoration:none}.v2-go .v2-ou-ret:hover{background:#ffd84d}.v2-go .v2-ou-ret svg{width:20px;height:20px;flex:none}.v2-go .v2-ou-ret[hidden]{display:none}
+/* V2/V3 Livraison box: the delivery picture on the right (owner, 16 Dec 2026) */
+#v2-ou::after{content:"";display:block;clear:both}.v2-livimg{float:right;width:150px;height:auto;margin:0 0 10px 14px;border-radius:14px;box-shadow:0 4px 12px #0332172e}
+@media(max-width:620px){.v2-livimg{width:110px}}
