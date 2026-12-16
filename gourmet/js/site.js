@@ -510,7 +510,9 @@
   /* the Ticket Restaurant budget, Auto, -10 % and the dish filter on one row at the top of the team calculator (owner, 5-7 Dec 2026); V1, and V2/V3's « Déjeuner d'équipe » tab (16 Dec 2026) */
   const budHaut = z => { const b = z && z.querySelector('.fin .c-bud'), c = z && z.querySelector('.champs'); if (b && c && !b.classList.contains('bud-haut')) { b.classList.add('bud-haut'); c.before(b); const i = b.querySelector('input'), e = i && i.nextSibling; if (i) { const g = document.createElement('span'); g.className = 'bud-champ'; i.before(g); g.append(i); if (e && e.nodeType === 3) g.append(e); const au = z.querySelector('.fin .auto'); if (au) { au.classList.add('auto-haut'); g.append(au); const rq = z.querySelector('.fin .remise-q'); if (rq) g.append(rq); } }
         /* the dish filter on the same row, right of Auto and the -10 % badge (owner, 7 Dec 2026); outside the label */
-        const w = document.createElement('div'); w.className = 'bud-ligne'; b.before(w); w.append(b); w.insertAdjacentHTML('beforeend', barreFP('fp-haut')); } };
+        const w = document.createElement('div'); w.className = 'bud-ligne'; b.before(w); w.append(b); w.insertAdjacentHTML('beforeend', barreFP('fp-haut'));
+        /* « Personnes » above the budget (owner, 16 Dec 2026): own one-field row, the 4 menu fields keep theirs */
+        const pe = c.querySelector('.q-pers'); if (pe) { const r = document.createElement('div'); r.className = 'champs pers-haut'; w.before(r); r.append(pe); c.classList.add('sans-pers'); } } };
   function lancerCalcEquipe() {
     if (!$('#calc-equipe')) return;
     const L = Object.fromEntries(CH_EQ.map(([k]) => [k, listeEq(k)])), NOM = Object.fromEntries(CH_EQ.map(([k, x]) => [k, x]));
