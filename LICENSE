@@ -9,6 +9,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR
 ITS USE.
 
-Third-party components (Dana, FastAPI, React and others) keep their own licenses. "Dana", "Aitomatic"
-and "SemiKong" belong to their respective owners; this project is not affiliated with or endorsed by them.
-All data and figures in this demo are synthetic.
+Third-party components keep their own licenses.
