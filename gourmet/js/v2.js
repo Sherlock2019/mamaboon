@@ -60,7 +60,8 @@ window.MBV2 = (() => {
     $('#contenu')?.insertAdjacentHTML('beforebegin', `<div class="v2-appl" id="v2-appl" data-app-ligne>${appBtn(' app-ligne')}</div>`);
     document.body.insertAdjacentHTML('beforeend', `<div class="v2-idee" id="v2-idee" role="status" hidden></div>${['panier', 'commande'].includes(X.page) ? '' : '<a class="v2-bas" id="v2-bas" href="panier.html" hidden></a>'}<dialog class="v2-dlg" id="v2-dlg"></dialog>`);
     /* owner, 14 Dec 2026: V2 and V3 header = V1's Uber Eats, Deliveroo, CycloSophia and bank card badges too, the same elements with the same links */
-    { const tr = $('#v2-tete .v2-badges .tr'); if (tr) tr.after(...$$('#entete .confiance > .uber-ent, #entete .confiance > .deliv-ent, #entete .confiance > .cyclo-ent, #entete .confiance > .cartes-ent').map(x => x.cloneNode(true))); }
+    /* owner, 17 Dec 2026 (screenshot, arrow): Ticket Restaurant sits with the payment cards, after Cyclo Sophia and before CB */
+    { const tr = $('#v2-tete .v2-badges .tr'), cl = s => $$(s).map(x => x.cloneNode(true)); if (tr) { tr.before(...cl('#entete .confiance > .uber-ent, #entete .confiance > .deliv-ent, #entete .confiance > .cyclo-ent')); tr.after(...cl('#entete .confiance > .cartes-ent')); } }
     /* a menu-row link to a part of this very page (V3 « Tous nos plats » = #la-carte): scroll to it under the sticky header (owner, 16 Dec 2026) */
     document.addEventListener('click', e => { const a = e.target.closest('.v2-nav a[href*="#"], .v2-tiroir a[href*="#"]'); if (!a || a.pathname !== location.pathname || a.hasAttribute('data-compte')) return; const t = document.getElementById(decodeURIComponent(a.hash.slice(1))); if (!t) return; e.preventDefault(); history.replaceState(null, '', a.hash); let libre = true; const stop = () => { libre = false; }; ['wheel', 'touchstart', 'keydown'].forEach(k => addEventListener(k, stop, { once: true, passive: true })); const viser = () => { if (libre) scrollTo({ top: t.getBoundingClientRect().top + scrollY - ($('#v2-tete')?.offsetHeight || 0) - 10 }); }; viser(); [250, 700, 1300, 2200].forEach(d => setTimeout(viser, d)); /* photos above still loading push the target down: aim again */ });
     $('#v2-burger').onclick = e => { const t = $('#v2-tiroir'); t.hidden = !t.hidden; e.currentTarget.setAttribute('aria-expanded', !t.hidden); };
@@ -74,6 +75,9 @@ window.MBV2 = (() => {
     document.addEventListener('keydown', e => { const d = $('#v2-lang'); if (e.key === 'Escape' && d.open) { d.open = false; d.firstElementChild.focus(); } });
     $('#v2-dlg').onclick = e => { if (e.target.id === 'v2-dlg' || e.target.closest('[data-v2-ferme]')) $('#v2-dlg').close(); };
     document.addEventListener('click', clic);
+    /* owner, 17 Dec 2026 (screenshot, arrow): on computers « Téléphone » leaves the green header (the flag covered it) for the light-blue bar, right after the radio; phones keep it in the header */
+    { const tel = $('#v2-tete .v2-tel'), bd = $('#v2-tete .v2-badges'), placerTel = () => { const z = $('#v2-haut>div'); if (!tel || !z) return; if (matchMedia('(min-width:1000px)').matches) { if (tel.parentNode !== z) z.append(tel); } else if (tel.parentNode !== bd) bd.append(tel); };
+      placerTel(); addEventListener('resize', placerTel); }
     /* owner, 13 Dec 2026: the radio sits in the green header, after the Ticket Restaurant badge. Where there is no room it goes to the top of the page
        (or the folded block of the home page); phones keep it folded lower. */
     if (!/^(panier|commande|inscription)$/.test(X.page)) { const poser = () => { /* owner, 14 Dec 2026: V2 and V3 have the radio in the light-blue bar on computers */ const z = $('#v2-haut>div') || $('#v2-rh'); let r = $('#radio');

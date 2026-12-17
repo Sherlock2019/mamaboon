@@ -242,6 +242,8 @@ html[data-v3] .v2-une>.v3-promesse+.v2-titre{margin-top:8px;padding-top:18px;bor
   html[data-ui=v2] .v2-barre{max-width:1400px}html[data-ui=v2] .v2-badges{gap:8px}.v2-badges .uber-ent,.v2-badges .deliv-ent,.v2-badges .cyclo-ent,.v2-badges .cartes-ent{flex:none}.v2-badges .cartes-ent img,.v2-badges .cartes-ent svg{height:auto}html[data-ui=v2] .v2-badges .v2-gl img{height:32px}}
 @media(min-width:1000px) and (max-width:1365px){html[data-ui=v2] .v2-badges .v2-gl{display:none}}
 @media(min-width:1500px){html[data-ui=v2] .v2-barre,html[data-ui=v2] .v2-haut>div{max-width:1480px}}
+/* « Téléphone » in the light-blue bar between the hours and the radio (owner, 17 Dec 2026): dark green on light blue, number on the same line */
+.v2-haut .v2-tel{order:-1;flex:none;display:inline-flex;align-items:baseline;gap:8px;color:#032F17;font:700 15px/1.25 var(--titre);text-decoration:none;white-space:nowrap}.v2-haut .v2-tel b{color:#0B6B3A;font-size:17px}.v2-haut .v2-tel:hover b{text-decoration:underline}
 @media(min-width:1000px) and (max-width:1279px){html[data-ui=v2] .v2-barre:has(.v2-btq) :is(.uber-ent,.deliv-ent,.cyclo-ent,.cartes-ent){display:none}}
 @media(min-width:1000px) and (max-width:1239px){.v2-badges .cartes-ent{display:none}}
 @media(min-width:1280px){html[data-ui=v2] .v2-barre:has(.v2-btq) .v2-gl{display:none}}@media(min-width:1280px) and (max-width:1439px){.v2-barre:has(.v2-btq) .cartes-ent{display:none}}
