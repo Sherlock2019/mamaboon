@@ -84,6 +84,32 @@ const configure = (p, s) => p === 'boutique' || OBLIG[p].every(f => k(p, f, s));
 const METHODES = ['stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie', 'boutique'];
 const modeTest = (p, s = reglages()) => p === 'stripe' ? !/^(sk|rk)_live_/.test(k('stripe', 'secretKey', s)) : p === 'paypal' ? s.paypalMode !== 'live' : p === 'stancer' ? !k('stancer', 'secretKey', s).startsWith('sprod_') : p === 'square' ? s.squareMode !== 'live' : p === 'mypos' ? s.myposMode !== 'live' : p === 'mollie' ? !k('mollie', 'apiKey', s).startsWith('live_') : false;
 const methodesActives = s => METHODES.filter(m => s.methodes[m] && configure(m, s));
+/* owner, 18-19 Dec 2026: cash at pickup is gone from the checkout (V1 V2 V3); Ticket Restaurant at pickup is secured by a 50 % card
+   deposit paid at checkout, refunded when the customer pays at pickup, kept when the order is not collected (no free cancellation).
+   Only while a card provider that charges the amount it is given is live (not myPOS: its page rereads the full order).
+   Courier orders (price confirmed by the shop) and invoices are not concerned. */
+const ACOMPTE_FOURN = ['stripe', 'mollie', 'paypal', 'square', 'stancer'], ACOMPTE_PART = 0.5;
+const fournisseurAcompte = s => { const l = methodesActives(s).filter(m => ACOMPTE_FOURN.includes(m)); return l.includes('stripe') ? 'stripe' : l[0] || null; };
+const acompteDe = total => Math.min(total, Math.max(50, Math.ceil(total * ACOMPTE_PART)));
+/* the deposit's own payment: one line, and the amount the provider has to confirm */
+const paieAcompte = o => ({ ...o, total: o.acompte.cents, frais: 0, lignes: [{ id: 'acompte', nom: o.langue === 'en' ? 'Deposit 50 %, refunded when you pay at pickup' : 'Acompte 50 %, remboursé quand vous payez au retrait', format: o.id, q: 1, cents: o.acompte.cents }] });
+async function lancerAcompte(o, s, f) {
+  o.acompte = { cents: acompteDe(o.total), fournisseur: f, statut: 'attente' }; o.statut = 'attente'; if (f === 'simu' || modeTest(f, s)) o.test = true; ecrireCmd(o);
+  try { o.paiement = await FOURNISSEURS[f].creer(paieAcompte(o), s); journal(o, `Acompte de ${eur(o.acompte.cents)} € demandé (${f}), reste à payer au retrait`); ecrireCmd(o); return o; }
+  catch (e) { console.error(o.id, f, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création acompte : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
+}
+/* refund the deposit through the provider; Stripe and the simulator are automatic, the others are flagged for the shop */
+async function rembourserAcompte(o, s) {
+  const a = o.acompte; if (!a || a.statut !== 'paye') return o;
+  if (a.fournisseur === 'stripe') {
+    const h = { authorization: 'Bearer ' + k('stripe', 'secretKey', s) }, ses = await appel(`${API.stripe}/v1/checkout/sessions/${encodeURIComponent(o.paiement.ref)}`, { headers: h });
+    if (!ses.payment_intent) throw new Err(502, 'Stripe ne retrouve pas le paiement de l’acompte.');
+    const r = await appel(API.stripe + '/v1/refunds', { method: 'POST', headers: { ...h, 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': o.id + '-acompte' }, body: new URLSearchParams({ payment_intent: ses.payment_intent, amount: String(a.cents), 'metadata[commande]': o.id }).toString() });
+    a.statut = 'rembourse'; a.remboursement = r.id; journal(o, `Acompte de ${eur(a.cents)} € remboursé par Stripe`);
+  } else if (a.fournisseur === 'simu') { a.statut = 'rembourse'; journal(o, 'Acompte remboursé (simulateur)'); }
+  else { a.statut = 'a_rembourser'; journal(o, `Acompte de ${eur(a.cents)} € à rembourser dans ${a.fournisseur}`); }
+  a.rembourseLe = new Date().toISOString(); return o;
+}
 const cents = n => Math.round(n * 100);
 const eur = c => (c / 100).toFixed(2);
 
@@ -273,13 +299,16 @@ const envoiAuto = (o, s) => { if (s.hubrise.actif && o.payeLe && o.statut === 'p
 const enCours = new Map(), vu = new Map();
 async function verifier(id, force = false) {
   const o = lireCmd(id);
-  if (o.payeLe || !o.paiement?.ref || !FOURNISSEURS[o.methode]) return o;
+  const fo = o.acompte ? o.acompte.fournisseur : o.methode;
+  if (o.payeLe || !o.paiement?.ref || !FOURNISSEURS[fo] || (o.acompte && o.acompte.statut !== 'attente')) return o;
   if (!force && Date.now() - (vu.get(id) || 0) < 3000) return o;
   if (enCours.has(id)) return enCours.get(id);
   vu.set(id, Date.now()); if (vu.size > 5000) vu.clear();
   const p = (async () => {
-    const ok = await FOURNISSEURS[o.methode].paye(o, reglages());
+    const ok = await FOURNISSEURS[fo].paye(o.acompte ? paieAcompte(o) : o, reglages());
     const n = lireCmd(id);
+    /* deposit paid: the order is confirmed, the rest is paid at pickup */
+    if (ok && n.acompte) { if (n.acompte.statut === 'attente') { n.acompte.statut = 'paye'; n.acompte.payeLe = new Date().toISOString(); journal(n, `Acompte de ${eur(n.acompte.cents)} € payé (${fo}), reste à payer au retrait`); if (n.statut === 'attente') n.statut = 'a_payer'; ecrireCmd(n); } return n; }
     if (ok && !n.payeLe) { n.payeLe = new Date().toISOString(); journal(n, n.statut === 'annulee' ? 'Payée APRÈS annulation : à rembourser' : 'Paiement confirmé par ' + n.methode); if (n.statut === 'attente') n.statut = 'payee'; ecrireCmd(n); envoiAuto(n, reglages()); }
     return n;
   })().finally(() => enCours.delete(id));
@@ -304,10 +333,11 @@ function validerPanier(b, s) {
   if (!BOISSONS_EQUIPE_OK(b.items)) throw new Err(409, 'Menu équipe : une boisson, une entrée et un dessert par personne au maximum.');
   return lignes;
 }
-function nouvelleCommande(b, s) {
+function nouvelleCommande(b, s, viaCoursier = false) {
   if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
   /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
   const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
+  if (b.methode === 'boutique' && !viaCoursier && !titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.');
   if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
   if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
   if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
@@ -329,7 +359,7 @@ function nouvelleCommande(b, s) {
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -398,11 +428,14 @@ const droitsRoute = (m, p) => {
 const CAISSES = ['Zelty', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder', 'Autre'];
 const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse', 'uber', 'deliveroo', 'autre'];
 const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
-const SETTINGS_SECTION = { caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
+/* online meal-voucher cards (owner, 19 Dec 2026): the routes the owner studies, with progress, identifiers and a note.
+   A record only: no route takes money until its contract is signed and its connector is coded. */
+const TR_ROUTES = ['passerelle', 'conecs', 'lyra', 'edenred', 'clickeat'], TR_ETATS = ['etudier', 'demande', 'contrat', 'identifiants', 'abandon'];
+const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, titresResto: s.titresResto || {}, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -625,7 +658,7 @@ const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
 const COMPTES = creerComptes({ Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
-const V2 = creerV2({ clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const V2 = creerV2({ clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 async function route(req, res, u) {
@@ -635,7 +668,9 @@ async function route(req, res, u) {
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
-  if (m === 'GET' && p === '/api/config') return envoyer({ zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
+  const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
+  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -722,7 +757,8 @@ async function route(req, res, u) {
     let b = await lireJson(req), liv = null;
     /* V1 with a courier: same order as V2, paid after the shop confirmed the delivery price */
     if (b?.coursier) { if (b.methode !== 'coursier') throw new Err(400, 'Ce paiement n’est pas possible pour une livraison par coursier.'); if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.'); liv = await V2.coursierDe(b, s); b = { ...b, methode: 'boutique', adresse: liv.adresse }; }
-    const o = nouvelleCommande(b, s), client = COMPTES.qui(req); if (client) o.compte = client.id; if (liv) Object.assign(o, V2.champsCoursier(liv, texte(b.acces, 300, 'Accès', false)));
+    const o = nouvelleCommande(b, s, !!liv), client = COMPTES.qui(req); if (client) o.compte = client.id; if (liv) Object.assign(o, V2.champsCoursier(liv, texte(b.acces, 300, 'Accès', false)));
+    { const fa = o.titreResto && !liv && fournisseurAcompte(s); if (fa) { journal(o, 'Commande à payer en boutique, en Ticket Restaurant'); await lancerAcompte(o, s, fa); return envoyer({ id: o.id, url: o.paiement.url }, 201); } }
     if (o.methode === 'boutique') { journal(o, (liv ? 'Livraison demandée : ' + LIVREURS[liv.livreur] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
     ecrireCmd(o);
     try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
@@ -907,11 +943,14 @@ async function route(req, res, u) {
           throw new Err(400, 'Plats du Menu Croisière invalides.'); }
       if (b.caisse !== undefined) { const c = b.caisse, url = v => v === '' || (typeof v === 'string' && v.length <= 300 && /^https:\/\/[^\s<>"]+$/.test(v));
         if (!c || typeof c !== 'object' || Array.isArray(c) || (c.nom !== undefined && !CAISSES.includes(c.nom)) || (c.liens !== undefined && (!c.liens || typeof c.liens !== 'object' || Object.entries(c.liens).some(([k, v]) => !Object.hasOwn(BOUTIQUES, k) || !url(v))))) throw new Err(400, 'Réglage caisse invalide : liens en https://…'); }
+      if (b.titresResto !== undefined) { const t = b.titresResto, court = (v, n) => typeof v === 'string' && v.length <= n && !/[<>]/.test(v);
+        if (!t || typeof t !== 'object' || !TR_ROUTES.includes(t.route) || !TR_ETATS.includes(t.etat) || !court(t.ids ?? '', 300) || !court(t.note ?? '', 600)) throw new Err(400, 'Titres-restaurant : réglage invalide (pas de < ni >, textes courts).'); }
       if (b.presetsImport !== undefined) { const o = b.presetsImport;
         if (!o || typeof o !== 'object' || Array.isArray(o) || Object.entries(o).some(([k, v]) => !CANAUX_IMPORT.includes(k) || !v || typeof v !== 'object' || Object.entries(v).some(([c, h]) => !CHAMPS_IMPORT.includes(c) || typeof h !== 'string' || h.length > 80 || /[<>]/.test(h)))) throw new Err(400, 'Modèle d’import invalide.'); }
       const n = sauver(x => {
         if (b.caisse) x.caisse = { ...(x.caisse || {}), ...b.caisse, liens: { ...((x.caisse || {}).liens || {}), ...(b.caisse.liens || {}) } };
         if (b.presetsImport) x.presetsImport = { ...(x.presetsImport || {}), ...b.presetsImport };
+        if (b.titresResto) x.titresResto = { ...(x.titresResto || {}), [b.titresResto.route]: { etat: b.titresResto.etat, ids: (b.titresResto.ids || '').trim(), note: (b.titresResto.note || '').trim(), le: new Date().toISOString() } };
         if (b.menus) x.menus = b.menus.map(mn => ({ id: mn.id, titre: mn.titre.trim(), accroche: (mn.accroche || '').trim(), boutique: mn.boutique, publie: mn.publie, photo: mn.photo || '', groupes: mn.groupes.map(g => ({ titre: g.titre.trim(), plats: g.plats.map(d => ({ nom: d.nom.trim(), desc: (d.desc || '').trim(), prix: d.prix ?? null, photo: d.photo || '' })) })) }));
         if (b.croisiere?.plats) { x.croisiere = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; x.croisiere.plats = Object.fromEntries(Object.entries(b.croisiere.plats).map(([k, v]) => [k, Object.fromEntries(Object.entries({ nom: v.nom?.trim() || undefined, desc: v.desc?.trim() || undefined, prix: v.prix, masque: v.masque || undefined }).filter(([, y]) => y !== undefined))]).filter(([, v]) => Object.keys(v).length)); }
         if (b.franchise) x.franchise = { ...(x.franchise || {}), ...b.franchise };
@@ -1076,6 +1115,12 @@ async function route(req, res, u) {
       if (b.verifier) { const n = await verifier(o.id, true); const { jeton, ...x } = n; return envoyer(x); }
       if (!['payee', 'prete', 'retiree', 'annulee'].includes(b.statut)) throw new Err(400, 'Statut inconnu');
       if (o.coursier && !o.coursier.confirme && b.statut !== 'annulee') throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
+      /* Ticket Restaurant deposit (owner, 18 Dec 2026): paid at pickup = deposit refunded; not collected (cancelled) = kept, unless the shop refunds it */
+      if (o.acompte?.statut === 'attente' && b.statut !== 'annulee') throw new Err(400, 'L’acompte par carte n’est pas encore payé : commande pas encore confirmée.');
+      if (o.acompte?.statut === 'paye') {
+        if (b.statut === 'payee' || b.statut === 'retiree' || (b.statut === 'annulee' && b.acompte === 'rembourser')) { try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé : ' + (e.message || 'réessayez') + '. Statut inchangé.'); } }
+        else if (b.statut === 'annulee') { o.acompte.statut = 'garde'; journal(o, `Acompte de ${eur(o.acompte.cents)} € conservé : commande non retirée`); }
+      }
       if (b.statut === 'payee') { if (!['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
       if (b.statut === 'prete' && !o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
       o.statut = b.statut; journal(o, 'Statut : ' + b.statut); ecrireCmd(o); const { jeton, ...x } = o; return envoyer(x);

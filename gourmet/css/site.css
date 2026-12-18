@@ -1586,3 +1586,8 @@ html[data-bande=vert] .barre .hotline.dans-barre b{color:var(--lime)!important}h
 .ivd-piste q{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.4}
 @media(max-width:620px){.ivd-piste li{width:210px;padding-right:12px}.ivd-piste img{height:120px}.ivd-piste q{-webkit-line-clamp:3}}
 @media(prefers-reduced-motion:reduce){.ivd-piste{animation:none}.ivd-piste li[aria-hidden]{display:none}.ivd-fen{overflow-x:auto;-webkit-mask-image:none;mask-image:none}}
+/* Ticket Restaurant deposit explanation under the payment choice (owner, 19 Dec 2026) */
+.choix .acpt{display:block;font-size:.86em;line-height:1.4;opacity:.85;margin-top:4px;font-weight:400}
+/* basket: admin-only link to the payment settings; options shown but not open yet (owner, 19 Dec 2026) */
+.cfg-paie{display:inline-block;margin-left:8px;font-size:.8em;font-weight:600}
+.choix.choix-off{opacity:.55}

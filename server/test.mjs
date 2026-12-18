@@ -129,8 +129,15 @@ try {
   etat.mypos[o.id] = { etat: '1', faux: true }; t('mypos forged answer refused', !(await o.voir()).payee); etat.mypos[o.id] = { etat: '1', montant: '1.00' }; t('mypos wrong amount', !(await o.voir()).payee);
   etat.mypos[o.id] = { etat: '1' }; await new Promise(x => setTimeout(x, 3100)); const no = await fetch(U + '/api/pay/mypos/webhook', { method: 'POST', body: 'OrderID=' + o.id }); t('mypos notify answers OK', (await no.text()) === 'OK' && JSON.parse(fs.readFileSync(D + '/orders/' + o.id + '.json')).statut === 'payee');
   /* shop payment and statuses */
-  o = await cmd('boutique'); t('pay in shop', o.f.statut === 'a_payer');
+  /* owner, 18-19 Dec 2026: cash at pickup removed; Ticket Restaurant at pickup secured by a 50 % card deposit while a card provider is live */
+  t('cash at pickup refused', (await P('/api/orders', { ...base, methode: 'boutique', total: 1430 })).s === 400);
+  t('deposit announced', (await Gt('/api/config')).b.acompte === 50);
+  o = await cmd('ticket'); t('Ticket Restaurant: card deposit of 50 % first (Stripe)', o.f.acompte?.cents === 715 && o.f.acompte.fournisseur === 'stripe' && o.f.statut === 'attente' && etat.stripe[o.f.paiement.ref].amount_total === 715, o.f.acompte);
+  const CARTES = ['stancer', 'square', 'mypos', 'stripe', 'paypal', 'mollie'], cartes = async actif => { for (const id of CARTES) await P('/api/admin/settings', { methode: { id, actif } }); };
+  await cartes(false); t('no card live: no deposit announced', (await Gt('/api/config')).b.acompte === 0);
+  o = await cmd('ticket'); t('pay in shop (Ticket Restaurant, no card live: no deposit)', o.f.statut === 'a_payer' && !o.f.acompte);
   t('admin marks paid', (await P('/api/admin/orders/' + o.id, { statut: 'payee' })).b.statut === 'payee');
+  await cartes(true);
   o = await cmd('stripe'); t('admin cannot fake an online payment', (await P('/api/admin/orders/' + o.id, { statut: 'payee' })).s === 400); t('cannot prepare unpaid', (await P('/api/admin/orders/' + o.id, { statut: 'prete' })).s === 400);
   await P('/api/admin/orders/' + o.id, { statut: 'annulee' }); etat.stripe[o.f.paiement.ref].payment_status = 'paid'; v = await o.voir(); t('late payment flagged', v.statut === 'annulee' && v.payee);
   t('tokens hidden from admin list', !JSON.stringify((await Gt('/api/admin/orders')).b).includes('jeton'));
@@ -156,9 +163,9 @@ try {
   await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('never sent twice', etat.hub.length === 1);
   for (const panne of ['avant', 'apres']) { etat.hubPanne = panne; const n0 = etat.hub.length; o2 = await cmd('stripe'); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await o2.voir(); t('failure ' + panne + ': one order only', await att(o2.id, x => x.envoi?.etat === 'ok') && etat.hub.filter(x => x.private_ref === o2.id).length === 1 && etat.hub.length === n0 + 1); }
   { o2 = await cmd('stripe'); etat.stripe[o2.f.paiement.ref].payment_status = 'paid'; await Promise.all([o2.voir(), o2.voir(), P('/api/pay/stripe/webhook', JSON.stringify({ data: { object: { client_reference_id: o2.id } } }), sig2(JSON.stringify({ data: { object: { client_reference_id: o2.id } } })))]); await att(o2.id, x => x.envoi?.etat === 'ok'); t('parallel checks send once', etat.hub.filter(x => x.private_ref === o2.id).length === 1); }
-  o2 = await cmd('boutique'); t('pay in shop not auto-sent', !lis(o2.id).envoi); r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('pay in shop sent without payment', r.b.envoi?.etat === 'ok' && !etat.hub.at(-1).payments);
-  o2 = await cmd('stripe'); t('unpaid online cannot be sent', (await P('/api/admin/hubrise/envoyer', { id: o2.id })).s === 400);
-  etat.hubPanne = '422'; o2 = await cmd('boutique'); const pb = etat.hubPosts; r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('refusal explained, no retry', r.b.envoi?.etat === 'erreur' && /price bad/.test(r.b.envoi.message) && etat.hubPosts === pb + 1, r.b.envoi); etat.hubPanne = '';
+  await cartes(false);   o2 = await cmd('ticket'); t('pay in shop not auto-sent', !lis(o2.id).envoi); r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('pay in shop sent without payment', r.b.envoi?.etat === 'ok' && !etat.hub.at(-1).payments);
+  await cartes(true); o2 = await cmd('stripe'); t('unpaid online cannot be sent', (await P('/api/admin/hubrise/envoyer', { id: o2.id })).s === 400);
+  await cartes(false); etat.hubPanne = '422'; o2 = await cmd('ticket'); const pb = etat.hubPosts; r = await P('/api/admin/hubrise/envoyer', { id: o2.id }); t('refusal explained, no retry', r.b.envoi?.etat === 'erreur' && /price bad/.test(r.b.envoi.message) && etat.hubPosts === pb + 1, r.b.envoi); etat.hubPanne = ''; await cartes(true);
   await P('/api/admin/hubrise/deconnecter', { boutique: 'antibes' }); r = await Gt('/api/admin/state'); t('disconnect', etat.revoque === 'hubtok' && !r.b.hubrise.boutiques.antibes.relie && !r.b.hubrise.actif && r.b.hubrise.boutiques.antibes.refs['nuoc-mam'] === '101');
   { const f0 = fs.readFileSync(D + '/settings.json', 'utf8'), wk = JSON.parse(f0); delete wk.admin.fort; fs.writeFileSync(D + '/settings.json', JSON.stringify(wk)); t('old password without flag still works', (await P('/api/admin/keys/hubrise', { clientId: 'hid' })).s === 200); fs.writeFileSync(D + '/settings.json', f0); }
   { const ck = cookie; cookie = ''; t('hubrise closed to public', (await P('/api/admin/hubrise/connecter', { boutique: 'antibes' })).s === 401); cookie = ck; }
@@ -175,18 +182,18 @@ try {
   t('photo traversal', (await fetch(U + '/api/photos/..%2fsettings.json')).status === 404);
   const full = (await Gt('/api/admin/state')).b.produits.find(p => p.id === 'nuoc-mam');
   r = await P('/api/admin/produit', { ...full, prix: 6.2, photo: r.b.photo }); t('price and photo updated', r.b.produits.find(p => p.id === 'nuoc-mam').prix === 6.2);
-  t('new price charged', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 }, total: 620 })).s === 201);
-  t('old price refused', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 }, total: 590 })).s === 409);
-  t('new product sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { [nid]: 1 }, total: 750 })).s === 201);
+  t('new price charged', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'nuoc-mam': 1 }, total: 620 })).s === 201);
+  t('old price refused', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'nuoc-mam': 1 }, total: 590 })).s === 409);
+  t('new product sold', (await P('/api/orders', { ...base, methode: 'ticket', items: { [nid]: 1 }, total: 750 })).s === 201);
   t('back to the catalogue photo', (await P('/api/admin/produit', { ...full, photo: 'assets/produits/nuoc-mam.webp' })).s === 200);
   for (const x of ['assets/produits/badiane.webp', 'https://x.example/a.png', '/api/photos/../x', 'javascript:1']) t('foreign photo refused ' + x, (await P('/api/admin/produit', { ...full, photo: x })).s === 400);
-  await P('/api/admin/produit', { ...full, masque: true, vendable: true }); t('hidden not sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'nuoc-mam': 1 } })).s === 409);
+  await P('/api/admin/produit', { ...full, masque: true, vendable: true }); t('hidden not sold', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'nuoc-mam': 1 } })).s === 409);
   t('base product not deletable', (await P('/api/admin/produit', { id: 'nuoc-mam', supprimer: true })).s === 400); t('added product deletable', (await P('/api/admin/produit', { id: nid, supprimer: true })).s === 200);
-  r = await P('/api/admin/produit', { ...(await Gt('/api/admin/state')).b.produits.find(p => p.id === 'boons-0'), prix: 16.5, vendable: true }); t('dish price editable', r.s === 200, r.b); t('dish sold at new price', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'boons-0': 1 }, total: 1650 })).s === 201);
-  t('unpriced dish not sold', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'aussi-0': 1 } })).s === 409); t('no new dish', (await P('/api/admin/produit', { ...prod, rayon: 'trattoria', sous: 'boons' })).s === 400);
-  await P('/api/admin/lot', { ids: ['menu-banhbao'], vendable: true }); t('banh bao menu 9', (await P('/api/orders', { ...base, methode: 'boutique', items: { 'menu-banhbao': 2 }, total: 1800 })).s === 201);
+  r = await P('/api/admin/produit', { ...(await Gt('/api/admin/state')).b.produits.find(p => p.id === 'boons-0'), prix: 16.5, vendable: true }); t('dish price editable', r.s === 200, r.b); t('dish sold at new price', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'boons-0': 1 }, total: 1650 })).s === 201);
+  t('unpriced dish not sold', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'aussi-0': 1 } })).s === 409); t('no new dish', (await P('/api/admin/produit', { ...prod, rayon: 'trattoria', sous: 'boons' })).s === 400);
+  await P('/api/admin/lot', { ids: ['menu-banhbao'], vendable: true }); t('banh bao menu 9', (await P('/api/orders', { ...base, methode: 'ticket', items: { 'menu-banhbao': 2 }, total: 1800 })).s === 201);
   /* formulas and the add-on */
-  { const cde = (items, total) => P('/api/orders', { ...base, methode: 'boutique', items, total });
+  { const cde = (items, total) => P('/api/orders', { ...base, methode: 'ticket', items, total });
     t('add-on refused while its dessert is not on sale', (await cde({ 'menu-banhbao': 1, 'menu-mango': 1 })).s === 409);
     await P('/api/admin/lot', { ids: ['desserts-1', 'banhmi-0', 'banhmi-1', 'boissons-0', 'coms-2', 'boons-1'], vendable: true });
     t('petit midi + mango', (await cde({ 'menu-banhbao': 1, 'menu-mango': 1 }, 1250)).s === 201);
@@ -224,9 +231,9 @@ try {
   { const v = () => Gt('/api/admin/ventes'); let z = await v(); t('ventes: site orders counted', z.s === 200 && z.b.lignes.some(l => l.c === 'site' && l.src === 'direct') && !JSON.stringify(z.b).includes('a@b.fr'), z.b.lignes?.length);
     t('ventes: no test payments', !z.b.lignes.some(l => l.c === 'site' && JSON.parse(fs.readFileSync(D + '/orders/' + l.cmd + '.json')).test));
     t('ventes: no cancelled', !z.b.lignes.some(l => l.c === 'site' && JSON.parse(fs.readFileSync(D + '/orders/' + l.cmd + '.json')).statut === 'annulee'));
-    { const o = await P('/api/orders', { ...base, methode: 'ticket', items: { 'ramen-carbo': 1 }, total: undefined }), c = o.b.id && JSON.parse(fs.readFileSync(D + '/orders/' + o.b.id + '.json')); t('V1 Ticket Restaurant at pickup', o.s === 201 && c.methode === 'boutique' && c.titreResto === true && c.statut === 'a_payer' && !c.payeLe, o.b); }
-    let o3 = await P('/api/orders', { ...base, methode: 'boutique', items: { 'ramen-carbo': 1 }, total: undefined, source: 'instagram' }); t('source kept', JSON.parse(fs.readFileSync(D + '/orders/' + o3.b.id + '.json')).source === 'instagram');
-    o3 = await P('/api/orders', { ...base, methode: 'boutique', items: { 'ramen-carbo': 1 }, total: undefined, source: '<b>x' }); t('bad source = direct', JSON.parse(fs.readFileSync(D + '/orders/' + o3.b.id + '.json')).source === 'direct');
+    { const o = await P('/api/orders', { ...base, methode: 'ticket', items: { 'ramen-carbo': 1 }, total: undefined }), c = o.b.id && JSON.parse(fs.readFileSync(D + '/orders/' + o.b.id + '.json')); t('V1 Ticket Restaurant at pickup, card live: 50 % deposit page first', o.s === 201 && c.methode === 'boutique' && c.titreResto === true && c.statut === 'attente' && c.acompte?.statut === 'attente' && /\/pay\/cs_/.test(o.b.url) && !c.payeLe, o.b); }
+    let o3 = await P('/api/orders', { ...base, methode: 'ticket', items: { 'ramen-carbo': 1 }, total: undefined, source: 'instagram' }); t('source kept', JSON.parse(fs.readFileSync(D + '/orders/' + o3.b.id + '.json')).source === 'instagram');
+    o3 = await P('/api/orders', { ...base, methode: 'ticket', items: { 'ramen-carbo': 1 }, total: undefined, source: '<b>x' }); t('bad source = direct', JSON.parse(fs.readFileSync(D + '/orders/' + o3.b.id + '.json')).source === 'direct');
     const L = [{ d: '2026-11-20T11:30:00.000Z', p: 'Boon Saïgon', q: 2, m: 3598, cmd: 'Z1' }, { d: '2026-11-20T11:31:00.000Z', p: 'Bánh mì Hoï An', q: 1, m: 1090, cmd: 'Z1' }, { d: 'pas une date', p: 'x', q: 1, m: 100 }, { d: '2026-11-20T12:00:00Z', p: 'y', q: -1, m: 100 }, { d: '2026-11-20T12:00:00Z', p: 'z', q: 1, m: 1.5 }];
     z = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'ventes.csv', lignes: L }); t('import', z.b.ajoutees === 2 && z.b.ignorees === 3, z.b);
     z = await P('/api/admin/ventes/import', { canal: 'zelty', boutique: 'antibes', fichier: 'ventes.csv', lignes: L }); t('import twice = duplicates', z.b.ajoutees === 0 && z.b.doublons === 2, z.b);

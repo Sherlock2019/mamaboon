@@ -8,7 +8,8 @@ const GEO = { 'pres sophia': [7.039946, 43.6304, '06560'], 'moyen sophia': [7.03
 const faux = http.createServer(async (q, r) => {
   const c = []; for await (const x of q) c.push(x); const b = Buffer.concat(c).toString(), u = new URL(q.url, 'http://x'), p = u.pathname, rep = (o, s = 200) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
   if (p === '/geo') { if (E.geoPanne) return rep({}, 503); const g = GEO[u.searchParams.get('q')]; return rep({ features: g ? [{ properties: { label: u.searchParams.get('q') + ' (verifiee)', score: .95, type: 'housenumber', postcode: g[2], city: 'Valbonne', name: '1 rue Test' }, geometry: { coordinates: [g[0], g[1]] } }] : [] }); }
-  if (p === '/v1/checkout/sessions') { E.creations++; const f = new URLSearchParams(b), id = 'cs_' + ++E.n; let s = 0; for (let i = 0; f.get(`line_items[${i}][quantity]`); i++) s += +f.get(`line_items[${i}][quantity]`) * +f.get(`line_items[${i}][price_data][unit_amount]`); E.stripe[id] = { id, url: F + '/pay/' + id, client_reference_id: f.get('client_reference_id'), amount_total: s, currency: 'eur', payment_status: 'unpaid' }; return rep(E.stripe[id]); }
+  if (p === '/v1/checkout/sessions') { E.creations++; const f = new URLSearchParams(b), id = 'cs_' + ++E.n; let s = 0; for (let i = 0; f.get(`line_items[${i}][quantity]`); i++) s += +f.get(`line_items[${i}][quantity]`) * +f.get(`line_items[${i}][price_data][unit_amount]`); E.stripe[id] = { id, url: F + '/pay/' + id, client_reference_id: f.get('client_reference_id'), amount_total: s, currency: 'eur', payment_status: 'unpaid', payment_intent: 'pi_' + id }; return rep(E.stripe[id]); }
+  if (p === '/v1/refunds') { const f = new URLSearchParams(b); (E.refunds ||= []).push({ pi: f.get('payment_intent'), amount: +f.get('amount'), idem: q.headers['idempotency-key'] }); return rep({ id: 're_' + E.refunds.length, status: 'succeeded' }); }
   if (p.startsWith('/v1/checkout/sessions/')) return rep(E.stripe[p.split('/').pop()]);
   if (p === '/v2/payments') { E.creations++; const o = JSON.parse(b), id = 'tr_' + ++E.n; E.mollie[id] = { id, ...o, status: 'open', _links: { checkout: { href: F + '/m/' + id } }, idem: q.headers['idempotency-key'] }; return rep(E.mollie[id]); }
   if (p.startsWith('/v2/payments/')) return rep(E.mollie[p.split('/').pop()]);
@@ -24,7 +25,7 @@ const get = async (p, adm = false) => { const r = await fetch(U + p, { headers: 
 const reglage = fn => { const f = D + '/settings.json', s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fn(s); fs.writeFileSync(f, JSON.stringify(s)); };
 const cmd = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`)); const nbCmd = () => fs.readdirSync(D + '/orders').length; let nc = 0;
 const creneau = async (b, m = 'retrait', i = 0) => { const j = (await get(`/api/v2/creneaux?b=${b}&mode=${m}`)).b.jours.find(x => x.libres.length > 3); return { date: j.date, heure: j.libres[i] }; };
-const base = async (o = {}) => { const b = { boutique: 'sophia', mode: 'retrait', nom: 'Test Client', email: 'test@example.com', tel: '0600000000', cgv: true, methode: 'boutique', cle: 'cle-de-test-0000' + ++nc, items: { 'coms-0': 2 }, total: 3100, ...o }; return { ...(await creneau(b.boutique, b.mode, 2)), ...b }; };
+const base = async (o = {}) => { const b = { boutique: 'sophia', mode: 'retrait', nom: 'Test Client', email: 'test@example.com', tel: '0600000000', cgv: true, methode: 'ticket', cle: 'cle-de-test-0000' + ++nc, items: { 'coms-0': 2 }, total: 3100, ...o }; return { ...(await creneau(b.boutique, b.mode, 2)), ...b }; };
 try {
   for (let i = 0; i < 50; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   const tous = ['coms-0', 'coms-2', 'boons-1', 'banhmi-2', 'boissons-0', 'entrees-1', 'desserts-1'];
@@ -45,9 +46,10 @@ try {
   t('switch to V2 (V3 off)', (await post('/api/admin/v2/ui', { ui: 'v2' }, true)).b.ui === 'v2' && (await get('/api/ui.js')).b.includes('A="v2",U=A,V3=false,V4=false'));
   t('simulator refused to customers', (await post('/api/v2/orders', await base({ methode: 'simu' }))).s === 400);
   /* pickup at both shops */
-  x = await post('/api/v2/orders', await base()); t('Sophia pickup, pay at shop', x.s === 201 && cmd(x.b.id).statut === 'a_payer' && cmd(x.b.id).boutique === 'sophia' && cmd(x.b.id).total === 3100 && !cmd(x.b.id).payeLe, x.b);
+  t('cash at pickup removed (owner, 19 Dec 2026)', (await post('/api/v2/orders', await base({ methode: 'boutique' }))).s === 400 && !(await get('/api/v2/config')).b.boutiques.sophia.acompte);
+  x = await post('/api/v2/orders', await base()); t('Sophia pickup, Ticket Restaurant at the shop, no card live: no deposit', x.s === 201 && cmd(x.b.id).statut === 'a_payer' && cmd(x.b.id).boutique === 'sophia' && cmd(x.b.id).total === 3100 && !cmd(x.b.id).payeLe && !cmd(x.b.id).acompte, x.b);
   x = await post('/api/v2/orders', await base({ methode: 'ticket' })); t('Ticket Restaurant at pickup: to pay in the shop, never marked paid', x.s === 201 && cmd(x.b.id).methode === 'boutique' && cmd(x.b.id).titreResto === true && cmd(x.b.id).statut === 'a_payer' && !cmd(x.b.id).payeLe, x.b);
-  x = await post('/api/v2/orders', await base({ boutique: 'antibes' })); t('no voucher flag otherwise', !('titreResto' in cmd(x.b.id))); t('Antibes pickup', x.s === 201 && cmd(x.b.id).boutique === 'antibes', x.b);
+  x = await post('/api/v2/orders', await base({ boutique: 'antibes' })); t('Antibes pickup', x.s === 201 && cmd(x.b.id).boutique === 'antibes', x.b);
   x = await post('/api/v2/orders', { ...(await base()), heure: 'asap', date: (await get('/api/v2/creneaux?b=sophia')).b.jours.find(j => j.libres.length).date }); t('as soon as possible', x.s === 201 && /^\d\d:\d\d$/.test(cmd(x.b.id).heure), x.b);
   /* customer accounts */
   { const MDP = 'Saigon-Dalat-2026', jar = {}; const cp = async (r, b, qui) => { const h = { ...J, 'x-real-ip': '10.1.' + (++ipn >> 8) + '.' + (ipn & 255), ...(qui && jar[qui] ? { cookie: jar[qui] } : {}) }, x = await fetch(U + r, b ? { method: 'POST', headers: h, body: JSON.stringify(b) } : { headers: h }), k = x.headers.get('set-cookie'); if (qui && k) jar[qui] = k.split(';')[0]; return { s: x.status, b: await x.json().catch(() => ({})), k }; };
@@ -109,6 +111,27 @@ try {
   t('delivery closed until prices are approved', (await liv('pres sophia')).raison === 'fermee');
   reglage(s => { s.methodes.stripe = s.methodes.mollie = true; }); for (const [f, v] of [['stripe', { secretKey: 'sk_live_bon' }], ['mollie', { apiKey: 'live_bon' }]]) await post('/api/admin/keys/' + f, v, true); reglage(s => { s.methodes.stripe = s.methodes.mollie = true; });
   await regler({ carte: true, cmdMax: 50, repasMax: 900 }, { approuve: true });
+  /* owner, 18-19 Dec 2026: cash at pickup removed; Ticket Restaurant at pickup secured by a 50 % card deposit, refunded at pickup, kept if not collected */
+  { const c1 = (await get('/api/config')).b, c2 = (await get('/api/v2/config')).b.boutiques;
+    t('card live: deposit announced on V1 and V2/V3', c1.acompte === 50 && c2.sophia.acompte === 50 && c2.sophia.payRetrait === true, [c1.acompte, c2.sophia.acompte]);
+    t('card live: couriers still open', c2.sophia.coursiers.length > 0, c2.sophia.coursiers);
+    t('card live: cash at pickup still refused', (await post('/api/v2/orders', await base({ methode: 'boutique' }))).s === 400);
+    const av = E.creations; let x = await post('/api/v2/orders', await base()), o = cmd(x.b.id), ses = E.stripe[o.paiement?.ref];
+    t('Ticket Restaurant: Stripe page for 50 % only', x.s === 201 && /\/pay\/cs_/.test(x.b.url) && E.creations === av + 1 && ses.amount_total === 1550 && o.acompte.cents === 1550 && o.acompte.fournisseur === 'stripe' && o.statut === 'attente' && o.titreResto, [o.acompte, ses]);
+    t('deposit unpaid: order not confirmed, cannot be prepared', (await get(`/api/orders/${o.id}?k=${o.jeton}`)).b.statut === 'attente' && (await post('/api/admin/orders/' + o.id, { statut: 'prete' }, true)).s === 400);
+    ses.payment_status = 'paid'; await post('/api/admin/orders/' + o.id, { verifier: true }, true); const v =(await get(`/api/orders/${o.id}?k=${o.jeton}`)).b; o = cmd(o.id);
+    t('deposit paid: order confirmed, rest paid at the shop, never marked paid', v.statut === 'a_payer' && v.acompte.statut === 'paye' && !o.payeLe && o.acompte.payeLe, v);
+    const nr = (E.refunds || []).length, pa = await post('/api/admin/orders/' + o.id, { statut: 'payee' }, true); o = cmd(o.id); const rf = E.refunds?.[nr];
+    t('paid at pickup: deposit refunded by Stripe, once', pa.s === 200 && o.statut === 'payee' && o.acompte.statut === 'rembourse' && rf?.pi === 'pi_' + ses.id && rf.amount === 1550 && rf.idem === o.id + '-acompte', [pa.b, rf]);
+    await post('/api/admin/orders/' + o.id, { statut: 'retiree' }, true); t('collected afterwards: no second refund', E.refunds.length === nr + 1);
+    x = await post('/api/v2/orders', await base()); o = cmd(x.b.id); E.stripe[o.paiement.ref].payment_status = 'paid'; await post('/api/admin/orders/' + o.id, { verifier: true }, true);
+    await post('/api/admin/orders/' + o.id, { statut: 'annulee', acompte: 'garder' }, true); o = cmd(o.id); t('not collected: deposit kept, no refund', o.statut === 'annulee' && o.acompte.statut === 'garde' && E.refunds.length === nr + 1, o.acompte);
+    x = await post('/api/v2/orders', await base()); o = cmd(x.b.id); E.stripe[o.paiement.ref].payment_status = 'paid'; await post('/api/admin/orders/' + o.id, { verifier: true }, true);
+    await post('/api/admin/orders/' + o.id, { statut: 'annulee', acompte: 'rembourser' }, true); o = cmd(o.id); t('cancelled by the shop: deposit refunded', o.acompte.statut === 'rembourse' && E.refunds.length === nr + 2);
+    x = await post('/api/orders', { boutique: 'sophia', nom: 'Test', email: 'test@example.com', tel: '0600000000', cgv: true, methode: 'ticket', items: { 'coms-0': 2 }, total: 3100, date: (await creneau('sophia')).date, heure: '12:00' }); o = x.b.id && cmd(x.b.id);
+    t('V1 Ticket Restaurant: same 50 % deposit', x.s === 201 && /\/pay\/cs_/.test(x.b.url) && o.acompte.cents === 1550 && E.stripe[o.paiement.ref].amount_total === 1550, x.b);
+    t('V1 cash at pickup refused', (await post('/api/orders', { boutique: 'sophia', nom: 'Test', email: 'test@example.com', tel: '0600000000', cgv: true, methode: 'boutique', items: { 'coms-0': 2 }, total: 3100 })).s === 400);
+    const pc = await post('/api/v2/orders', await base({ methode: 'stripe' })); t('card in advance: full amount', pc.s === 201 && E.stripe[cmd(pc.b.id).paiement.ref].amount_total === 3100 && !cmd(pc.b.id).acompte, pc.b); }
   let d = await liv('pres sophia'); t('zone 1', d.ok && d.zone === 'Zone 1' && d.frais === 290 && d.manque === 0, d); d = await liv('moyen sophia', 2000); t('zone 2 and minimum', d.ok && d.frais === 490 && d.manque === 500, d); d = await liv('loin sophia'); t('outside the zone', !d.ok && d.raison === 'zone', d); t('unknown address', (await liv('nulle part')).raison === 'adresse');
   E.geoPanne = true; t('address service down', (await liv('autre rue')).raison === 'panne'); E.geoPanne = false;
   const L = async (o = {}) => base({ mode: 'livraison', adresse: 'pres sophia', methode: 'stripe', total: 3390, ...o });
@@ -140,7 +163,8 @@ try {
   { const { request } = await import('node:http'); const hote = (m, p, b, h = 'new-mamaboon-v2.test') => new Promise((oui, non) => { const r = request({ host: '127.0.0.1', port: PORT, path: p, method: m, headers: { ...J, host: h, 'x-real-ip': '10.9.9.9', ...(b ? { origin: 'https://' + h } : {}) } }, x => { let d = ''; x.on('data', c => { d += c; }); x.on('end', () => oui({ s: x.statusCode, d })); }); r.on('error', non); r.end(b ? JSON.stringify(b) : undefined); });
     t('V2 address shows V2, main shows V1', (await hote('GET', '/api/ui.js')).d.includes('A="v2"') && (await get('/api/ui.js')).b.includes('A="v1"')); t('V2 address open to customers', JSON.parse((await hote('GET', '/api/v2/config')).d).ouvert === true && (await get('/api/v2/config')).b.ouvert === false);
     t('V3 address shows V3, V2 address stays V2', (await hote('GET', '/api/ui.js', null, 'new-mamaboon-v3.test')).d.includes('A="v2",U=A,V3=true') && (await hote('GET', '/api/ui.js')).d.includes('V3=false') && JSON.parse((await hote('GET', '/api/v2/config', null, 'new-mamaboon-v3.test')).d).ouvert === true);
-    const r = await hote('POST', '/api/v2/orders', await base()), o = JSON.parse(r.d); t('real order on the V2 address, back to that address', r.s === 201 && o.url.startsWith('https://new-mamaboon-v2.test/commande.html') && cmd(o.id).test === false, o); t('unknown address refused', (await hote('POST', '/api/v2/orders', await base(), 'new-mamaboon-v2.evil')).s === 403); }
+    const avant = {}; reglage(s => { Object.assign(avant, s.methodes); s.methodes.stripe = s.methodes.mollie = false; }); /* no card live: pay at pickup open (owner, 18 Dec 2026) */
+    const r = await hote('POST', '/api/v2/orders', await base()), o = JSON.parse(r.d); reglage(s => { s.methodes = avant; }); t('real order on the V2 address, back to that address', r.s === 201 && o.url.startsWith('https://new-mamaboon-v2.test/commande.html') && cmd(o.id).test === false, o); t('unknown address refused', (await hote('POST', '/api/v2/orders', await base(), 'new-mamaboon-v2.evil')).s === 403); }
   let trop = 0; for (let i = 0; i < 32; i++) trop += (await fetch(U + '/api/v2/orders', { method: 'POST', headers: { ...J, 'x-real-ip': '9.9.9.9' }, body: '{}' })).status === 429; t('order flood limited', trop === 2, trop);
   t('no server error', !/Error|error:/.test(err.replace(/geocodage.*|.*hubrise.*/g, '')), err.slice(0, 600));
 } catch (e) { ko++; console.log(e, err.slice(0, 1200)); }

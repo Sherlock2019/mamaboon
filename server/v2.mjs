@@ -94,7 +94,7 @@ const REPAS = /^(eq-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/;
 export const nbRepas = l => l.reduce((t, x) => t + (REPAS.test(x.id) ? x.q : 0), 0);
 
 export function creerV2(C) {
-  const { Err, reglages, sauver, ecrire, DATA, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, modeTest, texte, validerPanier, retour, limite, memeSite, lireJson, corps, exigerAdmin, HEURES, JOURS, BOUTIQUES, BASE, EMAIL, envoyerZelty } = C;
+  const { Err, reglages, sauver, ecrire, DATA, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, lireJson, corps, exigerAdmin, HEURES, JOURS, BOUTIQUES, BASE, EMAIL, envoyerZelty } = C;
   const existe = b => { if (!Object.hasOwn(JOURS, b || '')) throw new Err(400, 'Choisissez une boutique.'); return b; };
   const admin = (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } };
 
@@ -173,7 +173,7 @@ export function creerV2(C) {
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -210,7 +210,7 @@ export function creerV2(C) {
     /* payment method */
     const titreResto = b.methode === 'ticket', m = titreResto || (cou && b.methode === 'coursier') ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
     if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
-    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
+    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (!titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.'); else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
     else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
     /* slot: last, with no await afterwards, so two customers cannot take the same last place */
     const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
@@ -221,6 +221,8 @@ export function creerV2(C) {
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...(cou ? champsCoursier(liv, acces) : {}), journal: [] };
     ecrireCmd(o);
+    /* Ticket Restaurant at pickup: 50 % card deposit first (owner, 18 Dec 2026); test orders use the simulator */
+    { const fa = titreResto && !cou && (essai ? 'simu' : fournisseurAcompte(s)); if (fa) { journal(o, 'Commande à payer en boutique, en Ticket Restaurant'); return lancerAcompte(o, s, fa); } }
     if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : (cou ? 'Livraison demandée : ' + LIVREURS[b.coursier] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
     try { o.paiement = await FOURNISSEURS[m].creer(o, s); journal(o, 'Page de paiement créée : ' + m); ecrireCmd(o); return o; }
     catch (e) { console.error(o.id, m, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
@@ -256,7 +258,7 @@ export function creerV2(C) {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A,V3=${uiV3(req, s)},V4=${uiV4(req, s)};try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2'||q==='v3'||q==='v4')sessionStorage.setItem('mb-ui',q);var S=sessionStorage.getItem('mb-ui');if(S){U=S==='v3'?'v2':S==='v4'?'v1':S;V3=S==='v3';V4=S==='v4'}}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;window.MB_V3=U==='v2'&&V3;window.MB_V4=U==='v1'&&V4;var M='manifest-'+(window.MB_V3?'v3':U)+'.json',sm=function(){var l=document.querySelector('link[rel=manifest]');if(l&&l.getAttribute('href')!==M)l.setAttribute('href',M)};sm();document.addEventListener('DOMContentLoaded',sm);if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';if(window.MB_V3)h.dataset.v3='1';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
     }
-    if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi }); return true; }
+    if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
       const repas = Math.min(500, Math.max(0, parseInt(u.searchParams.get('repas'), 10) || 0)), la = paris(); envoyer({ aujourdhui: la.date, demain: plusJours(la.date, 1), jours: creneaux(b, mode, s, { repas }) }); return true;
@@ -282,7 +284,7 @@ export function creerV2(C) {
       o = await verifier(o.id, true); if (o.payeLe || o.statut !== 'attente') { envoyer({ url: retour(o) }); return true; }
       if (Date.now() - Date.parse(o.creeLe) > 20 * 36e5) throw new Err(409, 'Cette demande de paiement a expiré. Refaites la commande depuis votre panier.');
       /* same payment page as before, so there can be only one charge; a provider that closes it gives a new one once the old one is dead */
-      const f = FOURNISSEURS[o.methode]; if (f.relancer) { const n = await f.relancer(o, s); if (n) { o = lireCmd(o.id); o.paiement = n; o.essais = (o.essais || 0) + 1; journal(o, 'Nouvel essai de paiement'); ecrireCmd(o); } }
+      const f = FOURNISSEURS[o.acompte ? o.acompte.fournisseur : o.methode]; if (f.relancer) { const n = await f.relancer(o.acompte ? paieAcompte(o) : o, s); if (n) { o = lireCmd(o.id); o.paiement = n; o.essais = (o.essais || 0) + 1; journal(o, 'Nouvel essai de paiement'); ecrireCmd(o); } }
       envoyer({ url: o.paiement.url }); return true;
     }
     if (m === 'POST' && p === '/api/v2/devis') {
@@ -299,14 +301,14 @@ export function creerV2(C) {
     }
     /* built-in payment simulator: test orders of a signed-in admin only, never real money */
     if (m === 'GET' && p === '/api/pay/simu/start') {
-      const o = lireCmd(u.searchParams.get('id')); if (o.methode !== 'simu' || !o.test || !C.egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
-      if (o.payeLe) { res.writeHead(302, { location: retour(o) }); res.end(); return true; }
+      const o = lireCmd(u.searchParams.get('id')); if ((o.methode !== 'simu' && o.acompte?.fournisseur !== 'simu') || !o.test || !C.egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+      if (o.payeLe || (o.acompte && o.acompte.statut !== 'attente')) { res.writeHead(302, { location: retour(o) }); res.end(); return true; }
       const ch = `<input type="hidden" name="id" value="${o.id}"><input type="hidden" name="k" value="${o.jeton}">`, bt = 'style="display:block;width:100%;min-height:52px;margin:12px 0;font:700 17px system-ui;border-radius:12px;border:2px solid #033217;cursor:pointer;';
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(`<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulateur de paiement</title><body style="font:17px/1.5 system-ui;max-width:420px;margin:40px auto;padding:0 20px;color:#14231a"><h1 style="font-size:24px">Simulateur de paiement</h1><p>Commande ${o.id}, <b>${C.euros(o.total)}</b>. Aucun argent réel.</p><form method="post" action="/api/pay/simu/fin">${ch}<button name="r" value="ok" ${bt}background:#bad709">Accepter le paiement</button><button name="r" value="non" ${bt}background:#fff">Refuser la carte</button></form></body></html>`); return true;
+      res.end(`<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulateur de paiement</title><body style="font:17px/1.5 system-ui;max-width:420px;margin:40px auto;padding:0 20px;color:#14231a"><h1 style="font-size:24px">Simulateur de paiement</h1><p>Commande ${o.id}, <b>${C.euros(o.acompte ? o.acompte.cents : o.total)}</b>${o.acompte ? ' (acompte 50 %)' : ''}. Aucun argent réel.</p><form method="post" action="/api/pay/simu/fin">${ch}<button name="r" value="ok" ${bt}background:#bad709">Accepter le paiement</button><button name="r" value="non" ${bt}background:#fff">Refuser la carte</button></form></body></html>`); return true;
     }
     if (m === 'POST' && p === '/api/pay/simu/fin') {
-      const b = new URLSearchParams((await corps(req, 2000)).toString('utf8')), o = lireCmd(b.get('id')); if (o.methode !== 'simu' || !o.test || !C.egal(b.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
+      const b = new URLSearchParams((await corps(req, 2000)).toString('utf8')), o = lireCmd(b.get('id')); if ((o.methode !== 'simu' && o.acompte?.fournisseur !== 'simu') || !o.test || !C.egal(b.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
       if (!o.payeLe) { o.simu = b.get('r') === 'ok' ? 'ok' : 'non'; journal(o, 'Simulateur : ' + (o.simu === 'ok' ? 'accepté' : 'refusé')); ecrireCmd(o); await verifier(o.id, true); }
       res.writeHead(303, { location: retour(o) }); res.end(); return true;
     }

@@ -515,3 +515,7 @@ main.large{max-width:1400px}
 #v2r p>button,#v2za,#v2v{width:auto;min-height:44px;padding:8px 20px;border:2px solid var(--vert);border-radius:12px;background:#fff;font:700 15px var(--titre);color:var(--vert);cursor:pointer;margin-top:12px}#v2r p>button:not([type]){background:var(--lime)}
 #v2r input[type=checkbox],[data-ved]{width:20px;height:20px;accent-color:var(--vert)}[data-ui]:disabled,[data-v1h]:disabled{opacity:.45;cursor:default}
 #v2r table,#v2e{margin-top:8px}
+/* Commandes en ligne + meal-voucher routes (owner, 19 Dec 2026) */
+.el-tab td{vertical-align:top}.el-tab details ul,.el-j{margin:6px 0;padding-left:18px}
+.tr-route{border-top:1px solid #0001;padding-top:12px;margin-top:12px}.tr-route h3{margin:0 0 4px}
+.cible{outline:3px solid #b6d400;outline-offset:4px}
