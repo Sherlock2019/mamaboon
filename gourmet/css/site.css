@@ -1567,3 +1567,22 @@ html:not([data-ui=v2]) body[data-vue=business] .ouverture .inscription{display:n
 /* « Téléphone » in the V1 light-blue bar, after the hours, before the radio (owner, 17 Dec 2026) */
 .barre .hotline.dans-barre{flex:none;gap:8px;color:#032F17;font:700 14px/1.15 var(--titre)}.barre .hotline.dans-barre i{width:34px;height:34px;background:#0B6B3A;color:#fff}.barre .hotline.dans-barre svg{width:18px}.barre .hotline.dans-barre span{display:block!important}.barre .hotline.dans-barre b{color:#0B6B3A;font-size:16px}
 html[data-bande=vert] .barre .hotline.dans-barre b{color:var(--lime)!important}html[data-bande=vert] .barre .hotline.dans-barre i{background:var(--lime);color:var(--vert)}
+/* V4: Google reviews scrolling inside V1's green banner, in place of the Antibes photo (owner, 18 Dec 2026) */
+.iv-defil{margin-top:20px;min-width:0}
+.ivd-tete{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.ivd-tete b{color:#fff;font:800 clamp(18px,2.2vw,24px)/1.15 var(--titre,inherit)}.ivd-tete img{display:block;height:28px;width:auto;border-radius:6px}
+.ivd-fen{overflow:hidden;border-radius:18px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.ivd-fen:focus-visible{outline:3px solid #f7c934;outline-offset:3px}
+.ivd-piste{display:flex;width:max-content;margin:0;padding:4px 0;list-style:none;animation:ivd-defil calc(var(--n,6) * 7s) linear infinite}
+.ivd-fen:hover .ivd-piste,.ivd-fen:focus-within .ivd-piste{animation-play-state:paused}
+@keyframes ivd-defil{to{transform:translateX(-50%)}}
+.ivd-piste li{flex:none;width:250px;padding-right:14px}
+.ivd-piste a{display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:16px;background:#fff;color:#032F17;text-decoration:none;box-shadow:0 6px 18px #0000003d}
+.ivd-piste a:hover q{text-decoration:underline}
+.ivd-piste img{display:block;width:100%;height:150px;object-fit:cover}
+.ivd-tx{display:grid;gap:5px;padding:10px 12px 12px}
+.ivd-qui{display:flex;align-items:center;gap:8px}.ivd-qui i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#0B6B3A;color:#fff;font:800 14px/1 var(--titre,inherit);font-style:normal}
+.ivd-qui span{display:grid;min-width:0}.ivd-qui b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ivd-qui small{font-size:12px;color:#5b6b60}
+.ivd-et{color:#e6a700;letter-spacing:1px;font-size:15px}
+.ivd-piste q{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.4}
+@media(max-width:620px){.ivd-piste li{width:210px;padding-right:12px}.ivd-piste img{height:120px}.ivd-piste q{-webkit-line-clamp:3}}
+@media(prefers-reduced-motion:reduce){.ivd-piste{animation:none}.ivd-piste li[aria-hidden]{display:none}.ivd-fen{overflow-x:auto;-webkit-mask-image:none;mask-image:none}}

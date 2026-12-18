@@ -40,7 +40,9 @@ try {
   t('simulator page', (await get(x.b.url.replace(U, ''))).b.includes('Aucun argent réel')); await simu('non'); t('declined: not paid', cmd(x.b.id).statut === 'attente'); let y = await post(`/api/v2/orders/${x.b.id}/payer`, { k: x.b.k }); t('declined: retry on the same order', y.b.url === x.b.url, y.b); await simu('ok'); t('accepted after retry', cmd(x.b.id).statut === 'payee' && cmd(x.b.id).test);
   t('test order hidden from sales', Object.keys((await get('/api/admin/v2/etat', true)).b.ventes).length === 0);
   t('V1 still orders', (await post('/api/admin/v2/ui', { ui: 'v9' }, true)).s === 400); t('switch to V3 (V2 engine, V3 layout)', (await post('/api/admin/v2/ui', { ui: 'v3' }, true)).b.ui === 'v3' && (await get('/api/ui.js')).b.includes('A="v2",U=A,V3=true') && (await get('/api/admin/v2/etat', true)).b.ui === 'v3');
-  t('switch to V2 (V3 off)', (await post('/api/admin/v2/ui', { ui: 'v2' }, true)).b.ui === 'v2' && (await get('/api/ui.js')).b.includes('A="v2",U=A,V3=false'));
+  t('switch to V4 (V1 engine, reviews in the banner)', (await post('/api/admin/v2/ui', { ui: 'v4' }, true)).b.ui === 'v4' && (await get('/api/ui.js')).b.includes('A="v1",U=A,V3=false,V4=true') && (await get('/api/admin/v2/etat', true)).b.ui === 'v4' && (await get('/api/v2/config')).b.ouvert === false);
+  t('V4 preview link ?ui=v4 and V4 flag', (await get('/api/ui.js')).b.includes("q==='v4'") && (await get('/api/ui.js')).b.includes("window.MB_V4=U==='v1'&&V4"));
+  t('switch to V2 (V3 off)', (await post('/api/admin/v2/ui', { ui: 'v2' }, true)).b.ui === 'v2' && (await get('/api/ui.js')).b.includes('A="v2",U=A,V3=false,V4=false'));
   t('simulator refused to customers', (await post('/api/v2/orders', await base({ methode: 'simu' }))).s === 400);
   /* pickup at both shops */
   x = await post('/api/v2/orders', await base()); t('Sophia pickup, pay at shop', x.s === 201 && cmd(x.b.id).statut === 'a_payer' && cmd(x.b.id).boutique === 'sophia' && cmd(x.b.id).total === 3100 && !cmd(x.b.id).payeLe, x.b);
