@@ -343,3 +343,15 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 /* basket: admin-only link to the payment settings; options shown but not open yet (owner, 19 Dec 2026) */
 .v2-cfg{display:inline-block;margin-top:4px;font-size:.82em;font-weight:600}
 .v2-choix.v2-off{opacity:.55;cursor:not-allowed}
+/* V2/V3 payment block in V1's look (owner, 19 Dec 2026, « all version cart look like this »): green card with the lime inner line,
+   logo row, plain radio lines with V1's words, lime « Commander » and the secure-payment note */
+.v2-caisse .v2-bloc.v2-paie1{background:#075e45;color:var(--creme);border:0;border-radius:26px;padding:22px 22px 18px;box-shadow:inset 0 0 0 8px #075e45,inset 0 0 0 9px var(--lime)}
+.v2-caisse .v2-paie1 legend{color:var(--creme);font-size:20px}
+.v2-logos{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px}.v2-logos .tr-logo{width:auto;height:30px;padding:2px 5px;background:#fff;border-radius:4px;box-sizing:border-box}
+.v2-paie1 .v2-choix{align-items:flex-start;min-height:0;padding:4px 0;margin-top:6px;border:0;border-radius:0;background:none!important}
+.v2-paie1 .v2-choix input,.v2-paie1 .v2-case input{width:20px;height:20px;margin-top:1px;accent-color:var(--lime)}
+.v2-paie1 .v2-choix b{font-size:15px;color:var(--creme)}.v2-paie1 .v2-choix small{font-size:13px;opacity:.85;color:var(--creme)}
+.v2-paie1 .v2-case{font-weight:700;font-size:15px;margin-top:12px}.v2-paie1 a{color:var(--creme);text-decoration:underline}.v2-paie1 .v2-cfg{color:var(--lime)}.v2-paie1 .v2-non{color:#ffd0c8}
+.v2-payer{background:#075e45;color:var(--creme);border-top:0}.v2-payer .v2-tot,.v2-payer dt,.v2-payer dd{color:var(--creme)}.v2-payer .v2-non{color:#ffd0c8}
+.v2-payer .v2-b1{border-radius:12px}.v2-payer .v2-b1:disabled{background:var(--lime);color:var(--vert);opacity:.6}
+.v2-sur{margin:10px 0 0;font-size:13px;line-height:1.45;opacity:.9}

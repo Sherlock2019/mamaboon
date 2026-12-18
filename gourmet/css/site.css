@@ -1591,3 +1591,59 @@ html[data-bande=vert] .barre .hotline.dans-barre b{color:var(--lime)!important}h
 /* basket: admin-only link to the payment settings; options shown but not open yet (owner, 19 Dec 2026) */
 .cfg-paie{display:inline-block;margin-left:8px;font-size:.8em;font-weight:600}
 .choix.choix-off{opacity:.55}
+/* V4 banner (owner, 19 Dec 2026, drawing): « Régalez-vous en 2 étapes » beside the logo, « Commander maintenant » beside the yellow buttons, reviews full width */
+.iv.iv-v4{display:block}.iv.iv-v4 .iv-g{display:block}
+.iv4-tete{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:14px 32px;margin-bottom:12px}.iv4-tete .iv-logo{margin:0}
+.iv4-tete .iv-b{min-width:0}.iv.iv-v4 .iv4-tete .iv-b h3{margin:0 0 10px;padding-top:0;border-top:0;font-size:clamp(20px,2.2vw,26px)}
+.iv4-l{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin-top:14px}.iv.iv-v4 .iv4-l .iv-go{flex:1 1 320px;margin:0;justify-content:center}
+.iv.iv-v4 .iv4-l .iv-go>a.iv-b1{width:min(100%,460px)}
+@media(max-width:620px){.iv.iv-v4 .iv4-l .iv-go{flex-basis:100%}}
+/* V1 banner (owner, 19 Dec 2026, drawing): « Régalez-vous en 2 étapes » beside the yellow buttons, « Commander maintenant » under it; buttons + photo on the left */
+.iv1-bas{margin-top:14px}.iv1-d{margin-top:4px}
+@media(min-width:1000px){.iv.iv-droite.iv-v1b{display:block}.iv.iv-droite.iv-v1b .iv-g{display:block}
+  .iv-droite .iv1-bas{display:grid;grid-template-columns:fit-content(680px) minmax(0,1fr);gap:0 44px;align-items:start}.iv-droite .iv1-g .iv-l{flex-wrap:nowrap}.iv-droite .iv1-g .iv-photo{max-width:min(100%,520px)}.iv-droite .iv1-d{margin-top:0}
+  .iv.iv-droite .iv1-d .iv-b h3{margin-top:0;padding-top:0;border-top:0}.iv.iv-droite .iv1-d .iv-go{justify-content:flex-start;margin-top:22px}
+  .iv.iv-droite .iv1-d .iv-go>a.iv-b1{width:min(100%,520px)}}
+/* the two yellow buttons of the menu row on wide screens: more height and padding, so their two lines never touch the edges (owner, 19 Dec 2026) */
+@media(min-width:1860px){#menu>ul>li.mon-compte,#menu .inscription.grande{top:3px!important;bottom:3px!important}#menu>ul>li.mon-compte>a.mc-2l{padding:3px 12px!important;align-content:center}#menu .mon-compte a.mc-2l b,#menu .mon-compte a.mc-2l small{line-height:1.2}#menu .inscription.grande{padding:3px 10px!important;line-height:1.25!important}}
+/* V1 checkout in V2's look (owner, 19 Dec 2026, screenshot of V2): white cards (basket, Mode de réception, Créneau, Vos coordonnées),
+   boxed choices, the green payment card and the green total bar with the order button */
+.pc-carte{margin-top:18px;padding:16px;border:1px solid var(--filet);border-radius:18px;background:#fff;color:var(--encre);min-width:0}
+.pc-lignes .vider{margin:0 0 6px;text-align:right}.pc-lignes .lignes li{grid-template-columns:56px minmax(0,1fr) auto auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--filet)}
+.pc-lignes .lignes li:last-child{border-bottom:0}.pc-lignes .visuel img,.pc-lignes .visuel svg{width:56px;height:56px;border-radius:10px;object-fit:cover}
+.pc-lignes .lignes p{font-size:14px;color:#5b675f;margin:2px 0 0}.pc-lignes .qte{gap:6px;padding:4px 6px;border-radius:12px;background:#eef5e0}
+.pc-lignes .qte button{width:34px;height:36px;border:0;background:none;font-size:18px}.pc-lignes .somme{font-weight:800}
+.pc-droite #caisse{display:block;margin-top:0}.pc-droite .pc-carte>h2,.pc-droite #caisse h2{margin:0 0 10px;font:700 19px var(--titre);color:var(--vert)}
+.pc-droite #caisse label{display:grid;gap:4px;margin-top:12px;color:var(--encre)}
+.pc-droite #caisse input:not([type=radio]):not([type=checkbox]),.pc-droite #caisse textarea,.pc-droite #caisse select{border:1.5px solid var(--filet);background:#fff}
+.pc-droite #caisse label.choix{display:flex;align-items:center;gap:12px;min-height:54px;padding:9px 14px;margin-top:8px;border:1.5px solid var(--filet);border-radius:14px;cursor:pointer}
+.pc-droite #caisse label.choix:has(:checked){border-color:var(--vert);background:var(--menthe,#eef5e0)}
+.pc-droite #caisse label.choix>input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--vert)}
+.pc-droite #caisse label.choix>span{display:grid;line-height:1.3}.pc-droite #caisse label.choix small{font-size:14px;font-weight:400;color:#5b675f;opacity:1}
+.pc-plan{margin-top:10px;font-size:14px;color:#5b675f}.pc-plan a{color:inherit}
+.pc-droite .pc-paie{background:#075e45;color:var(--creme);border:0;border-radius:26px;padding:22px;box-shadow:inset 0 0 0 8px #075e45,inset 0 0 0 9px var(--lime)}
+.pc-droite #caisse .pc-paie h2,.pc-droite #caisse .pc-paie label,.pc-paie a{color:var(--creme)}
+.pc-droite #caisse .pc-paie label.choix{align-items:flex-start;min-height:0;padding:4px 0;margin-top:6px;border:0;border-radius:0;background:none!important;font-weight:700}
+.pc-droite #caisse .pc-paie label.choix>input{width:20px;height:20px;margin-top:1px;accent-color:var(--lime)}.pc-droite #caisse .pc-paie label.choix small{color:var(--creme);opacity:.85}
+.pc-droite #caisse .pc-paie .choix-off{opacity:.55}
+.pc-payer{position:sticky;bottom:0;z-index:30;margin-top:18px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#075e45;color:var(--creme);box-shadow:0 -6px 18px #0332171a}
+.pc-payer .total span{font:800 20px var(--titre)}.pc-payer .total b{font-size:22px;color:var(--creme)}.pc-payer .btn{display:block;width:100%;margin-top:10px}
+.pc-payer .erreur{color:#ffd0c8}.pc-payer .erreur:empty{display:none}.pc-payer .petit{margin-top:10px;font-size:13px}
+.pc-ferme .total{margin-bottom:12px}.pc-ferme .total b{color:var(--vert)}
+@media(min-width:1000px){.panier-page.pc-v2{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 28px;max-width:1240px}.pc-v2>.pc-lignes{position:sticky;top:90px}}
+/* no « Se connecter » / « Inscrivez-vous » yellow buttons in the menu row of the basket page (owner, 19 Dec 2026); the checkout has its own account box */
+@media(min-width:1271px){body[data-page=panier] #menu>ul>li.mon-compte,body[data-page=panier] #menu .inscription.grande,body[data-page=panier] .ouverture .inscription{display:none!important}body[data-page=panier] #menu>ul{padding-left:0!important}}
+/* V4, second drawing (owner, 19 Dec 2026): no sub-title, no yellow buttons; « Régalez-vous en 2 étapes » and « Commander maintenant » side by side under the title */
+.iv.iv-v4 .iv4-l{align-items:flex-end;gap:16px 36px;margin-top:16px}.iv.iv-v4 .iv4-l .iv-b{flex:0 1 auto;min-width:0}
+.iv.iv-v4 .iv4-l .iv-b h3{margin:0 0 10px;padding-top:0;border-top:0;font-size:clamp(20px,2.2vw,26px)}
+.iv.iv-v4 .iv4-l .iv-go{flex:1 1 300px;margin:0 0 4px;justify-content:center}
+/* V1 checkout: option texts on one block (name, then its small line), « conditions de vente » stays on the same line */
+.pc-droite #caisse label.choix>span{display:block}.pc-droite #caisse label.choix>span br{display:none}.pc-droite #caisse label.choix>span small{display:block;margin-top:2px}
+/* V4, third drawing (owner, 19 Dec 2026): yellow buttons, « Régalez-vous en 2 étapes », « Commander maintenant » on one row (wraps on smaller screens) */
+.iv.iv-v4 .iv4-l>.iv-l{flex:none}.iv.iv-v4 .iv4-l .iv-go{flex:1 1 280px}.iv.iv-v4 .iv4-l .iv-go>a.iv-b1{width:min(100%,380px)}
+.iv.iv-v4 .iv4-l .iv-go{justify-content:flex-end}@media(max-width:999px){.iv.iv-v4 .iv4-l .iv-go{justify-content:center}}
+/* V1 banner (owner, 19 Dec 2026, crossed out): no « Régalez-vous en 2 étapes » heading; shop, pickup/delivery and « Commander maintenant » move up beside the yellow buttons */
+.iv.iv-v1b .iv1-d .iv-b h3{display:none}
+/* V4 « align » (owner, 19 Dec 2026): no heading; yellow buttons, shop/pickup controls and « Commander maintenant » on one line, the order button right after the controls */
+.iv.iv-v4 .iv4-l .iv-b h3{display:none}.iv.iv-v4 .iv4-l{align-items:flex-start;gap:14px 24px}.iv.iv-v4 .iv4-l .iv-go{flex:0 1 auto;justify-content:flex-start;margin:0}.iv.iv-v4 .iv4-l .iv-go>a.iv-b1{width:auto;min-height:50px;padding:8px 28px;font-size:19px}
+@media(max-width:999px){.iv.iv-v4 .iv4-l .iv-go{flex:1 1 100%}.iv.iv-v4 .iv4-l .iv-go>a.iv-b1{width:100%}}
