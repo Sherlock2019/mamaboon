@@ -210,7 +210,7 @@ export function creerV2(C) {
     /* payment method */
     const titreResto = b.methode === 'ticket', m = titreResto || (cou && b.methode === 'coursier') ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
     if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
-    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (!titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.'); else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); }
+    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (!titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.'); else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); else if (!essai && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).'); }
     else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
     /* slot: last, with no await afterwards, so two customers cannot take the same last place */
     const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;

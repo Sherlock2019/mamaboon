@@ -338,6 +338,7 @@ function nouvelleCommande(b, s, viaCoursier = false) {
   /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
   const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
   if (b.methode === 'boutique' && !viaCoursier && !titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.');
+  if (titreResto && !viaCoursier && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).');
   if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
   if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
   if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
