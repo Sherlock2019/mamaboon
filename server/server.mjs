@@ -675,7 +675,8 @@ const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, re
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
-const CUISINE = creerCuisine({ Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const V3_CARTE = new Function(src + '\nreturn { reelles: PHOTOS_REELLES, absents: CARTE.flatMap(x => x.plats.filter(p => p.indispo).map(p => p.id)) };')();
+const CUISINE = creerCuisine({ V3_CARTE, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
 apresCmd = CUISINE.apresCmd;
 
 async function route(req, res, u) {
