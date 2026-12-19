@@ -24,7 +24,7 @@ const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant
 const GROUPES = [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
 
 export function creerCuisine(C) {
-  const { V3_CARTE, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
+  const { V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
   const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
   const fM = id => path.join(DM, id + '.json'), lireM = id => { try { return JSON.parse(fs.readFileSync(fM(id), 'utf8')); } catch { return {}; } };
   const euros = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }).replace(/[\u00a0\u202f]/g, ' ');
@@ -156,6 +156,14 @@ export function creerCuisine(C) {
   /* same picture as the site: an uploaded photo, else the real photo, unless the admin chose drawings */
   const photoV3 = (x, s) => !/^(\/|https:)/.test(x.photo || '') && s.imagesPlats !== 'dessins' && V3_CARTE.reelles.includes(x.id) ? `assets/carte-photo/${x.id}.webp` : x.photo || '';
   const enVente = s => produits(s).filter(p => !p.masque && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id) /* team-menu prices */);
+  const absent = (ids, s) => Object.keys(BOUTIQUES).filter(b => ids.some(id => V3_CARTE.absents.includes(id) || (s.v2?.boutiques?.[b]?.indispo || []).includes(id)));
+  /* « Menu Ticket Resto » and « Menu d'équipe » at the counter (owner, 19 Dec 2026): the site's formulas and team menus, with today's prices */
+  function menusCaisse(s) {
+    const l = produits(s), v = id => l.find(x => x.id === id && !x.masque && x.prix > 0 && venteOk(id, s)), ct = id => Math.round(v(id).prix * 100), a = v(AJOUT.id) && v(AJOUT.base);
+    return { remise: remise(s), ajout: a ? { id: AJOUT.id, nom: 'Mama Mango Coco', cents: ct(AJOUT.id), indispo: absent([AJOUT.base], s) } : null,
+      ticket: FORMULES.map(f => ({ k: f.cle, nom: (f.id && v(f.id)?.nom) || f.nom, desc: f.desc, choix: f.choix.filter(c => c.ids.every(v)).map(c => ({ court: c.court, ids: [...c.ids], cents: c.ids.reduce((t, id) => t + ct(id), 0), photo: photoV3(v(c.ids[0]), s), indispo: absent(c.ids, s) })) })).filter(f => f.choix.length),
+      equipe: MENUS_EQUIPE.filter(m => v(m.id) && m.ids.every(v)).map(m => ({ id: m.id, cat: m.cat || '', fam: m.ids[0].split('-')[0], nom: m.cat ? v(m.ids[0]).nom : m.formule, court: m.cat ? '' : m.court, long: v(m.id).nom, cents: ct(m.id), plein: m.ids.reduce((t, id) => t + ct(id), 0), photo: photoV3(v(m.ids[0]), s), indispo: absent(m.ids, s) })) };
+  }
   function commandeCaisse(b, s, bt, moi) {
     const cle = texte(b.cle, 60, 'Clé'), deja = toutes().find(o => o.pos && o.cle === cle); if (deja) return [deja, true];
     if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); if (b.paiement !== '' && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
@@ -184,7 +192,7 @@ export function creerCuisine(C) {
       return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(vue) });
     }
-    if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id); return envoyer({ groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: Object.keys(BOUTIQUES).filter(b => V3_CARTE.absents.includes(x.id) || (s.v2?.boutiques?.[b]?.indispo || []).includes(x.id)), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
+    if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id); return envoyer({ menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
     if (m === 'POST' && p === '/api/cuisine/essai') { limite('cuess' + moi.id, 20, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : 'antibes'), o = commandeEssai(b, bt); ecrireCmd(o); return envoyer(vue(o), 201); }
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {

@@ -33,7 +33,7 @@ fs.mkdirSync(path.join(DATA, 'orders'), { recursive: true, mode: 0o700 });
 
 /* ── catalogue ── */
 const src = fs.readFileSync(env.MB_CATALOGUE || new URL('../gourmet/js/catalogue.js', import.meta.url), 'utf8');
-const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, BOISSONS_EQUIPE_OK, PRIX_EXTRA, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,BOISSONS_EQUIPE_OK,PRIX_EXTRA,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
+const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, FORMULES, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, BOISSONS_EQUIPE_OK, PRIX_EXTRA, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,FORMULES,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,BOISSONS_EQUIPE_OK,PRIX_EXTRA,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
 // MB_ZELTY=0 exists for the tests only
 const ZELTY = env.MB_ZELTY === undefined ? ZELTY_CATALOGUE !== false : env.MB_ZELTY !== '0';
 /* the add-on is on sale when its base dessert is, a team menu when all its dishes are */
@@ -676,7 +676,7 @@ const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, re
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
 const V3_CARTE = new Function(src + '\nreturn { reelles: PHOTOS_REELLES, absents: CARTE.flatMap(x => x.plats.filter(p => p.indispo).map(p => p.id)) };')();
-const CUISINE = creerCuisine({ V3_CARTE, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const CUISINE = creerCuisine({ V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
 apresCmd = CUISINE.apresCmd;
 
 async function route(req, res, u) {
