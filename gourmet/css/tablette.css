@@ -59,4 +59,4 @@ dialog{padding:18px;width:calc(100vw - 16px);max-width:none;max-height:94dvh}dia
 @media(max-width:1400px){[data-app=caisse] .tete h1{display:none}}
 @media(max-width:1100px){[data-app=caisse] .tete img{display:none}[data-app=caisse] .tete{gap:7px}[data-app=caisse] .tete [data-p]{padding:8px 10px}.tete .li,.tete .lq{display:none}.tete .ic{padding:8px 12px}}
 @media(max-width:900px){[data-app=cuisine] .tete h1{display:none}}
-@media(max-width:720px){.tete img{display:none}[data-app=caisse] .tete [data-p]{padding:4px}[data-app=caisse] .tete #qui{order:0}.tete .ic{order:1;min-width:48px;padding:8px 10px}.tete #menu{min-width:48px;padding:8px 10px}[data-app=cuisine] .tete #fin{order:2;flex:1 1 100%;min-height:44px}}
+@media(max-width:720px){.tete img{display:none}[data-app=caisse] .tete [data-p]{padding:4px}.tete #qui{order:0}.tete .ic{order:1;min-width:48px;padding:8px 10px}.tete #menu{min-width:48px;padding:8px 10px}[data-app=cuisine] .tete #fin{order:2;flex:1 1 100%;min-height:44px}}
