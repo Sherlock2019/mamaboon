@@ -82,14 +82,15 @@ export function creerCuisine(C) {
   /** Called after every order save. */
   const apresCmd = o => { prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
 
-  /* ── kitchen sign-in ── */
+  /* ── sign-in of both apps: accounts with « Commandes » or the « Caissier » right ── */
+  const droit = u => peut(u, 'commandes') || peut(u, 'appcaisse');
   const COOKIE = SECURE ? '__Host-mbcuisine' : 'mbcuisine', cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
   const ouvrir = u => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + JOURS90, u: u.id, v: u.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer('cuisine:' + t)}`, JOURS90 / 1000); };
   const qui = (req, s) => {
     const c = (req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(COOKIE + '=')), [t, sig] = (c ? c.slice(COOKIE.length + 1) : '').split('.');
     if (!t || !sig || !egal(sig, signer('cuisine:' + t))) throw new Err(401, 'Connectez-vous.');
     const d = JSON.parse(Buffer.from(t, 'base64url')), u = (s.utilisateurs || []).find(x => x.id === d.u);
-    if (!(d.exp > Date.now()) || !u || u.actif === false || d.v !== (u.v || 0) || !peut(u, 'commandes')) throw new Err(401, 'Session expirée, reconnectez-vous.');
+    if (!(d.exp > Date.now()) || !u || u.actif === false || d.v !== (u.v || 0) || !droit(u)) throw new Err(401, 'Session expirée, reconnectez-vous.');
     return u;
   };
 
@@ -97,7 +98,7 @@ export function creerCuisine(C) {
   const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
-    return { id: o.id, test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
+    return { id: o.id, par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
       note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
@@ -170,7 +171,7 @@ export function creerCuisine(C) {
     const lignes = validerPanier(b, s), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
     const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
-    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
       client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
     ecrireCmd(o); return [o, false];
   }
@@ -181,7 +182,7 @@ export function creerCuisine(C) {
     if (m === 'POST' && p === '/api/cuisine/connexion') {
       const b = await lireJson(req), L = await comptes(s), nom = String(b.nom || '').trim().toLowerCase().slice(0, 30), x = L.find(y => y.nom === nom && y.actif !== false), h = await scrypt(String(b.motdepasse || '').slice(0, 200), x ? x.sel : 'x');
       if (!x || !egal(h, x.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');
-      if (!peut(x, 'commandes')) throw new Err(403, 'Ce compte n’a pas accès aux commandes. Demandez à l’administrateur de cocher l’onglet « Commandes ».');
+      if (!droit(x)) throw new Err(403, 'Ce compte n’a pas accès aux applis. Demandez à l’administrateur le rôle « Caissier ».');
       return envoyer({ ok: true }, 200, { 'set-cookie': ouvrir(x) });
     }
     if (m === 'POST' && p === '/api/cuisine/deconnexion') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });

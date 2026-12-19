@@ -378,7 +378,9 @@ const scrypt = (m, sel) => new Promise((ok, ko) => crypto.scrypt(m, sel, 64, { N
 const cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
 /* user accounts (owner, 3 Dec 2026): a login name + password per person, and the admin tabs each one may open.
    "admin" has every tab and manages the accounts. The first account is admin / dzien (owner's choice), flagged to be changed. */
-const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'avis', 'paiements', 'zelty', 'boutique'];
+const SECTIONS = ['site', 'pilotage', 'commandes', 'stock', 'atelier', 'equipe', 'ventes', 'compta', 'catalogue', 'croisiere', 'franchise', 'inscrits', 'avis', 'paiements', 'zelty', 'boutique', 'appcaisse'];
+/* « Caissier » (owner, 19 Dec 2026): the counter and kitchen apps only, never the administration */
+const caissier = u => !!u && u.role !== 'admin' && (u.sections || []).length === 1 && u.sections[0] === 'appcaisse';
 const NOM_U = /^[a-z0-9][a-z0-9._-]{1,29}$/;
 async function comptes(s) {
   if ((s.utilisateurs || []).length) return s.utilisateurs;
@@ -848,6 +850,7 @@ async function route(req, res, u) {
       const nom = String(b.nom || 'admin').trim().toLowerCase().slice(0, 30), u = L.find(x => x.nom === nom && x.actif !== false);
       const h = await scrypt(String(b.motdepasse || '').slice(0, 200), u ? u.sel : 'x');
       if (!u || !egal(h, u.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');
+      if (caissier(u)) throw new Err(403, 'Compte caissier : il ouvre seulement les applis Caisse et Cuisine.');
       return envoyer({ ok: true }, 200, { 'set-cookie': session(s, u) });
     }
     if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
