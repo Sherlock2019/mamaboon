@@ -36,11 +36,15 @@ window.MB = (() => {
   /* ── screens used by both apps: one order, e-mail, cancel. agir(id, body, message, button) resolves to the order, or null ── */
   const tel = t => String(t).replace(/[^\d+]/g, '');
   const type = o => o.livraison ? 'Livraison' : o.service === 'place' ? 'Sur place' : o.pos ? 'À emporter' : 'Retrait';
+  /* the five steps set by the kitchen (owner, 19 Dec 2026), same words in both apps */
+  const ETATS = ['recue', 'acceptee', 'preparation', 'prete', 'remise'], etat = (o, e = o.etape) => ({ recue: 'En attente', acceptee: 'Commencée', preparation: 'En cuisson', prete: 'Prête', remise: o.livraison ? 'Livrée' : 'Remise', annulee: 'Annulée' })[e];
+  /* where the order comes from: the website or the counter */
+  const source = o => o.pos ? '<span class="src caisse"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 11h16v9H4Z M7 11V4h10v7 M8 15.500h8"/></svg>Caisse</span>' : '<span class="src site"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.200"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.500 5 12.500 0 18c-5-5.500-5-12.500 0-18"/></svg>Site</span>';
   const paye = o => `<span class="paye ${o.paiement.etat}">${o.paiement.etat === 'payee' ? 'Payée' : o.paiement.etat === 'facture' ? 'Sur facture' : 'Non payée'}</span>`;
   const contact = o => `<div class="contact">${o.client.tel ? `<a class="b contour" href="tel:${esc(tel(o.client.tel))}">Appeler ${esc(o.client.tel)}</a>` : ''}${o.client.email ? '<button class="b contour" id="ecrire">Écrire un e-mail</button>' : ''}</div>`;
-  function fiche(o, { sous = '', boutons = '', agir, raisons }) {
+  function fiche(o, { sous = '', haut = '', boutons = '', agir, raisons }) {
     const actif = !['remise', 'annulee'].includes(o.etape);
-    dialogue(`<h2>${type(o)} ${esc(o.heure)} <small>${sous}</small></h2><p>${esc(o.id)} · ${esc(o.boutiqueNom)} ${paye(o)}</p>${o.etape === 'annulee' ? `<p class="ko">Annulée${o.annulation.raison ? ' : ' + esc(o.annulation.raison) : ''}${o.annulation.rembourser ? '. À rembourser au client.' : ''}</p>` : ''}
+    dialogue(`<h2>${type(o)} ${esc(o.heure)} <small>${sous}</small></h2><p>${source(o)} ${esc(o.id)} · ${esc(o.boutiqueNom)} ${paye(o)}</p><p>Commandée le ${new Date(o.creeLe).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}</p>${haut}${o.etape === 'annulee' ? `<p class="ko">Annulée${o.annulation.raison ? ' : ' + esc(o.annulation.raison) : ''}${o.annulation.rembourser ? '. À rembourser au client.' : ''}</p>` : ''}
       <table><tbody>${o.lignes.map(l => `<tr><td><b>${l.q}</b></td><td>${esc(l.nom)} <small>${esc(l.format)}</small></td><td>${euro(l.cents * l.q)}</td></tr>`).join('')}${o.remise ? `<tr><td></td><td>Bonus membre ${String(o.remise.pct).replace('.', ',')} %</td><td>−${euro(o.remise.cents)}</td></tr>` : ''}${o.frais ? `<tr><td></td><td>Livraison</td><td>${euro(o.frais)}</td></tr>` : ''}<tr class="tot"><td></td><td>Total</td><td>${euro(o.total)}</td></tr></tbody></table>
       <p><b>${esc(o.paiement.texte)}</b></p>${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.etiquettes.length ? `<p>Étiquettes : ${o.etiquettes.map(esc).join(', ')}</p>` : ''}
       <h3>Client</h3><p>${[o.client.nom + (o.client.societe ? ', ' + o.client.societe : ''), o.client.tel, o.client.email, o.client.adresse, o.acces && 'Accès : ' + o.acces, o.livreur && 'Livreur : ' + o.livreur].filter(Boolean).map(esc).join('<br>')}</p>
@@ -57,5 +61,5 @@ window.MB = (() => {
     $('#f').onsubmit = async e => { e.preventDefault(); const f = e.target, prevenir = !!f.p && f.p.checked, r = await agir(o.id, { action: 'annuler', raison: f.r.value, message: f.t ? f.t.value.trim() : '', prevenir }, '', f.querySelector('button.danger')); if (!r) return;
       dialogue(`<h2>Commande annulée</h2><p>${prevenir ? `Un e-mail part à ${esc(o.client.email)}.` : 'Le client n’a pas été prévenu par e-mail.'}</p>${r.annulation?.rembourser ? `<p class="ko">À rembourser au client : ${euro(o.paiement.etat === 'payee' ? o.total : o.acompte)}.</p>` : ''}${o.client.tel ? `<p>Pour prévenir par téléphone :</p><p><a class="b plein" href="tel:${esc(tel(o.client.tel))}">Appeler ${esc(o.client.tel)}</a></p>` : ''}<div class="fin"><button class="b contour" data-fermer>Fermer</button></div>`); };
   }
-  return { tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller };
+  return { ETATS, etat, source, tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller };
 })();
