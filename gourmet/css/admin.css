@@ -519,3 +519,10 @@ main.large{max-width:1400px}
 .el-tab td{vertical-align:top}.el-tab details ul,.el-j{margin:6px 0;padding-left:18px}
 .tr-route{border-top:1px solid #0001;padding-top:12px;margin-top:12px}.tr-route h3{margin:0 0 4px}
 .cible{outline:3px solid #b6d400;outline-offset:4px}
+/* Paiements: price tables, setup guides, aligned meal-voucher fields (owner, 19 Dec 2026) */
+#app .tr-route input,#app .tr-route textarea{display:block;width:100%;border:2px solid var(--vert);border-radius:10px;padding:10px 12px;margin-top:4px;background:#fff;font:inherit;font-weight:400}
+.pf-tab{min-width:820px;font-size:15px}.pf-tab th{text-align:left;padding:7px 8px;vertical-align:bottom}#app .pf-tab td{border-top:1px solid var(--filet);padding:8px;vertical-align:top}.pf-tab td:first-child{font-weight:700;min-width:130px}
+#app .pf-tab{display:table}#app .pf-tab thead{display:table-header-group}#app .pf-tab tbody{display:table-row-group}#app .pf-tab tr{display:table-row}#app .pf-tab td,#app .pf-tab th{display:table-cell}
+.pf-guide{border:1.5px solid var(--filet);padding:10px 16px;margin:12px 0 0}.pf-guide summary{font-size:16px}.pf-guide ol{margin:10px 0 4px;padding-left:22px;display:grid;gap:7px;line-height:1.5}
+.pf-prix{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 0}
+[id^=pay-]{scroll-margin-top:calc(var(--haut-entete,120px) + 10px)}
