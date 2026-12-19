@@ -27,13 +27,14 @@ fi
 node "$ICI/server/test.mjs"
 node "$ICI/server/test-v2.mjs"
 node "$ICI/server/test-cuisine.mjs"
+node "$ICI/server/test-bonus.mjs"
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-cuisine.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
+tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
 $SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
 set -e
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
 tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
-mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $T/server/v2.mjs $T/server/comptes.mjs $T/server/courriel.mjs $T/server/bascule.mjs $T/server/cuisine.mjs $T/server/impression.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
+mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $T/server/v2.mjs $T/server/comptes.mjs $T/server/courriel.mjs $T/server/bascule.mjs $T/server/cuisine.mjs $T/server/impression.mjs $T/server/bonus.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
 chown -R root:root $N $A; chmod -R a+rX $N $A
 [ -d /var/lib/mamaboon ] && { mkdir -p /root/mamaboon-backups; tar -C /var/lib -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon; ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --; }
 NOW=$(grep -oP 'server 127\.0\.0\.1:\K899[34]' $S | head -1 || true); NEW=$([ "$NOW" = 8993 ] && echo 8994 || echo 8993)

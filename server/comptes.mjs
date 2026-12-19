@@ -11,7 +11,7 @@ const DUREE = 180 * 86400; // seconds
 export const motDePasseOk = m => typeof m === 'string' && m.length >= 6 && m.length <= 200;
 
 export function creerComptes(C) {
-  const { Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES } = C;
+  const { Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES, BONUS } = C;
   const FC = path.join(DATA, 'clients.json'), COOKIE = SECURE ? '__Host-mbc' : 'mbc', MAX = 50000;
   const lire = () => { try { return JSON.parse(fs.readFileSync(FC, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
   const changer = (id, fn) => { const l = lire(), c = l.find(x => x.id === id); if (!c) throw new Err(401, 'Connectez-vous.'); fn(c); ecrire(FC, l); return c; };
@@ -26,7 +26,7 @@ export function creerComptes(C) {
     try { const d = JSON.parse(Buffer.from(t, 'base64url')); return d.exp > Date.now() && lire().find(c => c.id === d.c && c.v === d.v) || null; } catch { return null; }
   }
   const exiger = req => { const c = qui(req); if (!c) throw new Err(401, 'Connectez-vous à votre compte.'); return c; };
-  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire,
+  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, bonus: BONUS.etat(c.id),
     commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
   const sansBalise = (v, max, nom, oblig) => { const t = texte(v, max, nom, oblig); if (/[<>]/.test(t)) throw new Err(400, `${nom} invalide.`); return t; };
   function fiche(b) {
@@ -89,7 +89,9 @@ export function creerComptes(C) {
   /* admin, « Inscrits »: who has an account, and a temporary password for a customer who forgot theirs */
   async function routeAdmin(req, u, envoyer) {
     const p = u.pathname, m = req.method;
-    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; return envoyer(lire().reverse().map(({ sel, hash, v, reinit, ...c }) => ({ ...c, commandes: n[c.id] || 0 }))); }
+    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; const cu = BONUS.cumuls(), P = BONUS.paliers(); return envoyer(lire().reverse().map(({ sel, hash, v, reinit, ...c }) => ({ ...c, commandes: n[c.id] || 0, cumul: cu[c.id] || 0, bonus: BONUS.etat(c.id, cu, P)?.pct || 0 }))); }
+    /* member bonus tiers (owner, 19 Dec 2026) */
+    if (p === '/api/admin/clients/bonus') return envoyer({ paliers: m === 'POST' ? BONUS.regler((await lireJson(req)).paliers) : BONUS.vue() });
     if (m === 'POST' && p === '/api/admin/clients/motdepasse') {
       const b = await lireJson(req), A = 'abcdefghjkmnpqrstuvwxyz23456789', mdp = [...crypto.randomBytes(12)].map(x => A[x % A.length]).join('') + '-7'; if (!lire().some(c => c.id === b.id)) throw new Err(404, 'Compte introuvable.');
       const h = await hacher(mdp); changer(b.id, c => { Object.assign(c, h); c.v++; c.provisoire = true; }); return envoyer({ motdepasse: mdp });

@@ -741,6 +741,7 @@ Notre histoire=>Our story
 Notre Histoire=>Our story
 Mon compte=>My account
 Accès membre=>Member access
+Bonus membre=>Member bonus
 Se connecter ou créer votre compte=>Sign in or create your account
 pour bénéficier de réductions pour nos membres !=>to enjoy discounts for our members!
 Créer mon compte=>Create my account

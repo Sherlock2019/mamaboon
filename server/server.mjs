@@ -13,6 +13,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
+import { creerBonus, pctTxt } from './bonus.mjs';
 import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
@@ -97,7 +98,7 @@ const ACOMPTE_FOURN = ['stripe', 'mollie', 'paypal', 'square', 'stancer'], ACOMP
 const fournisseurAcompte = s => { const l = methodesActives(s).filter(m => ACOMPTE_FOURN.includes(m)); return l.includes('stripe') ? 'stripe' : l[0] || null; };
 const acompteDe = total => Math.min(total, Math.max(50, Math.ceil(total * ACOMPTE_PART)));
 /* the deposit's own payment: one line, and the amount the provider has to confirm */
-const paieAcompte = o => ({ ...o, total: o.acompte.cents, frais: 0, lignes: [{ id: 'acompte', nom: o.langue === 'en' ? 'Deposit 50 %, refunded when you pay at pickup' : 'Acompte 50 %, remboursé quand vous payez au retrait', format: o.id, q: 1, cents: o.acompte.cents }] });
+const paieAcompte = o => ({ ...o, total: o.acompte.cents, frais: 0, remise: undefined, lignes: [{ id: 'acompte', nom: o.langue === 'en' ? 'Deposit 50 %, refunded when you pay at pickup' : 'Acompte 50 %, remboursé quand vous payez au retrait', format: o.id, q: 1, cents: o.acompte.cents }] });
 async function lancerAcompte(o, s, f) {
   o.acompte = { cents: acompteDe(o.total), fournisseur: f, statut: 'attente' }; o.statut = 'attente'; if (f === 'simu' || modeTest(f, s)) o.test = true; ecrireCmd(o);
   try { o.paiement = await FOURNISSEURS[f].creer(paieAcompte(o), s); journal(o, `Acompte de ${eur(o.acompte.cents)} € demandé (${f}), reste à payer au retrait`); ecrireCmd(o); return o; }
@@ -243,7 +244,8 @@ FOURNISSEURS.simu = SIMU(BASE);
 /* a failed Mollie payment is closed for good: a new one is made only once Mollie says the old one is dead */
 FOURNISSEURS.mollie.relancer = async (o, s) => { const b = await appel(`${API.mollie}/v2/payments/${encodeURIComponent(o.paiement.ref)}`, json(k('mollie', 'apiKey', s))); return ['failed', 'canceled', 'expired'].includes(b.status) ? FOURNISSEURS.mollie.creer({ ...o, essais: (o.essais || 0) + 1 }, s) : null; };
 /* V2 delivery fee: its own line on the provider's page, so the amounts always add up */
-const lignesPaie = o => o.frais ? [...o.lignes, { id: 'livraison', nom: 'Livraison', format: o.livraison?.zone || 'MamaBoon', q: 1, cents: o.frais }] : o.lignes;
+/* member bonus: providers take no negative line, so the page shows one line with the net total */
+const lignesPaie = o => o.remise ? [{ id: 'commande', nom: o.langue === 'en' ? 'MamaBoon order' : 'Commande MamaBoon', format: `${o.id}, ${o.langue === 'en' ? 'member bonus' : 'bonus membre'} ${pctTxt(o.remise.pct)} ${o.langue === 'en' ? 'deducted' : 'déduit'}`, q: 1, cents: o.total }] : o.frais ? [...o.lignes, { id: 'livraison', nom: 'Livraison', format: o.livraison?.zone || 'MamaBoon', q: 1, cents: o.frais }] : o.lignes;
 
 /* ── HubRise: sends a paid order to the shop's Zelty till (HubRise "Zelty Bridge") ── */
 const HUB = { api: env.MB_HUBRISE_API || 'https://api.hubrise.com/v1', auth: env.MB_HUBRISE_AUTH || 'https://manager.hubrise.com/oauth2/v1' };
@@ -270,6 +272,7 @@ function corpsHub(o, s) {
     items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
     /* unpaid orders carry no payment: a payment would close the sale in Zelty */
     ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
+    ...(o.remise ? { discounts: [{ name: 'Bonus membre ' + pctTxt(o.remise.pct), ref: 'MEMBRE', price_off: m(o.remise.cents) }] } : {}),
     ...(o.frais ? { charges: [{ type: 'delivery', name: 'Livraison', price: m(o.frais) }] } : {}),
     customer: { last_name: o.client.nom, email: o.client.email, phone: o.client.tel, ...(o.livraison ? { address_1: o.livraison.rue, postal_code: o.livraison.code, city: o.livraison.ville, country: 'FR', ...(o.livraison.acces ? { delivery_notes: o.livraison.acces } : {}) } : {}) } };
 }
@@ -338,7 +341,7 @@ function validerPanier(b, s) {
   if (!BOISSONS_EQUIPE_OK(b.items)) throw new Err(409, 'Menu équipe : une boisson, une entrée et un dessert par personne au maximum.');
   return lignes;
 }
-function nouvelleCommande(b, s, viaCoursier = false) {
+function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
   /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
   const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
@@ -348,7 +351,7 @@ function nouvelleCommande(b, s, viaCoursier = false) {
   if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
   if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
   const lignes = validerPanier(b, s);
-  const total = lignes.reduce((t, l) => t + l.cents * l.q, 0);
+  const brut = lignes.reduce((t, l) => t + l.cents * l.q, 0), bonus = BONUS.remise(membre, brut), total = brut - (bonus?.cents || 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
   const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail'), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false);
@@ -363,9 +366,9 @@ function nouvelleCommande(b, s, viaCoursier = false) {
   if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
-  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, total, journal: [] };
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -560,7 +563,7 @@ const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
 /* counter orders (POS) are left out: they are rung up in the till too, whose sales are imported, and would count twice */
-const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: Math.round(l.cents * l.q * (1 - (o.remise?.pct || 0) / 100)), cmd: o.id, src: o.source || 'direct', lg: o.langue })));
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
 /* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),
@@ -664,8 +667,9 @@ const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).
 const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
-const COMPTES = creerComptes({ Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
-const V2 = creerV2({ clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const BONUS = creerBonus({ Err, toutes, reglages, sauver });
+const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
+const V2 = creerV2({ BONUS, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
@@ -770,7 +774,7 @@ async function route(req, res, u) {
     let b = await lireJson(req), liv = null;
     /* V1 with a courier: same order as V2, paid after the shop confirmed the delivery price */
     if (b?.coursier) { if (b.methode !== 'coursier') throw new Err(400, 'Ce paiement n’est pas possible pour une livraison par coursier.'); if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.'); liv = await V2.coursierDe(b, s); b = { ...b, methode: 'boutique', adresse: liv.adresse }; }
-    const o = nouvelleCommande(b, s, !!liv), client = COMPTES.qui(req); if (client) o.compte = client.id; if (liv) Object.assign(o, V2.champsCoursier(liv, texte(b.acces, 300, 'Accès', false)));
+    const client = COMPTES.qui(req), o = nouvelleCommande(b, s, !!liv, client); if (client) o.compte = client.id; if (liv) Object.assign(o, V2.champsCoursier(liv, texte(b.acces, 300, 'Accès', false)));
     { const fa = o.titreResto && !liv && fournisseurAcompte(s); if (fa) { journal(o, 'Commande à payer en boutique, en Ticket Restaurant'); await lancerAcompte(o, s, fa); return envoyer({ id: o.id, url: o.paiement.url }, 201); } }
     if (o.methode === 'boutique') { journal(o, (liv ? 'Livraison demandée : ' + LIVREURS[liv.livreur] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (o.titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return envoyer({ id: o.id, url: retour(o) }, 201); }
     ecrireCmd(o);

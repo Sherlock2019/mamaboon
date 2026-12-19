@@ -1654,3 +1654,5 @@ html[data-bande=vert] .barre .hotline.dans-barre b{color:var(--lime)!important}h
 #gc-dlg input:not(.piege),#gc-dlg textarea{box-sizing:border-box;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid #b9c4b4;border-radius:12px;background:#fff;font:16px var(--texte);color:var(--encre)}#gc-dlg .piege{position:absolute;left:-9999px}
 #gc-dlg .gc-x{position:sticky;top:0;float:right;width:44px;height:44px;margin-bottom:-44px;border:0;border-radius:22px;background:#fff;font:400 28px/1 var(--texte);color:var(--vert);cursor:pointer;z-index:2}
 #gc-dlg .gc-ok{min-height:50px;margin-top:6px;padding:8px 24px;border:0;border-radius:14px;background:var(--lime);color:#032F17;font:800 17px var(--texte);cursor:pointer}#gc-dlg .gc-ok:disabled{opacity:.6}#gc-dlg .gc-non:not(:empty){color:#b3260a;font-weight:700}
+/* member bonus (owner, 19 Dec 2026) */
+.pc-ligne{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px}.pc-bonus{font-weight:800}.mbc .mbc-bonus,.mbc-c .mbc-bonus{padding:10px 12px;border-radius:10px;background:#f4f9d8;color:#032F17}

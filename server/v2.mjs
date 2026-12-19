@@ -1,6 +1,7 @@
 // MamaBoon V2 (owner, 13 Dec 2026): the version switch, two-step checkout, delivery zones, time slots, tracking, funnel.
 // Everything that decides money or delivery is computed here; the browser only shows it.
 // V1 keeps its own routes in server.mjs, untouched.
+import { totalDe } from './bonus.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -205,7 +206,7 @@ export function creerV2(C) {
       if (!liv.ok) throw new Err(409, liv.message);
       if (liv.manque) throw new Err(409, `Minimum de commande pour ${liv.zone} : ${C.euros(liv.min)}. Il manque ${C.euros(liv.manque)}.`);
     } else if (!V.retrait) throw new Err(409, 'Le retrait est fermé pour cette boutique.');
-    const frais = liv ? liv.frais : 0, total = sousTotal + frais;
+    const frais = liv ? liv.frais : 0, client = C.clientDe(req), bonus = C.BONUS.remise(client, sousTotal), total = sousTotal - (bonus?.cents || 0) + frais;
     if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
     if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
     /* payment method */
@@ -217,9 +218,9 @@ export function creerV2(C) {
     const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join(''), client = C.clientDe(req);
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
-      ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
+      ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...(cou ? champsCoursier(liv, acces) : {}), journal: [] };
     ecrireCmd(o);
     /* Ticket Restaurant at pickup: 50 % card deposit first (owner, 18 Dec 2026); test orders use the simulator */
@@ -350,7 +351,7 @@ export function creerV2(C) {
       if (b.rembourse === true) { if (!o.payeLe || o.statut !== 'annulee') throw new Err(400, 'Annulez d’abord la commande payée.'); o.rembourseLe = new Date().toISOString(); journal(o, 'Marquée remboursée'); }
       /* courier order: the shop tells the customer the price, then confirms it here; nothing is cooked or sent before */
       if (b.frais !== undefined) { if (!o.coursier) throw new Err(400, 'Cette commande n’a pas de coursier à confirmer.'); if (o.payeLe || ['annulee', 'retiree'].includes(o.statut)) throw new Err(400, 'Commande déjà payée ou terminée : le prix ne change plus.');
-        o.frais = Math.round(N(b.frais, 0, 200, 'Prix de la livraison') * 100); o.total = o.lignes.reduce((t, l) => t + l.cents * l.q, 0) + o.frais; o.coursier.confirme = true; o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + C.euros(o.frais)); }
+        o.frais = Math.round(N(b.frais, 0, 200, 'Prix de la livraison') * 100); o.total = totalDe(o); o.coursier.confirme = true; o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + C.euros(o.frais)); }
       if (o.coursier && !o.coursier.confirme && (['preparation', 'prete', 'remise'].includes(b.cuisine) || ['reservee', 'en_route', 'livree'].includes(b.livraison))) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
       if (b.cuisine !== undefined) { if (!['recue', 'acceptee', 'preparation', 'prete', 'remise'].includes(b.cuisine)) throw new Err(400, 'Étape inconnue'); if (du) throw new Err(400, 'Cette commande n’est pas payée.'); if (o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.');
         S.cuisine = b.cuisine; if (b.cuisine === 'prete') o.statut = 'prete'; if (b.cuisine === 'remise') { o.statut = 'retiree'; if (S.livraison) S.livraison = 'livree'; } journal(o, 'Cuisine : ' + b.cuisine); }

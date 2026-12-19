@@ -2,6 +2,7 @@
 // E-mails: the customer gets a confirmation when the order is firm (paid, or to pay at the shop) and a message when it is cancelled; the shop gets a copy
 // with the customer's details. What was sent is kept in DATA/mails/<order>.json, apart from the order, so nothing is sent twice.
 // Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
+import { totalDe, pctTxt } from './bonus.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -33,7 +34,7 @@ export function creerCuisine(C) {
   /* ── payment, in one word for the kitchen and one sentence for the customer ── */
   const paiement = o => o.payeLe ? ['payee', 'Payée' + (MOYENS[o.encaisse] ? ' (' + MOYENS[o.encaisse] + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
   const payeClient = (o, en) => o.payeLe ? (en ? 'Paid' : 'Payée') : o.methode === 'facture' ? (en ? 'On invoice' : 'Sur facture') : o.acompte?.statut === 'paye' ? (en ? `Deposit of ${euros(o.acompte.cents)} paid, refunded when you pay ${euros(o.total)} at pickup` : `Acompte de ${euros(o.acompte.cents)} payé, remboursé quand vous payez ${euros(o.total)} au retrait`) : en ? `To pay: ${euros(o.total)}` : `À payer : ${euros(o.total)}`;
-  const detail = (o, en) => [...o.lignes.map(l => `${l.q} x ${l.nom}${l.format ? ` (${l.format})` : ''} : ${euros(l.cents * l.q)}`), ...(o.frais ? [`${en ? 'Delivery' : 'Livraison'} : ${euros(o.frais)}`] : []), `TOTAL : ${euros(o.total)}`].join('\n');
+  const detail = (o, en) => [...o.lignes.map(l => `${l.q} x ${l.nom}${l.format ? ` (${l.format})` : ''} : ${euros(l.cents * l.q)}`), ...(o.remise ? [`${en ? 'Member bonus' : 'Bonus membre'} ${pctTxt(o.remise.pct)} : -${euros(o.remise.cents)}`] : []), ...(o.frais ? [`${en ? 'Delivery' : 'Livraison'} : ${euros(o.frais)}`] : []), `TOTAL : ${euros(o.total)}`].join('\n');
   const argentAnnule = (o, en) => o.acompte && o.acompte.statut === 'garde' ? (en ? `As stated in our terms of sale, the deposit of ${euros(o.acompte.cents)} is kept.` : `Comme indiqué dans nos conditions de vente, l’acompte de ${euros(o.acompte.cents)} est conservé.`)
     : o.acompte && ['rembourse', 'a_rembourser'].includes(o.acompte.statut) ? (en ? `Your deposit of ${euros(o.acompte.cents)} will be refunded.` : `Votre acompte de ${euros(o.acompte.cents)} vous est remboursé.`)
     : o.payeLe ? (en ? `You paid ${euros(o.total)}: the shop will refund you.` : `Vous avez payé ${euros(o.total)} : la boutique va vous rembourser.`) : en ? 'You have not been charged.' : 'Aucun paiement n’a été encaissé.';
@@ -95,7 +96,7 @@ export function creerCuisine(C) {
   const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
-    return { id: o.id, test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0,
+    return { id: o.id, test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
       note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
@@ -121,7 +122,7 @@ export function creerCuisine(C) {
     if (b.action === 'prix') {
       if (!o.coursier) throw new Err(400, 'Cette commande n’a pas de livraison à confirmer.'); if (o.payeLe) throw new Err(400, 'Commande déjà payée : le prix ne change plus.');
       if (typeof b.prix !== 'number' || !(b.prix >= 0 && b.prix <= 200)) throw new Err(400, 'Prix de la livraison : entre 0 et 200 €.');
-      o.frais = Math.round(b.prix * 100); o.total = o.lignes.reduce((t, l) => t + l.cents * l.q, 0) + o.frais; o.coursier.confirme = true; if (o.livraison) o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + euros(o.frais)); ecrireCmd(o); return o;
+      o.frais = Math.round(b.prix * 100); o.total = totalDe(o); o.coursier.confirme = true; if (o.livraison) o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + euros(o.frais)); ecrireCmd(o); return o;
     }
     /* money taken at the counter, before or when the order is handed over */
     const encaisser = async () => {
