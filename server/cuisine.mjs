@@ -1,0 +1,200 @@
+// Kitchen app and order e-mails (owner, 19 Dec 2026).
+// E-mails: the customer gets a confirmation when the order is firm (paid, or to pay at the shop) and a message when it is cancelled; the shop gets a copy
+// with the customer's details. What was sent is kept in DATA/mails/<order>.json, apart from the order, so nothing is sent twice.
+// Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const DEPUIS = '2026-12-19T09:00:00.000Z'; // orders placed before this feature never get a late confirmation
+const JOURS90 = 90 * 864e5, ESSAIS = [6e4, 3e5, 18e5];
+const ETAPES = ['recue', 'acceptee', 'preparation', 'prete', 'remise'];
+export const RAISONS = {
+  rupture: ['Un produit manque', 'un produit de votre commande n’est plus disponible', 'an item in your order is no longer available'],
+  charge: ['Trop de commandes', 'la cuisine ne peut pas préparer votre commande à l’heure prévue', 'the kitchen cannot prepare your order in time'],
+  ferme: ['Boutique fermée', 'la boutique doit fermer exceptionnellement', 'the shop has to close exceptionally'],
+  client: ['Demande du client', 'vous nous l’avez demandé', 'you asked us to cancel it'],
+  absent: ['Client absent', 'la commande n’a pas été retirée', 'the order was not collected'],
+};
+const hote = (n, page) => base => /^https:\/\/new-mamaboon\./.test(base) ? base.replace('://new-mamaboon.', `://new-mamaboon-${n}.`) + '/admin.html' : base + page;
+export const adresseCuisine = hote('kitchenapp-v3', '/cuisine.html'), adresseCaisse = hote('pos', '/caisse.html');
+const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant' };
+const GROUPES = [['jour', 'Plat du jour'], ['menus', 'Menus'], ['entrees', 'Entrées'], ['boons', 'Boon'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['desserts', 'Desserts'], ['boissons', 'Boissons'], ['aussi', 'Et aussi'], ['traiteur', 'Traiteur'], ['epicerie', 'Épicerie']];
+
+export function creerCuisine(C) {
+  const { Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
+  const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
+  const fM = id => path.join(DM, id + '.json'), lireM = id => { try { return JSON.parse(fs.readFileSync(fM(id), 'utf8')); } catch { return {}; } };
+  const euros = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }).replace(/[\u00a0\u202f]/g, ' ');
+  const mailBoutique = (s, b) => s.cuisine?.mails?.[b] || 'contact@mamaboon.fr';
+  const livree = o => !!o.mode && o.mode !== 'retrait' || !!o.coursier;
+  const jour = (o, l) => new Date(o.date + 'T12:00:00Z').toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  /* ── payment, in one word for the kitchen and one sentence for the customer ── */
+  const paiement = o => o.payeLe ? ['payee', 'Payée' + (MOYENS[o.encaisse] ? ' (' + MOYENS[o.encaisse] + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
+  const payeClient = (o, en) => o.payeLe ? (en ? 'Paid' : 'Payée') : o.methode === 'facture' ? (en ? 'On invoice' : 'Sur facture') : o.acompte?.statut === 'paye' ? (en ? `Deposit of ${euros(o.acompte.cents)} paid, refunded when you pay ${euros(o.total)} at pickup` : `Acompte de ${euros(o.acompte.cents)} payé, remboursé quand vous payez ${euros(o.total)} au retrait`) : en ? `To pay: ${euros(o.total)}` : `À payer : ${euros(o.total)}`;
+  const detail = (o, en) => [...o.lignes.map(l => `${l.q} x ${l.nom}${l.format ? ` (${l.format})` : ''} : ${euros(l.cents * l.q)}`), ...(o.frais ? [`${en ? 'Delivery' : 'Livraison'} : ${euros(o.frais)}`] : []), `TOTAL : ${euros(o.total)}`].join('\n');
+  const argentAnnule = (o, en) => o.acompte && o.acompte.statut === 'garde' ? (en ? `As stated in our terms of sale, the deposit of ${euros(o.acompte.cents)} is kept.` : `Comme indiqué dans nos conditions de vente, l’acompte de ${euros(o.acompte.cents)} est conservé.`)
+    : o.acompte && ['rembourse', 'a_rembourser'].includes(o.acompte.statut) ? (en ? `Your deposit of ${euros(o.acompte.cents)} will be refunded.` : `Votre acompte de ${euros(o.acompte.cents)} vous est remboursé.`)
+    : o.payeLe ? (en ? `You paid ${euros(o.total)}: the shop will refund you.` : `Vous avez payé ${euros(o.total)} : la boutique va vous rembourser.`) : en ? 'You have not been charged.' : 'Aucun paiement n’a été encaissé.';
+
+  function mailClient(o, type) {
+    const en = o.langue === 'en', B = BOUTIQUES[o.boutique], liv = livree(o), pre = o.test ? (en ? '[TEST] ' : '[ESSAI] ') : '', quand = `${jour(o, o.langue)}${o.heure ? (en ? ' at ' : ' à ') + o.heure : ''}`, A = o.annulation || {};
+    const pied = `${en ? 'Questions? Call the shop' : 'Une question ? Appelez la boutique'} : ${B.tel}\nMamaBoon ${B.nom}, ${B.adresse}`, bonjour = `${en ? 'Hello' : 'Bonjour'} ${o.client.nom},`;
+    if (type === 'annule') return { sujet: `${pre}${en ? 'Order cancelled' : 'Commande annulée'} ${o.id}`, corps: [bonjour, en ? `We are sorry: your order ${o.id} for ${quand} is cancelled${RAISONS[A.raison] ? ', because ' + RAISONS[A.raison][2] : ''}.` : `Nous sommes désolés : votre commande ${o.id} du ${quand} est annulée${RAISONS[A.raison] ? ', car ' + RAISONS[A.raison][1] : ''}.`, ...(A.message ? [A.message] : []), argentAnnule(o, en), detail(o, en), pied].join('\n\n') };
+    const recue = type === 'recue', lieu = liv ? `${en ? 'Delivery' : 'Livraison'} : ${quand}\n${en ? 'Address' : 'Adresse'} : ${o.client.adresse || ''}` : `${en ? 'Pickup' : 'Retrait'} : ${quand}\nMamaBoon ${B.nom}, ${B.adresse}`;
+    return { sujet: `${pre}${recue ? (en ? 'We received your order' : 'Commande reçue') : en ? 'Order confirmed' : 'Commande confirmée'} ${o.id}`,
+      corps: [bonjour, recue ? (en ? 'We received your order. The shop will call you to confirm the delivery price and the payment.' : 'Nous avons bien reçu votre commande. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.') : en ? 'Thank you, your order is confirmed.' : 'Merci, votre commande est confirmée.', `${en ? 'Order' : 'Commande'} ${o.id}\n${lieu}`, detail(o, en), `${en ? 'Payment' : 'Paiement'} : ${payeClient(o, en)}`, `${en ? 'Follow your order' : 'Suivre votre commande'} : ${retour(o)}`, pied].join('\n\n') };
+  }
+  function mailShop(o, type) {
+    const T = { recue: 'Livraison à confirmer', confirme: 'Nouvelle commande', annule: 'Commande annulée' }[type], A = o.annulation || {}, c = o.client, B = BOUTIQUES[o.boutique];
+    return { sujet: `${o.test ? '[ESSAI] ' : ''}${T} ${o.id}, ${B.nom}, ${o.date} ${o.heure || ''}`.trim(), corps: [`${T} : ${o.id}`,
+      `${livree(o) ? 'Livraison' : 'Retrait'} ${B.nom} : ${jour(o)} ${o.heure || ''}`, `Client : ${c.nom}${c.societe ? ', ' + c.societe : ''}\nTéléphone : ${c.tel}\nE-mail : ${c.email}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${o.livraison?.acces ? '\nAccès : ' + o.livraison.acces : ''}`,
+      ...(type === 'annule' ? [`Raison : ${RAISONS[A.raison]?.[0] || 'non indiquée'}${A.par ? ', par ' + A.par : ''}\n${o.payeLe ? `À REMBOURSER au client : ${euros(o.total)}` : argentAnnule(o)}`] : [`Paiement : ${paiement(o)[1]}`]),
+      detail(o), ...(o.note ? ['Message du client : ' + o.note] : []), ...(o.etiquettes ? ['Étiquettes : ' + o.etiquettes.join(', ')] : []), 'Appli cuisine : ' + adresseCuisine(BASE)].join('\n\n') };
+  }
+
+  /* ── which e-mail is due, sent once, tried again when it fails ── */
+  const du = (o, M) => {
+    if (o.statut === 'annulee') return o.annulation || Object.keys(M.envoyes || {}).some(x => !x.startsWith('annule')) ? 'annule' : null;
+    if (o.statut === 'attente' || o.statut === 'retiree' || o.acompte?.statut === 'attente' || o.creeLe < DEPUIS) return null;
+    return o.coursier && !o.coursier.confirme ? 'recue' : 'confirme';
+  };
+  const enCours = new Set(), prevus = new Map();
+  async function traiter(id, essai = 0) {
+    prevus.delete(id); if (enCours.has(id)) return prevoir(id, 1500, essai);
+    enCours.add(id); let rate = null;
+    try {
+      const o = lireCmd(id), M = lireM(id), type = du(o, M); if (!type) return; M.envoyes ||= {};
+      const k = type === 'confirme' && o.coursier ? type + ':' + o.total : type, s = reglages();
+      for (const [qui, a, msg, rep] of [['client', o.client.email, mailClient, mailBoutique(s, o.boutique)], ['boutique', mailBoutique(s, o.boutique), mailShop, o.client.email]]) {
+        if (M.envoyes[k + '>' + qui] || !a || (qui === 'boutique' && o.pos) || (qui === 'client' && type === 'annule' && o.annulation?.prevenir === false)) continue;
+        try { const x = msg(o, type); await envoyerCourriel(a, x.sujet, x.corps, rep); M.envoyes[k + '>' + qui] = new Date().toISOString(); if (M.erreurs) delete M.erreurs[qui]; }
+        catch (e) { rate = e; (M.erreurs ||= {})[qui] = { le: new Date().toISOString(), type, texte: String(e.message).slice(0, 120) }; console.error(id, 'e-mail', qui, e.message); }
+        ecrire(fM(id), M);
+      }
+    } catch (e) { console.error(id, 'e-mail', e.message); } finally { enCours.delete(id); }
+    if (rate && essai < ESSAIS.length) prevoir(id, ESSAIS[essai], essai + 1);
+  }
+  const prevoir = (id, ms, essai = 0) => { clearTimeout(prevus.get(id)); const t = setTimeout(() => traiter(id, essai), ms); t.unref?.(); prevus.set(id, t); };
+  /** Called after every order save. */
+  const apresCmd = o => { prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
+
+  /* ── kitchen sign-in ── */
+  const COOKIE = SECURE ? '__Host-mbcuisine' : 'mbcuisine', cookieDe = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
+  const ouvrir = u => { const t = Buffer.from(JSON.stringify({ exp: Date.now() + JOURS90, u: u.id, v: u.v || 0 })).toString('base64url'); return cookieDe(`${t}.${signer('cuisine:' + t)}`, JOURS90 / 1000); };
+  const qui = (req, s) => {
+    const c = (req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(COOKIE + '=')), [t, sig] = (c ? c.slice(COOKIE.length + 1) : '').split('.');
+    if (!t || !sig || !egal(sig, signer('cuisine:' + t))) throw new Err(401, 'Connectez-vous.');
+    const d = JSON.parse(Buffer.from(t, 'base64url')), u = (s.utilisateurs || []).find(x => x.id === d.u);
+    if (!(d.exp > Date.now()) || !u || u.actif === false || d.v !== (u.v || 0) || !peut(u, 'commandes')) throw new Err(401, 'Session expirée, reconnectez-vous.');
+    return u;
+  };
+
+  /* ── what the kitchen sees ── */
+  const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
+  const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
+  const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
+    return { id: o.id, test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0,
+      client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
+      note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
+      annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
+      mail: M.erreurs?.client ? { etat: 'erreur', texte: M.erreurs.client.texte } : e.length ? { etat: 'ok', type: e.at(-1).split(/[:>]/)[0] } : null }; };
+  const finLe = o => o.annulation?.le || (o.journal || []).at(-1)?.a || o.creeLe;
+
+  async function agir(o, b, s, moi) {
+    const S = o.suivi ||= { cuisine: 'recue' }, fini = ['annulee', 'retiree'].includes(o.statut);
+    if (o.statut === 'attente' || o.acompte?.statut === 'attente') throw new Err(400, 'Le client n’a pas terminé son paiement.');
+    if (b.action === 'message') { const t = texteLong(b.texte); await envoyerCourriel(o.client.email, `MamaBoon, ${o.langue === 'en' ? 'your order' : 'votre commande'} ${o.id}`, `${o.langue === 'en' ? 'Hello' : 'Bonjour'} ${o.client.nom},\n\n${t}\n\nMamaBoon ${BOUTIQUES[o.boutique].nom}, ${BOUTIQUES[o.boutique].tel}`, mailBoutique(s, o.boutique)).catch(() => { throw new Err(502, 'E-mail non envoyé. Appelez le client.'); }); const n = lireCmd(o.id); journal(n, `Message envoyé au client par ${moi.nom} : ${t.slice(0, 200)}`); ecrireCmd(n); return n; }
+    if (b.action === 'imprimer') { IMP.imprimer(vue(o), o.statut === 'annulee' ? 'annule' : 'confirme', s, true); return o; }
+    if (fini) throw new Err(400, o.statut === 'annulee' ? 'Cette commande est déjà annulée.' : 'Cette commande est déjà remise.');
+    if (b.action === 'annuler') {
+      if (!Object.hasOwn(RAISONS, b.raison || '')) throw new Err(400, 'Choisissez une raison.');
+      const message = b.message ? texteLong(b.message) : '';
+      if (o.acompte?.statut === 'paye') {
+        if (b.raison === 'absent') { o.acompte.statut = 'garde'; journal(o, `Acompte de ${euros(o.acompte.cents)} conservé : commande non retirée`); }
+        else try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé. Commande non annulée : réessayez.'); }
+      }
+      o.statut = 'annulee'; o.annulation = { le: new Date().toISOString(), par: moi.nom, raison: b.raison, message, prevenir: b.prevenir !== false };
+      journal(o, `Annulée en cuisine par ${moi.nom} : ${RAISONS[b.raison][0]}${o.payeLe ? '. À REMBOURSER au client : ' + euros(o.total) : ''}`); ecrireCmd(o); return o;
+    }
+    if (b.action === 'prix') {
+      if (!o.coursier) throw new Err(400, 'Cette commande n’a pas de livraison à confirmer.'); if (o.payeLe) throw new Err(400, 'Commande déjà payée : le prix ne change plus.');
+      if (typeof b.prix !== 'number' || !(b.prix >= 0 && b.prix <= 200)) throw new Err(400, 'Prix de la livraison : entre 0 et 200 €.');
+      o.frais = Math.round(b.prix * 100); o.total = o.lignes.reduce((t, l) => t + l.cents * l.q, 0) + o.frais; o.coursier.confirme = true; if (o.livraison) o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + euros(o.frais)); ecrireCmd(o); return o;
+    }
+    /* money taken at the counter, before or when the order is handed over */
+    const encaisser = async () => {
+      if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); if (b.moyen !== undefined && !Object.hasOwn(MOYENS, b.moyen)) throw new Err(400, 'Moyen de paiement inconnu.');
+      if (o.acompte?.statut === 'paye') try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé. Réessayez.'); }
+      o.payeLe = new Date().toISOString(); if (b.moyen) o.encaisse = b.moyen; if (o.statut === 'a_payer') o.statut = 'payee'; journal(o, `Encaissée en boutique${b.moyen ? ', ' + MOYENS[b.moyen] : ''} (${moi.nom})`);
+    };
+    if (b.action === 'encaisser') { await encaisser(); ecrireCmd(o); return o; }
+    if (b.action !== 'etape' || !ETAPES.includes(b.etape)) throw new Err(400, 'Action inconnue.');
+    if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
+    if (!o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
+    if (b.etape === 'remise' && !o.payeLe && o.methode === 'boutique') {
+      if (b.encaisse !== true) throw new Err(400, 'Encaissez d’abord le client.');
+      await encaisser();
+    }
+    S.cuisine = b.etape; o.statut = b.etape === 'prete' ? 'prete' : b.etape === 'remise' ? 'retiree' : o.payeLe ? 'payee' : 'a_payer'; if (b.etape === 'remise' && S.livraison) S.livraison = 'livree';
+    journal(o, `Cuisine : ${b.etape} (${moi.nom})`); ecrireCmd(o); return o;
+  }
+  const texteLong = v => { const t = typeof v === 'string' ? v.replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim() : ''; if (!t) throw new Err(400, 'Écrivez le message.'); if (t.length > 600) throw new Err(400, 'Message trop long (600 signes).'); return t; };
+
+  function commandeEssai(b, bt) {
+    const email = texte(b.email, 120, 'E-mail').toLowerCase(), tel = texte(b.tel || '06 00 00 00 00', 25, 'Téléphone'), liv = b.livraison === true; if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
+    const q = paris(Date.now() + 18e5), m = Math.ceil(+q.heure.slice(3) / 15) * 15, h = +q.heure.slice(0, 2) + (m === 60 ? 1 : 0), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', le = new Date().toISOString();
+    const lignes = PLATS.filter(p => ['coms-0', 'boons-1', 'entrees-1'].includes(p.id)).map((p, i) => ({ id: p.id, nom: p.nom, format: p.format || '', q: i + 1, cents: Math.round((p.prix || 10) * 100) })), sous = lignes.reduce((t, l) => t + l.q * l.cents, 0), frais = liv ? 500 : 0;
+    return { id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, v2: true, test: true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: liv ? 'payee' : 'a_payer', ...(liv ? { payeLe: le } : {}), methode: liv ? 'simu' : 'boutique', langue: 'fr', source: 'cuisine', boutique: bt, date: q.date, heure: `${String(h % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
+      mode: liv ? 'livraison' : 'retrait', client: { nom: 'Client Essai', email, tel, ...(liv ? { adresse: '1 place du Général de Gaulle, 06600 Antibes' } : {}) }, note: 'Commande d’essai : sans coriandre, merci.', lignes, frais, total: sous + frais, ...(liv ? { livraison: { zone: 'Essai', km: 1, acces: '2e étage, code 1234' } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: 'maison', lien: '' } : {}) }, journal: [{ a: le, texte: 'Commande d’essai créée dans l’appli cuisine' }] };
+  }
+
+  /* ── counter (POS): the shop takes an order on site; it goes to the kitchen screen like a web order ── */
+  const enVente = s => produits(s).filter(p => !p.masque && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id) /* team-menu prices */);
+  function commandeCaisse(b, s, bt, moi) {
+    const cle = texte(b.cle, 60, 'Clé'), deja = toutes().find(o => o.pos && o.cle === cle); if (deja) return [deja, true];
+    if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); if (b.paiement !== '' && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
+    const lignes = validerPanier(b, s), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
+    const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
+    if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+      client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
+    ecrireCmd(o); return [o, false];
+  }
+
+  const occupe = new Set();
+  async function route(req, u, s, ip, envoyer) {
+    const p = u.pathname, m = req.method; let r; if (m !== 'GET') memeSite(req);
+    if (m === 'POST' && p === '/api/cuisine/connexion') {
+      const b = await lireJson(req), L = await comptes(s), nom = String(b.nom || '').trim().toLowerCase().slice(0, 30), x = L.find(y => y.nom === nom && y.actif !== false), h = await scrypt(String(b.motdepasse || '').slice(0, 200), x ? x.sel : 'x');
+      if (!x || !egal(h, x.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');
+      if (!peut(x, 'commandes')) throw new Err(403, 'Ce compte n’a pas accès aux commandes. Demandez à l’administrateur de cocher l’onglet « Commandes ».');
+      return envoyer({ ok: true }, 200, { 'set-cookie': ouvrir(x) });
+    }
+    if (m === 'POST' && p === '/api/cuisine/deconnexion') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
+    const moi = qui(req, s), bq = boutiqueDe(moi), ici = paris();
+    if (m === 'GET' && p === '/api/cuisine/commandes') {
+      const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && o.statut !== 'attente' && o.acompte?.statut !== 'attente');
+      const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
+      return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
+        commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(vue) });
+    }
+    if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id); return envoyer({ groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => (x.rayon === 'trattoria' ? x.sous : 'epicerie') === k).map(x => ({ id: x.id, nom: x.nom, format: x.format || '', cents: Math.round(x.prix * 100), photo: x.photo || '' })) })).filter(g => g.plats.length) }); }
+    if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
+    if (m === 'POST' && p === '/api/cuisine/essai') { limite('cuess' + moi.id, 20, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : 'antibes'), o = commandeEssai(b, bt); ecrireCmd(o); return envoyer(vue(o), 201); }
+    if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {
+      const b = await lireJson(req), id = r[1]; if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.');
+      occupe.add(id); try { const o = lireCmd(id); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); return envoyer(vue(await agir(o, b, s, moi))); } finally { occupe.delete(id); }
+    }
+    throw new Err(404, 'Introuvable');
+  }
+  /* admin only: addresses of the apps, where the shop copies go, printers */
+  async function routeAdmin(req, s, envoyer) {
+    let fichier;
+    if (req.method === 'POST') { const b = await lireJson(req), mails = {};
+      if (b.action) ({ s, fichier } = await IMP.admin(b, s)); else { for (const k of Object.keys(BOUTIQUES)) { const e = texte(b[k], 120, 'E-mail ' + BOUTIQUES[k].nom).toLowerCase(); if (!EMAIL.test(e)) throw new Err(400, `E-mail ${BOUTIQUES[k].nom} invalide.`); mails[k] = e; } s = sauver(x => { x.cuisine = { ...(x.cuisine || {}), mails }; }); } }
+    return envoyer({ ...(fichier ? { fichier } : {}), imprimantes: IMP.vueAdmin(s), cuisine: adresseCuisine(BASE), caisse: adresseCaisse(BASE), mails: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, mailBoutique(s, k)])) });
+  }
+  return { route, routeAdmin, apresCmd };
+}

@@ -13,18 +13,18 @@ export const courrielActif = () => !!(env.MB_MAIL_DIR || (env.MB_SMTP_USER && en
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 const entete = s => /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`;
 
-function message(a, sujet, texte) {
+function message(a, sujet, texte, repondre) {
   const de = env.MB_SMTP_USER || 'test@example.com', nom = env.MB_SMTP_FROM || 'MamaBoon Gourmet';
   const corps = b64(texte).replace(/.{1,76}/g, '$&\r\n');
-  return [`From: ${entete(nom)} <${de}>`, `To: <${a}>`, `Subject: ${entete(sujet)}`, `Date: ${new Date().toUTCString()}`,
+  return [`From: ${entete(nom)} <${de}>`, `To: <${a}>`, ...(/^[^\s<>@]+@[^\s<>@]+$/.test(repondre || '') ? [`Reply-To: <${repondre}>`] : []), `Subject: ${entete(sujet)}`, `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${crypto.randomBytes(12).toString('hex')}@mamaboon>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64', '', corps].join('\r\n');
 }
 
 /** Sends one plain-text e-mail. Resolves when the server accepted it. */
-export async function envoyerCourriel(a, sujet, texte) {
+export async function envoyerCourriel(a, sujet, texte, repondre = '') {
   if (!/^[^\s<>@]+@[^\s<>@]+$/.test(a)) throw new Error('adresse invalide');
-  const msg = message(a, sujet, texte);
+  const msg = message(a, sujet, texte, repondre);
   if (env.MB_MAIL_DIR) { fs.writeFileSync(path.join(env.MB_MAIL_DIR, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.eml`), msg); return; }
   if (!courrielActif()) throw new Error('e-mail non configuré');
   const host = env.MB_SMTP_HOST || 'smtp.gmail.com', port = Number(env.MB_SMTP_PORT || 465), user = env.MB_SMTP_USER;

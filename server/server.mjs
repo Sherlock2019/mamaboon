@@ -13,6 +13,9 @@ import https from 'node:https';
 import net from 'node:net';
 import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
+import { envoyerCourriel } from './courriel.mjs';
+import { creerCuisine } from './cuisine.mjs';
+import { creerImpression } from './impression.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -68,7 +71,9 @@ const sauver = fn => { const s = reglages(); fn(s); ecrire(F, s); return s; };
 const ID = /^MB-\d{6}-[A-Z2-9]{6}$/;
 const fichier = id => { if (!ID.test(id || '')) throw new Err(404, 'Commande introuvable'); return path.join(DATA, 'orders', id + '.json'); };
 const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(404, 'Commande introuvable'); } };
-const ecrireCmd = o => ecrire(fichier(o.id), o);
+/* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
+let apresCmd = () => {};
+const ecrireCmd = o => { ecrire(fichier(o.id), o); apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -426,7 +431,7 @@ const droitsRoute = (m, p) => {
   return 'admin';
 };
 /* till and platforms, neutral for any client (owner, 3 Dec 2026): MamaBoon keeps Zelty selected */
-const CAISSES = ['Zelty', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder', 'Autre'];
+const CAISSES = ['Zelty', 'MamaBoon Caisse', 'Lightspeed', 'SumUp / Tiller', 'Square', 'Innovorder', 'Autre'];
 const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse', 'uber', 'deliveroo', 'autre'];
 const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
 /* online meal-voucher cards (owner, 19 Dec 2026): the routes the owner studies, with progress, identifiers and a note.
@@ -554,7 +559,8 @@ const importerVentes = (canal, boutique, fichier, lignes) => {
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
-const lignesSite = () => toutes().filter(o => !o.test && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+/* counter orders (POS) are left out: they are rung up in the till too, whose sales are imported, and would count twice */
+const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: l.cents * l.q, cmd: o.id, src: o.source || 'direct', lg: o.langue })));
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
 /* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),
@@ -662,12 +668,18 @@ const COMPTES = creerComptes({ Err, DATA, ecrire, texte, limite, memeSite, lireJ
 const V2 = creerV2({ clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
+const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
+const CUISINE = creerCuisine({ Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+apresCmd = CUISINE.apresCmd;
+
 async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
+  if (p.startsWith('/api/cuisine/')) return CUISINE.route(req, u, s, ip, envoyer);
+  if (p.startsWith('/api/imprimante/')) return IMP.route(req, u, s, ip, envoyer);
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
   const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
@@ -838,6 +850,7 @@ async function route(req, res, u) {
       if (dr === 'admin' && moi.role !== 'admin') refus();
       if (Array.isArray(dr) && !peutUn(moi, dr)) refus();
       if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'reglages' && boutiqueDe(moi)) refus(); /* a store manager never changes company-wide settings */ if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
+    if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
     /* own account: change one's password (clears the "default password" flag) */
     if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
@@ -1124,6 +1137,7 @@ async function route(req, res, u) {
       }
       if (b.statut === 'payee') { if (!['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Seul le service de paiement peut confirmer ce paiement.'); o.payeLe ||= new Date().toISOString(); }
       if (b.statut === 'prete' && !o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
+      if (b.statut === 'annulee' && !['attente', 'annulee'].includes(o.statut)) o.annulation = { le: new Date().toISOString(), par: moi.nom, raison: '', message: '', prevenir: true };
       o.statut = b.statut; journal(o, 'Statut : ' + b.statut); ecrireCmd(o); const { jeton, ...x } = o; return envoyer(x);
     }
   }

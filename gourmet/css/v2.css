@@ -357,3 +357,5 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 .v2-sur{margin:10px 0 0;font-size:13px;line-height:1.45;opacity:.9}
 /* business page: tabs inside the title block, under the sentence (owner, 19 Dec 2026) */
 .tc-texte>.v2-types{margin-top:22px}
+/* Ticket Resto Menu title and budget box under the tabs, left of the photo (owner, 19 Dec 2026) */
+.tc-bud{margin-top:20px}.tc-bud .tr-titre .tr{width:92px}.tc-bud .tr-titre h2{margin:0;font-size:clamp(21px,2.4vw,27px)}.tc-bud .calc{margin:12px 0 0;max-width:none;width:100%;box-sizing:border-box}@media(min-width:900px){.tc-bud .calc{padding:18px 20px}.tc-bud .calc label[for=budget]{font-size:clamp(19px,2vw,24px)}}
