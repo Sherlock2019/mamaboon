@@ -113,10 +113,10 @@
      Each person only sees the tabs their account may open. */
   /* menu order set by the owner (4 Dec 2026): Boon Brain > Menus > Commandes > Ventes > Atelier > Stock > Comptabilité > Équipe >
      Inscrits > (target marketing, later) > Franchise > Boon Market; the tabs not in that list follow, in their previous order */
-  const MENU = [['pilotage', 'Boon Brain'], ['boutique', 'Ma boutique'], ['|'], ['croisiere', 'Menus'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['|'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['|'], ['compta', 'Comptabilité'], ['equipe', 'Équipe'], ['|'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['franchise', 'Franchise'], ['catalogue', 'Boon Market'], ['|'], ['guide', 'Mode d’emploi'], ['site', 'Site'], ['v2', 'Version du site'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['utilisateurs', 'Utilisateurs']];
+  const MENU = [['pilotage', 'Boon Brain'], ['boutique', 'Ma boutique'], ['|'], ['croisiere', 'Menus'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['|'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['|'], ['compta', 'Comptabilité'], ['equipe', 'Équipe'], ['|'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['franchise', 'Franchise'], ['catalogue', 'Boon Market'], ['|'], ['guide', 'Mode d’emploi'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['utilisateurs', 'Utilisateurs']];
   const moi = () => (etat && etat.moi) || { role: 'admin', sections: [] };
   /* « Commandes en ligne » (owner, 19 Dec 2026) is opened with the same right as « Commandes » */
-  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'v2' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
+  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
   const CACHES = []; /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
   const ongletsVisibles = () => MENU.filter(([k]) => k === '|' || (permis(k) && !CACHES.includes(k))).filter((x, i, l) => x[0] !== '|' || (i > 0 && l[i - 1][0] !== '|' && i < l.length - 1));
 
@@ -141,6 +141,7 @@
         ['avis', 'Avis clients', 'Les avis laissés avec le bouton « Donnez votre avis » en bas de chaque page : note, boutique, message, plat souhaité, idée.', 'Savoir ce qui plaît, ce qu’il faut améliorer et ce que les clients aimeraient, et leur répondre.', ['Chaque nouvel avis arrive aussi en alerte WhatsApp (quand le PC du bureau est allumé).', 'Répondez par e-mail quand le client a laissé son adresse.', 'Retirez un avis une fois traité si vous le souhaitez.']],
         ['site', 'Site', 'La fréquentation du site : visiteurs, pages, d’où ils viennent, pays, appareils, carte des clics.', 'Savoir si le site attire et ce que les visiteurs font.', ['Choisissez la période.', '« Ne plus compter mon adresse » pour ne pas fausser les chiffres.']],
         ['v2', 'Version du site', 'Le choix entre la V1 (le site d’origine) et la V2 (commande en deux étapes), et les réglages de la V2 : créneaux, livraison, meilleures ventes, entreprises, devis et ventes.', 'Changer de version sans développeur, et revenir en arrière à tout moment.', ['« Voir la V2 » : passez une commande d’essai, rien n’est encaissé.', 'Vérifiez la liste « Avant d’ouvrir la V2 ».', 'Réglez chaque boutique : préparation, créneaux, zones et frais de livraison.', '« Mettre la V2 en ligne ». Pour revenir : « Mettre la V1 en ligne ».']],
+        ['bascule', 'Website Switch', 'Le bouton qui envoie les visiteurs de mamaboon.fr vers le nouveau site, ou qui les laisse sur l’ancien.', 'Mettre le nouveau site en service sans toucher au domaine, aux e-mails ni à WordPress, et revenir en arrière en un clic.', ['Une seule fois : collez la ligne dans WordPress (étape 1 de la page).', 'Cliquez sur « Vérifier l’installation ».', 'Essayez avec le lien d’essai : vous seul voyez le changement.', '« Envoyer les visiteurs vers le nouveau site ». Pour revenir : « Revenir à l’ancien site ».']],
         ['paiements', 'Paiements', 'Les moyens de paiement en ligne et leurs clés.', 'Encaisser sur le site en toute sécurité.', ['Enregistrez les clés du prestataire, vérifiez-les, puis activez le moyen de paiement.']],
         ['zelty', 'Caisse & plateformes', 'Votre caisse (Zelty, Lightspeed, SumUp…), le lien « Commander en ligne » de chaque boutique, et l’envoi des commandes du site à la caisse via HubRise.', 'Éviter de ressaisir les commandes web en caisse et garder le site lié à votre outil de commande.', ['Choisissez votre caisse et les liens de commande en ligne.', 'Reliez chaque boutique, puis vérifiez qu’une commande test arrive en caisse.']],
         ['utilisateurs', 'Utilisateurs', 'Les comptes du back office : un nom d’utilisateur et un mot de passe par personne, et les onglets que chacun peut ouvrir.', 'Donner accès au stock ou au planning sans montrer les salaires, les ventes ou les clés de paiement.', ['« Ajouter une personne » : nom, mot de passe, onglets cochés.', 'Changez les onglets d’un compte puis « Enregistrer les droits » : la personne est déconnectée et retrouve ses nouveaux droits.', 'Désactivez un compte quand quelqu’un part ; chacun change son mot de passe dans « Mon compte ».']]];
@@ -194,7 +195,7 @@
     /* accounts (owner, 3 Dec 2026): admin creates people and chooses which tabs each one may open; checked again on the server */
     utilisateurs() {
       cadre('<h1>Utilisateurs</h1><p>Chargement…</p>');
-      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs');
+      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs' && k !== 'bascule');
         const btqSel = (u, attr) => `<label>Boutique du gérant <select ${attr}><option value="">Toutes (pas de gérant)</option>${[['sophia', 'Sophia Antipolis'], ['antibes', 'Antibes']].map(([k, v]) => `<option value="${k}"${u && u.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
         const MODELE_GERANT = `<div class="u-modele carte-int" id="u-modele" hidden><h3>🏪 Modèle « Gérant de boutique »</h3><p>Onglets cochés : <b>Ma boutique</b>, <b>Équipe</b>, <b>Ventes</b>. Choisir sa boutique ci-dessus. Le gérant peut :</p><ul>
           <li><b>Comptage du soir</b> : il saisit chaque soir les plats restants de sa boutique ; l’Atelier voit ce stock.</li>
@@ -249,6 +250,7 @@
     compta() { window.mbGestion('compta'); },
     site() { window.mbSite(); },
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
+    bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));

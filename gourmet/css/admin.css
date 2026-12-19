@@ -526,3 +526,6 @@ main.large{max-width:1400px}
 .pf-guide{border:1.5px solid var(--filet);padding:10px 16px;margin:12px 0 0}.pf-guide summary{font-size:16px}.pf-guide ol{margin:10px 0 4px;padding-left:22px;display:grid;gap:7px;line-height:1.5}
 .pf-prix{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 0}
 [id^=pay-]{scroll-margin-top:calc(var(--haut-entete,120px) + 10px)}
+/* Website Switch (owner, 19 Dec 2026) */
+.bas-etat{border-left:8px solid var(--filet)}.bas-etat.on{border-left-color:var(--lime)}.bas-cible{border:0;padding:0;margin:14px 0;display:grid;gap:8px}.bas-cible legend{font-weight:700;padding:0;margin-bottom:6px}.bas-cible div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.bas-cible a{overflow-wrap:anywhere}.bas-cible input{width:auto}#bas-ligne{display:block;padding:12px 14px;user-select:all}
+#bas-go,#bas-copier,#bas-verif{min-height:46px;border:2px solid var(--vert);border-radius:99px;padding:8px 20px;margin:8px 0;font:700 16px var(--titre);cursor:pointer;background:#fff;color:var(--vert)}#bas-go{background:var(--vert);color:#fff}#bas-go:hover,#bas-go:focus-visible{background:var(--lime);color:var(--vert)}#bas-copier:hover,#bas-verif:hover{background:var(--menthe)}

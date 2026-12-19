@@ -69,5 +69,58 @@ window.mbAdminV2 = (() => {
     $$('[data-v2conf]').forEach(x => { x.onclick = action(async () => { const v = $$(`[data-v2prix="${x.dataset.v2conf}"]`)[0].value.trim().replace(',', '.'); if (v === '' || !Number.isFinite(Number(v))) return dire('Indiquez le prix de la livraison (0 si elle est offerte).', false); await api('v2/orders/' + x.dataset.v2conf, { frais: Number(v) }); await refaire(); dire('Livraison confirmée, le client voit le prix.'); }); });
     $$('[data-v2cop]').forEach(x => { x.onclick = async () => { try { await navigator.clipboard.writeText(x.dataset.v2cop); dire('Commande copiée.'); } catch { dire('Copie bloquée par le navigateur.', false); } }; });
     $$('[data-v2remb]').forEach(x => { x.onclick = action(async () => { if (!confirm('Confirmez-vous que le remboursement est fait chez le prestataire de paiement ?')) return; await api('v2/orders/' + x.dataset.v2remb, { rembourse: true }); await refaire(); }); }); };
-  return { vue, detail, brancher };
+  /* Website Switch (owner, 19 Dec 2026): mamaboon.fr visitors go to the new site, or stay on the old one; instructions on the page */
+  async function bascule(A) {
+    const { $, $$, esc, cadre, api, dire, action } = A, E = await api('v2/bascule').catch(x => { cadre('<h1>Website Switch</h1>'); dire(x.message, false); return null; }); if (!E) return;
+    const lien = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t || esc(u.replace(/^https:\/\//, ''))}</a>`, guide = (t, l) => `<details class="pf-guide" open><summary>${t}</summary><ol>${l.map(x => `<li>${x}</li>`).join('')}</ol></details>`;
+    cadre(`<h1>Website Switch</h1>
+      <section class="carte bas-etat ${E.actif ? 'on' : ''}"><h2>Que voient les visiteurs de mamaboon.fr ?</h2>
+        <p><span class="pastille ${E.actif ? 'payee' : ''}" id="bas-etat">${E.actif ? `Interrupteur ALLUMÉ : le nouveau site, ${E.cible.toUpperCase()}` : 'Interrupteur ÉTEINT : l’ancien site'}</span>${E.le ? ` depuis le ${new Date(E.le).toLocaleString('fr-FR')}` : ''}</p>
+        <fieldset class="bas-cible"><legend>Version à montrer</legend>${Object.entries(E.adresses).map(([k, u]) => `<div><label class="rang"><input type="radio" name="bas-cible" value="${k}"${k === E.cible ? ' checked' : ''}> <b>${k.toUpperCase()}</b></label> ${lien(u)}</div>`).join('')}</fieldset>
+        <p><button type="button" id="bas-go">${E.actif ? 'Revenir à l’ancien site' : 'Envoyer les visiteurs vers le nouveau site'}</button></p>
+        <p class="aide">L’interrupteur agit seulement quand la ligne de l’étape 1 est dans WordPress. Le changement est immédiat, dans les deux sens.</p>
+        ${E.carte ? '' : '<p class="ko">Avant d’allumer : aucune clé de paiement par carte n’est enregistrée (onglet Paiements). Les commandes à retirer ne peuvent pas encore être terminées sur le nouveau site.</p>'}</section>
+      <section class="carte"><h2>Étape 1 : installer la ligne dans WordPress (une seule fois, environ 5 minutes)</h2>
+        <p>C’est la façon la plus simple : le domaine, les e-mails et WordPress ne changent pas.</p>
+        <p><code id="bas-ligne">${esc(E.ligne)}</code></p><p><button type="button" id="bas-copier">Copier la ligne</button></p>
+        ${guide('Instructions, étape par étape', [
+          `Ouvrez ${lien('https://mamaboon.fr/wp-admin/')} et connectez-vous en administrateur.`,
+          'Menu de gauche : <b>Elementor</b> › <b>Code personnalisé</b> (« Custom Code »). Votre site utilise déjà Elementor Pro, qui contient cet outil.',
+          'Cliquez sur <b>Ajouter</b> (« Add New »). Titre : <b>Website Switch</b>.',
+          'Emplacement (« Location ») : <b>&lt;head&gt;</b>. Collez la ligne ci-dessus dans la zone de code.',
+          'Cliquez sur <b>Publier</b>. Conditions d’affichage : <b>Tout le site</b> (« Entire Site »), puis enregistrez.',
+          'Menu <b>WP-Optimize</b> › <b>Cache</b> › <b>Purger le cache</b>. Sans cela, les visiteurs reçoivent encore les anciennes pages, sans la ligne.',
+          'Revenez ici et cliquez sur <b>Vérifier l’installation</b>.'])}
+        <p class="aide">Pas de menu « Code personnalisé » ? Installez l’extension gratuite <b>WPCode</b>, ouvrez « Code Snippets › Header &amp; Footer », collez la ligne dans « Header », enregistrez, puis purgez le cache.</p>
+        <p><button type="button" id="bas-verif">Vérifier l’installation</button></p><div id="bas-res" role="status"></div></section>
+      <section class="carte"><h2>Étape 2 : essayer, puis allumer</h2>
+        ${guide('Instructions, étape par étape', [
+          `Essai privé, interrupteur éteint : ouvrez ${lien('https://mamaboon.fr/?nouveau=1')}. Vous devez arriver sur le nouveau site. Vos clients, eux, restent sur l’ancien.`,
+          'Faites le même essai sur un téléphone.',
+          'Choisissez la version, puis cliquez sur <b>Envoyer les visiteurs vers le nouveau site</b>.',
+          `Ouvrez ${lien('https://mamaboon.fr/')} dans une fenêtre de navigation privée pour voir ce que voient vos clients. Connecté à WordPress, vous restez toujours sur l’ancien site.`,
+          `Pour revoir l’ancien site pendant que l’interrupteur est allumé : ${lien('https://mamaboon.fr/?ancien=1')}.`,
+          'Un problème ? <b>Revenir à l’ancien site</b> : l’effet est immédiat.'])}
+        <h3>Quelle page s’ouvre ?</h3><div class="defile"><table><thead><tr><th>Page de mamaboon.fr</th><th>Page du nouveau site</th></tr></thead><tbody>${[['Accueil et toutes les autres pages', 'Accueil'], ['Menu', 'La carte'], ['Contact', 'Où nous trouver'], ['Notre équipe, Missions et valeurs', 'Notre histoire'], ['Carrière', 'MamaBoon recrute'], ['CGV, mentions légales, confidentialité, cookies', 'Les mêmes pages'], ['Blog, Le Banh Mi, Le Bo Bun', 'Restent sur l’ancien site']].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="carte"><h2>Étape 3, plus tard : garder l’adresse mamaboon.fr</h2>
+        <p>Avec l’interrupteur, l’adresse affichée devient celle du nouveau site. Pour que vos clients voient toujours <b>mamaboon.fr</b>, il faut déplacer le domaine, quand tout fonctionne depuis quelques jours.</p>
+        ${guide('Instructions, étape par étape', [
+          'Réservez d’abord une adresse IP fixe pour le serveur : l’adresse actuelle change si le serveur est arrêté, et mamaboon.fr ne répondrait plus.',
+          'Onglet <b>Version du site</b> : mettez en ligne la version que mamaboon.fr doit montrer.',
+          'Sauvegardez WordPress (fichiers et base de données) : après le déplacement, l’ancien site, son blog et son administration ne s’ouvrent plus à cette adresse.',
+          `Connectez-vous au cPanel d’o2switch › <b>Zone Editor</b> › mamaboon.fr › <b>Gérer</b>.`,
+          'Modifiez seulement la ligne <b>A</b> de <b>mamaboon.fr</b> : remplacez <code>109.234.165.111</code> par l’adresse IP fixe du serveur. <b>www</b> suit tout seul.',
+          '<b>Ne touchez pas</b> aux lignes MX, TXT et <b>mail</b> : ce sont vos e-mails.',
+          'Faites pareil pour mamaboon.com.',
+          'Attendez jusqu’à 4 heures. Le serveur installe ensuite le HTTPS tout seul.',
+          'Demandez au développeur de passer l’adresse principale du serveur sur https://mamaboon.fr (retours de paiement et liens de suivi).',
+          'Pour revenir en arrière : remettez <code>109.234.165.111</code>.'])}</section>`);
+    const cible = () => $('[name=bas-cible]:checked').value, enregistrer = async (actif, msg) => { await api('v2/bascule', { actif, cible: cible() }); await bascule(A); dire(msg); };
+    $('#bas-go').onclick = action(async () => { const v = cible().toUpperCase(); if (!confirm(E.actif ? 'Remettre l’ancien site pour tous les visiteurs de mamaboon.fr ?' : `Envoyer tous les visiteurs de mamaboon.fr vers le nouveau site (${v}) ?`)) return; await enregistrer(!E.actif, E.actif ? 'Interrupteur éteint : mamaboon.fr montre l’ancien site.' : `Interrupteur allumé : mamaboon.fr envoie vers la ${v}, si la ligne est installée.`); });
+    $$('[name=bas-cible]').forEach(x => { x.onchange = action(() => enregistrer(E.actif, `Version choisie : ${x.value.toUpperCase()}.`)); });
+    $('#bas-copier').onclick = async () => { try { await navigator.clipboard.writeText(E.ligne); dire('Ligne copiée.'); } catch { dire('Copie bloquée par le navigateur : sélectionnez la ligne à la main.', false); } };
+    $('#bas-verif').onclick = action(async () => { const z = $('#bas-res'); z.innerHTML = '<p>Vérification…</p>'; let r; try { r = await api('v2/bascule/verifier'); } catch (x) { z.innerHTML = ''; throw x; }
+      z.innerHTML = r.domaineIci ? '<p class="ok">mamaboon.fr pointe déjà vers ce serveur : l’interrupteur n’est plus nécessaire.</p>' : r.erreur ? `<p class="ko">mamaboon.fr n’a pas pu être lu (${esc(r.erreur)}). Réessayez dans une minute.</p>` : r.ligne ? '<p class="ok">La ligne est bien installée sur mamaboon.fr. L’interrupteur fonctionne.</p>' : '<p class="ko">La ligne n’est pas encore sur la page d’accueil de mamaboon.fr. Vérifiez qu’elle est publiée sur « Tout le site », puis purgez le cache WP-Optimize.</p>'; });
+  }
+  return { vue, detail, brancher, bascule };
 })();

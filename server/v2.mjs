@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { CIBLES, adresse, etatBascule, ligne, script, verifierBascule } from './bascule.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const POINTS = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; // [lon, lat], French national address base
@@ -258,6 +259,8 @@ export function creerV2(C) {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A,V3=${uiV3(req, s)},V4=${uiV4(req, s)};try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2'||q==='v3'||q==='v4')sessionStorage.setItem('mb-ui',q);var S=sessionStorage.getItem('mb-ui');if(S){U=S==='v3'?'v2':S==='v4'?'v1':S;V3=S==='v3';V4=S==='v4'}}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;window.MB_V3=U==='v2'&&V3;window.MB_V4=U==='v1'&&V4;var M='manifest-'+(window.MB_V3?'v3':U)+'.json',sm=function(){var l=document.querySelector('link[rel=manifest]');if(l&&l.getAttribute('href')!==M)l.setAttribute('href',M)};sm();document.addEventListener('DOMContentLoaded',sm);if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';if(window.MB_V3)h.dataset.v3='1';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
     }
+    /* Website Switch: the line pasted in the current WordPress site asks here on every page */
+    if (m === 'GET' && p === '/api/bascule.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' }); res.end(script(C.BASE, s)); return true; }
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
@@ -325,6 +328,11 @@ export function creerV2(C) {
       for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
       envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
+    if (p === '/api/admin/v2/bascule') {
+      if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); }
+      envoyer({ ...etatBascule(s), ligne: ligne(C.BASE), adresses: Object.fromEntries(CIBLES.map(c => [c, adresse(C.BASE, c)])), carte: methodesActives(s).some(x => x !== 'boutique') }); return true;
+    }
+    if (m === 'GET' && p === '/api/admin/v2/bascule/verifier') { envoyer(await verifierBascule(C.BASE)); return true; }
     /* V1 top section (owner, 15 Dec 2026): 'etapes' = « Régalez-vous » on the right, no review card (default); 'carte' = with the review card */
     if (m === 'POST' && p === '/api/admin/v2/v1haut') { const b = await lireJson(req); if (!['etapes', 'carte'].includes(b.v)) throw new Err(400, 'Choix inconnu.'); sauver(x => { x.v1Haut = b.v; }); envoyer({ v1Haut: b.v }); return true; }
     if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2', 'v3', 'v4'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
