@@ -30,7 +30,7 @@ const base = async (o = {}) => { const b = { boutique: 'sophia', mode: 'retrait'
 try {
   for (let i = 0; i < 50; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   const tous = ['coms-0', 'coms-2', 'boons-1', 'banhmi-2', 'boissons-0', 'entrees-1', 'desserts-1'];
-  reglage(s => { s.vente = true; s.methodes = { boutique: true }; s.vendables = tous; });
+  reglage(s => { s.paieBoutique = false; s.vente = true; s.methodes = { boutique: true }; s.vendables = tous; });
   /* version switch */
   t('V1 by default', (await get('/api/ui.js')).b.includes('A="v1"')); t('app per version: MamaBoon_V1, _V2, _V3', (await get('/api/ui.js')).b.includes("'manifest-'+(window.MB_V3?'v3':U)+'.json'") && ['v1', 'v2', 'v3'].every(v => JSON.parse(fs.readFileSync(new URL(`../gourmet/manifest-${v}.json`, import.meta.url))).name === 'MamaBoon_' + v.toUpperCase())); t('V1 config unchanged', (await get('/api/config')).b.vente === true);
   t('switch needs the admin', (await post('/api/admin/v2/ui', { ui: 'v2' })).s === 401);

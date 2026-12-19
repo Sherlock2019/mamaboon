@@ -996,10 +996,10 @@
   }
 
   /* ── checkout ── */
-  const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', boutique: 'Payer au retrait, en boutique', ticket: 'Ticket Restaurant papier, au retrait en boutique' };
+  const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', boutique: 'Paiement en boutique, au retrait (carte ou espèces)', ticket: 'Ticket Restaurant papier, au retrait en boutique' };
   /* Ticket Restaurant is offered wherever paying at pickup is open (owner, 14 Dec 2026) */
   /* cash at pickup removed; Ticket Restaurant secured by a 50 % card deposit while a card provider is live (owner, 18-19 Dec 2026) */
-  const moyens = () => CONFIG.methodes.flatMap(m => m === 'boutique' ? (CONFIG.acompte ? ['ticket'] : []) : [m]) /* paper Ticket Restaurant only with the 50 % card deposit (owner, 19 Dec 2026) */, ACOMPTE_V1 = c => Math.min(c, Math.max(50, Math.ceil(c * 0.5))),
+  const moyens = () => CONFIG.methodes.flatMap(m => m === 'boutique' ? [...(CONFIG.surPlace ? ['boutique'] : []), ...(CONFIG.acompte ? ['ticket'] : [])] : [m]) /* paying in the shop: back for the test period (owner, 19 Dec 2026) */ /* paper Ticket Restaurant only with the 50 % card deposit (owner, 19 Dec 2026) */, ACOMPTE_V1 = c => Math.min(c, Math.max(50, Math.ceil(c * 0.5))),
     ACOMPTE_TXT = 'Acompte de 50 % par carte maintenant, remboursé dès que vous réglez en Ticket Restaurant au retrait. Pourquoi ? Il réserve votre commande : nous la préparons pour vous à l’heure choisie. Sans retrait, l’acompte est conservé.', LOGO_TR = '<img class="tr-logo" src="assets/ticket-restaurant.png" width="64" height="27" alt="Ticket Restaurant">';
   let saisie = lire('v2-mode', '') === 'livraison' && lire('v2-coursier', '') ? { recep: lire('v2-coursier', '') } : {};
   const jour = n => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); };
@@ -1047,8 +1047,8 @@
   function brancherFormulaire() {
     const f = $('#caisse'); if (!f) return; window.MBCompte?.brancher(f, f.elements.nom.closest('label'), LANGUE === 'en');
     const livre = () => { const r = f.elements.recep, v = r.value ?? ''; return v === 'retrait' ? '' : v; };
-    const voirRecep = () => { const k = livre(); f.querySelectorAll('.c-ret').forEach(e => { e.hidden = !!k; }); f.querySelectorAll('.c-cou').forEach(e => { e.hidden = !k; }); f.elements.livadr.required = !!k; $('#payer').textContent = !k && carteOuverte() ? 'Payer et commander' : 'Commander'; };
-    f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); }; f.addEventListener('change', e => { if (e.target.name === 'recep') { voirRecep(); ecrire('v2-mode', livre() ? 'livraison' : 'retrait'); if (livre()) ecrire('v2-coursier', livre()); } }); voirRecep();
+    const voirRecep = () => { const k = livre(); f.querySelectorAll('.c-ret').forEach(e => { e.hidden = !!k; }); f.querySelectorAll('.c-cou').forEach(e => { e.hidden = !k; }); f.elements.livadr.required = !!k; $('#payer').textContent = !k && carteOuverte() && f.elements.methode?.value !== 'boutique' ? 'Payer et commander' : 'Commander'; };
+    f.oninput = () => { saisie = Object.fromEntries(new FormData(f)); }; f.addEventListener('change', e => { if (e.target.name === 'methode') voirRecep(); if (e.target.name === 'recep') { voirRecep(); ecrire('v2-mode', livre() ? 'livraison' : 'retrait'); if (livre()) ecrire('v2-coursier', livre()); } }); voirRecep();
     f.onsubmit = async ev => {
       ev.preventDefault(); if (apercuFerme) { $('#erreur').textContent = 'Aperçu : la vente est fermée, rien n’a été envoyé.'; return; }
     if (!livre() && !moyens().length) { $('#erreur').textContent = 'Le paiement en ligne ouvre bientôt. En attendant, commandez par WhatsApp ou par téléphone à la boutique.'; return; }

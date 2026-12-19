@@ -89,6 +89,8 @@ const k = (p, f, s = reglages()) => s.keys[p]?.[f] ? dechiffrer(s.keys[p][f]) : 
 const configure = (p, s) => p === 'boutique' || OBLIG[p].every(f => k(p, f, s));
 const METHODES = ['stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie', 'boutique'];
 const modeTest = (p, s = reglages()) => p === 'stripe' ? !/^(sk|rk)_live_/.test(k('stripe', 'secretKey', s)) : p === 'paypal' ? s.paypalMode !== 'live' : p === 'stancer' ? !k('stancer', 'secretKey', s).startsWith('sprod_') : p === 'square' ? s.squareMode !== 'live' : p === 'mypos' ? s.myposMode !== 'live' : p === 'mollie' ? !k('mollie', 'apiKey', s).startsWith('live_') : false;
+/* paying in the shop at pickup, without a deposit: back for the test period (owner, 19 Dec 2026), switch in Paiements */
+const surPlace = s => s.paieBoutique !== false && !!s.methodes.boutique;
 const methodesActives = s => METHODES.filter(m => s.methodes[m] && configure(m, s));
 /* owner, 18-19 Dec 2026: cash at pickup is gone from the checkout (V1 V2 V3); Ticket Restaurant at pickup is secured by a 50 % card
    deposit paid at checkout, refunded when the customer pays at pickup, kept when the order is not collected (no free cancellation).
@@ -345,7 +347,7 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
   /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
   const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
-  if (b.methode === 'boutique' && !viaCoursier && !titreResto) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.');
+  if (b.methode === 'boutique' && !viaCoursier && !titreResto && !surPlace(s)) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.');
   if (titreResto && !viaCoursier && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).');
   if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
   if (!Object.hasOwn(JOURS, b.boutique)) throw new Err(400, 'Choisissez une boutique.');
@@ -440,11 +442,11 @@ const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
 /* online meal-voucher cards (owner, 19 Dec 2026): the routes the owner studies, with progress, identifiers and a note.
    A record only: no route takes money until its contract is signed and its connector is coded. */
 const TR_ROUTES = ['passerelle', 'conecs', 'lyra', 'edenred', 'clickeat'], TR_ETATS = ['etudier', 'demande', 'contrat', 'identifiants', 'abandon'];
-const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
+const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', paieBoutique: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
 const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
-  croisiere: s.croisiere, titresResto: s.titresResto || {}, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
+  croisiere: s.croisiere, titresResto: s.titresResto || {}, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), paieBoutique: s.paieBoutique !== false, produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
 
 /* ── sales analytics: the site's own orders + files imported from Zelty / Uber Eats. No personal data in these lines. ── */
 const FV = path.join(DATA, 'ventes.json');
@@ -669,7 +671,7 @@ const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw
 
 const BONUS = creerBonus({ Err, toutes, reglages, sauver });
 const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
-const V2 = creerV2({ BONUS, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
@@ -687,7 +689,7 @@ async function route(req, res, u) {
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
   const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
-  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -975,7 +977,7 @@ async function route(req, res, u) {
         if (b.market) x.market = { visible: b.market.visible };
         if (b.imagesPlats) x.imagesPlats = b.imagesPlats;
         if (b.croisiere) { const c = { theme: 'azur', fond: '', photos: {}, ...(x.croisiere || {}) }; if (b.croisiere.theme) c.theme = b.croisiere.theme; if (b.croisiere.fond !== undefined) c.fond = b.croisiere.fond; if (b.croisiere.bande !== undefined) c.bande = b.croisiere.bande; if (b.croisiere.photos) c.photos = Object.fromEntries(Object.entries(b.croisiere.photos).filter(([, v]) => v)); x.croisiere = c; }
-        if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe;
+        if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe; if (typeof b.paieBoutique === 'boolean') x.paieBoutique = b.paieBoutique;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
         if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;
         for (const c of ['squareMode', 'myposMode']) if (b[c] === 'live' || b[c] === 'sandbox') x[c] = b[c];

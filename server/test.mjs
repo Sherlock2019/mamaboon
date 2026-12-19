@@ -131,6 +131,7 @@ try {
   etat.mypos[o.id] = { etat: '1' }; await new Promise(x => setTimeout(x, 3100)); const no = await fetch(U + '/api/pay/mypos/webhook', { method: 'POST', body: 'OrderID=' + o.id }); t('mypos notify answers OK', (await no.text()) === 'OK' && JSON.parse(fs.readFileSync(D + '/orders/' + o.id + '.json')).statut === 'payee');
   /* shop payment and statuses */
   /* owner, 18-19 Dec 2026: cash at pickup removed; Ticket Restaurant at pickup secured by a 50 % card deposit while a card provider is live */
+  await P('/api/admin/settings', { paieBoutique: false }); t('pay in the shop switched off in the admin', JSON.parse(fs.readFileSync(D + '/settings.json')).paieBoutique === false);
   t('cash at pickup refused', (await P('/api/orders', { ...base, methode: 'boutique', total: 1430 })).s === 400);
   t('deposit announced', (await Gt('/api/config')).b.acompte === 50);
   o = await cmd('ticket'); t('Ticket Restaurant: card deposit of 50 % first (Stripe)', o.f.acompte?.cents === 715 && o.f.acompte.fournisseur === 'stripe' && o.f.statut === 'attente' && etat.stripe[o.f.paiement.ref].amount_total === 715, o.f.acompte);

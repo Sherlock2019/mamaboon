@@ -311,7 +311,7 @@
             <label>Notes (contact, commissions, délais)<textarea name="note" rows="2" maxlength="600">${esc(r.note || '')}</textarea></label>
             <div class="rang"><button class="btn vert">Enregistrer</button>${r.le ? `<small>Mis à jour le ${new Date(r.le).toLocaleDateString('fr-FR')}</small>` : ''}</div></form>`; }).join('')}</section>
         ${etat.methodes.map(m => `<section class="carte" id="pay-${m.id}"><h2>${NOMS[m.id]}</h2><p><span class="pastille ${m.configure ? (m.actif ? 'payee' : '') : 'annulee'}">${m.configure ? (m.actif ? 'Actif' : 'Prêt, désactivé') : 'Clés à saisir'}</span>${m.test ? ' <span class="pastille test">Mode test : aucun argent encaissé</span>' : ''}</p>${prixPaie(m.id)}
-          <label class="bascule"><input type="checkbox" data-m="${m.id}" ${m.actif ? 'checked' : ''} ${m.configure ? '' : 'disabled'}> Proposer aux clients</label>
+          <label class="bascule"><input type="checkbox" data-m="${m.id}" ${m.actif ? 'checked' : ''} ${m.configure ? '' : 'disabled'}> Proposer aux clients${m.id === 'boutique' ? ' (Ticket Restaurant papier et livraison par coursier)' : ''}</label>${m.id === 'boutique' ? `<label class="bascule"><input type="checkbox" id="paie-bq" ${etat.paieBoutique ? 'checked' : ''} ${m.actif ? '' : 'disabled'}> Paiement en boutique, au retrait (carte ou espèces), sans acompte</label><p class="aide">Ouvert pour les essais, sur toutes les versions du site. Sans acompte, un client peut ne pas venir : décochez quand le paiement par carte est en service.</p>` : ''}
           ${etat.cles[m.id] ? `<form data-cles="${m.id}">${etat.cles[m.id].map(c => `<label>${NOMCHAMP[m.id + '.' + c.champ] || CHAMPS[c.champ]}${c.defini ? ` <small>enregistrée, finit par …${esc(c.fin)}</small>` : ''}<input type="password" autocomplete="off" name="${c.champ}" placeholder="${c.defini ? 'Laisser vide pour garder' : 'Coller ici'}"></label>`).join('')}
           ${MODES[m.id] ? `<label>Mode <select data-mode="${MODES[m.id]}"><option value="sandbox"${etat[MODES[m.id]] === 'sandbox' ? ' selected' : ''}>Bac à sable (test)</option><option value="live"${etat[MODES[m.id]] === 'live' ? ' selected' : ''}>Mode réel</option></select></label>` : ''}
           <div class="rang"><button class="btn vert">Enregistrer les clés</button><button type="button" data-test="${m.id}">Tester la connexion</button>${etat.cles[m.id].some(c => c.defini) ? `<button type="button" class="lien" data-eff="${m.id}">Effacer les clés</button>` : ''}<span data-res="${m.id}"></span></div>
@@ -319,6 +319,7 @@
       const regler = action(async b => { etat = await api('settings', b); afficher(); dire('Enregistré.'); });
       $$('[data-vers]').forEach(a => { a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.vers)?.scrollIntoView({ block: 'start' }); }; });
       $('#vente').onchange = e => regler({ vente: e.target.checked });
+      if ($('#paie-bq')) $('#paie-bq').onchange = e => regler({ paieBoutique: e.target.checked });
       $('#f-remise').onsubmit = e => { e.preventDefault(); regler({ remiseEquipe: Number(e.target.r.value) }); };
       $$('[data-mode]').forEach(c => { c.onchange = () => regler({ [c.dataset.mode]: c.value }); });
       $$('[data-m]').forEach(c => { c.onchange = () => regler({ methode: { id: c.dataset.m, actif: c.checked } }); });
