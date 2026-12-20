@@ -1533,10 +1533,10 @@ body[data-vue=business] .eqm-fin{background:#fff;color:var(--encre);border:1px s
 body[data-vue=business] .eqm-n label{border:1.5px solid var(--filet)}body[data-vue=business] .eqm-n label:has(:checked){background:var(--menthe);border-color:var(--vert);color:var(--vert)}body[data-vue=business] .eqm-b summary{border:1px solid #dfe8cf;background:#fdeeb5}
 body[data-vue=business] .eqm-l li,body[data-vue=business] .choix-plat,body[data-vue=business] .t-carte{border:1px solid #dfe8cf;box-shadow:0 3px 10px #0332170d}body[data-vue=business] .eqm-l li.pris{border-color:var(--chapeau)}
 body[data-vue=business] .c-qte button{border:0;background:var(--menthe);color:var(--vert)}
-/* Menu Ticket Resto page (V1): no account nor sign-up button in the menu row (owner, 16 Dec 2026). The account entry stays in the opened phone menu */
-html:not([data-ui=v2]) body[data-vue=business] .ouverture .inscription{display:none!important}
-@media(min-width:1271px){html:not([data-ui=v2]) body[data-vue=business] #menu>ul>li.mon-compte,html:not([data-ui=v2]) body[data-vue=business] #menu .inscription.grande{display:none!important}html:not([data-ui=v2]) body[data-vue=business] #menu>ul,html:not([data-ui=v2]) body[data-vue=business] #menu>ul.serre.tres-serre.mini{padding-left:0}}
-@media(max-width:1270px){html:not([data-ui=v2]) body[data-vue=business] #menu:not(.ouvert)>ul>li.mon-compte{display:none!important}}
+/* V1, every page: no « Se connecter » nor « Inscrivez-vous » button in the menu row (owner, 16 Dec 2026 for Menu Ticket Resto, 20 Dec 2026 for all). The account entry stays in the opened phone menu */
+html:not([data-ui=v2]) .ouverture .inscription{display:none!important}
+@media(min-width:1271px){html:not([data-ui=v2]) #menu>ul>li.mon-compte,html:not([data-ui=v2]) #menu .inscription.grande{display:none!important}html:not([data-ui=v2]) #menu>ul,html:not([data-ui=v2]) #menu>ul.serre.tres-serre.mini{padding-left:0}}
+@media(max-width:1270px){html:not([data-ui=v2]) #menu:not(.ouvert)>ul>li.mon-compte{display:none!important}}
 /* "Accueil" made the row longer: tighter pills on small laptops */
 @media(min-width:1271px) and (max-width:1365px){#menu>ul.serre.tres-serre.mini{gap:0 4px}#menu>ul.serre.tres-serre.mini>li.ouvrez>a,#menu>ul.serre.tres-serre.mini>li.eq-menu>a,#menu>ul.serre.tres-serre.mini>li.market-menu>a,#menu>ul.serre.tres-serre.mini>li.croisiere>a{padding-left:6px!important;padding-right:6px!important}}
 /* ── owner, 16 Dec 2026: Menu Ticket Resto / Menu d'équipe title row like « Toute la carte », with the business photo; selected menu entry = yellow pill; Antibes photo in V1's green block ── */
