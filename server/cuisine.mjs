@@ -131,7 +131,8 @@ export function creerCuisine(C) {
        = when the order came in + the shop's preparation time (admin › V2 › Préparation). Past it, still cooking: « bientôt », never a time already gone */
     const pm = Math.max(5, Number(reglages().v2?.boutiques?.[b]?.prep) || 20), hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
     const vers = o => { const h = !o.asap && /^\d\d:\d\d$/.test(o.heure || '') ? o.heure : hm(Date.parse(o.creeLe) + pm * 6e4); return mn(h) <= maint ? 'bientôt' : h; };
-    const vu = o => ({ num: o.num, nom: court(o) }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
+    /* lg: the order's language (site language, or chosen at the counter): the pickup screen announces each order in it (owner, 20 Dec 2026) */
+    const vu = o => ({ num: o.num, nom: court(o), lg: o.langue === 'en' ? 'en' : 'fr' }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
     return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu) };
   }
 
@@ -201,7 +202,7 @@ export function creerCuisine(C) {
     const lignes = validerPanier(b, s), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
     const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
-    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
       client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
     ecrireCmd(o); return [o, false];
   }
