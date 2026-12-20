@@ -8,10 +8,12 @@
 #   ops/paris.sh eteindre      close the network and switch it off
 #   ops/paris.sh ssh 'cmd'     run a command on it
 # Until golive its network stays closed, so it can neither send a customer e-mail nor take an order in place of the live shop.
+# Since 20 Dec 2026 (22:20, owner) Paris IS the live shop and the US server is stopped: never stop Paris, its address would change.
+#   ops/paris.sh acces         this computer's address changed: let its SSH in again
 # The address changes at each start (no Elastic IP): the script renames every link and makes new certificates each time.
 set -euo pipefail
 export AWS_PAGER=""; R="--region eu-west-3"; VM=i-0c5491b2272d70ace; SG=sg-02aa4a747717a97bd
-LIVE="$HOME/mamaboon.sh"; VIP=54.211.207.177; VD=${VIP//./-}
+LIVE="$HOME/mamaboon-us.sh"; VIP=54.211.207.177; VD=${VIP//./-}
 O=(-i "$HOME/.ssh/awsssh.pem" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o HostKeyAlias=mamaboon-paris -o "UserKnownHostsFile=$HOME/.ssh/known_hosts_paris" -o ConnectTimeout=6 -o ServerAliveInterval=30)
 dit() { echo "$(date +%H:%M:%S) $*"; }
 champ() { aws ec2 describe-instances $R --instance-ids $VM --query "Reservations[0].Instances[0].$1" --output text; }
@@ -183,6 +185,7 @@ case "${1:-}" in
   ssh) IP=$(champ PublicIpAddress); shift; paris "$@" ;;
   adresses) IP=$(champ PublicIpAddress); D=${IP//./-}; liens ;;
   copier) # daily. Already on (the owner is testing): only the stored copy is refreshed, the running apps and the server stay as they are
+    if [ "$(champ State.Name)" = running ] && { IP=$(champ PublicIpAddress); paris 'test -e /etc/mamaboon-paris-actif'; }; then dit "Paris is the live shop: nothing to copy"; exit 0; fi
     if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; OUV="443=$(moi)/32 80=$(moi)/32 443=$IP/32"; copier; dit "Paris was already on: copy refreshed, left on"
     else demarrer; pas_actif; installer; arreter_apps; copier; eteindre; fi ;;
   essai) # already on: the apps keep answering during the copy and stop only while the new files are put in place
@@ -208,6 +211,7 @@ case "${1:-}" in
   retour) [ "${2:-}" = --oui ] || { echo "Run: ops/paris.sh retour --oui"; exit 1; }
     IP=$(champ PublicIpAddress); $LIVE "sudo bash -c 'set -e; rm -f /etc/nginx/sites-enabled/*; cp -a /root/avant-paris/sites-enabled/. /etc/nginx/sites-enabled/; nginx -t; systemctl enable -q --now mamaboon@8993 mamaboon@8994 mamaboon-team; systemctl reload nginx'"
     paris 'sudo rm -f /etc/mamaboon-paris-actif; sudo systemctl stop mamaboon@8993 mamaboon@8994 mamaboon-team'; entree; sortie rien; dit "the old server serves again; Paris is closed, its data untouched" ;;
+  acces) aws ec2 authorize-security-group-ingress $R --group-id $SG --protocol tcp --port 22 --cidr "$(moi)/32" > /dev/null && dit "SSH open to this computer" ;;
   eteindre) IP=$(champ PublicIpAddress); eteindre ;;
   *) sed -n 2,12p "$0" ;;
 esac

@@ -46,7 +46,7 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
   }
   function disque() { try { const x = fs.statfsSync(DATA), libre = x.bavail / x.blocks * 100, mem = os.freemem() / os.totalmem() * 100; const t = `répond, disque libre ${Math.round(libre)} %`; return [libre < 10 ? 'panne' : libre < 20 || mem < 3 ? 'attention' : 'ok', t]; } catch { return ['ok', 'répond']; } }
   const suivi = (k, max, jamais, bon) => { const vu = V.vu[k]; return !vu ? ['inactif', jamais] : maintenant() - vu < max ? ['ok', bon] : ['panne', `aucun signe de vie, vu ${depuis(maintenant() - vu)}`]; };
-  function paris() { const x = lire(path.join(DATA, 'copie-paris.json')).le; if (!x) return ['inactif', 'aucune copie encore']; const s = maintenant() - Date.parse(x); return [s > 36 * 36e5 ? 'attention' : 'ok', `copie complète ${depuis(s)}`]; }
+  function paris() { if (process.env.MB_PRINCIPAL === 'paris') return ['inactif', 'Paris est maintenant le serveur principal']; /* 20 Dec 2026 */ const x = lire(path.join(DATA, 'copie-paris.json')).le; if (!x) return ['inactif', 'aucune copie encore']; const s = maintenant() - Date.parse(x); return [s > 36 * 36e5 ? 'attention' : 'ok', `copie complète ${depuis(s)}`]; }
 
   /* certificates of every address, read twice a day from our own front door: an expired one closes the site without a word */
   let cert = { le: 0, r: ['inactif', 'pas encore vérifiés'] };
@@ -116,6 +116,6 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
   }
   const passage = async (force = false) => { const t = maintenant(); if (!force && t - verif < 6e4) return; await certificats(); await surveiller(force); await matin(); };
   /** for the weekly report and the list of routines */
-  const incidents = de => (V.incidents || []).filter(x => (x.a || maintenant()) > de), suivi2 = () => ({ verif, niveau: etat().niveau, matin: V.matin || {}, certificats: cert.vu ? { le: new Date(cert.vu).toISOString(), ok: cert.r[0] !== 'panne', texte: cert.r[1] } : null, paris: (x => x ? { le: x, ok: paris()[0] === 'ok', texte: paris()[1] } : null)(lire(path.join(DATA, 'copie-paris.json')).le) });
+  const incidents = de => (V.incidents || []).filter(x => (x.a || maintenant()) > de), suivi2 = () => ({ verif, niveau: etat().niveau, matin: V.matin || {}, certificats: cert.vu ? { le: new Date(cert.vu).toISOString(), ok: cert.r[0] !== 'panne', texte: cert.r[1] } : null, paris: (x => x && process.env.MB_PRINCIPAL !== 'paris' ? { le: x, ok: paris()[0] === 'ok', texte: paris()[1] } : null)(lire(path.join(DATA, 'copie-paris.json')).le) });
   return { incidents, suivi: suivi2, certificats, matin, enService, passage, battre: k => { battre(k); passage(); }, etat, ouverte, surveiller, schema };
 }

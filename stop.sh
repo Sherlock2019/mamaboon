@@ -4,12 +4,12 @@
 #                           online orders pause. Asks for confirmation (add -y to skip).
 #   bash stop.sh off        back online at once
 #   bash stop.sh status     state of each server
-#   MB_SERVEURS=1 or 2      only the first (100-31-100-157) or second (54-211-207-177) server
+#   MB_SERVEURS=1 or 2      only the first (100-31-100-157) or second (15-237-116-247) server
 # The first run installs a small nginx rule (config backed up, checked with nginx -t, restored if the check fails).
 # After that, on/off only creates or removes a flag file: no restart, nothing else on the site changes.
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
-SERVEURS=("$HOME/sshaws.sh|https://mamaboon-gourmet.100-31-100-157.sslip.io" "$HOME/boonaws.sh|https://mamaboon-gourmet.54-211-207-177.sslip.io")
+SERVEURS=("$HOME/sshaws.sh|https://mamaboon-gourmet.100-31-100-157.sslip.io" "$HOME/boonaws.sh|https://mamaboon-gourmet.15-237-116-247.sslip.io")
 [ -n "${MB_SERVEURS:-}" ] && SERVEURS=("${SERVEURS[$((MB_SERVEURS - 1))]}")
 ACTION="${1:-on}"; [ "$ACTION" = "-y" ] && ACTION=on
 case "$ACTION" in on|off|status) ;; *) echo "usage: bash stop.sh [on|off|status] [-y]"; exit 2;; esac

@@ -2,7 +2,7 @@
 # A/B deploy of the site and the order server to EC2. The live copy keeps serving until the new one passes its checks.
 #   bash deploy-gourmet.sh            tests, upload, check the new copy, switch
 #   bash deploy-gourmet.sh rollback   put the previous copy back (site + server)
-# Target: the MamaBoon EC2 54.211.207.177 (~/boonaws.sh). Since 6 Dec 2026 MamaBoon no longer runs on the shared
+# Target: the MamaBoon EC2 15.237.116.247 (~/boonaws.sh). Since 6 Dec 2026 MamaBoon no longer runs on the shared
 # EC2 100-31-100-157 (owner asked to remove it); do not point MB_SSH at ~/sshaws.sh. Each deploy also copies the
 # new version, STOPPED, to /opt/mamaboon-backup on 100-31 (backup-100.sh; never started there).
 # Orders and settings live in /var/lib/mamaboon and are backed up, never touched, by a deploy.

@@ -9,7 +9,7 @@
 # Each entry: "<name> <aliases, comma-separated or -> <site | vers:https://target>  <required | optional>"
 # The cron entry removes itself once every REQUIRED name has HTTPS (optional ones can be added later by hand: run the script).
 set -u
-IP=54.211.207.177
+IP=15.237.116.247
 ENTREES=(
   "commande.mamaboon.fr  -                site                            required"
   "commande.mamaboon.com -                vers:https://commande.mamaboon.fr required"

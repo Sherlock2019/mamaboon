@@ -6,7 +6,7 @@
 #   sudo bash /opt/mamaboon-backup/start-backup.sh
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
-B=/opt/mamaboon-backup; OLD=54-211-207-177; NEW=100-31-100-157; H=mamaboon-gourmet.$NEW.sslip.io
+B=/opt/mamaboon-backup; OLD=15-237-116-247; NEW=100-31-100-157; H=mamaboon-gourmet.$NEW.sslip.io
 STAMP=$(date +%Y%m%d-%H%M%S)
 cat $B/VERSION
 rel=$(grep -oP 'release=\K\S+' $B/VERSION); srv=$(grep -oP 'server=\K\S+' $B/VERSION)

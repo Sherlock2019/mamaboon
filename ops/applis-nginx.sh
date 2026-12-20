@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Own address for a tablet app (owner, 19 Dec 2026): kitchen and counter. Run as root on the MamaBoon server; safe to run again.
-#   applis-nginx.sh <host> <page>     e.g. applis-nginx.sh new-mamaboon-pos.fr.com.54-211-207-177.sslip.io caisse.html
+#   applis-nginx.sh <host> <page>     e.g. applis-nginx.sh new-mamaboon-pos.fr.com.15-237-116-247.sslip.io caisse.html
 # / and /admin.html on that address open the app; the API upstream and CSP map live in sites-available/mamaboon-gourmet.
 set -euo pipefail
 H=$1; P=$2; N=mamaboon-appli-${P%.html}; F=/etc/nginx/sites-available/$N; A=/var/www/mamaboon-gourmet/acme; L=/etc/letsencrypt/live/$H
