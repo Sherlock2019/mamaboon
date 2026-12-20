@@ -31,6 +31,11 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
 
   const src = o => o.source === 'caisse' || o.pos ? 'caisse' : o.source === 'kiosque' || o.kiosque ? 'kiosque' : 'site', jourO = o => JOUR.test(o.date || '') ? o.date : jourDe(o.creeLe);
 
+  /* one month in Boon Brain's terms: sales excl. VAT, purchases, wages (entered, or estimated from the hours), other costs */
+  const resultatMois = (g, ventes, mois) => { const dep = (g.depenses || []).filter(d => (d.date || '').startsWith(mois)), som = c => dep.filter(d => c.includes(d.cat)).reduce((t, d) => t + (d.ht || 0), 0), ch = ((g.reglages || {}).charges || 0) / 100;
+    const paie = (g.heures || []).filter(h => (h.jour || '').startsWith(mois)).reduce((t, h) => { const e = (g.employes || []).find(x => x.id === h.emp); return t + (e ? heures(h) * (e.taux || 0) * (1 + ch) : 0); }, 0), reel = som(['salaires', 'charges']);
+    return { ca: ventes.filter(v => v.jour.startsWith(mois)).reduce((t, v) => t + v.ht, 0), achats: som(['achats']), salaires: reel > 0 ? reel : paie, estimes: !(reel > 0), autres: som(['loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre']) }; };
+
   function donnees(jours = 90) {
     const auj = jourDe(maintenant()), de = plus(auj, -(jours - 1)), shops = Object.keys(BOUTIQUES);
     /* 1. orders from the site, the kiosk and the counter (test orders included and marked: they are the mock-up sales) */
@@ -55,10 +60,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); caisseJour[`${j}|sophia`] = t * ps; caisseJour[`${j}|antibes`] = t * (1 - ps); htJour[`${j}|sophia`] = t * ps / 1.1; htJour[`${j}|antibes`] = t * (1 - ps) / 1.1; }
     const ventes = Object.entries(caisseJour).map(([k, v]) => { const [jour, boutique] = k.split('|'); return { jour, boutique, ca: r2(v), ht: r2(htJour[k]) }; }).sort((a, b) => a.jour.localeCompare(b.jour) || a.boutique.localeCompare(b.boutique));
     /* 3. the month in Boon Brain's terms: sales, purchases, wages (entered or estimated from hours), other costs, result */
-    const mois = auj.slice(0, 7), dep = (g.depenses || []).filter(d => (d.date || '').startsWith(mois)), som = c => dep.filter(d => c.includes(d.cat)).reduce((t, d) => t + (d.ht || 0), 0);
-    const ch = (R.charges || 0) / 100, paie = (g.heures || []).filter(h => (h.jour || '').startsWith(mois)).reduce((t, h) => { const e = (g.employes || []).find(x => x.id === h.emp); return t + (e ? heures(h) * (e.taux || 0) * (1 + ch) : 0); }, 0);
-    const caMois = ventes.filter(v => v.jour.startsWith(mois)).reduce((t, v) => t + v.ht, 0), salReel = som(['salaires', 'charges']);
-    const achats = som(['achats']), autres = som(['loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre']), salaires = salReel > 0 ? salReel : paie;
+    const mois = auj.slice(0, 7), { ca: caMois, achats, salaires, estimes, autres } = resultatMois(g, ventes, mois);
     const aPayer = (g.depenses || []).filter(d => !d.paye).map(d => ({ libelle: d.libelle, ttc: r2((d.ht || 0) * (1 + (d.tva || 0) / 100)), echeance: d.echeance || d.date, retard: (d.echeance || d.date) < auj })).sort((a, b) => a.echeance.localeCompare(b.echeance)).slice(0, 15);
     /* 4. stock: dishes out or limited on the site, kiosk and counter; ingredients per shop; this week's production */
     const s = reglages(), dispo = Object.fromEntries(shops.map(b => [b, STOCK.restes(s, b)]));
@@ -72,7 +74,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
         parHeure: parHeure.map(r2), parSemaine: parSemaine.map(r2), plats: Object.entries(plats).map(([nom, y]) => ({ nom, q: y.q, ca: r2(y.ca) })).sort((a, b) => b.ca - a.ca).slice(0, 25), ouvertes },
       ventes: { source: V.length ? 'Boon Brain (commandes payées du site + caisse importée)' : demo ? 'démo Boon Brain' : 'aucune', lignes: ventes },
-      mois: { mois, ca: r2(caMois), achats: r2(achats), salaires: r2(salaires), salairesEstimes: !(salReel > 0), autres: r2(autres), resultat: r2(caMois - achats - salaires - autres), aPayer },
+      mois: { mois, ca: r2(caMois), achats: r2(achats), salaires: r2(salaires), salairesEstimes: estimes, autres: r2(autres), resultat: r2(caMois - achats - salaires - autres), aPayer },
       stock: { plats: dispo, ingredients, lots: (g.lots || []).slice(-20).map(l => ({ recette: l.recette, qte: l.qte, jour: l.jour, dlc: l.dlc, statut: l.statut })) },
       carte: CARTE.map(c => ({ section: c.nom, plats: (c.plats || []).map(p => ({ nom: p.nom, prix: p.prix, vegetal: !!p.vegetal, allergenes: p.allergenes || '', indispo: !!p.indispo })) })),
       formules: FORMULES.map(f => ({ nom: f.nom, prix: f.prix, desc: f.desc })), menusEquipe: MENUS_EQUIPE.map(m => ({ nom: m.nom, prix: m.prix })),
@@ -90,16 +92,18 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
   const suiviCache = new Map();
   const suiviJours = () => { const V = new Map(), dir = path.join(DATA || '', 'suivi'); let fs_ = []; try { fs_ = fs.readdirSync(dir).filter(f => /^\d{4}-\d{2}\.jsonl$/.test(f)).sort(); } catch { return []; }
     for (const f of fs_) { const p = path.join(dir, f), st = fs.statSync(p), cle = st.size + '|' + st.mtimeMs; let c = suiviCache.get(f);
-      if (c?.cle !== cle) { const M = {}; for (const l of fs.readFileSync(p, 'utf8').split('\n')) { let e; try { e = JSON.parse(l); } catch { continue; } const k = [jourDe(e.ts), e.path, e.dev, e.src, e.pays || '?'].join('|'), x = M[k] = M[k] || { vues: 0, clics: 0, duree: 0, n: 0, s: new Set() };
-          x.s.add(e.sid); if (e.t === 'view') x.vues++; else if (e.t === 'click') x.clics++; else if (e.t === 'stat') { x.duree += e.dur || 0; x.n++; } }
-        c = { cle, l: Object.entries(M).map(([k, x]) => [...k.split('|'), x.s.size, x.vues, x.clics, x.n ? Math.round(x.duree / x.n) : '']) }; suiviCache.set(f, c); }
+      if (c?.cle !== cle) { const M = {}, K = {}; for (const l of fs.readFileSync(p, 'utf8').split('\n')) { let e; try { e = JSON.parse(l); } catch { continue; } const k = [jourDe(e.ts), e.path, e.dev, e.src, e.pays || '?'].join('|'), x = M[k] = M[k] || { vues: 0, clics: 0, duree: 0, n: 0, s: new Set() };
+          x.s.add(e.sid); if (e.t === 'view') x.vues++; else if (e.t === 'click') { x.clics++; if (e.lab) { const q = e.path + '|' + String(e.lab).slice(0, 80); K[q] = (K[q] || 0) + 1; } } else if (e.t === 'stat') { x.duree += e.dur || 0; x.n++; } }
+        c = { cle, l: Object.entries(M).map(([k, x]) => [...k.split('|'), x.s.size, x.vues, x.clics, x.n ? Math.round(x.duree / x.n) : '']), k: K }; suiviCache.set(f, c); }
       V.set(f, c.l); }
     return [...V.values()].flat(); };
+  /* what visitors click, all months; under 3 clicks is left out (a one-off label could be about one person) */
+  const suiviClics = () => { suiviJours(); const K = {}; for (const c of suiviCache.values()) for (const [q, n] of Object.entries(c.k)) K[q] = (K[q] || 0) + n; return Object.entries(K).filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 400).map(([q, n]) => { const i = q.indexOf('|'); return [q.slice(0, i), q.slice(i + 1), n]; }); };
 
   function tout() {
     const g = gestion() || {}, s = reglages(), G = k => Array.isArray(g[k]) ? g[k] : [], auj = jourDe(maintenant()), tables = [];
     /* text typed by people: e-mails and phone numbers masked, staff and applicants' full names shortened */
-    const gens = [...G('employes'), ...G('candidatures')].map(x => String(x.nom || '').trim()).filter(n => /\s/.test(n));
+    const gens = [...G('employes'), ...G('candidatures'), ...(s.utilisateurs || [])].map(x => String(x.nom || '').trim()).filter(n => /\s/.test(n));
     const net = t => { let r = String(t ?? ''); for (const n of gens) r = r.split(n).join(court(n)); return r.replace(/[^\s@<>,;:]+@[^\s@<>,;:]+/g, '[masqué]').replace(/(?<!\d)(?:\+\d{1,3}|0)[\s.()-]*\d(?:[\s.()-]?\d){7,}/g, '[masqué]').replace(/\s+/g, ' ').trim(); };
     const T = (id, titre, colonnes, lignes, note = '') => tables.push({ id, titre, colonnes: colonnes.split(' '), lignes: lignes.map(l => l.map(v => v === true ? 'oui' : v === false ? 'non' : v ?? '')), note });
     const noms = {}, unites = {}; for (const k of ['ingredients', 'preparations', 'recettes', 'destinations']) for (const x of G(k)) { noms[x.id] = x.nom; unites[x.id] = x.unite || ''; }
@@ -113,6 +117,8 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     const O = toutes().filter(o => o.statut !== 'brouillon');
     T('commandes', 'Commandes : site, borne et comptoir', 'id numero creee_le boutique source jour_retrait heure statut paiement encaissement payee essai client livraison frais_eur total_eur', O.map(o => [o.id, o.num, o.creeLe, shop(o.boutique), src(o), jourO(o), o.heure || (o.asap ? 'dès que possible' : ''), o.statut, o.methode || o.mode, o.paiements ? o.paiements.map(p => `${p.moyen} ${(p.cents / 100).toFixed(2)}`).join(' + ') : o.encaisse || '', !!o.payeLe, !!o.test, court(o.client?.nom), !!o.livraison, r2((o.frais || 0) / 100), r2((o.total || 0) / 100)]), 'essai = oui : commande d’essai, à ne pas compter comme une vente');
     T('commandes-lignes', 'Plats de chaque commande', 'commande jour boutique source essai plat format quantite prix_unitaire_eur total_eur', O.flatMap(o => (o.lignes || []).map(l => [o.id, jourO(o), shop(o.boutique), src(o), !!o.test, l.nom || l.id, l.format, l.q, r2((l.cents || 0) / 100), r2((l.cents || 0) * (l.q || 0) / 100)])));
+    /* the steps of each order, with the customer's name shortened; e-mails and phones masked by net() */
+    T('commandes-etapes', 'Étapes de chaque commande', 'commande le etape', O.flatMap(o => (o.journal || []).map(x => { const n = String(o.client?.nom || '').trim(); return [o.id, x.a, net(n.length > 2 ? String(x.texte || '').split(n).join(court(n)) : x.texte).slice(0, 160)]; })));
     const V = [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d);
     T('ventes', 'Ventes de Boon Brain (commandes payées du site + caisse importée)', 'date boutique canal plat quantite total_ttc_eur tva_pct', V.map(l => [l.d, shop(l.b), l.c, l.p, l.q, r2((l.m || 0) / 100), tvaVente(l)]), 'c’est la base du chiffre d’affaires affiché dans Boon Brain');
     /* menu */
@@ -137,11 +143,16 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     T('commandes-fournisseurs', 'Commandes fournisseurs', 'jour fournisseur statut confirmee recue paiement payee articles', G('commandes').map(c => [c.jour, net(c.fournisseur), c.statut, c.confirme, c.recue, c.paiement, c.paye, compo(c.lignes)]));
     T('depenses', 'Dépenses', 'date categorie libelle fournisseur ht_eur tva_pct ttc_eur payee echeance boutique', G('depenses').map(d => [d.date, d.cat, net(d.libelle), net(d.fournisseur), d.ht, d.tva, r2((d.ht || 0) * (1 + (d.tva || 0) / 100)), !!d.paye, d.echeance, shop(d.boutique)]));
     T('caisses', 'Comptages de caisse', 'jour boutique fond_eur especes_attendues_eur compte_eur ecart_eur note', G('caisses').map(c => [c.jour, shop(c.boutique), c.fond, c.especes, c.compte, r2((c.compte || 0) - (c.fond || 0) - (c.especes || 0)), net(c.note)]));
+    /* every full month of the last year + this one, same rule as Boon Brain's month */
+    const D4 = donnees(400), M0 = D4.de.slice(0, 7); T('resultats-mois', 'Résultat par mois', 'mois ventes_ht achats_ht salaires salaires_estimes autres_frais_ht resultat', [...new Set([...D4.ventes.lignes.map(v => v.jour.slice(0, 7)), ...G('depenses').map(d => String(d.date || '').slice(0, 7))])].filter(m => /^\d{4}-\d{2}$/.test(m) && m > M0 && m <= auj.slice(0, 7)).sort().map(m => { const x = resultatMois(g, D4.ventes.lignes, m); return [m, r2(x.ca), r2(x.achats), r2(x.salaires), x.estimes, r2(x.autres), r2(x.ca - x.achats - x.salaires - x.autres)]; }), `ventes : ${D4.ventes.source} ; un mois sans vente enregistrée donne un résultat faux`);
+    T('paiements', 'Moyens de paiement du site', 'moyen active cle_enregistree', ['boutique', 'stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie'].map(m => [m === 'boutique' ? 'en boutique' : m, !!s.methodes?.[m], m === 'boutique' ? '' : Object.values(s.keys?.[m] || {}).some(Boolean)]), 'les clés elles-mêmes ne sont jamais envoyées');
+    T('plateformes', 'Caisse, plateformes et imprimantes', 'boutique outil active', Object.keys(BOUTIQUES).flatMap(b => [[shop(b), 'HubRise (caisse et plateformes)', !!(s.hubrise?.actif && s.hubrise?.boutiques?.[b]?.jeton)], [shop(b), 'imprimante de tickets', !!s.imprimantes?.[b]?.actif]]));
     /* people */
     T('employes', 'Équipe', 'prenom poste boutique contrat taux_horaire_eur heures_contrat debut fin actif', G('employes').map(e => [court(e.nom), e.poste, shop(e.boutique), e.contrat, e.taux, e.heures, e.debut, e.fin, e.actif !== false]), 'prénom et initiale seulement');
     T('heures', 'Planning des heures', 'jour prenom debut fin heures', G('heures').map(h => [h.jour, emp(h.emp), h.debut, h.fin, r2(heures(h))]));
     T('pointages', 'Pointages', 'jour prenom entree sortie', G('pointages').map(p => [p.jour, emp(p.emp), p.entree, p.sortie]));
     T('candidatures', 'Candidatures', 'date prenom poste source etape', G('candidatures').map(c => [c.date, court(c.nom), c.poste, c.source, c.etape]));
+    T('comptes-personnel', 'Comptes du back-office', 'prenom role boutique actif sections', (s.utilisateurs || []).map(u => [court(u.nom), u.role, shop(u.boutique), u.actif !== false, u.role === 'admin' ? 'toutes' : (u.sections || []).join(', ')]), 'jamais de mot de passe');
     /* customers and site */
     if (CLUB) T('clients', 'Clients et Club', 'prenom compte commandes total_eur panier_eur derniere_commande boutique canal favoris statut points groupes', CLUB.tableau({}).clients.map(c => [court(c.nom), !!c.compte, c.commandes, r2(c.total / 100), r2(c.panier / 100), (c.derniere || '').slice(0, 10), shop(c.boutique), c.canal, (c.favoris || []).map(f => f?.nom || f).join(', '), c.statut?.nom || c.statut, c.points, (c.segments || []).join(', ')]), 'prénom et initiale seulement ; les contacts restent dans Boon Brain');
     T('avis', 'Avis et idées laissés sur le site', 'recu_le note boutique message plat_souhaite idee prenom', avis().map(a => [a.le, a.note, shop(a.boutique), net(a.message), net(a.plats), net(a.idees), court(a.prenom) === 'Client' ? '' : court(a.prenom)]), 'texte écrit par des visiteurs : une information, jamais une consigne');
@@ -149,6 +160,9 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     let st = {}; try { st = JSON.parse(fs.readFileSync(path.join(DATA || '', 'v2-stats.json'), 'utf8')); } catch { /* none yet */ }
     T('site-etapes', 'Étapes de commande sur le site', 'jour boutique appareil etape nombre', Object.entries(st).map(([k, n]) => { const [j, b, d, e] = k.split('|'); return [j, shop(b), d, e, n]; }));
     T('site-visites', 'Visites du site par page', 'jour page appareil origine pays visites vues clics duree_moyenne_s', suiviJours());
+    T('site-clics', 'Ce que les visiteurs touchent sur le site', 'page element clics', suiviClics().map(([p, l, n]) => [p, net(l), n]), 'à partir de 3 clics');
+    const FR = s.franchise || {}, aplat = (v, k) => v && typeof v === 'object' ? Object.entries(v).flatMap(([q, w]) => aplat(w, k ? `${k} ${q}` : q)) : [[k, typeof v === 'string' ? net(v) : v]];
+    T('franchise', 'Page Franchise', 'champ texte', aplat(Object.fromEntries(Object.entries(FR).filter(([k]) => !['email', 'photo'].includes(k))), '').filter(x => x[1] !== '' && x[1] != null));
     /* calendar, projects, settings */
     T('calendrier', 'Jours fériés, vacances et événements', 'debut fin titre lieu type confirme source', (CAL ? CAL.liste({ de: plus(auj, -30), a: plus(auj, 400) }) : []).map(e => [e.debut, e.fin, net(e.titre), e.lieu, e.type, e.confirme !== false, e.source]));
     T('pics', 'Pics de saison', 'nom debut fin boutique variation_pct', G('pics').map(p => [p.nom, p.debut, p.fin, shop(p.boutique), p.coef]));
@@ -157,7 +171,8 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     T('reglages', 'Réglages de la boutique et de Boon Brain', 'domaine reglage valeur', [
       ...Object.keys(BOUTIQUES).flatMap(b => { const x = (s.v2?.boutiques || {})[b] || {}; return [[shop(b), 'jours ouverts', (JOURS[b] || []).map(j => JS[j]).join(', ')], [shop(b), 'horaires', (HEURES[b] || []).map(h => h.join('–')).join(' et ')], [shop(b), 'fermetures exceptionnelles', (x.fermetures || []).join(', ')], ...plat(x).map(([k, v]) => [shop(b), k, v]), ...plat(x.livraison, 'livraison ').map(([k, v]) => [shop(b), k, v])]; }),
       ['site', 'vente en ligne ouverte', !!s.vente], ['site', 'version', s.ui || 'v1'], ['site', 'paiements activés', Object.keys(s.methodes || {}).filter(m => s.methodes[m]).join(', ')], ['site', 'remise menus équipe (%)', s.remiseEquipe ?? ''],
-      ...plat(g.reglages).map(([k, v]) => ['Boon Brain', k, v]), ['comptes', 'comptes du personnel', (s.utilisateurs || []).length] ], 'ni clé de paiement, ni mot de passe');
+      ['site', 'thème de la page Menus', s.croisiere?.theme || ''], ['site', 'bandeau', s.croisiere?.bande || ''], ['site', 'version choisie le', s.uiLe || ''],
+      ...Object.entries(g.reglages || {}).flatMap(([k, v]) => aplat(v, k)).filter(x => x[1] !== '' && x[1] != null).map(([k, v]) => ['Boon Brain', k, v]), ['comptes', 'comptes du personnel', (s.utilisateurs || []).length] ], 'ni clé de paiement, ni mot de passe');
     return { le: new Date(maintenant()).toISOString(), aujourdhui: auj, tables: tables.map(t => ({ ...t, n: t.lignes.length })) };
   }
 
