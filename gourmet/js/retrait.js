@@ -31,7 +31,11 @@
   /* each order is announced in its own language (o.lg: site language or chosen at the counter) unless « auto » is off; the chosen voice is used for the screen's language */
   let auto = localStorage.getItem('mb-retrait-auto') !== '0';
   const parler = (t, g = langue) => { const v = voixDe(g), u = new SpeechSynthesisUtterance(t); u.lang = g === 'en' ? 'en-GB' : 'fr-FR'; u.rate = .93; u.voice = (g === langue && v.find(x => x.name === nomVoix)) || v[0] || null; speechSynthesis.cancel(); speechSynthesis.speak(u); };
-  const lire = o => { if (!voix || !window.speechSynthesis || !ctx || ctx.state !== 'running') return; const g = auto && (o.lg === 'en' || o.lg === 'fr') ? o.lg : langue; parler(phrase(o, g), g); };
+  /* owner, 20 Dec 2026: « no voice heard ». Browsers keep sound off until the screen is touched (after every reload): an order that became
+     ready meanwhile is kept and announced once sound is on (3 minutes at most); a tap on a ready number repeats its announcement */
+  let rates = [];
+  const rattraper = () => { const t = Date.now(); rates = rates.filter(r => t - r.t < 180000 && D?.pretes.some(o => o.num === r.o.num)); if (!rates.length || !ctx || ctx.state !== 'running') return; const n = new Set(rates.map(r => r.o.num)); appels = appels.filter(o => !n.has(o.num)); appels.unshift(...rates.map(r => r.o)); rates = []; finAppel = 0; suivant(); };
+  const lire = o => { if (voix && window.speechSynthesis && (!ctx || ctx.state !== 'running')) { rates.push({ o, t: Date.now() }); return; } if (!voix || !window.speechSynthesis || !ctx || ctx.state !== 'running') return; const g = auto && (o.lg === 'en' || o.lg === 'fr') ? o.lg : langue; parler(phrase(o, g), g); };
   /* the voice panel: drawn once, outside the part redrawn every 3 seconds */
   const panneau = () => { let d = $('#reglage'); if (!d) { d = document.createElement('dialog'); d.id = 'reglage'; document.body.append(d); }
     const v = voixDe(langue); if (nomVoix && !v.some(x => x.name === nomVoix)) nomVoix = '';
@@ -41,12 +45,13 @@
       <div class="r-b"><button type="button" id="r-t">Écouter</button><button type="button" id="r-o" aria-pressed="${voix}">${voix ? 'Annonce : oui' : 'Annonce : non'}</button><button type="button" id="r-a" aria-pressed="${auto}">${auto ? 'Langue de chaque commande : oui' : 'Langue de chaque commande : non'}</button><button class="p">Fermer</button></div></form>`;
     if (!d.open) d.showModal(); };
   document.addEventListener('change', e => { if (e.target.id === 'r-l') { langue = e.target.value; nomVoix = ''; localStorage.setItem('mb-retrait-langue', langue); localStorage.removeItem('mb-retrait-nomvoix'); panneau(); } else if (e.target.id === 'r-v') { nomVoix = e.target.value; localStorage.setItem('mb-retrait-nomvoix', nomVoix); } });
-  document.addEventListener('click', e => { const id = e.target.id; if (id === 'reg') panneau(); else if (id === 'r-t') parler(phrase({ num: 'A042', nom: 'Dzoan T.' })); else if (id === 'r-a') { auto = !auto; localStorage.setItem('mb-retrait-auto', auto ? '1' : '0'); panneau(); } else if (id === 'r-o') { voix = !voix; localStorage.setItem('mb-retrait-voix', voix ? '1' : '0'); speechSynthesis?.cancel(); panneau(); dessiner(); } });
+  document.addEventListener('click', e => { const id = e.target.id; if (id === 'reg') panneau(); else if (id === 'r-t') parler(phrase({ num: 'A042', nom: 'Dzoan T.' })); else if (id === 'r-a') { auto = !auto; localStorage.setItem('mb-retrait-auto', auto ? '1' : '0'); panneau(); } else if (id === 'r-o' || id === 'muet') { voix = !voix; if (id === 'muet') { localStorage.setItem('mb-retrait-voix', voix ? '1' : '0'); speechSynthesis?.cancel(); dessiner(); return; } localStorage.setItem('mb-retrait-voix', voix ? '1' : '0'); speechSynthesis?.cancel(); panneau(); dessiner(); } });
   window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if ($('#reglage')?.open) panneau(); });
-  const activer = () => { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} document.documentElement.requestFullscreen?.().catch(() => {}); garderAllume(); setTimeout(dessiner, 200); };
+  const activer = () => { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} document.documentElement.requestFullscreen?.().catch(() => {}); garderAllume(); setTimeout(() => { dessiner(); rattraper(); }, 300); };
+  document.addEventListener('click', e => { const li = e.target.closest('.col.pret li'); if (!li || !D) return; const o = D.pretes.find(x => x.num === li.querySelector('b')?.textContent); if (!o) return; setTimeout(() => { appels = appels.filter(x => x.num !== o.num); if (appel?.num === o.num) finAppel = 0; appels.unshift(o); suivant(); dessiner(); }, 350); });
   const garderAllume = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
   /* full screen only from a tap on the board itself, once: going full screen closed the restaurant menu as it opened (owner, 20 Dec 2026: « location is not working ») */
-  document.addEventListener('pointerdown', e => { if (e.target.closest('select, button, dialog, label, option')) { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} setTimeout(dessiner, 200); } return; } if (!document.fullscreenElement || !ctx || ctx.state !== 'running') activer(); });
+  document.addEventListener('pointerdown', e => { if (e.target.closest('select, button, dialog, label, option')) { if (!ctx || ctx.state !== 'running') { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} setTimeout(() => { dessiner(); rattraper(); }, 300); } return; } if (!document.fullscreenElement || !ctx || ctx.state !== 'running') activer(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { garderAllume(); charger(); } });
 
   const horloge = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
@@ -62,7 +67,7 @@
       <main class="cols"><section class="col prep"><h2>En préparation<small>Preparing</small></h2>${prep.length ? `<ul>${prep.map(o => tuile(o)).join('')}</ul>` : `<p class="vide">Aucune commande en préparation${!pret.length && D?.ailleurs && Object.keys(D.ailleurs).length ? `<small class="ailleurs">Commandes en cours à ${Object.entries(D.ailleurs).map(([n, k]) => `${esc(n)} (${k})`).join(', ')} : choisissez ce restaurant en haut à gauche.</small>` : ''}</p>`}</section>
       <section class="col pret${pret.length > 6 ? ' serre' : ''}${pret.length > 12 ? ' tres' : ''}"><h2>C’est prêt !<small>Now serving · please collect</small></h2>${pret.length ? `<ul>${pret.map(o => tuile(o, neufs.has(o.num) ? 'neuf' : '')).join('')}</ul>` : '<p class="vide">Votre numéro s’affichera ici</p>'}</section>
       <aside class="bonap"><img src="/assets/logo-fr.webp" alt="" width="1100" height="353"><p>Bon appétit !<small>Merci et excellente journée · Enjoy your meal</small></p></aside></main>
-      <footer class="pied"><span>Montrez votre numéro au comptoir · Show your number at the counter</span><button id="reg" type="button" aria-pressed="${voix}">${voix ? `Voix : ${langue === 'en' ? 'English' : 'Français'}` : 'Voix : non'}</button></footer>
+      <footer class="pied"><span>Montrez votre numéro au comptoir · Show your number at the counter</span><button id="muet" type="button" aria-pressed="${voix}">${voix ? '🔊 Annonce activée' : '🔇 Annonce coupée'}</button><button id="reg" type="button" aria-pressed="${voix}">${voix ? `Voix : ${langue === 'en' ? 'English' : 'Français'}` : 'Voix : non'}</button></footer>
       ${enAppel ? `<div class="appel" role="status" aria-live="assertive"><p>Votre commande est prête !<small>Your order is ready</small></p><b>${esc(enAppel.num)}</b>${enAppel.nom ? `<span>${esc(enAppel.nom)}</span>` : ''}</div>` : ''}
       ${ctx && ctx.state === 'running' ? '' : '<button id="son" type="button">Touchez l’écran pour activer le son</button>'}`;
   }
@@ -81,5 +86,8 @@
   document.addEventListener('change', e => { if (e.target.id !== 'resto' || !BTQ[e.target.value]) return; b = e.target.value; localStorage.setItem('mb-retrait-b', b); const u = new URL(location.href); u.searchParams.set('b', b); history.replaceState(null, '', u); vus = null; neufs.clear(); appels = []; appel = null; D = null; speechSynthesis?.cancel(); charger(); });
   setInterval(() => { const t = $('.tete time'); if (t) t.textContent = horloge(); }, 15000);
   speechSynthesis?.getVoices();
+  /* owner, 20 Dec 2026: « voice activated by default ». Try to start sound without a touch: allowed when the browser runs as a kiosk
+     (--autoplay-policy=no-user-gesture-required) or trusts the site; otherwise the big « touch » button stays as the fallback */
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => { dessiner(); if (ctx.state === 'running') rattraper(); }; ctx.resume().catch(() => {}); } catch { ctx = null; }
   charger();
 })();
