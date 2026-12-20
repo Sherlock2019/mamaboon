@@ -194,7 +194,7 @@ case "${1:-}" in
       $LIVE 'sudo tar -C / -czf - --numeric-owner var/lib/mamaboon opt/mamaboon-team/data opt/mamaboon-team/outbox opt/mamaboon-team/plans' | paris 'sudo tar -C / -xzpf - --numeric-owner; sudo chown -R mamaboon:mamaboon /var/lib/mamaboon'
     fi
     sortie tout; entree 80=0.0.0.0/0 443=0.0.0.0/0; lancer
-    curl -fs -m 15 "https://website.mamaboon.$D.sslip.io/api/health" > /dev/null; paris 'sudo touch /etc/mamaboon-paris-actif; test ! -e /srv/clone/etc/cron.d/mamaboon-domaines || sudo cp -a /srv/clone/etc/cron.d/mamaboon-domaines /etc/cron.d/'
+    curl -fs -m 15 "https://website.mamaboon.$D.sslip.io/api/health" > /dev/null; paris 'sudo touch /etc/mamaboon-paris-actif; test ! -e /srv/clone/etc/cron.d/mamaboon-domaines || sudo cp -a /srv/clone/etc/cron.d/mamaboon-domaines /etc/cron.d/; printf "* * * * * nobody curl -s -m 20 -o /dev/null https://website.mamaboon.$(curl -s -m 10 https://checkip.amazonaws.com | tr . -).sslip.io/api/cuisine/retrait?b=antibes\n" | sudo tee /etc/cron.d/mamaboon-minute > /dev/null'
     trap - ERR
     if [ $V = oui ]; then redirection | $LIVE "cat > /tmp/r.sh; sudo bash -c 'set -e; mkdir -p /root/avant-paris; cp -a /etc/nginx/sites-enabled /root/avant-paris/; bash /tmp/r.sh /etc/letsencrypt $D $VD > /etc/nginx/sites-available/vers-paris; rm -f /etc/nginx/sites-enabled/*; ln -s /etc/nginx/sites-available/vers-paris /etc/nginx/sites-enabled/; if nginx -t; then systemctl reload nginx; systemctl disable -q mamaboon@8993 mamaboon@8994 mamaboon-team; else rm /etc/nginx/sites-enabled/*; cp -a /root/avant-paris/sites-enabled/. /etc/nginx/sites-enabled/; echo \"old addresses NOT redirected\"; fi'"; fi
     dit "Paris is the live shop"; liens

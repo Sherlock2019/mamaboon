@@ -34,17 +34,21 @@ export const LISTES = {
       ['Avant de partir', ['tablettes', 'Tablettes et terminal en charge'], ['elec', 'Électricité coupée, SAUF frigos, congélateurs, internet et imprimante'], ['portes', 'Fenêtres et portes fermées à clé'], ['alarme', 'Alarme activée']]],
   },
 };
-const NOM = { cuisine: 'Cuisine', caisse: 'Caisse' }, MOMENT = { ouverture: 'Ouverture', fermeture: 'Fermeture' }, AVANT = 60, BANDEAU = 30, RETARD = 45;
+const NOM = { cuisine: 'Cuisine', caisse: 'Caisse' }, MOMENT = { ouverture: 'Ouverture', fermeture: 'Fermeture', semaine: 'Stock de la semaine' }, AVANT = 60, BANDEAU = 30, RETARD = 45;
 const plate = (a, m) => LISTES[a][m].flatMap(([groupe, ...l]) => l.map(([id, t, x = {}]) => ({ id, groupe, t, ...x })));
 const min = h => +h.slice(0, 2) * 60 + +h.slice(3);
 
-export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE = null, equipe = () => [], envoyer = null, Err, maintenant = () => Date.now() }) {
+export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE = null, equipe = () => [], ingredients = () => [], envoyer = null, Err, maintenant = () => Date.now() }) {
   const DIR = path.join(DATA, 'routines'), F = m => path.join(DIR, m + '.json'), lire = (f, v) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return v; throw e; } };
   const ici = (t = maintenant()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
   const jourOuvert = (b, d) => (JOURS[b] || []).includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !(reglages().v2?.boutiques?.[b]?.fermetures || []).includes(d);
   const memo = new Map(), duMois = m => { let k = 0; try { k = fs.statSync(F(m)).mtimeMs; } catch { return []; } const c = memo.get(m); if (c?.k === k) return c.l; const l = lire(F(m), []); memo.set(m, { k, l }); return l; }; /* read again only when the file changed */
   const trouver = (d, b, a, m) => duMois(d.slice(0, 7)).filter(x => x.date === d && x.boutique === b && x.app === a && x.moment === m).at(-1);
   const recule = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+  /* weekly stock check (owner, 20 Dec 2026): every ingredient the shop holds, kitchen app, from the first opening day of the week until done */
+  const debutSemaine = (b, d) => { const l = recule(d, (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7); for (let n = 0; n < 7; n++) { const x = recule(l, -n); if (jourOuvert(b, x)) return x; } return ''; };
+  const faitSemaine = (b, d) => { const s = debutSemaine(b, d); if (!s) return null; for (let n = 0; n < 7; n++) { const x = recule(s, -n); if (x > d) break; const r = trouver(x, b, 'cuisine', 'semaine'); if (r) return r; } return null; };
+  const points = (a, m, b) => m !== 'semaine' ? plate(a, m) : [{ id: 'froid', groupe: 'Rangement', t: 'Frigos, congélateurs et réserve rangés : le plus ancien devant' }, { id: 'sol', groupe: 'Rangement', t: 'Rien au sol, tout est fermé et étiqueté' }, ...ingredients(b).filter(i => i.stock > 0).map(i => ({ id: 'i-' + i.id, groupe: 'Ingrédients : date et aspect', t: i.nom, info: `En stock : ${String(Math.round(i.stock * 100) / 100).replace('.', ',')} ${i.unite}`.trim() }))];
   const bornes = b => [min(HEURES[b][0][0]), min(HEURES[b].at(-1)[1])];
 
   /** What the app must show now: { moment: ouverture|fermeture|'' , plein, ferme, reste } ; light, sent with every refresh of the app */
@@ -52,32 +56,32 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
     if (!NOM[a] || !Object.hasOwn(BOUTIQUES, b || '')) return null; const { date, heure } = ici(), h = min(heure); if (!jourOuvert(b, date)) return { date, moment: '' };
     const [o, f] = bornes(b); if (trouver(date, b, a, 'fermeture')) return { date, moment: '', ferme: true };
     if (h >= o - AVANT && h < f - BANDEAU && !trouver(date, b, a, 'ouverture')) return { date, moment: 'ouverture', plein: true };
-    return h >= f - BANDEAU ? { date, moment: 'fermeture', plein: h >= f, reste: Math.max(0, f - h) } : { date, moment: '' };
+    const deb = debutSemaine(b, date); return h >= f - BANDEAU ? { date, moment: 'fermeture', plein: h >= f, reste: Math.max(0, f - h) } : { date, moment: '', ...(a === 'cuisine' && h >= o - AVANT && deb && date >= deb && !faitSemaine(b, date) ? { semaine: true } : {}) };
   }
   function liste(a, b, m) {
-    if (!NOM[a] || !MOMENT[m]) throw new Err(400, 'Liste inconnue.'); const { date } = ici(), E = SANTE?.etat().elements || []; let hier = '';
+    if (!NOM[a] || !MOMENT[m] || m === 'semaine' && a !== 'cuisine') throw new Err(400, 'Liste inconnue.'); const { date } = ici(), E = SANTE?.etat().elements || []; let hier = '';
     if (m === 'ouverture') for (let n = 1; n < 8; n++) { const d = recule(date, n); if (!jourOuvert(b, d)) continue; if (trouver(d, b, a, 'ouverture') && !trouver(d, b, a, 'fermeture')) hier = d; break; }
-    return { app: a, boutique: b, nom: BOUTIQUES[b].nom, moment: m, date, hier, equipe: equipe(b), points: plate(a, m).map(({ sante, ...p }) => { const x = sante && E.find(e => e.id === sante)?.boutiques?.find(y => y.id === b); return x ? { ...p, direct: { niveau: x.niveau, texte: x.texte } } : p; }) };
+    return { app: a, boutique: b, nom: BOUTIQUES[b].nom, moment: m, date, hier, equipe: equipe(b), points: points(a, m, b).map(({ sante, ...p }) => { const x = sante && E.find(e => e.id === sante)?.boutiques?.find(y => y.id === b); return x ? { ...p, direct: { niveau: x.niveau, texte: x.texte } } : p; }) };
   }
   const mail = (sujet, lignes) => { const a = reglages().alerteMail; if (a && envoyer) Promise.resolve(envoyer(a, sujet, lignes.join('\n'))).catch(e => console.error('contrôle, e-mail', e.message)); };
   /** q = { app, moment, nom, points: { id: { ok, v, note } }, force, raison } ; compte = the signed-in account, already checked */
   function enregistrer(q, b, compte) {
-    const a = q.app, m = q.moment; if (!NOM[a] || !MOMENT[m] || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.');
+    const a = q.app, m = q.moment; if (!NOM[a] || !MOMENT[m] || m === 'semaine' && a !== 'cuisine' || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.');
     const net = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), nom = net(q.nom, 40); if (nom.length < 2) throw new Err(400, 'Indiquez votre nom.');
-    const { date, heure } = ici(), deja = q.essai ? null : trouver(date, b, a, m); if (deja) return { ...deja, deja: true };
+    const { date, heure } = ici(), deja = q.essai ? null : m === 'semaine' ? faitSemaine(b, date) : trouver(date, b, a, m), PT = points(a, m, b); if (deja) return { ...deja, deja: true };
     const force = q.force === true, raison = net(q.raison, 300); if (force && raison.length < 5) throw new Err(400, 'Indiquez la raison.');
-    const points = {}, ecarts = [];
-    for (const p of plate(a, m)) {
+    const reponses = {}, ecarts = [];
+    for (const p of PT) {
       const x = q.points?.[p.id] || {}, note = net(x.note, 300); let v = null, bon = x.ok === true;
       if (p.temp && bon) { v = typeof x.v === 'number' ? x.v : parseFloat(String(x.v ?? '').replace(',', '.').replace('−', '-')); if (!Number.isFinite(v) || v < -60 || v > 90) { if (!force) throw new Err(400, `Indiquez la température : ${p.t}.`); v = null; } else if (v < p.temp[0] || v > p.temp[1]) bon = false; }
-      if (x.ok !== true && x.ok !== false) { if (!force) throw new Err(400, `Il manque une réponse : ${p.t}.`); points[p.id] = { ok: null }; continue; }
+      if (x.ok !== true && x.ok !== false) { if (!force) throw new Err(400, `Il manque une réponse : ${p.t}.`); reponses[p.id] = { ok: null }; continue; }
       if (!bon && !note && !force) throw new Err(400, `Dites ce que vous avez fait : ${p.t}.`);
-      points[p.id] = { ok: bon, ...(v === null ? {} : { v }), ...(note ? { note } : {}) }; if (!bon) ecarts.push(`${p.t}${v === null ? '' : ` : ${String(v).replace('.', ',')} °C`}${note ? ` (${note})` : ''}`);
+      reponses[p.id] = { ok: bon, ...(v === null ? {} : { v }), ...(note ? { note } : {}) }; if (!bon) ecarts.push(`${p.t}${v === null ? '' : ` : ${String(v).replace('.', ',')} °C`}${note ? ` (${note})` : ''}`);
     }
-    const r = { date, heure, boutique: b, app: a, moment: m, nom, compte: compte?.nom || '', points, ...(force ? { force: true, raison } : {}) };
+    const r = { date, heure, boutique: b, app: a, moment: m, nom, compte: compte?.nom || '', points: reponses, ...(m === 'semaine' ? { noms: Object.fromEntries(PT.map(p => [p.id, p.t])) } : {}), ...(force ? { force: true, raison } : {}) };
     if (q.essai) return { ...r, essai: true }; /* tried from the settings: nothing kept, nothing sent */
     fs.mkdirSync(DIR, { recursive: true }); ecrire(F(date.slice(0, 7)), [...duMois(date.slice(0, 7)), r]); memo.clear();
-    if (force || ecarts.length) { const manque = plate(a, m).filter(p => points[p.id].ok === null);
+    if (force || ecarts.length) { const manque = PT.filter(p => reponses[p.id].ok === null);
       mail(`MamaBoon ${BOUTIQUES[b].nom}, ${MOMENT[m].toLowerCase()} ${NOM[a]} : ${force ? 'liste non terminée' : `${ecarts.length} point${ecarts.length > 1 ? 's' : ''} à voir`}`, [`${MOMENT[m]} ${NOM[a]}, ${BOUTIQUES[b].nom}, ${date.split('-').reverse().join('/')} à ${heure}, par ${nom}.`, '', ...(force ? [`Passé sans finir la liste. Raison : ${raison}`, ...manque.map(p => `- non vérifié : ${p.t}`), ''] : []), ...(ecarts.length ? ['Problèmes signalés :', ...ecarts.map(x => `- ${x}`)] : [])]); }
     return r;
   }
@@ -86,17 +90,18 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   function passage(force = false) {
     const t = maintenant(); if (!reglages().alerteMail || !force && t - verif < 6e4) return; verif = t; const { date, heure } = ici(t), h = min(heure), f = path.join(DIR, 'rappels.json'); let R = null;
     for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, date)) continue; const [o, fin] = bornes(b);
+      if (h >= fin + RETARD && !faitSemaine(b, date) && (!SANTE || SANTE.enService(`cuisine:${b}`))) { R ||= lire(f, {}); const k = b + ':semaine', s = debutSemaine(b, date); if (R[k] !== s) { R[k] = s; fs.mkdirSync(DIR, { recursive: true }); ecrire(f, R); mail(`MamaBoon ${BOUTIQUES[b].nom} : contrôle du stock de la semaine pas fait`, [`Le contrôle des dates et de l’aspect du stock n’a pas été fait à ${BOUTIQUES[b].nom}. Il reste proposé dans l’appli Cuisine.`]); } }
       for (const a of Object.keys(NOM)) { const m = h >= fin + RETARD ? 'fermeture' : h >= o && h < o + 120 ? 'ouverture' : ''; if (!m || SANTE && !SANTE.enService(`${a}:${b}`) || trouver(date, b, a, m)) continue;
         R ||= lire(f, {}); const k = `${b}:${a}:${m}`; if (R[k] === date) continue; R[k] = date; fs.mkdirSync(DIR, { recursive: true }); ecrire(f, R);
         mail(`MamaBoon ${BOUTIQUES[b].nom} : liste ${m === 'ouverture' ? 'd’ouverture' : 'de fermeture'} ${NOM[a]} pas terminée`, [`Il est ${heure} et la liste ${m === 'ouverture' ? 'd’ouverture' : 'de fermeture'} de l’appli ${NOM[a]} n’est pas terminée à ${BOUTIQUES[b].nom}.`]); } }
   }
   /** Last 7 days. court = how a name is shortened for the team feed (first name and initial, no note) ; nothing = the back office, everything */
   function bilan(court = null) { const noms = !court;
-    const { date, heure } = ici(), h = min(heure), J = []; for (let n = 0; n < 7; n++) { const d = recule(date, n);
+    const { date, heure } = ici(), h = min(heure), J = [], T = [recule(date, 31).slice(0, 7), date.slice(0, 7)].flatMap((m, i, l) => l.indexOf(m) === i ? duMois(m) : []), debut = (a, b) => T.find(x => x.app === a && x.boutique === b)?.date || (SANTE?.enService(`${a}:${b}`) ? date : '9999'); for (let n = 0; n < 7; n++) { const d = recule(date, n);
       for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, d)) continue; const [o, f] = bornes(b);
-        for (const a of Object.keys(NOM)) for (const m of Object.keys(MOMENT)) { const r = trouver(d, b, a, m), ligne = { date: d, boutique: BOUTIQUES[b].nom, app: NOM[a], moment: MOMENT[m] };
-          if (!r) { const attendu = n || h >= (m === 'ouverture' ? o : f + RETARD); J.push({ ...ligne, etat: attendu ? 'manque' : 'avenir' }); continue; }
-          const P = plate(a, m), pb = P.filter(p => r.points[p.id]?.ok === false).map(p => `${p.t}${noms && r.points[p.id].note ? ` : ${r.points[p.id].note}` : ''}`);
+        for (const a of Object.keys(NOM)) for (const m of Object.keys(MOMENT)) { if (m === 'semaine' && (a !== 'cuisine' || d !== debutSemaine(b, d) && !trouver(d, b, a, m))) continue; const r = m === 'semaine' && d === debutSemaine(b, d) ? trouver(d, b, a, m) || (faitSemaine(b, date < recule(d, -6) ? date : recule(d, -6)) ? 'plus tard' : null) : trouver(d, b, a, m); if (r === 'plus tard') continue; const ligne = { date: d, boutique: BOUTIQUES[b].nom, app: NOM[a], moment: MOMENT[m] };
+          if (!r) { if (n && d < debut(a, b)) continue; const attendu = n || h >= (m === 'ouverture' ? o : f + RETARD); J.push({ ...ligne, etat: attendu && d >= debut(a, b) ? 'manque' : 'avenir' }); continue; }
+          const P = m === 'semaine' ? Object.entries(r.noms || {}).map(([id, t]) => ({ id, t })) : plate(a, m), pb = P.filter(p => r.points[p.id]?.ok === false).map(p => `${p.t}${noms && r.points[p.id].note ? ` : ${r.points[p.id].note}` : ''}`);
           J.push({ ...ligne, etat: r.force ? 'force' : pb.length ? 'probleme' : 'ok', heure: r.heure, problemes: pb, ...(r.force && noms ? { raison: r.raison } : {}), temp: P.filter(p => p.temp && Number.isFinite(r.points[p.id]?.v)).map(p => `${p.t} ${String(r.points[p.id].v).replace('.', ',')} °C`), nom: court ? court(r.nom) : r.nom }); } } }
     return J;
   }

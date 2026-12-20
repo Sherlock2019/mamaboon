@@ -557,3 +557,4 @@ main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"
 /* 8 groups with Architecture: one line from about 1420 px */@media(min-width:1241px) and (max-width:1600px){#app>header{gap:12px}#app>header nav{gap:0}#app>header nav .grp{font-size:14.5px;padding:8px 7px}#app>header .moi{gap:8px}#app>header .moi button{font-size:13px}}@media(min-width:1241px) and (max-width:1420px){#app>header nav .grp{font-size:13.5px;padding:8px 5px}#app>header img{width:110px}}
 /* stacked calendar rows on phones: the column titles ran together */@media(max-width:640px){#b-cal thead{display:none}}
 /* sales by hour: scrolls inside its card on phones */#cal-v{overflow-x:auto;max-width:100%}
+#g-vj td button{min-height:44px;padding:0 16px;border:2px solid #033217;border-radius:99px;background:#fff;color:#033217;font:inherit;font-weight:700;cursor:pointer}#g-vj h3{margin:18px 0 6px}

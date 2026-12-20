@@ -4,13 +4,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import { execFile } from 'node:child_process';
 
 export const APPLIS = { caisse: 'Caisse', cuisine: 'Cuisine', retrait: 'Écran de retrait', borne: 'Borne de commande' };
 const SILENCE = 12e4, EN_SERVICE = 15, JOUR = 864e5; // 2 min of silence; « in service » = at least 15 minutes of use in the last 7 days
 const RANG = { ok: 0, inactif: 0, attention: 1, panne: 2 };
 
-export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, IMP, envoyer = null, maintenant = () => Date.now(), psql = null }) {
+export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, IMP, envoyer = null, maintenant = () => Date.now(), psql = null, adresses = [], lireCert = null }) {
   const F = path.join(DATA, 'sante.json'), lire = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
   const V = { vu: {}, minutes: {}, ...lire(F) }; let ecrit = 0;
   const ici = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
@@ -43,9 +44,15 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
     let n = 0, t = maintenant(); try { const D = path.join(DATA, 'mails'); for (const f of fs.readdirSync(D)) { if (!f.endsWith('.json') || fs.statSync(path.join(D, f)).mtimeMs < t - JOUR) continue; n += Object.values(lire(path.join(D, f)).erreurs || {}).filter(x => Date.parse(x.le) > t - JOUR).length; } } catch { /* none yet */ }
     return n ? ['attention', `${n} e-mail(s) non envoyé(s) depuis 24 h`] : ['ok', 'aucun échec depuis 24 h'];
   }
-  function disque() { try { const x = fs.statfsSync(DATA), libre = x.bavail / x.blocks * 100, mem = os.freemem() / os.totalmem() * 100; const t = `répond, disque libre ${Math.round(libre)} %`; return [libre < 5 ? 'panne' : libre < 15 || mem < 3 ? 'attention' : 'ok', t]; } catch { return ['ok', 'répond']; } }
+  function disque() { try { const x = fs.statfsSync(DATA), libre = x.bavail / x.blocks * 100, mem = os.freemem() / os.totalmem() * 100; const t = `répond, disque libre ${Math.round(libre)} %`; return [libre < 10 ? 'panne' : libre < 20 || mem < 3 ? 'attention' : 'ok', t]; } catch { return ['ok', 'répond']; } }
   const suivi = (k, max, jamais, bon) => { const vu = V.vu[k]; return !vu ? ['inactif', jamais] : maintenant() - vu < max ? ['ok', bon] : ['panne', `aucun signe de vie, vu ${depuis(maintenant() - vu)}`]; };
   function paris() { const x = lire(path.join(DATA, 'copie-paris.json')).le; if (!x) return ['inactif', 'aucune copie encore']; const s = maintenant() - Date.parse(x); return [s > 36 * 36e5 ? 'attention' : 'ok', `copie complète ${depuis(s)}`]; }
+
+  /* certificates of every address, read twice a day from our own front door: an expired one closes the site without a word */
+  let cert = { le: 0, r: ['inactif', 'pas encore vérifiés'] };
+  const fin = lireCert || (h => new Promise((ok, ko) => { const s = tls.connect({ host: '127.0.0.1', port: 443, servername: h, rejectUnauthorized: false, timeout: 5000 }, () => { const c = s.getPeerCertificate(); s.destroy(); c?.valid_to && tls.checkServerIdentity(h, c) === undefined ? ok(Date.parse(c.valid_to)) : ko(new Error('autre certificat')); }); s.on('error', ko); s.on('timeout', () => { s.destroy(); ko(new Error('délai')); }); }));
+  async function certificats() { const t = maintenant(); if (!adresses.length || t - cert.le < 432e5) return; cert.le = t; const L = []; for (const h of adresses) { try { L.push([h, await fin(h)]); } catch { /* not served here */ } }
+    if (!L.length) { cert.le = t - 432e5 + 36e5; cert.r = ['inactif', 'pas d’adresse sécurisée ici']; return; } L.sort((a, b) => a[1] - b[1]); const j = Math.floor((L[0][1] - t) / JOUR); cert.vu = t; cert.r = [j < 7 ? 'panne' : j < 20 ? 'attention' : 'ok', j < 0 ? `certificat expiré : ${L[0][0]}` : `${L.length} adresses, valables encore ${j} jours${j < 20 ? ` : ${L[0][0]}` : ''}`]; }
 
   /** { le, niveau, elements: [{ id, nom, niveau, texte, boutiques? }], problemes: [text] } */
   function etat() {
@@ -53,7 +60,7 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
     const deux = (id, nom, f) => { const l = Object.keys(BOUTIQUES).map(b => { const [niveau, texte] = f(b); return { id: b, nom: BOUTIQUES[b].nom, niveau, texte }; }); E.push({ id, nom, niveau: l.some(x => x.niveau === 'ok') && !l.some(x => RANG[x.niveau]) ? 'ok' : l.reduce((m, x) => RANG[x.niveau] > RANG[m] ? x.niveau : m, 'inactif'), boutiques: l }); };
     for (const [a, nom] of Object.entries(APPLIS)) deux(a, nom, b => appli(a, b));
     deux('imprimante', 'Imprimante à tickets', b => imprimante(b, s));
-    un('serveur', 'Serveur de commandes', disque()); un('postgres', 'PostgreSQL', postgres()); un('courriels', 'E-mails', courriels());
+    un('serveur', 'Serveur de commandes', disque()); un('certificats', 'Adresses sécurisées', cert.r); un('postgres', 'PostgreSQL', postgres()); un('courriels', 'E-mails', courriels());
     un('paiement', 'Paiement en ligne', Object.entries(s.methodes || {}).some(([m, x]) => x && !['boutique', 'facture'].includes(m)) ? ['ok', 'activé'] : ['inactif', 'pas encore activé']);
     un('equipe', 'MamaBoon Team', suivi('equipe', 9e5, 'pas encore connectée', 'lit les chiffres')); un('paris', 'Serveur de secours à Paris', paris());
     const problemes = E.flatMap(e => e.boutiques ? e.boutiques.filter(x => RANG[x.niveau]).map(x => ({ id: e.id, niveau: x.niveau, texte: `${e.nom}, ${x.nom} : ${x.texte}` })) : RANG[e.niveau] ? [{ id: e.id, niveau: e.niveau, texte: `${e.nom} : ${e.texte}` }] : []).sort((a, b) => RANG[b.niveau] - RANG[a.niveau]);
@@ -86,6 +93,8 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
         await envoyer(a, neuves.length ? `MamaBoon, panne : ${neuves.map(([k]) => k).join(' ; ')}` : `MamaBoon, rétabli : ${retablies.map(([k]) => k).join(' ; ')}`, [...(neuves.length ? ['EN PANNE', ...neuves.map(([, x]) => `- ${x.texte} (depuis ${h(x.depuis)})`), ''] : []), ...(retablies.length ? ['DE NOUVEAU EN MARCHE', ...retablies.map(([k]) => `- ${k}`), ''] : []), 'Heures de Paris. Le schéma en direct : back office, section Architecture.'].join('\n'), schema(E0, neuves.length ? `Panne : ${neuves.map(([k]) => k).join(' ; ')}` : `Rétabli : ${retablies.map(([k]) => k).join(' ; ')}`, lignes));
         V.mails.n++; for (const [, x] of neuves) x.envoye = t;
       }
+      /* kept 60 days for the weekly report; its own list, so a full mailbox never hides a breakdown */
+      { const I = (V.incidents ||= []).filter(x => (x.a || t) > t - 60 * JOUR); for (const k of new Set(P.map(cle))) if (!I.some(x => x.k === k && !x.a)) I.push({ k, de: t }); for (const x of I) if (!x.a && !P.some(p => cle(p) === x.k)) x.a = t; V.incidents = I.filter(x => !x.a || x.a - x.de >= TENUE); }
       for (const [k, x] of finies) if (!x.envoye || V.mails.n <= MAX) delete A[k];
       ecrire(F, { ...lire(F), ...V });
     } catch (e) { console.error('alerte e-mail', e.message); } finally { occupe = false; }
@@ -105,6 +114,8 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
       try { await envoyer(a, sujet, corps, schema(e, sujet, corps, [b])); ecrire(F, { ...lire(F), ...V }); } catch (x) { delete V.matin[b]; console.error('bilan du matin', x.message); }
     }
   }
-  const passage = async (force = false) => { const t = maintenant(); if (!force && t - verif < 6e4) return; await surveiller(force); await matin(); };
-  return { matin, enService, passage, battre: k => { battre(k); passage(); }, etat, ouverte, surveiller, schema };
+  const passage = async (force = false) => { const t = maintenant(); if (!force && t - verif < 6e4) return; await certificats(); await surveiller(force); await matin(); };
+  /** for the weekly report and the list of routines */
+  const incidents = de => (V.incidents || []).filter(x => (x.a || maintenant()) > de), suivi2 = () => ({ verif, niveau: etat().niveau, matin: V.matin || {}, certificats: cert.vu ? { le: new Date(cert.vu).toISOString(), ok: cert.r[0] !== 'panne', texte: cert.r[1] } : null, paris: (x => x ? { le: x, ok: paris()[0] === 'ok', texte: paris()[1] } : null)(lire(path.join(DATA, 'copie-paris.json')).le) });
+  return { incidents, suivi: suivi2, certificats, matin, enService, passage, battre: k => { battre(k); passage(); }, etat, ouverte, surveiller, schema };
 }
