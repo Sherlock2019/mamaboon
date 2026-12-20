@@ -34,10 +34,14 @@ export function creerImpression(C) {
       ...v.lignes.flatMap(l => [[`${l.q} x ${l.nom}`, { g: 1 }]]), ['-'], ...(v.note ? [['NOTE : ' + v.note, { b: 1 }], ['-']] : []), ...(v.etiquettes.length ? [['Étiquettes : ' + v.etiquettes.join(', ')]] : []),
       [c.nom + (c.societe ? ', ' + c.societe : ''), { b: 1 }], ...(c.tel ? [['Tél. ' + c.tel]] : []), ...(c.adresse ? [[c.adresse]] : []), ...(v.acces ? [['Accès : ' + v.acces]] : []), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' % : -' + euros(v.remise.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte, { b: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
 
-  const ajouter = (b, cle, commande, data, s) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false; const copies = conf(s, b).copies;
+  /* the customer's paper: no phone, no e-mail, no full name (it is left on the counter) */
+  const ticketClient = (v, large) => escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ['MamaBoon Gourmet', { c: 1, b: 1 }], [v.boutiqueNom, { c: 1 }], ['-'], ['VOTRE NUMÉRO', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
+    ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { b: 1 }]), ['-'], ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte], [`${v.date.split('-').reverse().join('/')} ${v.heure || ''}`.trim()], [v.id], ['-'], ['Votre numéro s’affiche à l’écran quand votre commande est prête.', { c: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large);
+
+  const ajouter = (b, cle, commande, data, s, copies = conf(s, b).copies) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false;
     d.jobs.push({ id: crypto.randomBytes(8).toString('hex'), cle, commande, boutique: b, le: new Date().toISOString(), etat: 'attente', data: Buffer.concat(Array(copies).fill(data)).toString('base64') }); d.jobs = d.jobs.slice(-400); ecrire(F, d); return true; };
-  /** Queue a ticket for an order, once per type (new, to confirm, cancelled). forcer = printed again on request. */
-  const imprimer = (v, type, s, forcer = false) => { const p = conf(s, v.boutique); if (!p.actif || !p.ip) { if (forcer) throw new Err(400, 'Aucune imprimante active pour cette boutique (administration, « Caisse & plateformes »).'); return false; } return ajouter(v.boutique, forcer ? '' : v.id + ':' + type, v.id, ticket(v, type, p.large), s); };
+  /** Queue a ticket for an order, once per type (new, to confirm, cancelled, client = the customer's paper once paid). forcer = printed again on request. */
+  const imprimer = (v, type, s, forcer = false) => { const p = conf(s, v.boutique); if (!p.actif || !p.ip) { if (forcer) throw new Err(400, 'Aucune imprimante active pour cette boutique (administration, « Caisse & plateformes »).'); return false; } return ajouter(v.boutique, forcer ? '' : v.id + ':' + type, v.id, type === 'client' ? ticketClient(v, p.large) : ticket(v, type, p.large), s, type === 'client' ? 1 : undefined); };
   const etat = (b, s) => { const p = conf(s, b), d = lire(), j = d.jobs.filter(x => x.boutique === b), att = j.filter(x => x.etat === 'attente' && Date.now() - Date.parse(x.le) < PERIME), vu = d.vu[b] || null; return { actif: p.actif, vu, enLigne: !!vu && Date.now() - Date.parse(vu) < 6e4, attente: att.length, erreur: att.find(x => x.erreur)?.erreur || '', dernier: j.filter(x => x.etat === 'ok').at(-1)?.fin || null }; };
 
   /* ── the pont in the shop ── */

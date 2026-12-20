@@ -23,6 +23,9 @@ const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant
 /* the counter shows V3's menu (owner, 19 Dec 2026): same sections, same order, same dishes. Keep in step with SECS in gourmet/js/v2.js */
 const GROUPES = [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
 
+/* first name and initial of the last name: what the pickup screen, the customer's card and the customer's ticket show */
+export const nomCourt = o => { const m = String(o.client?.nom || '').trim().split(/\s+/).filter(Boolean); if (!m.length || /^client (au comptoir|essai)$/i.test(m.join(' '))) return ''; const cap = w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'); return (cap(m[0]).slice(0, 14) + (m.length > 1 && /^\d{1,3}$/.test(m.at(-1)) ? ' ' + m.at(-1) : m.length > 1 ? ' ' + m.at(-1).charAt(0).toLocaleUpperCase('fr') + '.' : '')); };
+
 export function creerCuisine(C) {
   const { STOCK, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
   const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
@@ -45,8 +48,8 @@ export function creerCuisine(C) {
     const pied = `${en ? 'Questions? Call the shop' : 'Une question ? Appelez la boutique'} : ${B.tel}\nMamaBoon ${B.nom}, ${B.adresse}`, bonjour = `${en ? 'Hello' : 'Bonjour'} ${o.client.nom},`;
     if (type === 'annule') return { sujet: `${pre}${en ? 'Order cancelled' : 'Commande annulée'} ${o.id}`, corps: [bonjour, en ? `We are sorry: your order ${o.id} for ${quand} is cancelled${RAISONS[A.raison] ? ', because ' + RAISONS[A.raison][2] : ''}.` : `Nous sommes désolés : votre commande ${o.id} du ${quand} est annulée${RAISONS[A.raison] ? ', car ' + RAISONS[A.raison][1] : ''}.`, ...(A.message ? [A.message] : []), argentAnnule(o, en), detail(o, en), pied].join('\n\n') };
     const recue = type === 'recue', lieu = liv ? `${en ? 'Delivery' : 'Livraison'} : ${quand}\n${en ? 'Address' : 'Adresse'} : ${o.client.adresse || ''}` : `${en ? 'Pickup' : 'Retrait'} : ${quand}\nMamaBoon ${B.nom}, ${B.adresse}`;
-    return { sujet: `${pre}${recue ? (en ? 'We received your order' : 'Commande reçue') : en ? 'Order confirmed' : 'Commande confirmée'} ${o.id}`,
-      corps: [bonjour, recue ? (en ? 'We received your order. The shop will call you to confirm the delivery price and the payment.' : 'Nous avons bien reçu votre commande. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.') : en ? 'Thank you, your order is confirmed.' : 'Merci, votre commande est confirmée.', `${en ? 'Order' : 'Commande'} ${o.id}${o.num && !liv ? `\n${en ? 'Your pickup number' : 'Votre numéro de retrait'} : ${o.num}` : ''}\n${lieu}`, detail(o, en), `${en ? 'Payment' : 'Paiement'} : ${payeClient(o, en)}`, `${en ? 'Follow your order' : 'Suivre votre commande'} : ${retour(o)}`, pied].join('\n\n') };
+    return { sujet: `${pre}${recue ? (en ? 'We received your order' : 'Commande reçue') : en ? 'Order confirmed' : 'Commande confirmée'} ${o.id}${o.num && !liv ? (en ? `, pickup number ${o.num}` : `, numéro de retrait ${o.num}`) : ''}`,
+      corps: [bonjour, ...(o.num && !liv ? [`${en ? 'Your pickup number' : 'Votre numéro de retrait'} : ${o.num}${nomCourt(o) ? `\n${en ? 'Name' : 'Nom'} : ${nomCourt(o)}` : ''}\n${en ? 'It shows on the shop screen when your order is ready.' : 'Il s’affiche sur l’écran de la boutique quand votre commande est prête.'}`] : []), recue ? (en ? 'We received your order. The shop will call you to confirm the delivery price and the payment.' : 'Nous avons bien reçu votre commande. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.') : en ? 'Thank you, your order is confirmed.' : 'Merci, votre commande est confirmée.', `${en ? 'Order' : 'Commande'} ${o.id}\n${lieu}`, detail(o, en), `${en ? 'Payment' : 'Paiement'} : ${payeClient(o, en)}`, `${en ? 'Follow your order' : 'Suivre votre commande'} : ${retour(o)}`, pied].join('\n\n') };
   }
   function mailShop(o, type) {
     const T = { recue: 'Livraison à confirmer', confirme: 'Nouvelle commande', annule: 'Commande annulée' }[type], A = o.annulation || {}, c = o.client, B = BOUTIQUES[o.boutique];
@@ -80,7 +83,9 @@ export function creerCuisine(C) {
   }
   const prevoir = (id, ms, essai = 0) => { clearTimeout(prevus.get(id)); const t = setTimeout(() => traiter(id, essai), ms); t.unref?.(); prevus.set(id, t); };
   /** Called after every order save. */
-  const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
+  const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages());
+    /* owner, 20 Dec 2026: « have each order print also a pickup ticket after payment »: one paper for the customer (number, first name, dishes), once, as soon as it is paid */
+    if (t === 'confirme' && o.payeLe && o.num && !livree(o)) IMP.imprimer({ ...vue(o), appel: nomCourt(o) }, 'client', reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
 
   /* ── sign-in of both apps: accounts with « Commandes » or the « Caissier » right ── */
   const droit = u => peut(u, 'commandes') || peut(u, 'appcaisse');
@@ -135,7 +140,7 @@ export function creerCuisine(C) {
     const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
     const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
     /* owner, 20 Dec 2026: « with name of customer and order number ». The screen faces the street: first name and the initial of the last name only, never the full name */
-    const court = o => { const m = String(o.client?.nom || '').trim().split(/\s+/).filter(Boolean); if (!m.length || /^client (au comptoir|essai)$/i.test(m.join(' '))) return ''; const cap = w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'); return (cap(m[0]).slice(0, 14) + (m.length > 1 && /^\d{1,3}$/.test(m.at(-1)) ? ' ' + m.at(-1) : m.length > 1 ? ' ' + m.at(-1).charAt(0).toLocaleUpperCase('fr') + '.' : '')); };
+    const court = nomCourt;
     /* owner, 20 Dec 2026: « give the time estimate from the kitchen as well ». A booked pickup time is the estimate; « as soon as possible »
        = when the order came in + the shop's preparation time (admin › V2 › Préparation). Past it, still cooking: « bientôt », never a time already gone */
     const pm = Math.max(5, Number(reglages().v2?.boutiques?.[b]?.prep) || 20), hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });

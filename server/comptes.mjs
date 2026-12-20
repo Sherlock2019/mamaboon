@@ -27,7 +27,7 @@ export function creerComptes(C) {
   }
   const exiger = req => { const c = qui(req); if (!c) throw new Err(401, 'Connectez-vous à votre compte.'); return c; };
   const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, bonus: BONUS.etat(c.id),
-    commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
+    commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, num: o.num && !o.coursier && (!o.mode || o.mode === 'retrait') ? o.num : '', le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
   const sansBalise = (v, max, nom, oblig) => { const t = texte(v, max, nom, oblig); if (/[<>]/.test(t)) throw new Err(400, `${nom} invalide.`); return t; };
   function fiche(b) {
     const prenom = sansBalise(b.prenom, 60, 'Prénom'), nom = sansBalise(b.nom, 60, 'Nom'), tel = texte(b.tel, 25, 'Téléphone'), naissance = texte(b.naissance, 10, 'Date de naissance', false), codePostal = texte(b.codePostal, 10, 'Code postal', false), genre = ['femme', 'homme', 'autre'].includes(b.genre) ? b.genre : '';
