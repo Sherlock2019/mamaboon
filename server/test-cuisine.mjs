@@ -127,6 +127,18 @@ try {
   /* shop addresses */
   t('shop address checked', (await A({ antibes: 'non', sophia: 'a@b.fr' })).s === 400); t('shop address saved', (await A({ antibes: 'antibes@example.com', sophia: 'sophia@example.com' })).b.mails?.antibes === 'antibes@example.com');
   const v2 = (await req('GET', '/api/admin/v2/etat', null, 'admin')).b; t('counter and test orders not in the web sales', !v2.ventes?.antibes?.retrait, v2.ventes);
+  { /* Boon Brain calendar (owner, 20 Dec 2026) */
+    fs.writeFileSync(D + '/calendrier-ecoles.json', JSON.stringify({ le: '2026-12-20T06:00:00.000Z', source: 'test', periodes: [{ titre: 'Vacances d’Hiver', debut: '2027-02-20', fin: '2027-03-07' }] }));
+    const c = (await req('GET', '/api/admin/calendrier?de=2026-12-20&a=2027-12-31', null, 'admin')).b, E = c.evenements || [];
+    t('calendar: public holidays calculated (Easter Monday 2027 = 29 March)', E.some(e => e.debut === '2027-01-01' && e.type === 'ferie') && E.some(e => e.debut === '2027-03-29' && /Pâques/.test(e.titre)), E.filter(e => e.type === 'ferie').map(e => e.debut));
+    t('calendar: school holidays zone B from the saved reading, events with source and check date', E.some(e => e.type === 'ecole' && e.debut === '2027-02-20') && E.some(e => /Festival de Cannes/.test(e.titre) && e.debut === '2027-05-11' && /^https:/.test(e.source) && e.verifie) && E.some(e => e.confirme === false));
+    t('calendar: a bad link is refused', (await req('POST', '/api/admin/calendrier', { titre: 'X', lieu: 'antibes', type: 'culture', debut: '2027-01-10', source: 'javascript:alert(1)' }, 'admin')).s === 400);
+    const n = (await req('POST', '/api/admin/calendrier', { titre: 'Salon test', lieu: 'sophia', type: 'affaires', debut: '2027-01-10', fin: '2027-01-11', source: 'https://example.com' }, 'admin')).b;
+    const c2 = (await req('GET', '/api/admin/calendrier?de=2027-01-01&a=2027-01-31', null, 'admin')).b.evenements;
+    t('calendar: the administrator adds and removes an event', c2.some(e => e.id === n.id && e.ajoute) && (await req('POST', '/api/admin/calendrier/retirer', { id: n.id }, 'admin')).s === 200 && !(await req('GET', '/api/admin/calendrier?de=2027-01-01&a=2027-01-31', null, 'admin')).b.evenements.some(e => e.id === n.id), n);
+    const d = await (await fetch(U + '/api/equipe/donnees', { headers: { authorization: 'Bearer ' + 'e'.repeat(40) } })).json();
+    t('calendar: the team feed has it', d.calendrier?.evenements?.some(e => e.type === 'ferie') && d.calendrier.ecoles.le);
+  }
   t('password change closes the tablet', (await req('POST', '/api/admin/moi/motdepasse', { ancien: 'dzien', nouveau: 'nouveau-mdp-1', motdepasse: 'nouveau-mdp-1' }, 'admin')).s === 200 && (await req('GET', '/api/cuisine/commandes', null, K)).s === 401);
   { /* the team app's feed (owner, 20 Dec 2026): key required, figures only, no customer details */
     const f = (h = {}) => fetch(U + '/api/equipe/donnees?jours=30', { headers: h });

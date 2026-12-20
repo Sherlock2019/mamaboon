@@ -16,6 +16,7 @@ import { creerComptes } from './comptes.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
 import { creerClub } from './club.mjs';
 import { creerEquipe } from './equipe.mjs';
+import { creerCalendrier } from './calendrier.mjs';
 import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
@@ -682,7 +683,9 @@ const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, re
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
 const V3_CARTE = new Function(src + '\nreturn { reelles: PHOTOS_REELLES, absents: CARTE.flatMap(x => x.plats.filter(p => p.indispo).map(p => p.id)) };')();
 const CUISINE = creerCuisine({ STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
-const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, Err, egal, limite, env });
+const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
+if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
+const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, Err, egal, limite, env });
 apresCmd = CUISINE.apresCmd;
 
 async function route(req, res, u) {
@@ -906,6 +909,11 @@ async function route(req, res, u) {
     /* MamaBoon Club dashboard (owner, 20 Dec 2026): customers, statuses, points, covers, basket, channels; a shop account sees its shop only */
     if (m === 'GET' && p === '/api/admin/club') { const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31', bq = boutiqueDe(moi) || u.searchParams.get('b') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a) || (bq && !BOUTIQUES[bq])) throw new Err(400, 'Période ou boutique invalide.'); return envoyer(CLUB.tableau({ de, a, b: bq })); }
+    /* Boon Brain calendar (calendrier.mjs): read by everyone signed in; adding and removing events is for the administrator */
+    if (m === 'GET' && p === '/api/admin/calendrier') { const de = u.searchParams.get('de') || new Date().toISOString().slice(0, 10), a = u.searchParams.get('a') || '2999-12-31';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.'); return envoyer({ ...CAL.etat(), evenements: CAL.liste({ de, a }) }); }
+    if (m === 'POST' && p === '/api/admin/calendrier') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAL.ajouter(await lireJson(req))); }
+    if (m === 'POST' && p === '/api/admin/calendrier/retirer') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); CAL.retirer(String((await lireJson(req)).id || '')); return envoyer({ ok: true }); }
     if (m === 'POST' && p === '/api/admin/club/regles') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CLUB.regler(await lireJson(req))); }
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {

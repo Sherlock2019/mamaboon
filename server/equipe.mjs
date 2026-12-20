@@ -21,7 +21,7 @@ const chantiersListe = () => { if (chantiersCache) return chantiersCache;
 
 /* VAT on a sale, same rule as Boon Brain (gestion.js tvaVente): 20 % on alcohol, 10 % on food */
 const tvaVente = l => /bi[eè]re|\bvin\b|champagne|spritz|cocktail|mule|ros[ée] de|blanc de|rouge de/i.test(l.p) && !/virgin|sans alcool|mocktail/i.test(l.p) ? 20 : 10;
-export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], gestion, reglages, STOCK, BOUTIQUES, CARTE = [], FORMULES = [], MENUS_EQUIPE = [], CLUB, Err, egal, limite, env = process.env, maintenant = () => Date.now() }) {
+export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CAL = null, gestion, reglages, STOCK, BOUTIQUES, CARTE = [], FORMULES = [], MENUS_EQUIPE = [], CLUB, Err, egal, limite, env = process.env, maintenant = () => Date.now() }) {
   /* a customer as the team sees them: first name and initial, never e-mail, phone, birth date or address */
   const court = n => { const [p = '', f = ''] = String(n || '').trim().split(/\s+/); return p ? p + (f ? ' ' + f[0].toUpperCase() + '.' : '') : 'Client'; };
   /* Boon Brain's demo sales, same formula as gestion.js caDemoJour (closed on Sunday, +25 % Friday and Saturday) */
@@ -65,6 +65,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], ge
     const lun = plus(auj, -jw(auj)), sem = (g.heures || []).filter(h => h.jour >= lun && h.jour < plus(lun, 7));
     return {
       le: new Date(maintenant()).toISOString(), aujourdhui: auj, de, demo,
+      calendrier: CAL ? { ...CAL.etat(), evenements: CAL.liste({ de: auj, a: plus(auj, 180) }) } : null,
       chantiers: chantiersListe().map(c => { const x = (g.chantiers || []).find(y => y.id === c.id) || {}; return { ...c, etat: x.etat || 'afaire', note: x.note || '', maj: x.maj || '' }; }), boutiques: Object.fromEntries(shops.map(b => [b, BOUTIQUES[b]?.nom || b])),
       commandes: { parJour: Object.values(parJour).map(x => ({ ...x, ca: r2(x.ca), site: r2(x.site), kiosque: r2(x.kiosque), caisse: r2(x.caisse) })).sort((a, b) => a.jour.localeCompare(b.jour)),
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
