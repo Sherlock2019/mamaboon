@@ -1489,7 +1489,7 @@ a.mbc-b1{text-align:center;text-decoration:none;color:inherit;box-sizing:border-
 #la-carte .carte-section{margin:0;padding:0}#la-carte .tc-nom{display:inline-block;margin:20px 0 10px;padding:6px 16px;border-radius:99px;background:#075e45;color:#FCEFD0;font:800 18px/1.3 var(--titre)}#la-carte .cats-v1{margin:12px -16px 0;padding:8px 16px}body.nav-bureau #la-carte .cats-v1{top:var(--menu-h,0px)}
 @media(min-width:900px){.tc-outils{grid-template-columns:minmax(0,1fr) auto}}
 /* ── V1 home page (owner, 16 Dec 2026, drawings): the blue bar keeps the flags and the radio; shop, address, hours, account and sign-up are in the green block ── */
-.v1-accueil .barre>.je-suis,.v1-accueil .barre>.ou-top,.v1-accueil .barre>#horaires,.v1-accueil .ouverture .inscription{display:none!important}
+.v1-accueil .barre>.ou-top,.v1-accueil .barre>#horaires,.v1-accueil .ouverture .inscription{display:none!important}
 .v1-accueil .barre .radio.dans-barre{margin:0 auto 0 10px}
 @media(min-width:861px){.v1-accueil #menu>ul>li.mon-compte,.v1-accueil #menu .inscription.grande{display:none!important}.v1-accueil #menu>ul{padding-left:0}}
 .iv .iv-insc{background:#f7c934;color:#032F17;font-size:15px}.iv .iv-insc:hover{background:#ffd84d}

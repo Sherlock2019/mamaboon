@@ -969,7 +969,7 @@
       boutique = e.target.value; ecrire('boutique', boutique); document.body.dataset.boutique = boutique;
       /* owner 7 Dec 2026: choosing Sophia Antipolis opens Boon Business (not from the basket, where the shop is part of the order) */
       /* franchise page: stay and show that shop's takeover proposal (owner, 8 Dec 2026) */
-      if (page === 'franchise' || V2()) { location.reload(); return; }
+      if (page === 'franchise' || V2() || document.body.classList.contains('v1-accueil')) { location.reload(); return; } /* V1 home: the bar choice reloads the home page for that shop, like the « Je suis à » of the banner (owner, 20 Dec 2026: shop choice in the top bar of every version) */
       if (boutique === 'sophia' && !['panier'].includes(page) && document.body.dataset.vue !== 'business') { location.href = 'business.html' + (params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : ''); return; }
       cadrer();
       $('#horaires').textContent = shop().horaires;
