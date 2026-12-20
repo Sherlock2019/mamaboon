@@ -85,3 +85,5 @@ html,body{margin:0;height:100%;background:var(--vert);color:var(--vert);font-fam
 /* fix (owner 20 Dec 2026 screenshot): dish lines ran wider than their tile and over the name. Keep them inside the tile, never shrink the number or name */.col li>*{flex-shrink:0}.col li .plats{width:100%;min-width:0;overflow:hidden}.col li .plats small{display:block;max-width:100%}
 
 /* owner 20 Dec 2026 (screenshot): 3 orders per row in « C'est prêt ! », full dish names on several lines, no « … » (when more than 6 are ready the dishes hide and numbers shrink, as before) */.col.pret:not(.serre) ul{grid-template-columns:repeat(3,minmax(0,1fr))}.col li .plats small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}.col.pret li .plats small{font-size:min(6cqi,2.1vh,22px)}
+
+/* owner 20 Dec 2026 (red box + arrow): the title sits right after the shop selector; the clock always fits on the right */.tete .esp{text-align:left;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tete time{flex-shrink:0;white-space:nowrap;margin-left:auto}.tete img,.tete .resto{flex-shrink:0}

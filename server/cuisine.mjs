@@ -24,7 +24,7 @@ const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant
 const GROUPES = [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
 
 export function creerCuisine(C) {
-  const { V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
+  const { STOCK, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
   const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
   const fM = id => path.join(DM, id + '.json'), lireM = id => { try { return JSON.parse(fs.readFileSync(fM(id), 'utf8')); } catch { return {}; } };
   const euros = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }).replace(/[\u00a0\u202f]/g, ' ');
@@ -209,7 +209,14 @@ export function creerCuisine(C) {
     const lignes = validerPanier(b, s), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
     const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
-    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: ici.date, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+    /* Boon OS spec 3 (owner, 20 Dec 2026): take-away needs a first name and a mobile; dine-in: optional */
+    if (b.service === 'emporter' && (!nom || !tel)) throw new Err(400, 'À emporter : prénom et téléphone obligatoires.');
+    /* pickup day from today to J+3, inside opening hours (same rules as the website) */
+    const jour = b.date || paris().date; if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Err(400, 'Date invalide.');
+    if (b.date || b.heure) { const k = STOCK.ouvert(bt, jour, b.heure || '', s); if (k) throw new Err(409, k); }
+    if (jour !== paris().date && !b.heure) throw new Err(400, 'Choisissez l’heure de retrait pour un autre jour.');
+    STOCK.prendre(bt, lignes, reglages(), b.essai === true);
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
       client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
     ecrireCmd(o); return [o, false];
   }
@@ -233,7 +240,13 @@ export function creerCuisine(C) {
       return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(vue) });
     }
-    if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id); return envoyer({ menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
+    /* stock from the kitchen or the counter (owner, 20 Dec 2026): out of stock, back on sale, portions left (1 = last portion); same rules on the website */
+    if (m === 'POST' && p === '/api/cuisine/stock') { limite('custk' + moi.id, 600, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : null); if (!bt) throw new Err(400, 'Choisissez une boutique.');
+      const r = STOCK.regleStock(bt, b.id, b.etat, s); return envoyer({ boutique: bt, ...r }); }
+    if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
+      /* pickup days for the counter's date chips: today to J+3, open days only */
+      const jours = Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, Array.from({ length: STOCK.JOURS_MAX + 1 }, (_, n) => new Date(Date.parse(ici.date + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)).filter(d => !STOCK.ouvert(k, d, '', s))]));
+      return envoyer({ jours, restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
     /* printer set from the tablet itself (Android apps): the key goes to that tablet only */
     if (p === '/api/cuisine/imprimante') { const b = m === 'POST' ? await lireJson(req) : {}, bt = bq || (m === 'POST' ? b.boutique : u.searchParams.get('b')); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); if (m !== 'POST') return envoyer(IMP.vueTablette(bt, s));

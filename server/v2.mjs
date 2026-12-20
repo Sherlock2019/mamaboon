@@ -109,12 +109,42 @@ export function creerV2(C) {
   const compter = (ev, b, dev) => { const c = `${paris().date}|${b}|${dev}|${ev}`; tampon[c] = (tampon[c] || 0) + 1; minuterie ||= setTimeout(() => { try { viderStats(); } catch (e) { console.error('v2 stats', e.message); } }, 5000); };
 
   /* ── time slots: opening hours, closed days, preparation time, capacity ── */
+  const JOURS_MAX = 3;
+  /* the counter's check (owner, 20 Dec 2026: « opening hours synchronised »): the day is open and the time inside opening hours; '' = fine */
+  const ouvert = (b, date, h, s) => { const V = reglagesV2(s).boutiques[b], ici = paris().date;
+    if (date < ici || date > plusJours(ici, JOURS_MAX)) return `Retrait possible d’aujourd’hui à J+${JOURS_MAX}.`;
+    if (!JOURS[b].includes(jourSem(date)) || V.fermetures.includes(date)) return 'La boutique est fermée ce jour-là.';
+    if (h && !HEURES[b].some(([de, a]) => enMin(h) >= enMin(de) && enMin(h) <= enMin(a))) return `Hors des horaires d’ouverture (${HEURES[b].map(([de, a]) => de + '–' + a).join(', ')}).`;
+    return ''; };
+  /* stock per shop (owner, 20 Dec 2026: « ruptures de stock synchronisées »). Out of stock = v2.boutiques[b].indispo (site, counter, kiosk);
+     portions left = s.stock[b][id], kept apart from the V2 settings so saving them never resets a count. Taken in the same synchronous step
+     as the check, when the order is created (site or counter): two buyers cannot both get the last portion. At 0 the dish goes out of stock. */
+  const restes = (s, b) => (s.stock || {})[b] || {};
+  function prendre(b, lignes, s, essai = false) {
+    const V = reglagesV2(s).boutiques[b], R = restes(s, b), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
+    if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[b].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
+    const besoin = {}; for (const l of lignes) for (const id of new Set([l.id, ...C.composants(l.id)])) if (Number.isInteger(R[id])) besoin[id] = (besoin[id] || 0) + l.q;
+    const manque = Object.entries(besoin).filter(([id, n]) => n > R[id]);
+    if (manque.length) throw new Err(409, manque.map(([id, n]) => { const l = lignes.find(x => x.id === id || C.composants(x.id).includes(id)); return `${l ? l.nom : id} : plus que ${R[id]} portion${R[id] > 1 ? 's' : ''}`; }).join(', ') + '. Corrigez le panier.');
+    if (!essai && Object.keys(besoin).length) sauver(x => { x.stock ||= {}; const S = (x.stock[b] ||= {}); const fini = [];
+      for (const [id, n] of Object.entries(besoin)) { S[id] = Math.max(0, S[id] - n); if (!S[id]) { delete S[id]; fini.push(id); } }
+      if (fini.length) { x.v2 ||= {}; x.v2.boutiques ||= {}; const B = (x.v2.boutiques[b] ||= {}); B.indispo = [...new Set([...(B.indispo || reglagesV2(x).boutiques[b].indispo), ...fini])]; } });
+  }
+  /* kitchen and counter: « rupture » / back on sale / portions left (1 = last portion) */
+  function regleStock(b, id, etat, s) {
+    if (!IDP.test(id || '')) throw new Err(400, 'Plat inconnu.');
+    if (!(etat === 'dispo' || etat === 'rupture' || (Number.isInteger(etat) && etat >= 1 && etat <= 999))) throw new Err(400, 'Choisissez rupture, disponible ou un nombre de portions (1 à 999).');
+    sauver(x => { x.v2 ||= {}; x.v2.boutiques ||= {}; const B = (x.v2.boutiques[b] ||= {}), l = new Set(B.indispo || reglagesV2(x).boutiques[b].indispo); x.stock ||= {}; const S = (x.stock[b] ||= {});
+      if (etat === 'rupture') { l.add(id); delete S[id]; } else { l.delete(id); if (etat === 'dispo') delete S[id]; else S[id] = etat; } B.indispo = [...l]; });
+    return { indispo: reglagesV2(reglages()).boutiques[b].indispo, restes: restes(reglages(), b) };
+  }
   const occupees = b => toutes().filter(o => o.boutique === b && !o.test && o.statut !== 'annulee' && !(o.statut === 'attente' && Date.now() - Date.parse(o.creeLe) > 18e5));
   function creneaux(b, mode, s, { repas = 0, cmds = occupees(b) } = {}) {
     const V = reglagesV2(s).boutiques[b], L = V.livraison, la = paris(), liv = mode !== 'retrait', out = [];
     const delai = mode === 'entreprise' ? L.entreprise.delaiH * 60 : liv ? L.prep : V.prep;
     const pris = new Map(); for (const o of cmds) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; x[0]++; x[1] += nbRepas(o.lignes); pris.set(c, x); }
-    for (let n = 0; n <= 21; n++) {
+    /* Boon OS spec 3: pickup from today to today + 3 (owner, 20 Dec 2026), was 21 days */
+    for (let n = 0; n <= JOURS_MAX; n++) {
       const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || V.fermetures.includes(date) || (liv && !L.jours.includes(js))) continue;
       const libres = [], pleins = [];
       for (const [de, a] of liv ? [[L.de, L.a]] : HEURES[b]) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
@@ -218,6 +248,7 @@ export function creerV2(C) {
     const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
+    prendre(bt, lignes, reglages(), !!essai);
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
@@ -364,7 +395,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts };
+  return { route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */
