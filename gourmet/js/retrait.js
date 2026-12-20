@@ -15,28 +15,50 @@
   localStorage.setItem('mb-retrait-b', b);
 
   const sonner = () => { if (!ctx || ctx.state !== 'running') return; [[784, 0], [1047, .18], [1319, .36]].forEach(([f, t]) => { const o = ctx.createOscillator(), g = ctx.createGain(), d = ctx.currentTime + t; o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(.0001, d); g.gain.exponentialRampToValueAtTime(.45, d + .03); g.gain.exponentialRampToValueAtTime(.0001, d + .8); o.start(d); o.stop(d + .85); }); };
-  /* « A042 » is read « A, zéro, quatre, deux » so it is understood across a noisy shop */
-  const lire = o => { if (!voix || !window.speechSynthesis || !ctx || ctx.state !== 'running') return; const ch = { 0: 'zéro', 1: 'un', 2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six', 7: 'sept', 8: 'huit', 9: 'neuf' };
-    const n = o.num.charAt(0) + ', ' + [...o.num.slice(1)].map(c => ch[c] ?? c).join(', '), u = new SpeechSynthesisUtterance(`Commande ${n}${o.nom ? ', ' + o.nom.replace(/ (\p{L})\.$/u, ' $1') : ''}. Votre commande est prête.`);
-    u.lang = 'fr-FR'; u.rate = .95; const v = speechSynthesis.getVoices().filter(x => /^fr[-_]FR/i.test(x.lang)); u.voice = v.find(x => /female|femme|denise|amélie|amelie|google/i.test(x.name)) || v[0] || null; speechSynthesis.speak(u); };
+  /* the announcement (owner, 20 Dec 2026): « customer name, order number is ready, please come pick up your order, have a wonderful day »,
+     in French or English with a voice chosen on the screen (owner: « a beautiful French or English voice, chosen in the UI »).
+     « A042 » is read « A, zéro, quatre, deux » so it is understood across a noisy shop */
+  let langue = localStorage.getItem('mb-retrait-langue') === 'en' ? 'en' : 'fr', nomVoix = localStorage.getItem('mb-retrait-nomvoix') || '';
+  const CH = { fr: ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'], en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'] };
+  const phrase = (o, g = langue) => { const n = o.num.charAt(0) + ', ' + [...o.num.slice(1)].map(c => CH[g][c] ?? c).join(', ');
+    const nom = (o.nom || '').replace(/^Mme\b\.?/, g === 'fr' ? 'Madame' : 'Mrs').replace(/^M\.(?=\s)/, g === 'fr' ? 'Monsieur' : 'Mr').replace(/ (\p{L})\.$/u, ' $1');
+    return g === 'en' ? `${nom ? nom + ', ' : ''}order ${n} is ready. Please come and pick up your order. Have a wonderful day!` : `${nom ? nom + ', ' : ''}la commande ${n} est prête. Merci de venir récupérer votre commande. Excellente journée !`; };
+  /* the most natural voices first: online neural voices (Edge « Natural », Google) before the old robotic ones */
+  const note = v => (/natural|neural|online|premium|enhanced/i.test(v.name) ? 40 : 0) + (/google/i.test(v.name) ? 25 : 0) + (/denise|vivienne|eloise|henri|remy|amélie|amelie|audrey|thomas|sonia|libby|ryan|aria|jenny|ava|guy|serena|daniel|samantha/i.test(v.name) ? 15 : 0) + (/^(fr-FR|en-GB)$/i.test(v.lang.replace('_', '-')) ? 10 : 0) - (v.localService === false ? 0 : 2);
+  const voixDe = g => (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => v.lang.toLowerCase().startsWith(g)).sort((a, z) => note(z) - note(a));
+  const parler = t => { const v = voixDe(langue), u = new SpeechSynthesisUtterance(t); u.lang = langue === 'en' ? 'en-GB' : 'fr-FR'; u.rate = .93; u.voice = v.find(x => x.name === nomVoix) || v[0] || null; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+  const lire = o => { if (!voix || !window.speechSynthesis || !ctx || ctx.state !== 'running') return; parler(phrase(o)); };
+  /* the voice panel: drawn once, outside the part redrawn every 3 seconds */
+  const panneau = () => { let d = $('#reglage'); if (!d) { d = document.createElement('dialog'); d.id = 'reglage'; document.body.append(d); }
+    const v = voixDe(langue); if (nomVoix && !v.some(x => x.name === nomVoix)) nomVoix = '';
+    d.innerHTML = `<form method="dialog"><h2>Annonce vocale</h2><label>Langue<select id="r-l"><option value="fr"${langue === 'fr' ? ' selected' : ''}>Français</option><option value="en"${langue === 'en' ? ' selected' : ''}>English</option></select></label>
+      <label>Voix<select id="r-v">${v.length ? v.map((x, i) => `<option value="${esc(x.name)}"${(nomVoix ? x.name === nomVoix : i === 0) ? ' selected' : ''}>${esc(x.name.replace(/^Microsoft /, '').replace(/ Online \(Natural\)/, ' (naturelle)'))}${i === 0 ? ' ★' : ''}</option>`).join('') : '<option value="">Aucune voix sur cet appareil</option>'}</select></label>
+      <p class="aide">★ = la plus naturelle sur cet appareil. Pour les plus belles voix, ouvrez l’écran dans Microsoft Edge ou Chrome.</p>
+      <div class="r-b"><button type="button" id="r-t">Écouter</button><button type="button" id="r-o" aria-pressed="${voix}">${voix ? 'Annonce : oui' : 'Annonce : non'}</button><button class="p">Fermer</button></div></form>`;
+    if (!d.open) d.showModal(); };
+  document.addEventListener('change', e => { if (e.target.id === 'r-l') { langue = e.target.value; nomVoix = ''; localStorage.setItem('mb-retrait-langue', langue); localStorage.removeItem('mb-retrait-nomvoix'); panneau(); } else if (e.target.id === 'r-v') { nomVoix = e.target.value; localStorage.setItem('mb-retrait-nomvoix', nomVoix); } });
+  document.addEventListener('click', e => { const id = e.target.id; if (id === 'reg') panneau(); else if (id === 'r-t') parler(phrase({ num: 'A042', nom: 'Dzoan T.' })); else if (id === 'r-o') { voix = !voix; localStorage.setItem('mb-retrait-voix', voix ? '1' : '0'); speechSynthesis?.cancel(); panneau(); dessiner(); } });
+  window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if ($('#reglage')?.open) panneau(); });
   const activer = () => { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} document.documentElement.requestFullscreen?.().catch(() => {}); garderAllume(); setTimeout(dessiner, 200); };
   const garderAllume = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
-  document.addEventListener('pointerdown', e => { if (e.target.closest('#voix')) { voix = !voix; localStorage.setItem('mb-retrait-voix', voix ? '1' : '0'); speechSynthesis?.cancel(); } activer(); });
+  /* full screen only from a tap on the board itself, once: going full screen closed the restaurant menu as it opened (owner, 20 Dec 2026: « location is not working ») */
+  document.addEventListener('pointerdown', e => { if (e.target.closest('select, button, dialog, label, option')) { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} setTimeout(dessiner, 200); } return; } if (!document.fullscreenElement || !ctx || ctx.state !== 'running') activer(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { garderAllume(); charger(); } });
 
   const horloge = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
-  const tuile = (o, cls = '') => `<li class="${cls}"><b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}</li>`;
+  const tuile = (o, cls = '') => `<li class="${cls}"><b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}${o.vers ? `<i>${o.vers === 'bientôt' ? 'Bientôt prête' : 'Vers ' + esc(o.vers)}</i>` : ''}</li>`;
   /* one call-out after the other, 7 seconds each */
   const suivant = () => { if (appel && Date.now() < finAppel) return; appel = appels.shift() || null; if (appel) { finAppel = Date.now() + 7000; sonner(); lire(appel); setTimeout(() => { suivant(); dessiner(); }, 7100); } };
   function dessiner() {
     const hors = Date.now() - dernierOk > 15000, maint = Date.now();
     for (const [n, t] of neufs) if (maint - t > 20000) neufs.delete(n);
     const prep = D?.prep || [], pret = D?.pretes || [], enAppel = appel && pret.some(o => o.num === appel.num) ? appel : null;
-    if (!$('#zone')) $('#ecran').innerHTML = `<header class="tete"><img src="/assets/logo-fr.webp" alt="MamaBoon" width="200" height="64"><label class="resto"><span>Retrait</span><select id="resto" aria-label="Restaurant">${Object.entries(BTQ).map(([k, n]) => `<option value="${k}"${k === b ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="esp"></span><time>${horloge()}</time></header><div id="zone"></div>`;
+    if (!$('#zone')) $('#ecran').innerHTML = `<header class="tete"><img src="/assets/logo-fr.webp" alt="MamaBoon" width="200" height="64"><label class="resto"><span>Retrait</span><select id="resto" aria-label="Restaurant">${Object.entries(BTQ).map(([k, n]) => `<option value="${k}"${k === b ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><span class="esp">Retirez votre commande ici</span><time>${horloge()}</time></header><div id="zone"></div>`;
     $('#zone').innerHTML = `${essai ? '<p class="bandeau essai">Mode essai : seules les commandes d’essai s’affichent.</p>' : ''}${hors ? '<p class="bandeau ko" role="alert">Connexion perdue : les numéros ne sont plus à jour. Vérifiez le Wi-Fi.</p>' : ''}
       <main class="cols"><section class="col prep"><h2>En préparation<small>Preparing</small></h2>${prep.length ? `<ul>${prep.map(o => tuile(o)).join('')}</ul>` : '<p class="vide">Aucune commande en préparation</p>'}</section>
-      <section class="col pret${pret.length > 6 ? ' serre' : ''}${pret.length > 12 ? ' tres' : ''}"><h2>Prêt · à retirer<small>Ready · please collect</small></h2>${pret.length ? `<ul>${pret.map(o => tuile(o, neufs.has(o.num) ? 'neuf' : '')).join('')}</ul>` : '<p class="vide">Votre numéro s’affichera ici</p>'}</section></main>
-      <footer class="pied"><span>Montrez votre numéro au comptoir · Show your number at the counter</span>${ctx && ctx.state === 'running' ? `<button id="voix" type="button" aria-pressed="${voix}">${voix ? 'Annonce vocale : oui' : 'Annonce vocale : non'}</button>` : ''}</footer>
+      <section class="col pret${pret.length > 6 ? ' serre' : ''}${pret.length > 12 ? ' tres' : ''}"><h2>C’est prêt !<small>Now serving · please collect</small></h2>${pret.length ? `<ul>${pret.map(o => tuile(o, neufs.has(o.num) ? 'neuf' : '')).join('')}</ul>` : '<p class="vide">Votre numéro s’affichera ici</p>'}</section>
+      <aside class="bonap"><img src="/assets/logo-fr.webp" alt="" width="1100" height="353"><p>Bon appétit !<small>Merci et excellente journée · Enjoy your meal</small></p></aside></main>
+      <footer class="pied"><span>Montrez votre numéro au comptoir · Show your number at the counter</span><button id="reg" type="button" aria-pressed="${voix}">${voix ? `Voix : ${langue === 'en' ? 'English' : 'Français'}` : 'Voix : non'}</button></footer>
       ${enAppel ? `<div class="appel" role="status" aria-live="assertive"><p>Votre commande est prête !<small>Your order is ready</small></p><b>${esc(enAppel.num)}</b>${enAppel.nom ? `<span>${esc(enAppel.nom)}</span>` : ''}</div>` : ''}
       ${ctx && ctx.state === 'running' ? '' : '<button id="son" type="button">Touchez l’écran pour activer le son</button>'}`;
   }

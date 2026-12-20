@@ -127,8 +127,12 @@ export function creerCuisine(C) {
     const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
     /* owner, 20 Dec 2026: « with name of customer and order number ». The screen faces the street: first name and the initial of the last name only, never the full name */
     const court = o => { const m = String(o.client?.nom || '').trim().split(/\s+/).filter(Boolean); if (!m.length || /^client (au comptoir|essai)$/i.test(m.join(' '))) return ''; const cap = w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'); return (cap(m[0]).slice(0, 14) + (m.length > 1 && /^\d{1,3}$/.test(m.at(-1)) ? ' ' + m.at(-1) : m.length > 1 ? ' ' + m.at(-1).charAt(0).toLocaleUpperCase('fr') + '.' : '')); };
-    const vu = o => ({ num: o.num, nom: court(o) });
-    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vu), pretes: pretes.map(vu) };
+    /* owner, 20 Dec 2026: « give the time estimate from the kitchen as well ». A booked pickup time is the estimate; « as soon as possible »
+       = when the order came in + the shop's preparation time (admin › V2 › Préparation). Past it, still cooking: « bientôt », never a time already gone */
+    const pm = Math.max(5, Number(reglages().v2?.boutiques?.[b]?.prep) || 20), hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+    const vers = o => { const h = !o.asap && /^\d\d:\d\d$/.test(o.heure || '') ? o.heure : hm(Date.parse(o.creeLe) + pm * 6e4); return mn(h) <= maint ? 'bientôt' : h; };
+    const vu = o => ({ num: o.num, nom: court(o) }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
+    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu) };
   }
 
   async function agir(o, b, s, moi) {
