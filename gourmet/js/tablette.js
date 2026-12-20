@@ -43,6 +43,14 @@ window.MB = (() => {
     dialogue(`<h2>Installer l’appli</h2>${ios() ? '<ol><li>Ouvrez cette page dans <b>Safari</b>.</li><li>Touchez <b>Partager</b> (le carré avec une flèche).</li><li>Touchez <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li></ol>' : '<ol><li>Ouvrez cette page dans <b>Chrome</b>.</li><li>Touchez le menu <b>⋮</b> en haut à droite.</li><li>Touchez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</li></ol>'}<div class="fin"><button type="button" class="b plein" data-fermer>Compris</button></div>`); });
   /* installed from its own address only */
   if (propre) { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-tablette.js').catch(() => {}); } else document.querySelector('link[rel=manifest]')?.remove();
+  /* new release = the app updates itself (owner, 20 Dec 2026: the counter still showed a removed field). The apps stay open all day, so every 2 minutes
+     they compare their own files with the server's; when one changed they reload, but only when nothing is being typed: no dialog open and an empty
+     basket at the counter (window.mbOccupe, set by the page) */
+  { const F = ['/js/tablette.js', '/js/' + (/cuisine/.test(location.pathname) ? 'cuisine' : 'caisse') + '.js', '/css/tablette.css'];
+    const sig = () => Promise.all(F.map(u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : ''))).then(l => l.join('|'));
+    let vu = '', neuf = false; sig().then(s => { vu = s; }).catch(() => {});
+    setInterval(async () => { try { if (!neuf) { const s = await sig(); if (vu && s && !s.split('|').includes('') && s !== vu) neuf = true; else if (!vu) vu = s; }
+      if (neuf && !$('#dlg')?.open && !(window.mbOccupe && window.mbOccupe())) location.reload(); } catch { /* offline: try again later */ } }, window.__MB_MAJ_MS || 120000); }
 
   const D = () => $('#dlg'), dialogue = (html, large = false) => { const d = D(); d.className = large ? 'large' : ''; d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; return d; }, fermer = () => D().open && D().close();
   document.addEventListener('click', e => { if (e.target.closest('[data-fermer]')) fermer(); });

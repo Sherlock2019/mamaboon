@@ -2,6 +2,7 @@
 (() => {
   const { boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, dialogue, fermer, connexion, sortir, boutonInstaller, boutonLangue } = window.MB;
   let C = null, D = null, btq = lire('boutique') || 'antibes', P = {}, groupe = '', cherche = '', feuille = false, service = 'emporter', page = 'vente', cle = '', minuteur = 0;
+  window.mbOccupe = () => Object.keys(P).length > 0 || !!cherche; /* the self-update waits while an order is being typed */
   const neuf = () => { P = {}; cle = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); }; neuf();
   const plats = () => C.groupes.flatMap(g => g.plats);
   /* anything that can be in the order: dishes, the formula dessert, Petit midi, team menus */
