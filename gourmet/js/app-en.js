@@ -1,0 +1,100 @@
+/* English for the kitchen and counter apps (owner, 20 Dec 2026: « add languages flag in pos apps »).
+   Loaded the first time English is chosen. The apps keep drawing in French; this file rewrites the text on screen as it appears,
+   and keeps the French text so « FR » puts it back without reloading (an order being typed is never lost).
+   Dish and section names come from the website's own English menu (catalogue.js + en.js), never a second list. */
+window.MB_EN = (() => {
+  const U = {
+    'Caissier': 'Cashier', 'Cuisine': 'Kitchen', 'Caisse': 'Counter', 'Site': 'Website', 'Boutique': 'Shop', 'Les deux boutiques': 'Both shops',
+    'Commandes en ligne': 'Online orders', 'Nouvelle commande': 'New order', 'Commandes': 'Orders', 'Commande': 'Order', 'Réglages': 'Settings',
+    'Installer l’appli': 'Install the app', 'Installer l’application': 'Install the app', 'Installer la version simple': 'Install the simple version',
+    'Télécharger l’appli Android': 'Download the Android app', 'Ajouter à l’écran d’accueil': 'Add to Home Screen', 'Sur l’écran d’accueil': 'On the home screen',
+    'Sur place': 'Eat in', 'À emporter': 'Takeaway', 'Livraison': 'Delivery', 'Retrait': 'Pickup', 'Touchez un plat pour l’ajouter.': 'Tap a dish to add it.',
+    'Touchez un plat pour l’ajouter': 'Tap a dish to add it', 'Total': 'Total', 'Valider': 'Confirm', 'Plat, ingrédient…': 'Dish, ingredient…', 'Chercher un plat': 'Search a dish',
+    'Menu Ticket Resto': 'Meal voucher menu', 'Menu d’équipe': 'Team menu', 'Ticket Restaurant': 'Meal voucher', 'Carte': 'Menu', 'Boons': 'Boons',
+    'Ajouter': 'Add', 'Ajouter un': 'Add one', 'Ajouter à la commande': 'Add to order', 'Ajouté : ': 'Added: ', '‹ Ajouter des plats': '‹ Add dishes',
+    'Annuler': 'Cancel', 'Annuler la commande': 'Cancel the order', 'Annulée': 'Cancelled', 'Commande annulée': 'Order cancelled', 'Garder la commande': 'Keep the order',
+    'Autre': 'Other', 'Avec couverts': 'With cutlery', 'Boissons en plus': 'Extra drinks', 'Desserts en plus': 'Extra desserts', 'Entrées en plus': 'Extra starters',
+    'Dessert au prix formule, un par formule': 'Dessert at set-lunch price, one per set lunch', 'Formules, boisson comprise': 'Set lunches, drink included',
+    'Budget': 'Budget', 'Budget du client': 'Customer’s budget', 'Rien dans ce budget.': 'Nothing in this budget.', 'Pas de menu complet à ce prix. Plats dans le budget :': 'No full menu at this price. Dishes within the budget:',
+    'Changer de caissier': 'Change cashier', 'Connexion caissier': 'Cashier sign-in', 'Nom d’utilisateur': 'Username', 'Mot de passe': 'Password',
+    'Chaque personne a son nom et son mot de passe. L’administrateur crée les comptes dans « Utilisateurs », rôle « Caissier ».': 'Each person has their own name and password. The administrator creates the accounts in « Utilisateurs », role « Caissier ».',
+    'Les commandes sont notées à ce nom. Pour changer, la personne suivante saisit son nom et son mot de passe.': 'Orders are recorded under this name. To change, the next person enters their name and password.',
+    'Choisir': 'Choose', 'Client': 'Customer', 'Nom du client': 'Customer name', 'Table ou nom': 'Table or name', 'Table': 'Table', 'Téléphone': 'Phone', 'Message': 'Message',
+    'Commencer': 'Start', 'Commencée': 'Started', 'En attente': 'Waiting', 'En cours': 'In progress', 'En cuisson': 'Cooking', 'Prête': 'Ready', 'Prêtes': 'Ready',
+    'Remettre': 'Hand over', 'Remise au client': 'Handed to customer', 'Livrée': 'Delivered', 'Terminé': 'Done', 'Terminées aujourd’hui': 'Finished today',
+    'Commande commencée.': 'Order started.', 'Commande en attente.': 'Order waiting.', 'Commande en cuisson.': 'Order cooking.', 'Commande prête.': 'Order ready.',
+    'Commande remise.': 'Order handed over.', 'Commande terminée.': 'Order finished.', 'Commande payée et remise.': 'Order paid and handed over.',
+    'Commande d’essai': 'Test order', 'Commande d’essai créée.': 'Test order created.', 'Créer la commande d’essai': 'Create the test order', 'Essai, pas une vraie commande': 'Test, not a real order',
+    'Elle apparaît ici et l’e-mail de confirmation part vraiment à l’adresse indiquée, avec la copie à la boutique. Elle ne compte pas dans les ventes.': 'It appears here and the confirmation e-mail really goes to the address given, with the copy to the shop. It does not count in sales.',
+    'Compris': 'Got it', 'Confirmer': 'Confirm', 'Confirmer la livraison': 'Confirm delivery', 'Fermer': 'Close', 'Retour': 'Back', 'Ouvrir': 'Open', 'Modifier': 'Edit', 'Partager': 'Share',
+    'Détails': 'Details', 'Voir la commande': 'See the order', 'État de la commande': 'Order status', 'Envoyer': 'Send', 'Envoyer en cuisine': 'Send to kitchen', 'Envoyée en cuisine.': 'Sent to the kitchen.',
+    'Encaisser': 'Take payment', 'Encaisser et remettre': 'Take payment and hand over', 'Espèces': 'Cash', 'Sur facture': 'On invoice', 'Payer plus tard': 'Pay later',
+    'Paiement': 'Payment', 'Paiement noté.': 'Payment recorded.', 'Paiement reçu': 'Payment received', 'Payée': 'Paid', 'Non payée': 'Not paid', 'Payée et remise': 'Paid and handed over',
+    'Remise': 'Discount', 'Mélange': 'Mix', 'Enlever': 'Remove', 'Enlever le dernier': 'Remove the last one', 'Enlever un': 'Remove one', 'Enlevé': 'Removed', 'Retirer': 'Remove', 'Vider': 'Empty',
+    'Deux de moins': 'Two fewer', 'Deux de plus': 'Two more', 'Personnes': 'People', 'Taille de l’équipe': 'Team size', 'Remplir': 'Fill', 'Remplir d’un geste': 'Fill in one tap', 'Trop d’extras': 'Too many extras',
+    'Menu d’équipe ajouté.': 'Team menu added.', 'Indisponible': 'Unavailable', 'Aucun plat en vente. Ouvrez-les dans l’administration.': 'No dish on sale. Open them in the administration.',
+    'Aucun plat ne correspond. Essayez un autre mot.': 'No dish matches. Try another word.', 'Note pour la cuisine': 'Note for the kitchen', 'Notes rapides': 'Quick notes',
+    'Sans coriandre': 'No coriander', 'Sans piment': 'No chilli', 'Heure rapide': 'Quick time', 'Tout de suite': 'Right away', 'Aujourd’hui': 'Today', 'Service': 'Service', 'Tous': 'All',
+    'Aucune commande du site pour le moment. Elles arrivent ici toutes seules.': 'No website orders yet. They arrive here by themselves.',
+    'Aucune commande pour le moment.': 'No orders yet.', 'Aucune commande terminée aujourd’hui.': 'No order finished today.', 'Aucune nouvelle commande. Elles arrivent ici toutes seules.': 'No new order. They arrive here by themselves.',
+    'Rien pour le moment.': 'Nothing for now.', 'Appelez le client pour le prix de la livraison.': 'Call the customer for the delivery price.', '2. Appelez le client pour son accord et le paiement.': '2. Call the customer for their agreement and the payment.',
+    'Prix de la livraison, en €': 'Delivery price, in €', 'Livraison confirmée, le client reçoit un e-mail.': 'Delivery confirmed, the customer gets an e-mail.', 'Livreur : ': 'Courier: ',
+    'E-mail de confirmation envoyé.': 'Confirmation e-mail sent.', 'E-mail d’annulation envoyé.': 'Cancellation e-mail sent.', 'E-mail envoyé.': 'E-mail sent.',
+    'E-mail non parti : appelez le client.': 'E-mail not sent: call the customer.', 'E-mail « commande reçue » envoyé.': '« Order received » e-mail sent.', 'Écrire un e-mail': 'Write an e-mail', 'Votre e-mail': 'Your e-mail',
+    'Le client n’a pas été prévenu par e-mail.': 'The customer was not told by e-mail.', 'Pour prévenir par téléphone :': 'To tell them by phone:', 'Raison': 'Reason',
+    'Votre commande aura environ 15 minutes de retard. Merci de votre patience.': 'Your order will be about 15 minutes late. Thank you for your patience.',
+    'Le serveur ne répond pas. Réessayez.': 'The server is not answering. Try again.', 'Pas de connexion. Vérifiez le Wi-Fi.': 'No connection. Check the Wi-Fi.',
+    'Connexion perdue. Les nouvelles commandes n’arrivent pas : vérifiez le Wi-Fi.': 'Connection lost. New orders are not arriving: check the Wi-Fi.', 'Réessayer': 'Try again',
+    'Imprimante': 'Printer', 'Imprimantes trouvées': 'Printers found', 'Imprimer': 'Print', 'Ne plus imprimer ici': 'Stop printing here', 'Copies': 'Copies', 'Papier': 'Paper', 'Adresse IP': 'IP address', 'Port': 'Port', 'Tester': 'Test',
+    'Aucune imprimante réglée pour cette boutique.': 'No printer set up for this shop.', 'Imprimante réglée : un ticket d’essai arrive.': 'Printer set: a test ticket is coming.', 'Ticket envoyé à l’imprimante.': 'Ticket sent to the printer.',
+    'Recherche sur le Wi-Fi, quelques secondes…': 'Searching the Wi-Fi, a few seconds…', 'Chercher à nouveau': 'Search again', 'Saisir l’adresse à la main': 'Enter the address by hand', 'Saisissez l’adresse IP.': 'Enter the IP address.',
+    'Touchez « Tester » : la bonne imprimante sort un petit ticket.': 'Tap « Test »: the right printer prints a small ticket.', 'Essai en cours…': 'Testing…',
+    'Un navigateur ne peut pas parler à une imprimante du réseau. Il faut l’appli Android, qui la cherche et imprime toute seule.': 'A browser cannot talk to a network printer. You need the Android app, which finds it and prints by itself.',
+    'L’appli Android imprime aussi les tickets sur l’imprimante de la boutique, sans PC.': 'The Android app also prints tickets on the shop printer, with no PC.', 'Ou la version simple, sans impression directe :': 'Or the simple version, without direct printing:',
+    'Ouvrez cette page dans': 'Open this page in', 'en haut à droite.': 'at the top right.', 'Touchez': 'Tap', 'Touchez le menu': 'Tap the menu',
+    'Sonner tant qu’une nouvelle commande n’est pas commencée': 'Ring until a new order is started', 'Écouter la sonnerie': 'Play the ringtone', 'Touchez ici pour activer la sonnerie des nouvelles commandes': 'Tap here to turn on the new-order ringtone',
+    'Gardez l’appli ouverte et la tablette branchée : fermée, elle ne sonne pas.': 'Keep the app open and the tablet plugged in: closed, it does not ring.',
+    'Écran de retrait': 'Pickup screen', 'À ouvrir sur une tablette ou une télé tournée vers les clients : les numéros en préparation et prêts, sans nom.': 'Open on a tablet or TV facing customers: numbers being prepared and ready.',
+    'Boons': 'Boons', 'Bánh mì': 'Bánh mì', 'Desserts': 'Desserts', 'Boissons': 'Drinks', 'Nems': 'Nems', 'Phở et plus': 'Phở and more', 'Cơm': 'Cơm',
+    'Langue': 'Language', 'Passer en français': 'Passer en français', 'Switch to English': 'Switch to English'
+  };
+  const J = { 'lun.': 'Mon', 'mar.': 'Tue', 'mer.': 'Wed', 'jeu.': 'Thu', 'ven.': 'Fri', 'sam.': 'Sat', 'dim.': 'Sun' }, M = { 'janv.': 'Jan', 'févr.': 'Feb', mars: 'Mar', avr: 'Apr', 'avr.': 'Apr', mai: 'May', juin: 'Jun', 'juil.': 'Jul', août: 'Aug', 'sept.': 'Sep', 'oct.': 'Oct', 'nov.': 'Nov', 'déc.': 'Dec' };
+  const R = [
+    [/^(lun\.|mar\.|mer\.|jeu\.|ven\.|sam\.|dim\.) (\d{1,2}) (\S+)$/, (m, j, d, mo) => `${J[j]} ${d} ${M[mo] || mo}`],
+    [/^Terminées \((\d+)\)$/, 'Finished ($1)'], [/^(\d+) prête\(s\)$/, '$1 ready'], [/^Connecté : (.+?)(\. Changer de caissier)?$/, (m, n, c) => 'Signed in: ' + n + (c ? '. Change cashier' : '')],
+    [/^Annuler la commande de (.+) \?$/, 'Cancel $1’s order?'], [/^Appeler (.+)$/, 'Call $1'], [/^Encaisser (.+)$/, 'Take payment $1'], [/^E-mail à (.+)$/, 'E-mail to $1'],
+    [/^Ouvrir l’écran (.+)$/, 'Open the $1 screen'], [/^Prévenir par e-mail : (.+)$/, 'Tell them by e-mail: $1'], [/^À rembourser au client : (.+)\.$/, 'To refund to the customer: $1.'],
+    [/^Étiquettes : (.+)$/, 'Labels: $1'], [/^reste (.+)$/, '$1 left'], [/^Bonus membre (.+) %$/, 'Member bonus $1 %'], [/^Commande : (.+)$/, 'Order: $1'],
+    [/^Acompte de (.+) : rendu au client, sauf si la raison est « Client absent »\.$/, 'Deposit of $1: refunded to the customer, unless the reason is « Client absent ».'],
+    [/^L’acompte de (.+) sera rendu au client\.$/, 'The deposit of $1 will be refunded to the customer.'],
+    [/^Cette commande est payée : (.+) à rembourser au client\. Le remboursement n’est pas automatique\.$/, 'This order is paid: $1 to refund to the customer. The refund is not automatic.'],
+    [/^1\. Demandez le prix à (.+)\.$/, '1. Ask $1 for the price.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
+    [/^Commandée le (.+)$/, 'Ordered on $1'], [/^Enlever un (.+)$/, 'Remove one $1'], [/^Ajouter un (.+)$/, 'Add one $1'], [/^Ajouter (.+)$/, 'Add $1'], [/^(\d+) commandes?$/, (m, n) => n + (n === '1' ? ' order' : ' orders')]
+  ];
+  let plats = {}, prets = false, obs = null; const orig = new Map(), ATTR = ['placeholder', 'aria-label', 'title', 'alt'];
+  const tr = s => { if (U[s]) return U[s]; if (plats[s]) return plats[s]; for (const [re, p] of R) if (re.test(s)) return s.replace(re, p); const e = window.EN ? EN.tr(s) : s; return e !== s ? e : null; };
+  function noeud(n) {
+    if (n.nodeType === 3) { const v = n.nodeValue, t = v.replace(/\s+/g, ' ').trim(); if (!t) return; const e = tr(t); if (e && e !== t) { if (!orig.has(n)) orig.set(n, v); n.nodeValue = (/^\s/.test(v) ? ' ' : '') + e + (/\s$/.test(v) ? ' ' : ''); } return; }
+    if (n.nodeType !== 1 || n.matches('script,style,[data-brut]')) return;
+    for (const a of ATTR) if (n.hasAttribute(a)) { const v = n.getAttribute(a), e = tr(v); if (e && e !== v) { const k = orig.get(n) || {}; if (!(a in k)) k[a] = v; orig.set(n, k); n.setAttribute(a, e); } }
+    n.childNodes.forEach(noeud);
+  }
+  const charger = src => new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.append(s); });
+  async function preparer() {
+    if (prets) return; prets = true;
+    try { await charger('/js/catalogue.js'); await charger('/js/en.js');
+      const n = EN.noms(); CARTE.forEach(s => s.plats.forEach(p => { const e = n[p.id]; if (e) { if (e[0]) plats[p.nom] = e[0]; if (e[1] && p.desc) plats[p.desc] = e[1]; } }));
+    } catch { /* words still switch; dish names stay French */ }
+  }
+  async function on() {
+    document.documentElement.lang = 'en'; noeud(document.body);
+    if (!obs) obs = new MutationObserver(l => l.forEach(x => x.type === 'characterData' ? noeud(x.target) : x.type === 'attributes' ? noeud(x.target) : x.addedNodes.forEach(noeud)));
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
+    await preparer(); noeud(document.body);
+  }
+  function off() {
+    if (obs) obs.disconnect(); document.documentElement.lang = 'fr';
+    orig.forEach((v, n) => { if (!n.isConnected) return; if (n.nodeType === 3) n.nodeValue = v; else for (const a in v) n.setAttribute(a, v[a]); }); orig.clear();
+  }
+  return { on, off, tr };
+})();

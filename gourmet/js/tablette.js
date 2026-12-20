@@ -27,6 +27,16 @@ window.MB = (() => {
   const brancherQui = (moi, partir) => { $('#qui').onclick = () => { dialogue(`<h2>Connecté : ${esc(moi.nom)}</h2><p>Les commandes sont notées à ce nom. Pour changer, la personne suivante saisit son nom et son mot de passe.</p><div class="fin"><button type="button" class="b contour" data-fermer>Retour</button><button type="button" class="b plein" id="chg">Changer de caissier</button></div>`); $('#chg').onclick = partir; }; };
   addEventListener('appinstalled', () => $$('[data-installer]').forEach(b => b.remove()));
   const boutonInstaller = () => installee() ? '' : '<button type="button" class="b contour" data-installer>Installer l’appli</button>';
+  /* language flag (owner, 20 Dec 2026: « add languages flag in pos apps »): FR / EN per tablet, switched without reloading (js/app-en.js) */
+  const DRAP = { fr: '<rect width="8" height="16" fill="#0055A4"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#EF4135"/>',
+    en: '<rect width="24" height="16" fill="#012169"/><path d="M0 0l24 16M24 0L0 16" stroke="#fff" stroke-width="3.200"/><path d="M0 0l24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.300"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="5"/><path d="M12 0v16M0 8h24" stroke="#C8102E" stroke-width="3"/>' };
+  let langue = (() => { try { return localStorage.getItem('mb-app-langue') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } })();
+  const drap = l => `<svg class="drap" viewBox="0 0 24 16" width="28" height="19" aria-hidden="true">${DRAP[l]}</svg>`;
+  const boutonLangue = () => `<div class="langues" role="group" aria-label="Langue" data-brut>${['fr', 'en'].map(l => `<button type="button" class="b clair lg-b" data-langue="${l}" lang="${l}" title="${l === 'fr' ? 'Français' : 'English'}"${l === langue ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${drap(l)}<span>${l.toUpperCase()}</span></button>`).join('')}</div>`;
+  const appliquerLangue = async () => { $$('[data-langue]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.langue === langue)));
+    if (langue === 'en') { if (!window.MB_EN) await new Promise(ok => { const s = document.createElement('script'); s.src = '/js/app-en.js'; s.onload = s.onerror = ok; document.head.append(s); }); window.MB_EN?.on(); } else window.MB_EN?.off(); };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-langue]'); if (!b || b.dataset.langue === langue) return; langue = b.dataset.langue; try { localStorage.setItem('mb-app-langue', langue); } catch { /* private mode: this visit only */ } appliquerLangue(); });
+  if (langue === 'en') document.addEventListener('DOMContentLoaded', appliquerLangue); if (langue === 'en' && document.readyState !== 'loading') setTimeout(appliquerLangue);
   document.addEventListener('click', e => { if (!e.target.closest('[data-installer]')) return;
     if (android) { dialogue(`<h2>Installer l’appli</h2><p>L’appli Android imprime aussi les tickets sur l’imprimante de la boutique, sans PC.</p><p><a class="b plein" href="/applis.html">Télécharger l’appli Android</a></p>${invite ? '<p class="aide">Ou la version simple, sans impression directe :</p><p><button type="button" class="b contour" id="simple">Installer la version simple</button></p>' : ''}<div class="fin"><button type="button" class="b contour" data-fermer>Fermer</button></div>`); if ($('#simple')) $('#simple').onclick = () => { invite?.prompt(); invite = null; fermer(); }; return; }
     if (invite) { invite.prompt(); invite = null; return; }
@@ -98,5 +108,5 @@ window.MB = (() => {
     chercher();
   }
   const brancherImprimante = (D, b) => { const x = $('[data-imprimante]'); if (x) x.onclick = () => imprimante(D.moi.boutique ? { [D.moi.boutique]: D.boutiques[D.moi.boutique] } : D.boutiques, b); };
-  return { boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller };
+  return { boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller, boutonLangue };
 })();

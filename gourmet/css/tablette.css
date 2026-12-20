@@ -65,3 +65,12 @@ dialog{padding:18px;width:calc(100vw - 16px);max-width:none;max-height:94dvh}dia
 dialog select{min-height:50px;border:2px solid var(--filet);border-radius:14px;padding:10px 14px;background:#fff;font:inherit;font-weight:400;width:100%}.i-tete{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.i-liste{list-style:none;margin:0;padding:0;display:grid;gap:8px}.i-liste li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:2px solid var(--filet);border-radius:16px;padding:10px 14px}.i-liste li span{flex:1 1 150px;display:grid}.i-deux{display:grid;grid-template-columns:1fr 1fr;gap:12px}#i-f summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}#i-f details>label{margin-top:8px}
 body.telecharger{height:auto;min-height:100%;overflow:auto;display:block}.telecharger main{max-width:820px;margin:auto;padding:24px 18px 60px;display:grid;gap:18px}.telecharger header{background:var(--vert);border-radius:25px;padding:18px;text-align:center}.telecharger .deux-app{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.telecharger section{background:#fff;border-radius:25px;padding:22px;display:grid;gap:12px;align-content:start}.telecharger li+li{margin-top:8px}.telecharger ol,.telecharger ul{margin:0;padding-left:22px}.telecharger .deux-app img{border-radius:20px}
 @media(max-width:480px){.i-liste li span{flex-basis:100%}.i-liste li .b{flex:1}}
+
+/* language flag FR / EN (owner, 20 Dec 2026) */
+.tete .langues{display:flex;gap:4px;padding:3px;border-radius:99px;background:rgba(255,255,255,.08);flex:none}
+.tete .lg-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:46px;padding:0 8px;border-radius:99px}
+.tete .lg-b .drap{border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.35);flex:none}
+.tete .lg-b[aria-pressed="false"]{background:transparent;border-color:transparent;opacity:.75}
+.tete .lg-b[aria-pressed="true"]{opacity:1}
+.tete .lg-b span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:1100px){.tete .langues{gap:0;padding:2px}.tete .lg-b{min-width:38px;padding:0 4px}.tete .lg-b .drap{width:24px;height:16px}}
