@@ -1078,7 +1078,7 @@
     /* orange band behind the Market aisles (owner's request, 2 Dec 2026) */
     let fo = $('#fond-market'); if (!fo) { fo = document.createElement('div'); fo.id = 'fond-market'; fo.setAttribute('aria-hidden', 'true'); $('#menu').prepend(fo); } fo.hidden = !bureau || !l.length; const rl = $('.rec-liste'); rl.style.left = ''; if (a0) a0.style.left = a0.style.width = '';
     if (!bureau) return;
-    const o = e.getBoundingClientRect(), m = $('#menu').getBoundingClientRect(), vis = $$('#menu>ul>li').filter(x => x.offsetParent !== null), g = l.length ? l[0].getBoundingClientRect() : { left: vis.at(-1).getBoundingClientRect().right + 24 }, d = l.length ? l.at(-1).getBoundingClientRect() : { right: $('#menu>ul').getBoundingClientRect().right };
+    const o = e.getBoundingClientRect(), m = $('#menu').getBoundingClientRect(), vis = $$('#menu>ul>li').filter(x => x.offsetParent !== null), g = l.length ? l[0].getBoundingClientRect() : { left: vis.length ? vis.at(-1).getBoundingClientRect().right + 24 : m.left } /* kiosk and counter hide every menu item (20 Dec 2026) */, d = l.length ? l.at(-1).getBoundingClientRect() : { right: $('#menu>ul').getBoundingClientRect().right };
     /* the row may scroll sideways: frame, band and buttons stay inside its visible part */
     const ur = $('#menu>ul').getBoundingClientRect(), gL = Math.max(g.left, ur.left + 6), dR = Math.min(d.right, ur.right - 6);
     if (a) { a.style.left = gL - v.getBoundingClientRect().left - 5 + 'px'; a.style.width = dR - gL + 10 + 'px'; }

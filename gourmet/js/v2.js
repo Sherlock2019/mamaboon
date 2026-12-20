@@ -430,8 +430,10 @@ window.MBV2 = (() => {
   const KIOSQUE = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
   function kiosque() {
     const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1';
-    if (['antibes', 'sophia'].includes(b) && X.boutique() !== b) { X.ecrire('boutique', b); location.replace(location.pathname + location.hash); return true; }
+    if (['antibes', 'sophia'].includes(b) && X.boutique() !== b) { X.ecrire('boutique', b); q.delete('b'); location.replace(location.pathname + (q.toString() ? '?' + q : '') + location.hash); return true; }
     X.ecrire('v2-mode', 'retrait');
+    /* inside the counter app (?caisse=1, owner 20 Dec 2026): the cashier's screen, never reset after 90 s (the order being built lives in the counter) */
+    if (q.get('caisse') === '1') { h.dataset.caisse = '1'; document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a && new URL(a.href, location.href).origin !== location.origin) { e.preventDefault(); e.stopPropagation(); } }, true); return false; }
     document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; const u = new URL(a.href, location.href); if (u.origin !== location.origin || a.target === '_blank' || /^(tel|mailto|sms):/i.test(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); } }, true);
     let attente = 0, fin = 0;
     const repartir = () => { X.viderPanier(); sessionStorage.clear(); location.href = '/#la-carte'; if (location.pathname === '/' || location.pathname.endsWith('index.html')) location.reload(); };

@@ -375,3 +375,5 @@ html[data-kiosque] .v2-cats a,html[data-kiosque] .v2-cats button{min-height:52px
 #kq-la p{margin:0;font-size:40px;font-weight:900}
 #kq-la small{font-size:20px;font-weight:600}
 #kq-la button{min-height:60px;padding:0 40px;border:0;border-radius:99px;background:#c6e212;color:#032F17;font:900 22px var(--titre);cursor:pointer}
+/* inside the counter app (owner, 20 Dec 2026): the kiosk look, but with the Ticket Resto block the kiosk hides */html[data-kiosque][data-caisse] #tickets{display:block!important}
+html[data-caisse] .v2-apercu{display:none!important} /* the counter takes the order itself: no preview banner (20 Dec 2026) */
