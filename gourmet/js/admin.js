@@ -97,16 +97,19 @@
   const filtreEL = { p: '', b: '', q: '' };
   const BOUT_N = { antibes: 'Antibes', sophia: 'Sophia Antipolis', deux: 'Les deux boutiques' };
 
+  /* private link (owner, 20 Dec 2026): #id=…&mdp=… fills the sign-in once; never stored here, the browser may offer to save it */
+  const acces = (h => [h.get('id') || '', h.get('mdp') || ''])(new URLSearchParams(location.hash.slice(1))); if (acces[1]) history.replaceState(null, '', location.pathname + location.search);
   function connexion(lien) {
     $('#app').innerHTML = `<form class="boite" id="f"><img src="assets/embleme.png" width="84" alt=""><h1>${lien ? 'Choisir le mot de passe du compte admin' : 'Administration'}</h1>
       ${lien ? '' : '<label>Nom d’utilisateur<input id="nom" autocomplete="username" required maxlength="30" value="admin" autocapitalize="none" spellcheck="false"></label>'}
       <label>Mot de passe${lien ? ' (3 caractères minimum)' : ''}<input type="password" id="mdp" autocomplete="${lien ? 'new-password' : 'current-password'}" required ${lien ? 'minlength="3"' : ''}></label>
       ${lien ? '<label>Encore une fois<input type="password" id="mdp2" autocomplete="new-password" required></label>' : ''}<button class="btn vert">${lien ? 'Enregistrer' : 'Se connecter'}</button><p id="msg" role="status"></p><p><a href="index.html">Retour au site</a></p></form>`;
+    if (!lien && acces[1]) { $('#nom').value = acces[0] || 'admin'; $('#mdp').value = acces[1]; }
     $('#mdp').focus();
     $('#f').onsubmit = async e => {
       e.preventDefault();
       if (lien && $('#mdp').value !== $('#mdp2').value) return dire('Les deux mots de passe sont différents.', false);
-      try { await api(lien ? 'setup' : 'login', lien ? { lien, motdepasse: $('#mdp').value } : { nom: $('#nom').value.trim().toLowerCase(), motdepasse: $('#mdp').value }); history.replaceState(null, '', 'admin.html'); demarrer(); } catch (x) { dire(x.message, false); }
+      try { await api(lien ? 'setup' : 'login', lien ? { lien, motdepasse: $('#mdp').value } : { nom: $('#nom').value.trim().toLowerCase(), motdepasse: $('#mdp').value }); acces[1] = ''; history.replaceState(null, '', 'admin.html'); demarrer(); } catch (x) { dire(x.message, false); }
     };
   }
 
