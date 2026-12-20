@@ -1,69 +1,162 @@
-# MamaBoon — Website Rebuild
+# MamaBoon Gourmet and Boon OS
 
-## Quickstart (MamaBoon Gourmet: site, counter and kitchen apps)
+Website, counter, kitchen and back office for a Vietnamese caterer with two shops on the French Riviera, Antibes and
+Sophia Antipolis. **Boon OS** is the back office: orders, stock, central kitchen, staff, accounts and customers in one place.
+
+## WHY
+
+A small restaurant group usually runs on separate tools: one for online orders, one for the till, a spreadsheet for stock,
+paper for the kitchen. Nobody sees the whole picture, and someone copies figures by hand.
+
+A general AI assistant does not solve this alone. It cannot see the shop's orders or stock, so it answers in general
+terms, or makes up a plausible figure.
+
+| Request | A general AI assistant, without the shop's data | Boon OS and its AI team |
+|---|---|---|
+| "What did we spend this month?" | Cannot know; asks for the figures or estimates | The total, the lines behind it, the file it was read from, and a warning when an entry looks like a duplicate |
+| "Prepare the supplier order" | A plausible list with invented quantities | Quantities from stock and recipes; when a count or supplier is missing, no order and the list of what is missing |
+| "What is urgent today?" | Generic restaurant advice | Today's alerts in order: stock running out, overdue bills, batches near their date, applications waiting |
+| "Can a customer order for tonight?" | A guess | Opening hours, slot capacity and stock checked by the server |
+
+The middle column describes how such assistants typically behave without access to the data; it is not a benchmark.
+
+## WHAT
+
+| Part | What it does |
+|---|---|
+| **Website** | Menus, online ordering with time slots, delivery zones, MamaBoon Club, French and English. Three versions, chosen in the back office |
+| **Kiosk** | The website's order screen for a tablet in the shop |
+| **Counter app** | Today's orders, mixed payments, order number for the customer |
+| **Kitchen app** | Every order from every channel, moved from received to ready |
+| **Pickup screen** | Order numbers being prepared and ready |
+| **Boon OS (back office)** | Boon Brain (alerts and results), orders, stock and recipes, central kitchen (Atelier), club, accounts, site settings, architecture page |
+| **Ticket printing** | Kitchen and customer tickets on a network printer in the shop |
+
+A separate, private project, MamaBoon Team, adds eight AI team members who read the shop's data without customer contact
+details. They prepare drafts; the owner approves them.
+
+**What it is not:** a certified cash register (French law requires a certified till), and not a system that works without internet.
+
+## SO WHAT
+
+- One list of orders, whatever the channel, so nothing is typed twice.
+- Both shops and the central kitchen see the same stock.
+- Problems show before they cost money: shortages, overdue bills, products near their date.
+- An update never takes the site offline, and the previous version stays ready.
+
+> **Draft, to be confirmed by the owner.** Target users: independent restaurants and caterers with 2 to 10 shops.
+> Expected savings: _to be measured in the two shops_. Price: _to be decided_.
+
+## HOW
+
+### Architecture
+
+```mermaid
+flowchart LR
+  subgraph Shop["In the shop (Wi-Fi + internet)"]
+    POS[Counter app]
+    KDS[Kitchen app]
+    PICK[Pickup screen]
+    KIOSK[Kiosk]
+    PRN[(Ticket printer)]
+  end
+  subgraph Cloud["In the cloud"]
+    subgraph EC2["MamaBoon server"]
+      NGINX[nginx]
+      AB["Order server, copies A and B"]
+      DATA[(Data files)]
+      PG[(PostgreSQL copy)]
+      TEAM[MamaBoon Team]
+    end
+    BACKUP["Backup server, another EC2, on standby"]
+    CLAUDE[Claude]
+    MAIL[E-mail]
+    PAY["Online payment (not active yet)"]
+  end
+  CUST[Customers] --> NGINX
+  POS & KDS & PICK & KIOSK <-->|HTTPS| NGINX
+  NGINX --> AB --> DATA
+  DATA -->|every 5 min| PG
+  EC2 -->|copy at each release| BACKUP
+  AB -->|figures, no contact details| TEAM
+  TEAM <--> CLAUDE
+  AB --> MAIL
+  AB -.-> PAY
+  POS & KDS -->|local network, port 9100| PRN
+```
+
+The apps never talk to each other: each one goes through the server. Only printing stays on the shop's network. The server
+cannot reach a printer inside a shop, so it prepares the ticket and an app in the shop fetches it and prints it.
+**Without internet, no order goes in or out and no new ticket prints.**
+
+### Where things are
+
+| Path | Content |
+|---|---|
+| `gourmet/` | Website, apps and back office: plain HTML, CSS and JavaScript, no build step |
+| `gourmet/js/gestion.js` | Boon Brain, stock, Atelier, staff and accounts rules |
+| `gourmet/js/architecture.js` | The architecture page of the back office |
+| `server/server.mjs` | Order server and back-office API, Node.js without dependencies |
+| `server/v2.mjs`, `cuisine.mjs`, `impression.mjs` | Slots and stock, kitchen and counter, tickets |
+| `server/equipe.mjs` | Read-only data for the AI team |
+| `server/test*.mjs` | Tests; a failure blocks the release |
+| `android/` | Counter and Kitchen Android apps ([details](docs/ANDROID.md)) |
+| `db/` | PostgreSQL copy of the data ([details](db/README.md)) |
+| `docs/` | Design notes, and the [first demo of December 2026](docs/PREMIERE-DEMO.md) |
+
+### Configuration
+
+Keys and settings are entered in the back office or in the server's environment file. They are never in this repository.
+
+### Releases
+
+`deploy-gourmet.sh` runs every test, starts the new version beside the live one, checks it, then switches the traffic.
+`deploy-gourmet.sh rollback` puts the previous version back.
+
+### Limitations
+
+- Online card payment is built but not active yet.
+- Printing was tested with a simulated printer, not yet with a real one. Network printers only.
+- Part of the back-office data is demo data; results and forecasts are not reliable until real figures replace it.
+- One server does all the work. The backup server, on another EC2, is started by hand and holds the data of the last release,
+  not the orders taken since.
+
+### How it was built
+
+By the owner with Claude Code, one feature per release, each covered by tests.
+
+### Business scale-up plan
+
+> **Draft.** 1. Prove it in the two shops with real sales. 2. Add a certified till and online payment. 3. Offer it to other
+> caterers, then to franchise shops.
+
+## WHAT NOW
+
+Requirements: Linux or WSL, Node.js 22 or later, `curl`. The apps' tests also need Python 3 and a JDK.
+
 ```bash
-./start.sh         # site, admin, counter, kitchen on http://127.0.0.1:8990, with local test data
+git clone https://github.com/Sherlock2019/mamaboon.git
+cd mamaboon
+./start.sh          # prints the addresses; uses its own local test data
 ./start.sh stop
-node server/test-cuisine.mjs   # apps, e-mails and printing (needs Node, Python 3 and a JDK)
-bash android/build.sh          # both Android apps -> gourmet/applis/*.apk (needs the Android SDK, platform 36)
-bash deploy-gourmet.sh         # tests, then blue/green deploy; "rollback" puts the previous copy back
 ```
 
-### Android apps (`android/`)
-Counter and Kitchen, downloaded from `/applis.html`. Each shows the live page of the site and prints tickets itself:
-it scans the shop's network for printers (port 9100), then a background service takes the shop's tickets from the
-order server and sends them to the chosen printer. Orders stay on the order server, shared by every tablet.
-- Page changes need no new app. Changes in `android/` do: raise `VERSION` in `android/build.sh`, build, deploy.
-- Signing key: `~/.mamaboon-android/`, not in the repo. Keep a copy, installed apps cannot be updated without it.
-- The server address is built into the app (`MB_DOMAINE` in `build.sh`): a new address needs a new app.
-- Limits: ESC/POS network printers only (no USB or Bluetooth), Android 8 or later, no iPad version. The app cannot
-  see that the paper has run out. Tested with a simulated printer, not yet on a tablet with a real one.
+First things to try: place an order on the site, move it forward in the kitchen app, then watch it in the back office.
+Change the first administrator password before putting any copy online.
 
-The rest of this file describes the first demo.
-
-Static multi-page demo rebuilding mamaboon.com per the site audit. No build step — plain HTML/CSS/JS, deployable anywhere.
-
-## Structure
-```
-mamaboon-demo/
-├── index.html          New design (default) — lighter natural green, FR/EN toggle
-├── old-design.html     Previous audit-based design, preserved as-is
-├── our-story.html       Dedicated "Notre Histoire" page with full founder/team narrative
-├── assets/
-│   ├── IMAGES-MANIFEST.md   which file goes where + how to update photos
-│   ├── logo.png
-│   ├── pho-closeup.jpg / pho-story.jpg
-│   ├── boon-saigon.jpg / banh-mi.png / bubble-tea.png
-│   ├── frederic-nguyen-tran.jpg / yann.jpg / isabelle.jpg
-│   └── (com-saigon.jpg, com-baie-halong.jpg, mama-riz-coco.jpg,
-│        mocktails.jpg, vietnam-chez-vous.jpg — awaiting originals)
-└── README.md
-```
-
-## Template switcher
-Both `index.html` and `old-design.html` (and the dropdown on `our-story.html`) include a
-**Template ▾** selector in the nav — switching pages is instant, no reload logic beyond
-`window.location.href`.
-
-## Live
-- New design: `http://13.229.182.186/mamaboon/`
-- Old design: `http://13.229.182.186/mamaboon/old-design.html`
-- Our Story: `http://13.229.182.186/mamaboon/our-story.html`
-
-## Updating images
-See `assets/IMAGES-MANIFEST.md` — replace a file with the same name, no HTML edits required.
-
-## Deploying
-Served by nginx on the existing EC2 host at `/var/www/mamaboon/`, mapped via the
-`location /mamaboon/ { alias /var/www/mamaboon/; }` block in
-`/etc/nginx/sites-enabled/default`. To redeploy after local edits:
 ```bash
-rsync -az --delete mamaboon-demo/ ubuntu@13.229.182.186:/tmp/mamaboon-incoming/
-ssh ubuntu@13.229.182.186 "sudo rsync -a --delete /tmp/mamaboon-incoming/ /var/www/mamaboon/ && sudo chown -R www-data:www-data /var/www/mamaboon && rm -rf /tmp/mamaboon-incoming"
+node server/test.mjs && node server/test-v2.mjs && node server/test-cuisine.mjs && node server/test-bonus.mjs
 ```
 
-## Content sourcing note
-The live mamaboon.com returns 503 (WAF/server issue) as of this rebuild. Text content was
-recovered from Wayback Machine snapshots of mamaboon.com/mamaboon.fr; 9 real photos were
-recovered directly from mamaboon.fr (images route, unaffected by the .com WAF). Five photo
-slots (see manifest) are placeholders pending the client's originals.
+> **For investors (draft).** Amount: _to be decided_. Use: certified till, online payment, pilot in other shops.
+
+## WHAT NEXT
+
+| Now | Next | Later |
+|---|---|---|
+| Real sales and stock in both shops, first real ticket printer | Online payment, receipts with company details, allergens | Certified till, work through an internet cut, other restaurants |
+
+**Build it with us.** Useful skills: Node.js, Android, restaurant operations, French till certification.
+Contact: [open an issue](https://github.com/Sherlock2019/mamaboon/issues).
+
+Licence: see [LICENSE](LICENSE).
