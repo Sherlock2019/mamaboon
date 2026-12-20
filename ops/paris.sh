@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # MamaBoon standby server in Paris (eu-west-3): an exact clone of the live server, normally switched OFF (owner, 20 Dec 2026).
 #   ops/paris.sh etat          state, address, open ports
-#   ops/paris.sh copier        start it, copy everything from the live server, switch it off again
+#   ops/paris.sh copier        start it, copy everything from the live server, switch it off again (daily, Windows task « MamaBoon Paris »)
 #   ops/paris.sh essai         copy, create every address with its certificate, start every app, open to THIS computer only
 #   ops/paris.sh golive --oui  Paris becomes the shop: last copy, open to everyone, the old addresses redirect to Paris
 #   ops/paris.sh adresses      every link
@@ -181,7 +181,9 @@ case "${1:-}" in
   etat) echo "$(champ InstanceType) $(champ State.Name) $(champ PublicIpAddress)"; aws ec2 describe-security-group-rules $R --filters Name=group-id,Values=$SG --query 'SecurityGroupRules[].[IsEgress,FromPort,CidrIpv4]' --output text ;;
   ssh) IP=$(champ PublicIpAddress); shift; paris "$@" ;;
   adresses) IP=$(champ PublicIpAddress); D=${IP//./-}; liens ;;
-  copier) demarrer; pas_actif; installer; arreter_apps; copier; eteindre ;;
+  copier) # daily. Already on (the owner is testing): only the stored copy is refreshed, the running apps and the server stay as they are
+    if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; copier; entree "443=$(moi)/32" "80=$(moi)/32" "443=$IP/32"; dit "Paris was already on: copy refreshed, left on"
+    else demarrer; pas_actif; installer; arreter_apps; copier; eteindre; fi ;;
   essai) demarrer; pas_actif; installer; arreter_apps; sortie rien; copier; poser; certificats
     entree "443=$(moi)/32" "80=$(moi)/32" "443=$IP/32"; sortie "$IP"; lancer; essai_redirection; comparer || true; echo "open to this computer only:"; liens; echo "switch off: ops/paris.sh eteindre" ;;
   golive) [ "${2:-}" = --oui ] || { echo "This makes Paris the live shop. Run: ops/paris.sh golive --oui"; exit 1; }

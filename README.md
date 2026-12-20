@@ -99,6 +99,10 @@ cannot reach a printer inside a shop, so it prepares the ticket and an app in th
 | `server/server.mjs` | Order server and back-office API, Node.js without dependencies |
 | `server/v2.mjs`, `cuisine.mjs`, `impression.mjs` | Slots and stock, kitchen and counter, tickets |
 | `server/equipe.mjs` | Read-only data for the AI team |
+| `server/sante.mjs` | Live health of every app, printer and service; fault e-mails; check before opening |
+| `server/routines.mjs`, `gourmet/js/routines.js` | Opening, closing and weekly stock checklists of the kitchen and counter apps |
+| `server/quotidien.mjs` | Daily sales e-mail, weekly breakdown report, list of routines |
+| `ops/paris.sh` | Standby server in Paris: copy, rehearse, go live, go back |
 | `server/test*.mjs` | Tests; a failure blocks the release |
 | `android/` | Counter and Kitchen Android apps ([details](docs/ANDROID.md)) |
 | `db/` | PostgreSQL copy of the data ([details](db/README.md)) |
@@ -107,6 +111,25 @@ cannot reach a printer inside a shop, so it prepares the ticket and an app in th
 ### Configuration
 
 Keys and settings are entered in the back office or in the server's environment file. They are never in this repository.
+
+### Health, checklists and fixed routines
+
+All of it follows each shop's opening hours and runs at fixed times, without AI.
+
+| When | What |
+|---|---|
+| Every minute | Faults: red on the Architecture page and on the team page, e-mail after 3 minutes with a diagram |
+| One hour before opening | E-mail: everything ready, or what to check. Opening checklist in the Kitchen and Counter apps |
+| 30 minutes before closing | Closing checklist in both apps |
+| One hour after closing | E-mail with the day's sales of the shop; same figures in Comptabilité |
+| First opening day of the week | Stock check, dates and condition, in the Kitchen app |
+| Monday 07:30 | Breakdowns of the last 7 days |
+| Every day | Full copy to the Paris standby server, which is then switched off |
+
+### Standby server in Paris
+
+`ops/paris.sh` copies the live server to an identical one in France, normally off. `ops/paris.sh essai` rehearses,
+`ops/paris.sh golive --oui` makes it the shop. Orders taken since the last daily copy are lost if the main server dies.
 
 ### Releases
 
@@ -118,6 +141,8 @@ Keys and settings are entered in the back office or in the server's environment 
 - Online card payment is built but not active yet.
 - Printing was tested with a simulated printer, not yet with a real one. Network printers only.
 - Part of the back-office data is demo data; results and forecasts are not reliable until real figures replace it.
+- The main server cannot announce its own death: an outside watcher is still needed for that.
+- The temperature limits of the checklists are usual values, to be confirmed with the shop's hygiene plan.
 - One server does all the work. The backup server, on another EC2, is started by hand and holds the data of the last release,
   not the orders taken since.
 
