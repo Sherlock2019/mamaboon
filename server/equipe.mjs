@@ -194,11 +194,12 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     return { le: new Date(maintenant()).toISOString(), aujourdhui: auj, tables: tables.map(t => ({ ...t, n: t.lignes.length })) };
   }
 
-  function route(m, p, req, u, ip) {
-    if (!(m === 'GET' && ['/api/equipe/donnees', '/api/equipe/tout'].includes(p))) return null;
+  function route(m, p, req, u, ip, SANTE) {
+    if (!(m === 'GET' && ['/api/equipe/donnees', '/api/equipe/tout', '/api/equipe/sante'].includes(p))) return null;
     const j = env.MB_EQUIPE_JETON || ''; if (j.length < 32) throw new Err(404, 'Introuvable');
-    limite('equipe' + ip, 120, 36e5);
+    if (p === '/api/equipe/sante') limite('eqsante' + ip, 600, 36e5); else limite('equipe' + ip, 120, 36e5);
     const h = String(req.headers.authorization || ''); if (!h.startsWith('Bearer ') || !egal(h.slice(7), j)) throw new Err(401, 'Clé refusée');
+    SANTE?.battre('equipe'); if (p === '/api/equipe/sante') return SANTE ? SANTE.etat() : null;
     if (p === '/api/equipe/tout') return tout();
     const n = Math.min(400, Math.max(7, Number(u.searchParams.get('jours')) || 90));
     return donnees(n);

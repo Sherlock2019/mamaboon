@@ -429,7 +429,7 @@ window.MBV2 = (() => {
      no link leaves the kiosk; after 90 s without a touch it asks « Toujours là ? », 15 s later the basket empties and the menu starts again. */
   const KIOSQUE = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
   function kiosque() {
-    const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1';
+    const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1'; { const signe = () => fetch('/api/sante/borne?b=' + encodeURIComponent(X.boutique()), { cache: 'no-store' }).catch(() => {}); setTimeout(signe, 3000); setInterval(signe, 30000); } /* sign of life for the health diagram */
     if (['antibes', 'sophia'].includes(b) && X.boutique() !== b) { X.ecrire('boutique', b); q.delete('b'); location.replace(location.pathname + (q.toString() ? '?' + q : '') + location.hash); return true; }
     X.ecrire('v2-mode', 'retrait');
     /* inside the counter app (?caisse=1, owner 20 Dec 2026): the cashier's screen, never reset after 90 s (the order being built lives in the counter) */

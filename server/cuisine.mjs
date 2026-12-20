@@ -255,9 +255,10 @@ export function creerCuisine(C) {
     }
     if (m === 'POST' && p === '/api/cuisine/deconnexion') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
     /* public, read-only: the pickup screen polls it every few seconds */
-    if (m === 'GET' && p === '/api/cuisine/retrait') { limite('retrait' + ip, 6000, 36e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer(ecranRetrait(b, u.searchParams.get('essai') === '1')); }
+    if (m === 'GET' && p === '/api/cuisine/retrait') { limite('retrait' + ip, 6000, 36e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); if (u.searchParams.get('ecran') === '1' && u.searchParams.get('essai') !== '1') C.SANTE?.battre('retrait:' + b); return envoyer(ecranRetrait(b, u.searchParams.get('essai') === '1')); }
     const moi = qui(req, s), bq = boutiqueDe(moi), ici = paris();
     if (m === 'GET' && p === '/api/cuisine/commandes') {
+      { const a = u.searchParams.get('app'), x = bq || u.searchParams.get('b'); if (['caisse', 'cuisine'].includes(a)) for (const k of Object.hasOwn(BOUTIQUES, x || '') ? [x] : Object.keys(BOUTIQUES)) C.SANTE?.battre(a + ':' + k); } /* a screen showing both shops counts for both */
       const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && o.statut !== 'attente' && o.acompte?.statut !== 'attente');
       const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
       return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),

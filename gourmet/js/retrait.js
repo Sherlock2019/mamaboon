@@ -74,7 +74,7 @@
   async function charger() {
     clearTimeout(minuteur);
     try {
-      const r = await fetch(`/api/cuisine/retrait?b=${encodeURIComponent(b)}${essai ? '&essai=1' : ''}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+      const r = await fetch(`/api/cuisine/retrait?ecran=1&b=${encodeURIComponent(b)}${essai ? '&essai=1' : ''}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       D = await r.json(); dernierOk = Date.now();
       const nouveaux = vus ? D.pretes.filter(o => !vus.has(o.num)) : []; vus = new Set(D.pretes.map(o => o.num));
       appels = appels.filter(o => vus.has(o.num));

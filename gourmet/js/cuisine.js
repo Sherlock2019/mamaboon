@@ -6,7 +6,7 @@
 
   async function charger(force) {
     clearTimeout(minuteur);
-    try { const x = await api('commandes?b=' + encodeURIComponent(btq)); dernierOk = Date.now(); if (x.moi.boutique) btq = x.moi.boutique;
+    try { const x = await api('commandes?app=cuisine&b=' + encodeURIComponent(btq)); dernierOk = Date.now(); if (x.moi.boutique) btq = x.moi.boutique;
       /* cancelled at the counter or in the office while the kitchen was on it: say it loudly */
       const stop = D ? x.commandes.filter(o => o.etape === 'annulee' && !miennes.has(o.id) && D.commandes.some(y => y.id === o.id && !['annulee', 'remise'].includes(y.etape))) : []; if (stop.length) { arrets.push(...stop); if (son) sonner(); } D = x; const t = JSON.stringify(x); if (force === true || t !== brut || !ouvert()) { brut = t; dessiner(); } }
     catch (e) { if (e.code === 401) { brut = ''; D = null; return connexion(() => charger(true)); } if (!D) $('#app').innerHTML = `<main class="entree"><p>${esc(e.message)}</p></main>`; }

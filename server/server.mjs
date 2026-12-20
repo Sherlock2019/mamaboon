@@ -20,6 +20,7 @@ import { creerCalendrier } from './calendrier.mjs';
 import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine, nomCourt } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
+import { creerSante } from './sante.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -682,7 +683,8 @@ const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, re
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
 const V3_CARTE = new Function(src + '\nreturn { reelles: PHOTOS_REELLES, absents: CARTE.flatMap(x => x.plats.filter(p => p.indispo).map(p => p.id)) };')();
-const CUISINE = creerCuisine({ STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const SANTE = creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, IMP, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
+const CUISINE = creerCuisine({ SANTE, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
@@ -692,6 +694,7 @@ async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
+  if (p !== '/api/health') SANTE.passage(); /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (p.startsWith('/api/cuisine/')) return CUISINE.route(req, u, s, ip, envoyer);
@@ -765,7 +768,9 @@ async function route(req, res, u) {
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
   }
-  { const r = EQUIPE.route(m, p, req, u, ip); if (r) return envoyer(r); } /* the team app's read-only feed (equipe.mjs) */
+  /* self-order kiosk: one sign of life every 30 s (the other apps already call the server all the time) */
+  if (m === 'GET' && p === '/api/sante/borne') { limite('borne' + ip, 400, 36e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); SANTE.battre('borne:' + b); return envoyer({ ok: true }); }
+  { const r = EQUIPE.route(m, p, req, u, ip, SANTE); if (r) return envoyer(r); } /* the team app's read-only feed (equipe.mjs) */
   /* the owner's WhatsApp alert (owner, 10 Dec 2026): a job on the owner's PC asks for feedback newer than its last one and
      sends it through OpenClaw. Bearer key MB_ALERTES_JETON (32+ chars) in the env; no key = route absent. No e-mail sent out. */
   if (m === 'GET' && p === '/api/alertes/avis') {
@@ -868,6 +873,8 @@ async function route(req, res, u) {
       if (dr === 'admin' && moi.role !== 'admin') refus();
       if (Array.isArray(dr) && !peutUn(moi, dr)) refus();
       if (dr === 'gestion') { const sec = p.split('/').pop(); if (sec !== 'tout' && !peutUn(moi, SECTIONS_GESTION[sec] || ['admin'])) refus(); if (sec === 'reglages' && boutiqueDe(moi)) refus(); /* a store manager never changes company-wide settings */ if (sec === 'tout' && !peutUn(moi, GESTION)) refus(); } }
+    if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : alertes de panne activées', 'Cette adresse recevra un e-mail quand une appli, une imprimante ou un service s’arrête plus de 3 minutes, puis un autre quand tout remarche.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
+      return envoyer({ ...SANTE.etat(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
     /* own account: change one's password (clears the "default password" flag) */

@@ -260,7 +260,7 @@
     compta() { window.mbGestion('compta'); },
     site() { window.mbSite(); },
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
-    architecture() { window.mbArchitecture({ cadre }); },
+    architecture() { window.mbArchitecture({ cadre, sante: async () => { const r = await fetch('/api/admin/sante', { cache: 'no-store', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(r.status); return r.json(); } }); },
     bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
     /* « Statistiques du site » (owner, 20 Dec 2026): the site's figures; today the « Ventes et parcours » block of Version du site */
