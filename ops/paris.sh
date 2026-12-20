@@ -159,6 +159,7 @@ E
 comparer() { local n v a b k=0 t=0 p; for n in $(noms | grep -vE '^team\.|\.mamaboon\.'); do v=${n/$D/$VD}; for p in / /admin.html /caisse.html /api/health /api/cuisine/retrait?b=antibes; do t=$((t+1))
     a=$(curl -s -m 15 -w '%{http_code} %{redirect_url}' "https://$v$p" | sed "s/$VD/X/g;s/$VIP/X/g" | md5sum); b=$(curl -s -m 15 -w '%{http_code} %{redirect_url}' "https://$n$p" | sed "s/$D/X/g;s/$IP/X/g" | md5sum)
     [ "$a" = "$b" ] && k=$((k+1)) || echo "DIFFERENT $n$p"; done; done; echo "same content as the live server: $k of $t"
+  for v in kiosk=new-mamaboon-v3.fr.kiosk.com website-v2=new-mamaboon-v2.fr.com website-v3=new-mamaboon-v3.fr.com; do [ "$(curl -s -m 15 "https://${v%%=*}.mamaboon.$D.sslip.io/api/ui.js" | md5sum)" = "$(curl -s -m 15 "https://${v#*=}.$D.sslip.io/api/ui.js" | md5sum)" ] && echo "${v%%=*}: right version" || echo "DIFFERENT version on ${v%%=*}"; done
   for n in $(noms | grep -E '\.mamaboon\.'); do echo "$(curl -sL -m 15 -o /tmp/p.html -w '%{http_code}' "https://$n/") $n $(grep -oiE '<title>[^<]*' /tmp/p.html | head -1 | cut -c8-70)"; done; }
 liens() { local x; for x in website admin pos kitchen pickup kiosk team website-v2 website-v3; do printf '%-11s https://%s.mamaboon.%s.sslip.io\n' $x $x "$D"; done; }
 # nginx file that sends every old address to the same page in Paris: redirection <letsencrypt folder> <paris dashes>

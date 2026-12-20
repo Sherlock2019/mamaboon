@@ -86,7 +86,7 @@ const uiV3 = (req, s) => HOTE_V3.test(req.headers.host || '') || (!HOTE_V2.test(
 /* V4 (owner, 18 Dec 2026): the V1 site, with the Google reviews moving inside the green banner instead of the Antibes photo; V1 orders and settings */
 const uiV4 = (req, s) => !HOTE_V2.test(req.headers.host || '') && !HOTE_V3.test(req.headers.host || '') && s.ui === 'v4';
 /* V2 also has its own address (owner, 13 Dec 2026: "have both version live"): always V2 there, with real orders. The admin switch rules the main address. */
-const HOTE_V2 = /^new-mamaboon-v2\./, HOTE_V3 = /^new-mamaboon-v3\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '') ? 'v2' : uiActive(s);
+const HOTE_V2 = /^(new-mamaboon-v2|website-v2)\./, HOTE_V3 = /^(new-mamaboon-v3|website-v3|kiosk)\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '') ? 'v2' : uiActive(s);
 
 const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(r(d - b) / 2) ** 2 + Math.cos(r(b)) * Math.cos(r(d)) * Math.sin(r(c - a) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
