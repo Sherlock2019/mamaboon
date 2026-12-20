@@ -46,11 +46,11 @@ export function creerCuisine(C) {
     if (type === 'annule') return { sujet: `${pre}${en ? 'Order cancelled' : 'Commande annulée'} ${o.id}`, corps: [bonjour, en ? `We are sorry: your order ${o.id} for ${quand} is cancelled${RAISONS[A.raison] ? ', because ' + RAISONS[A.raison][2] : ''}.` : `Nous sommes désolés : votre commande ${o.id} du ${quand} est annulée${RAISONS[A.raison] ? ', car ' + RAISONS[A.raison][1] : ''}.`, ...(A.message ? [A.message] : []), argentAnnule(o, en), detail(o, en), pied].join('\n\n') };
     const recue = type === 'recue', lieu = liv ? `${en ? 'Delivery' : 'Livraison'} : ${quand}\n${en ? 'Address' : 'Adresse'} : ${o.client.adresse || ''}` : `${en ? 'Pickup' : 'Retrait'} : ${quand}\nMamaBoon ${B.nom}, ${B.adresse}`;
     return { sujet: `${pre}${recue ? (en ? 'We received your order' : 'Commande reçue') : en ? 'Order confirmed' : 'Commande confirmée'} ${o.id}`,
-      corps: [bonjour, recue ? (en ? 'We received your order. The shop will call you to confirm the delivery price and the payment.' : 'Nous avons bien reçu votre commande. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.') : en ? 'Thank you, your order is confirmed.' : 'Merci, votre commande est confirmée.', `${en ? 'Order' : 'Commande'} ${o.id}\n${lieu}`, detail(o, en), `${en ? 'Payment' : 'Paiement'} : ${payeClient(o, en)}`, `${en ? 'Follow your order' : 'Suivre votre commande'} : ${retour(o)}`, pied].join('\n\n') };
+      corps: [bonjour, recue ? (en ? 'We received your order. The shop will call you to confirm the delivery price and the payment.' : 'Nous avons bien reçu votre commande. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.') : en ? 'Thank you, your order is confirmed.' : 'Merci, votre commande est confirmée.', `${en ? 'Order' : 'Commande'} ${o.id}${o.num && !liv ? `\n${en ? 'Your pickup number' : 'Votre numéro de retrait'} : ${o.num}` : ''}\n${lieu}`, detail(o, en), `${en ? 'Payment' : 'Paiement'} : ${payeClient(o, en)}`, `${en ? 'Follow your order' : 'Suivre votre commande'} : ${retour(o)}`, pied].join('\n\n') };
   }
   function mailShop(o, type) {
     const T = { recue: 'Livraison à confirmer', confirme: 'Nouvelle commande', annule: 'Commande annulée' }[type], A = o.annulation || {}, c = o.client, B = BOUTIQUES[o.boutique];
-    return { sujet: `${o.test ? '[ESSAI] ' : ''}${T} ${o.id}, ${B.nom}, ${o.date} ${o.heure || ''}`.trim(), corps: [`${T} : ${o.id}`,
+    return { sujet: `${o.test ? '[ESSAI] ' : ''}${T}${o.num ? ' ' + o.num : ''} ${o.id}, ${B.nom}, ${o.date} ${o.heure || ''}`.trim(), corps: [`${T} : ${o.id}`,
       `${livree(o) ? 'Livraison' : 'Retrait'} ${B.nom} : ${jour(o)} ${o.heure || ''}`, `Client : ${c.nom}${c.societe ? ', ' + c.societe : ''}\nTéléphone : ${c.tel}\nE-mail : ${c.email}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${o.livraison?.acces ? '\nAccès : ' + o.livraison.acces : ''}`,
       ...(type === 'annule' ? [`Raison : ${RAISONS[A.raison]?.[0] || 'non indiquée'}${A.par ? ', par ' + A.par : ''}\n${o.payeLe ? `À REMBOURSER au client : ${euros(o.total)}` : argentAnnule(o)}`] : [`Paiement : ${paiement(o)[1]}`]),
       detail(o), ...(o.note ? ['Message du client : ' + o.note] : []), ...(o.etiquettes ? ['Étiquettes : ' + o.etiquettes.join(', ')] : []), 'Appli cuisine : ' + adresseCuisine(BASE)].join('\n\n') };
@@ -80,7 +80,7 @@ export function creerCuisine(C) {
   }
   const prevoir = (id, ms, essai = 0) => { clearTimeout(prevus.get(id)); const t = setTimeout(() => traiter(id, essai), ms); t.unref?.(); prevus.set(id, t); };
   /** Called after every order save. */
-  const apresCmd = o => { prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
+  const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
 
   /* ── sign-in of both apps: accounts with « Commandes » or the « Caissier » right ── */
   const droit = u => peut(u, 'commandes') || peut(u, 'appcaisse');
@@ -98,12 +98,35 @@ export function creerCuisine(C) {
   const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
-    return { id: o.id, par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
+    return { id: o.id, num: o.num || '', par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
       note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
       mail: M.erreurs?.client ? { etat: 'erreur', texte: M.erreurs.client.texte } : e.length ? { etat: 'ok', type: e.at(-1).split(/[:>]/)[0] } : null }; };
   const finLe = o => o.annulation?.le || (o.journal || []).at(-1)?.a || o.creeLe;
+
+  /* ── short service number (Boon OS spec 3.1, owner 20 Dec 2026): A042 at Antibes, S042 at Sophia, E042 for test orders.
+     One count per shop and pickup day for web AND counter orders, so two active orders never share a number. Given once, when the
+     order first reaches the kitchen; kept in DATA/numeros.json by order id too, so a later save of an older copy keeps the same number. ── */
+  const FN = path.join(DATA, 'numeros.json'), LETTRE = { antibes: 'A', sophia: 'S' };
+  const visible = o => o.statut !== 'attente' && o.acompte?.statut !== 'attente';
+  function numeroter(o) {
+    if (o.num || !visible(o) || !o.date || !o.boutique) return false;
+    let d; try { d = JSON.parse(fs.readFileSync(FN, 'utf8')); } catch { d = {}; } d.n ||= {}; d.ids ||= {};
+    if (d.ids[o.id]) { o.num = d.ids[o.id][0]; return true; }
+    const L = o.test ? 'E' : LETTRE[o.boutique] || o.boutique[0].toUpperCase(), k = `${L}|${o.boutique}|${o.date}`, n = (d.n[k] || 0) + 1, vieux = paris(Date.now() - 7 * 864e5).date;
+    for (const x of Object.keys(d.n)) if (x.split('|')[2] < vieux) delete d.n[x];
+    for (const [x, [, j]] of Object.entries(d.ids)) if (j < vieux) delete d.ids[x];
+    o.num = L + String(n).padStart(3, '0'); d.n[k] = n; d.ids[o.id] = [o.num, o.date]; ecrire(FN, d); return true;
+  }
+  /* pickup screen (retrait.html): numbers only, never a name, a phone or an amount; orders picked up at the shop today */
+  function ecranRetrait(b, essai) {
+    const ici = paris(), mn = x => +x.slice(0, 2) * 60 + +x.slice(3), maint = mn(ici.heure);
+    const l = toutes().filter(o => o.boutique === b && o.date === ici.date && o.num && !!o.test === essai && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o));
+    const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
+    const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
+    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(o => o.num), pretes: pretes.map(o => o.num) };
+  }
 
   async function agir(o, b, s, moi) {
     const S = o.suivi ||= { cuisine: 'recue' }, fini = ['annulee', 'retiree'].includes(o.statut);
@@ -186,6 +209,8 @@ export function creerCuisine(C) {
       return envoyer({ ok: true }, 200, { 'set-cookie': ouvrir(x) });
     }
     if (m === 'POST' && p === '/api/cuisine/deconnexion') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
+    /* public, read-only: the pickup screen polls it every few seconds */
+    if (m === 'GET' && p === '/api/cuisine/retrait') { limite('retrait' + ip, 6000, 36e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer(ecranRetrait(b, u.searchParams.get('essai') === '1')); }
     const moi = qui(req, s), bq = boutiqueDe(moi), ici = paris();
     if (m === 'GET' && p === '/api/cuisine/commandes') {
       const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && o.statut !== 'attente' && o.acompte?.statut !== 'attente');

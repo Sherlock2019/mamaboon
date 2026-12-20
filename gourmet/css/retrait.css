@@ -1,0 +1,32 @@
+/* Pickup screen (Boon OS spec 3.1, owner 20 Dec 2026): a tablet or TV facing the customers, numbers only. */
+:root{--vert:#032F17;--vert2:#0b6b3a;--lime:#c6e212;--creme:#FCEFD0;--titre:'Montserrat',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--vert);color:#fff;font-family:var(--titre);overflow:hidden}
+#ecran{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.tete{display:flex;align-items:center;gap:18px;padding:12px 24px;background:#021f0f}
+.tete img{height:clamp(36px,6vh,64px);width:auto}
+.tete h1{margin:0;font-size:clamp(20px,3.4vh,38px);font-weight:800}
+.tete .esp{flex:1}
+.tete time{font-size:clamp(22px,4vh,44px);font-weight:800;color:var(--lime)}
+.cols{flex:1;display:grid;grid-template-columns:1fr 1.25fr;gap:14px;padding:14px;min-height:0}
+.col{display:flex;flex-direction:column;border-radius:22px;padding:14px 18px;min-height:0}
+.col.prep{background:#0d4a29}
+.col.pret{background:var(--creme);color:var(--vert)}
+.col h2{margin:0 0 10px;font-size:clamp(22px,4.2vh,46px);font-weight:900;line-height:1.1}
+.col h2 small{display:block;font-size:.5em;font-weight:600;opacity:.75}
+.col ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px;overflow:hidden;flex:1}
+.col li{font-weight:900;letter-spacing:1px;border-radius:16px;padding:.08em .4em;line-height:1.2}
+.col.prep li{font-size:clamp(28px,6vh,64px);background:rgba(255,255,255,.1)}
+.col.pret li{font-size:clamp(40px,11vh,120px);background:var(--lime);color:var(--vert)}
+.col.pret.serre li{font-size:clamp(32px,7vh,80px)}
+.col li.neuf{animation:clignote 1s ease-in-out 12}
+@keyframes clignote{50%{background:var(--vert);color:var(--lime)}}
+.vide{margin:auto;font-size:clamp(18px,3vh,30px);opacity:.7;text-align:center}
+.bandeau{margin:0;padding:12px 20px;font-size:clamp(18px,2.8vh,28px);font-weight:800;text-align:center}
+.bandeau.ko{background:#b3261e;color:#fff}
+.bandeau.essai{background:#f7c934;color:var(--vert)}
+#son{position:fixed;inset:auto 16px 16px auto;border:0;border-radius:99px;padding:14px 22px;background:#f7c934;color:var(--vert);font:800 18px var(--titre);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.choix{margin:auto;text-align:center}
+.choix h1{font-size:34px}
+.choix a{display:inline-block;margin:10px;padding:18px 30px;border-radius:18px;background:var(--lime);color:var(--vert);font-size:26px;font-weight:800;text-decoration:none}
+@media (orientation:portrait){.cols{grid-template-columns:1fr;grid-template-rows:1fr 1.4fr}}
