@@ -1157,7 +1157,9 @@ async function route(req, res, u) {
 /* local development only: also serve the site */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
 function statique(req, res, u) {
-  const racine = path.resolve(env.MB_STATIC), f = path.resolve(racine, '.' + decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  /* admin.<section>.html = the admin page opened at that section (owner, 20 Dec 2026); on EC2 the deploy writes those copies */
+  const p = /^\/admin\.[a-z0-9]+\.html$/.test(u.pathname) ? '/admin.html' : u.pathname;
+  const racine = path.resolve(env.MB_STATIC), f = path.resolve(racine, '.' + decodeURIComponent(p === '/' ? '/index.html' : p));
   if (!f.startsWith(racine + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('404'); } res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(d); });
 }

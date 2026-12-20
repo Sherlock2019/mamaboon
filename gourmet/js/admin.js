@@ -92,7 +92,8 @@
     ['clickeat', 'Clickeat', 'Solution de commande en ligne toute faite pour restaurants.', 'abonnement Clickeat ; elle remplacerait une partie de notre propre commande en ligne.', '']
   ];
   const STATUTS = { attente: 'Paiement en attente', a_payer: 'À payer en boutique', payee: 'Payée', prete: 'Prête', retiree: 'Retirée', annulee: 'Annulée' };
-  let etat, commandes = [], onglet = 'pilotage', menuEd = null, brouillon = null;
+  /* each section has its own address, admin.ventes.html (owner, 20 Dec 2026): opened from it, kept while switching tabs */
+  let etat, commandes = [], onglet = (location.pathname.match(/admin\.([a-z0-9]+)\.html$/) || [0, 'pilotage'])[1], menuEd = null, brouillon = null;
   const filtreEL = { p: '', b: '', q: '' };
   const BOUT_N = { antibes: 'Antibes', sophia: 'Sophia Antipolis', deux: 'Les deux boutiques' };
 
@@ -623,7 +624,8 @@
     TOUR.minuterie = setInterval(cherche, 250); cherche(); };
   /* started from the Atelier's "Démo du cycle" card (owner, 4 Dec 2026: "move the demo cycle into Atelier") */
   window.mbTourCycle = () => { TOUR.ventesDemo = false; tourAller(0); };
-  const afficher = () => { if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0]; vues[onglet](); };
+  const afficher = () => { if (!vues[onglet] || !permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0]; vues[onglet]();
+    const a = 'admin.' + onglet + '.html'; if (!location.pathname.endsWith('/' + a)) history.replaceState(null, '', a); };
   window.MB_ADMIN = { cadre, api, action, dire, envoyerPhoto, etat: () => etat, majEtat: e => { if (e && typeof e === 'object') etat = e; } };
   const charger = async () => { etat = await api('state'); commandes = permis('commandes') ? await api('orders') : []; };
   async function demarrer() {
