@@ -1,6 +1,7 @@
 // Order tickets on a network receipt printer, by IP address (owner, 19 Dec 2026).
 // This server is on the internet and cannot reach 192.168.x.x. A small « pont » file runs on a PC in the shop: it asks here for the next ticket
 // (key per shop) and sends the bytes to the printer (ESC/POS, port 9100). The ticket is built here; the pont only carries it.
+// The Android apps (android/, 20 Dec 2026) do the same from the tablet, each with its own key: imprimantes[shop].appareils.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -43,11 +44,12 @@ export function creerImpression(C) {
   const hache = t => crypto.createHash('sha256').update(t).digest('hex');
   async function route(req, u, s, ip, envoyer) {
     limite('imp' + ip, 1200, 6e5); const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim(), h = /^mbp_[A-Za-z0-9_-]{30,60}$/.test(t) ? Buffer.from(hache(t), 'hex') : null;
-    const b = h && Object.keys(BOUTIQUES).find(k => { const x = s.imprimantes?.[k]?.cle; return /^[0-9a-f]{64}$/.test(x || '') && crypto.timingSafeEqual(Buffer.from(x, 'hex'), h); }); if (!b) throw new Err(401, 'Clé d’imprimante inconnue : téléchargez un nouveau pont.');
+    const bonne = x => /^[0-9a-f]{64}$/.test(x || '') && crypto.timingSafeEqual(Buffer.from(x, 'hex'), h), appareil = h && Object.keys(BOUTIQUES).flatMap(k => (s.imprimantes?.[k]?.appareils || []).map(a => ({ ...a, b: k }))).find(a => bonne(a.cle));
+    const b = appareil ? appareil.b : h && Object.keys(BOUTIQUES).find(k => bonne(s.imprimantes?.[k]?.cle)); if (!b) throw new Err(401, 'Clé d’imprimante inconnue : téléchargez un nouveau pont.');
     const d = lire(), maintenant = Date.now();
     if (req.method === 'GET' && u.pathname === '/api/imprimante/suivant') {
       const p = conf(s, b), j = p.actif && p.ip ? d.jobs.find(x => x.boutique === b && x.etat === 'attente' && maintenant - Date.parse(x.le) < PERIME && !(x.apres > maintenant)) : null;
-      if (j) j.apres = maintenant + 45e3; if (j || !d.vu[b] || maintenant - Date.parse(d.vu[b]) > 2e4) { d.vu[b] = new Date().toISOString(); ecrire(F, d); }
+      if (j) j.apres = maintenant + 45e3; const vu = x => maintenant - Date.parse(d.vu[x] || 0) > 2e4; if (j || vu(b) || appareil && vu(appareil.id)) { d.vu[b] = new Date().toISOString(); if (appareil) d.vu[appareil.id] = d.vu[b]; ecrire(F, d); }
       return envoyer(j ? { id: j.id, ip: p.ip, port: p.port, data: j.data } : { id: '' });
     }
     if (req.method === 'POST' && u.pathname === '/api/imprimante/fait') { const r = await lireJson(req), e = lire(), j = e.jobs.find(x => x.id === r.id && x.boutique === b); if (!j) throw new Err(404, 'Ticket introuvable');
@@ -94,19 +96,35 @@ while True:
     except Exception as e: print('connexion au site impossible, nouvel essai', flush=True); time.sleep(10)
 `;
 
+  /* ── the tablets that print by themselves (Android apps). Only the fingerprint of each key is kept ── */
+  const reglage = b => { const ip = String(b.ip || '').trim(), port = Number(b.port); if (!ipOk(ip)) throw new Err(400, 'Adresse IP de l’imprimante : une adresse du réseau de la boutique, par exemple 192.168.1.50.');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Err(400, 'Port : 9100 pour presque toutes les imprimantes.'); if (![32, 48].includes(b.large) || ![1, 2, 3].includes(b.copies)) throw new Err(400, 'Choix inconnu.'); return { ip, port, large: b.large, copies: b.copies }; };
+  const appareils = (b, s) => { const d = lire(); return (conf(s, b).appareils || []).map(({ cle, ...a }) => ({ ...a, vu: d.vu[a.id] || null })); };
+  const vueTablette = (b, s) => { const { ip, port, large, copies, actif } = conf(s, b); return { ip, port, large, copies, actif, etat: etat(b, s), appareils: appareils(b, s) }; };
+  const retirer = (x, bt, id) => { const p = x.imprimantes?.[bt]; if (p?.appareils) p.appareils = p.appareils.filter(a => a.id !== id); };
+  /** One tablet of a shop: b.action = associer (printer chosen on the tablet; gives its key), retirer, essai. */
+  function tablette(b, bt, moi) {
+    if (b.action === 'retirer') return { s: sauver(x => retirer(x, bt, String(b.appareil || ''))) };
+    if (b.action === 'essai') return { s: essayer(bt, reglages()) };
+    if (b.action !== 'associer') throw new Err(400, 'Action inconnue.');
+    const r = reglage(b), k = 'mbp_' + crypto.randomBytes(30).toString('base64url'), id = crypto.randomBytes(8).toString('hex'), nom = texte(String(b.nom || 'Tablette').slice(0, 60), 60, 'Nom'), app = b.app === 'cuisine' ? 'cuisine' : 'caisse';
+    const s = sauver(x => { if (b.appareil) retirer(x, bt, String(b.appareil)); const p = (x.imprimantes ||= {})[bt] = { ...conf(x, bt), ...r, actif: true }; if ((p.appareils ||= []).length >= 12) throw new Err(400, 'Déjà 12 tablettes pour cette boutique : retirez-en une dans l’administration.'); p.appareils.push({ id, nom, app, par: moi.nom, le: new Date().toISOString(), cle: hache(k) }); });
+    return { s, cle: k, id };
+  }
+
   /* ── admin ── */
-  const vueAdmin = s => Object.fromEntries(Object.keys(BOUTIQUES).map(b => { const { cle, ...p } = conf(s, b); return [b, { nom: BOUTIQUES[b].nom, ...p, pont: !!cle, etat: etat(b, s) }]; }));
+  const vueAdmin = s => Object.fromEntries(Object.keys(BOUTIQUES).map(b => { const { cle, appareils: _, ...p } = conf(s, b); return [b, { nom: BOUTIQUES[b].nom, ...p, pont: !!cle, appareils: appareils(b, s), etat: etat(b, s) }]; }));
+  const essayer = (bt, s) => { const p = conf(s, bt); if (!p.actif || !p.ip) throw new Err(400, 'Enregistrez d’abord l’adresse IP, avec « Imprimer les commandes » coché.');
+    ajouter(bt, '', '', escpos([['MamaBoon', { g: 1, c: 1 }], ['Essai d’imprimante réussi', { c: 1, b: 1 }], [BOUTIQUES[bt].nom, { c: 1 }], ['-'], ['Accents : é è ê à ç ù €'], ['Cơm Saïgon, Bánh mì Hội An'], [new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })]], p.large), { ...s, imprimantes: { [bt]: { ...p, copies: 1 } } }); return s; };
   async function admin(b, s) {
     const bt = b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
     if (b.action === 'regler') {
-      const ip = String(b.ip || '').trim(), port = Number(b.port); if (!ipOk(ip)) throw new Err(400, 'Adresse IP de l’imprimante : une adresse du réseau de la boutique, par exemple 192.168.1.50.');
-      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Err(400, 'Port : 9100 pour presque toutes les imprimantes.'); if (![32, 48].includes(b.large) || ![1, 2, 3].includes(b.copies)) throw new Err(400, 'Choix inconnu.');
-      return { s: sauver(x => { (x.imprimantes ||= {})[bt] = { ...(x.imprimantes[bt] || {}), ip, port, large: b.large, copies: b.copies, actif: b.actif === true }; }) };
+      const r = reglage(b); return { s: sauver(x => { (x.imprimantes ||= {})[bt] = { ...(x.imprimantes[bt] || {}), ...r, actif: b.actif === true }; }) };
     }
     if (b.action === 'pont') { const k = 'mbp_' + crypto.randomBytes(30).toString('base64url'), py = b.systeme === 'python'; s = sauver(x => { (x.imprimantes ||= {})[bt] = { ...conf(x, bt), cle: hache(k) }; }); return { s, fichier: { nom: py ? 'pont-mamaboon.py' : `pont-mamaboon-${bt}.cmd`, contenu: py ? pontPython(k) : pontWindows(k, bt) } }; }
-    if (b.action === 'essai') { const p = conf(s, bt); if (!p.actif || !p.ip) throw new Err(400, 'Enregistrez d’abord l’adresse IP, avec « Imprimer les commandes » coché.');
-      ajouter(bt, '', '', escpos([['MamaBoon', { g: 1, c: 1 }], ['Essai d’imprimante réussi', { c: 1, b: 1 }], [BOUTIQUES[bt].nom, { c: 1 }], ['-'], ['Accents : é è ê à ç ù €'], ['Cơm Saïgon, Bánh mì Hội An'], [new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })]], p.large), { ...s, imprimantes: { [bt]: { ...p, copies: 1 } } }); return { s }; }
+    if (b.action === 'retirer') return { s: sauver(x => retirer(x, bt, String(b.appareil || ''))) };
+    if (b.action === 'essai') return { s: essayer(bt, s) };
     throw new Err(400, 'Action inconnue.');
   }
-  return { imprimer, etat, route, admin, vueAdmin };
+  return { imprimer, etat, route, admin, vueAdmin, tablette, vueTablette };
 }

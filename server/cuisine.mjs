@@ -195,6 +195,9 @@ export function creerCuisine(C) {
     }
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id); return envoyer({ menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
+    /* printer set from the tablet itself (Android apps): the key goes to that tablet only */
+    if (p === '/api/cuisine/imprimante') { const b = m === 'POST' ? await lireJson(req) : {}, bt = bq || (m === 'POST' ? b.boutique : u.searchParams.get('b')); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); if (m !== 'POST') return envoyer(IMP.vueTablette(bt, s));
+      limite('cuimp' + moi.id, 60, 36e5); const { s: n, cle, id } = IMP.tablette(b, bt, moi); return envoyer({ ...IMP.vueTablette(bt, n), ...(cle ? { cle, id } : {}) }); }
     if (m === 'POST' && p === '/api/cuisine/essai') { limite('cuess' + moi.id, 20, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : 'antibes'), o = commandeEssai(b, bt); ecrireCmd(o); return envoyer(vue(o), 201); }
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {
       const b = await lireJson(req), id = r[1]; if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.');

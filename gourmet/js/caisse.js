@@ -1,6 +1,6 @@
 /* Counter app (owner, 19 Dec 2026): the team takes an order in the restaurant; it goes straight to the kitchen app. */
 (() => {
-  const { boutonTete, boutonQui, brancherQui, ETATS, etat, source, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, dialogue, fermer, connexion, sortir, boutonInstaller } = window.MB;
+  const { boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, dialogue, fermer, connexion, sortir, boutonInstaller } = window.MB;
   let C = null, D = null, btq = lire('boutique') || 'antibes', P = {}, groupe = '', cherche = '', feuille = false, service = 'emporter', page = 'vente', cle = '', minuteur = 0;
   const neuf = () => { P = {}; cle = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); }; neuf();
   const plats = () => C.groupes.flatMap(g => g.plats);
@@ -18,7 +18,7 @@
     if ($('#btq')) $('#btq').onchange = e => { btq = e.target.value; garder('boutique', btq); demarrer(); };
     $$('[data-p]').forEach(b => { b.onclick = () => { page = b.dataset.p; dessiner(); }; });
     brancherQui(D.moi, () => { clearTimeout(minuteur); sortir(demarrer); });
-    $('#menu').onclick = () => { dialogue(`<h2>Réglages</h2><p>${boutonInstaller() || 'L’appli est installée.'}</p><p class="aide">Cette appli prend les commandes et note le paiement. Elle ne remplace pas votre caisse enregistreuse : tapez aussi la vente dans votre caisse (Zelty) pour le ticket officiel.</p><div class="fin"><button class="b contour" id="out">Se déconnecter (${esc(D.moi.nom)})</button><button class="b contour" data-fermer>Fermer</button></div>`); $('#out').onclick = () => { clearTimeout(minuteur); sortir(demarrer); }; };
+    $('#menu').onclick = () => { dialogue(`<h2>Réglages</h2><p>${boutonImprimante()} ${boutonInstaller()}</p><p class="aide">Cette appli prend les commandes et note le paiement. Elle ne remplace pas votre caisse enregistreuse : tapez aussi la vente dans votre caisse (Zelty) pour le ticket officiel.</p><div class="fin"><button class="b contour" id="out">Se déconnecter (${esc(D.moi.nom)})</button><button class="b contour" data-fermer>Fermer</button></div>`); brancherImprimante(D, btq); $('#out').onclick = () => { clearTimeout(minuteur); sortir(demarrer); }; };
     if (page === 'vente') brancher();
   }
   /* V3's menu (owner, 19 Dec 2026): coloured pills, sections, photo cards, search */

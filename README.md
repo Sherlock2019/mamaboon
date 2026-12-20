@@ -1,5 +1,26 @@
 # MamaBoon — Website Rebuild
 
+## Quickstart (MamaBoon Gourmet: site, counter and kitchen apps)
+```bash
+./start.sh         # site, admin, counter, kitchen on http://127.0.0.1:8990, with local test data
+./start.sh stop
+node server/test-cuisine.mjs   # apps, e-mails and printing (needs Node, Python 3 and a JDK)
+bash android/build.sh          # both Android apps -> gourmet/applis/*.apk (needs the Android SDK, platform 36)
+bash deploy-gourmet.sh         # tests, then blue/green deploy; "rollback" puts the previous copy back
+```
+
+### Android apps (`android/`)
+Counter and Kitchen, downloaded from `/applis.html`. Each shows the live page of the site and prints tickets itself:
+it scans the shop's network for printers (port 9100), then a background service takes the shop's tickets from the
+order server and sends them to the chosen printer. Orders stay on the order server, shared by every tablet.
+- Page changes need no new app. Changes in `android/` do: raise `VERSION` in `android/build.sh`, build, deploy.
+- Signing key: `~/.mamaboon-android/`, not in the repo. Keep a copy, installed apps cannot be updated without it.
+- The server address is built into the app (`MB_DOMAINE` in `build.sh`): a new address needs a new app.
+- Limits: ESC/POS network printers only (no USB or Bluetooth), Android 8 or later, no iPad version. The app cannot
+  see that the paper has run out. Tested with a simulated printer, not yet on a tablet with a real one.
+
+The rest of this file describes the first demo.
+
 Static multi-page demo rebuilding mamaboon.com per the site audit. No build step — plain HTML/CSS/JS, deployable anywhere.
 
 ## Structure
