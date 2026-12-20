@@ -364,3 +364,14 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 .num-retrait{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0;padding:12px 16px;border-radius:14px;background:#FCEFD0;color:#032F17;font-weight:700}.num-retrait b{font:900 34px/1 var(--titre,inherit);letter-spacing:1px}.num-retrait small{flex-basis:100%;font-weight:500}
 /* yellow « Où nous trouver » in the title block of V2 and V3 (owner, 20 Dec 2026) */
 .v3-ou{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;box-sizing:border-box;padding:8px 20px;border-radius:99px;background:#f7c934;color:#032F17;font:800 16px/1.2 var(--titre);text-decoration:none;white-space:nowrap}.v3-ou:hover{background:#ffd84d}.v3-ou svg{width:20px;height:20px;flex:none}.v2-bv-ou{display:flex;justify-content:center;margin-top:18px}
+/* self-order kiosk (owner, 20 Dec 2026): only the ordering screen on a tablet in the shop. The page sets html[data-kiosque] (v2.js, kiosque()) */
+html[data-kiosque] #v2-haut,html[data-kiosque] .v2-nav,html[data-kiosque] #pied,html[data-kiosque] .v2-une,html[data-kiosque] #avis-clients,html[data-kiosque] .v3-qui,html[data-kiosque] #tickets,html[data-kiosque] .v2-plusloin,html[data-kiosque] #v2-idee,html[data-kiosque] #v2-appl,html[data-kiosque] .v2-badges,html[data-kiosque] #v2-burger,html[data-kiosque] .app-btn,html[data-kiosque] .v2-bienv,html[data-kiosque] #v2-ventes,html[data-kiosque] .radio-bande,html[data-kiosque] .onglets{display:none!important}
+html[data-kiosque] .v2-page{padding-top:12px}
+html[data-kiosque] body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+html[data-kiosque] .v2-barre{justify-content:space-between}
+html[data-kiosque] .v2-cats a,html[data-kiosque] .v2-cats button{min-height:52px}
+#kq-la{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(3,47,23,.82)}
+#kq-la>div{display:grid;gap:14px;justify-items:center;padding:36px 44px;border-radius:24px;background:#FCEFD0;color:#032F17;text-align:center;font-family:var(--titre)}
+#kq-la p{margin:0;font-size:40px;font-weight:900}
+#kq-la small{font-size:20px;font-weight:600}
+#kq-la button{min-height:60px;padding:0 40px;border:0;border-radius:99px;background:#c6e212;color:#032F17;font:900 22px var(--titre);cursor:pointer}

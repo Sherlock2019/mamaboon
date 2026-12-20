@@ -424,9 +424,28 @@ window.MBV2 = (() => {
     $('#contenu').innerHTML = `<div class="v2-page"><h1>${T('Vérification de votre commande…', 'Checking your order…')}</h1></div>`; voir();
   }
 
-  const api = { prise: false, maj,
+  /* ── self-order kiosk (owner, 20 Dec 2026: « use our current website order screen to create a self-ordering kiosk on a tablet, just showing the ordering UI »).
+     On new-mamaboon-v3.kiosk.… (or ?kiosque=1): only « À la carte » and the basket; pickup at the kiosk's shop (?b=antibes|sophia once, then kept);
+     no link leaves the kiosk; after 90 s without a touch it asks « Toujours là ? », 15 s later the basket empties and the menu starts again. */
+  const KIOSQUE = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
+  function kiosque() {
+    const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1';
+    if (['antibes', 'sophia'].includes(b) && X.boutique() !== b) { X.ecrire('boutique', b); location.replace(location.pathname + location.hash); return true; }
+    X.ecrire('v2-mode', 'retrait');
+    document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; const u = new URL(a.href, location.href); if (u.origin !== location.origin || a.target === '_blank' || /^(tel|mailto|sms):/i.test(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); } }, true);
+    let attente = 0, fin = 0;
+    const repartir = () => { X.viderPanier(); sessionStorage.clear(); location.href = '/#la-carte'; if (location.pathname === '/' || location.pathname.endsWith('index.html')) location.reload(); };
+    const encore = () => { clearTimeout(attente); clearTimeout(fin); document.getElementById('kq-la')?.remove(); attente = setTimeout(() => {
+      const d = document.createElement('div'); d.id = 'kq-la'; d.setAttribute('role', 'alertdialog'); d.innerHTML = `<div><p>${T('Toujours là ?', 'Still there?')}</p><small>${T('Touchez l’écran pour continuer votre commande.', 'Touch the screen to continue your order.')}</small><button type="button">${T('Continuer', 'Continue')}</button></div>`; document.body.append(d);
+      fin = setTimeout(repartir, window.__KQ_FIN || 15000); }, window.__KQ_MS || 90000); }; /* __KQ_*: shorter waits for the browser test only */
+    ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, encore, { passive: true, capture: true })); encore();
+    if (X.page === 'trattoria') setTimeout(() => document.getElementById('la-carte')?.scrollIntoView({ block: 'start' }), 300);
+    return false;
+  }
+  const api = { prise: false, maj, kiosque: () => KIOSQUE,
     async lancer(x) {
       X = x; ({ $, $$, esc } = x); T = (fr, en) => X.LANGUE === 'en' ? en : fr; cents = n => Math.round(n * 100); eu = c => X.euro(c / 100);
+      if (KIOSQUE && kiosque()) return;
       try {
         const r = await fetch('/api/v2/config', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('config ' + r.status); C = await r.json();
         const vue = X.page === 'trattoria' && (!X.vue || X.vue === 'traiteur') ? accueil : X.page === 'trattoria' && X.vue === 'business' ? business : X.page === 'panier' ? () => caisse.ouvrir() : X.page === 'commande' ? commande : null;
