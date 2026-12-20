@@ -21,11 +21,18 @@
     const nv = graves.map(x => x.id + x.texte.split(' : ')[0]); if (connus && nv.some(x => !connus.includes(x)) || !connus && nv.length) sonner(); connus = nv;
     z.className = 'ar-al ' + (d.niveau === 'ok' ? '' : cl(d.niveau));
     z.innerHTML = `<b>${graves.length ? `Alarme : ${graves.length} panne${graves.length > 1 ? 's' : ''}` : P.length ? 'À surveiller' : 'Aucune panne détectée'}</b><small>En direct, ${new Date(d.le).toLocaleTimeString('fr-FR')}</small><button type="button">${muet ? 'Son coupé : activer' : 'Couper le son'}</button>${P.length ? `<ul>${P.map(x => `<li>${esc(x.texte)}</li>`).join('')}</ul>` : ''}`;
-    if ('mail' in d) poserMail(d.mail);
+    if ('mail' in d) poserMail(d.mail); if (d.controles) poserControles(d.controles);
     z.querySelector('button').onclick = () => { muet = !muet; try { localStorage.setItem('mb-sante-muet', muet ? '1' : '0'); } catch { /* not kept */ } montrer(d); };
     for (const e of d.elements || []) for (const x of document.querySelectorAll(`.ar-b[data-s="${e.id}"]`)) { x.classList.remove('ar-panne', 'ar-attention'); if (['panne', 'attention'].includes(e.niveau)) x.classList.add('ar-' + e.niveau);
       let l = x.querySelector('.ar-s'); if (!l) { l = document.createElement('div'); l.className = 'ar-s'; x.lastElementChild.append(l); } l.innerHTML = (e.boutiques || [e]).map(y => `<span class="${cl(y.niveau)}">${e.boutiques ? esc(y.nom) + ' : ' : ''}${esc(y.texte)}</span>`).join(''); }
     return true; }
+  /* opening and closing checklists of both apps, last 7 days (server/routines.mjs) */
+  const ETC = { ok: ['ok', 'Fait'], probleme: ['attention', 'Fait, à voir'], force: ['panne', 'Pas terminée'], manque: ['panne', 'Pas faite'], avenir: ['inactif', 'À venir'] }; let jourC = '';
+  function poserControles(C) { let z = document.getElementById('ar-ct'); const A = document.querySelector('.ar'); if (!z) { if (!A) return; z = document.createElement('section'); z.id = 'ar-ct'; z.className = 'ar-ct'; A.after(z); }
+    const J = [...new Set(C.map(x => x.date))]; if (!J.includes(jourC)) jourC = J[0] || ''; const jour = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+    const K = JSON.stringify([C, jourC]); if (z.dataset.k === K) return; z.dataset.k = K;
+    z.innerHTML = `<h2>Contrôles d’ouverture et de fermeture</h2>${J.length ? `<p class="ar-cj" role="group" aria-label="Jour">${J.map(d => `<button type="button" data-j="${d}" aria-pressed="${d === jourC}">${jour(d)}</button>`).join('')}</p><div class="ar-cg">${C.filter(x => x.date === jourC).map(x => { const [n, t] = ETC[x.etat]; return `<article class="${n}"><h3>${esc(x.boutique)}</h3><p><b>${esc(x.moment)} ${esc(x.app)}</b></p><p class="ar-ce">${t}${x.heure ? ` à ${esc(x.heure)}` : ''}${x.nom ? `, ${esc(x.nom)}` : ''}</p>${x.raison ? `<p>Raison : ${esc(x.raison)}</p>` : ''}${x.problemes?.length ? `<ul>${x.problemes.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}${x.temp?.length ? `<p class="ar-ct-t">${x.temp.map(esc).join('<br>')}</p>` : ''}</article>`; }).join('')}</div>` : '<p>Aucun jour d’ouverture cette semaine.</p>'}`;
+    z.onclick = e => { const b = e.target.closest('[data-j]'); if (b) { jourC = b.dataset.j; poserControles(C); z.querySelector(`[data-j="${jourC}"]`)?.focus(); } }; }
   /* the owner's address for the fault e-mails, admin only */
   function poserMail(a) { let f = document.getElementById('ar-mail'); if (f) return; f = document.createElement('form'); f.id = 'ar-mail'; f.className = 'ar-mail'; document.getElementById('ar-al').after(f);
     f.innerHTML = `<label for="ar-m">E-mail d’alerte en cas de panne</label><input id="ar-m" type="email" maxlength="120" placeholder="proprietaire@exemple.fr" value="${esc(a)}"><button type="submit">Enregistrer</button><p role="status">${a ? 'Alertes actives.' : 'Aucune adresse : les pannes ne s’affichent qu’ici.'}</p>`;

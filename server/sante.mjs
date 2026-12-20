@@ -106,5 +106,5 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
     }
   }
   const passage = async (force = false) => { const t = maintenant(); if (!force && t - verif < 6e4) return; await surveiller(force); await matin(); };
-  return { matin, passage, battre: k => { battre(k); passage(); }, etat, ouverte, surveiller, schema };
+  return { matin, enService, passage, battre: k => { battre(k); passage(); }, etat, ouverte, surveiller, schema };
 }

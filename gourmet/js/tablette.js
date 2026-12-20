@@ -46,7 +46,7 @@ window.MB = (() => {
   /* new release = the app updates itself (owner, 20 Dec 2026: the counter still showed a removed field). The apps stay open all day, so every 2 minutes
      they compare their own files with the server's; when one changed they reload, but only when nothing is being typed: no dialog open and an empty
      basket at the counter (window.mbOccupe, set by the page) */
-  { const F = ['/js/tablette.js', '/js/' + (/cuisine/.test(location.pathname) ? 'cuisine' : 'caisse') + '.js', '/css/tablette.css'];
+  { const F = ['/js/tablette.js', '/js/routines.js', '/js/' + (/cuisine/.test(location.pathname) ? 'cuisine' : 'caisse') + '.js', '/css/tablette.css'];
     const sig = () => Promise.all(F.map(u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : ''))).then(l => l.join('|'));
     let vu = '', neuf = false; sig().then(s => { vu = s; }).catch(() => {});
     setInterval(async () => { try { if (!neuf) { const s = await sig(); if (vu && s && !s.split('|').includes('') && s !== vu) neuf = true; else if (!vu) vu = s; }

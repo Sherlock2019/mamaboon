@@ -261,10 +261,15 @@ export function creerCuisine(C) {
       { const a = u.searchParams.get('app'), x = bq || u.searchParams.get('b'); if (['caisse', 'cuisine'].includes(a)) for (const k of Object.hasOwn(BOUTIQUES, x || '') ? [x] : Object.keys(BOUTIQUES)) C.SANTE?.battre(a + ':' + k); } /* a screen showing both shops counts for both */
       const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && o.statut !== 'attente' && o.acompte?.statut !== 'attente');
       const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
-      return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
+      return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(vue) });
     }
     /* stock from the kitchen or the counter (owner, 20 Dec 2026): out of stock, back on sale, portions left (1 = last portion); same rules on the website */
+    /* opening and closing checklists: signed with a name and the password of the signed-in account */
+    if (p === '/api/cuisine/routine') { const q = m === 'POST' ? await lireJson(req) : { app: u.searchParams.get('app'), moment: u.searchParams.get('moment'), boutique: u.searchParams.get('b') }, bt = bq || q.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
+      const juste = async mdp => egal(await scrypt(String(mdp || '').slice(0, 200), moi.sel), moi.hash);
+      if (m !== 'POST') return envoyer({ ...C.ROUTINES.liste(q.app, bt, q.moment), moi: moi.nom, facile: await juste(moi.nom) }); /* test account whose password is its own name: the signature is filled in */
+      limite('curou' + moi.id, 40, 36e5); if (!await juste(q.motdepasse)) throw new Err(400, 'Mot de passe incorrect.'); return envoyer(C.ROUTINES.enregistrer(q, bt, moi)); }
     if (m === 'POST' && p === '/api/cuisine/stock') { limite('custk' + moi.id, 600, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : null); if (!bt) throw new Err(400, 'Choisissez une boutique.');
       const r = STOCK.regleStock(bt, b.id, b.etat, s); return envoyer({ boutique: bt, ...r }); }
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
