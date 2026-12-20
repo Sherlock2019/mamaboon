@@ -14,6 +14,7 @@ import net from 'node:net';
 import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
+import { creerClub } from './club.mjs';
 import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
@@ -426,7 +427,7 @@ const droitsRoute = (m, p) => {
   if (p === '/api/admin/ia/production') return ['atelier'];
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
-  if (/^\/api\/admin\/(abonnes|clients)/.test(p)) return ['inscrits'];
+  if (/^\/api\/admin\/(abonnes|clients|club)/.test(p)) return ['inscrits'];
   if (/^\/api\/admin\/avis/.test(p)) return ['avis'];
   if (/^\/api\/admin\/cv\//.test(p)) return ['equipe'];
   if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
@@ -672,6 +673,7 @@ const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
 const BONUS = creerBonus({ Err, toutes, reglages, sauver });
+const CLUB = creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
 const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
 const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
@@ -898,6 +900,10 @@ async function route(req, res, u) {
     /* owner's choice (2 Dec 2026): any password of 3+ characters unlocks everything; only "no password at all" is refused */
     const exigerFort = () => { /* every account has a password; tab rights are checked above */ };
     if (/^\/api\/admin\/clients(\/|$)/.test(p)) return COMPTES.routeAdmin(req, u, envoyer);
+    /* MamaBoon Club dashboard (owner, 20 Dec 2026): customers, statuses, points, covers, basket, channels; a shop account sees its shop only */
+    if (m === 'GET' && p === '/api/admin/club') { const de = u.searchParams.get('de') || '2000-01-01', a = u.searchParams.get('a') || '2999-12-31', bq = boutiqueDe(moi) || u.searchParams.get('b') || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a) || (bq && !BOUTIQUES[bq])) throw new Err(400, 'Période ou boutique invalide.'); return envoyer(CLUB.tableau({ de, a, b: bq })); }
+    if (m === 'POST' && p === '/api/admin/club/regles') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CLUB.regler(await lireJson(req))); }
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {
       exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';

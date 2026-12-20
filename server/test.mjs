@@ -232,6 +232,18 @@ try {
     t('drink not on sale refused', (await cde({ 'eq-petit-0': 4, 'eb-boissons-3': 1 })).s === 409);
     for (const x of ['eb-boissons-16', 'eb-boissons-17', 'eb-boissons-18', 'eb-boissons-7']) t('no beer, no unavailable drink ' + x, (await cde({ 'eq-petit-0': 4, [x]: 1 })).s === 409 && !(await P('/api/admin/lot', { ids: ['boissons-16'], vendable: false })).b.produits.some(p => p.id === x)); }
   /* sales analytics */
+  /* MamaBoon Club dashboard (owner, 20 Dec 2026) */
+  { const z = await Gt('/api/admin/club'), K = z.b.kpi || {}, txt = JSON.stringify(z.b);
+    t('club: dashboard open to the admin', z.s === 200 && K.commandes > 0 && K.ca > 0 && K.panier === Math.round(K.ca / K.commandes), K);
+    t('club: grocery items are not meals (no cover)', K.equivalents === 0 && K.couverts === 0 && K.renseignes === 0, K);
+    t('club: per channel and per shop', z.b.canaux.site?.commandes > 0 && Object.keys(z.b.boutiques).length > 0, z.b.canaux);
+    t('club: customers with status, points and favourite dishes; no password or test order', z.b.clients.length > 0 && z.b.clients.every(c => c.statut && Number.isInteger(c.points) && Array.isArray(c.favoris)) && !/"(hash|sel|jeton)"/.test(txt), z.b.clients[0]);
+    t('club: default statuses from the spec', z.b.regles.statuts.map(s => s.nom + s.seuil).join() === 'Discovery0,Jade300,Gold900,Black Lotus2400' && z.b.regles.pointsParEuro === 1, z.b.regles);
+    t('club: period filter', (await Gt('/api/admin/club?de=2001-01-01&a=2001-01-02')).b.kpi.commandes === 0 && (await Gt('/api/admin/club?de=x')).s === 400 && (await Gt('/api/admin/club?b=paris')).s === 400);
+    t('club: bad statuses refused', (await P('/api/admin/club/regles', { statuts: [{ nom: 'A', seuil: 10 }, { nom: 'B', seuil: 20 }], pointsParEuro: 1 })).s === 400 && (await P('/api/admin/club/regles', { statuts: [{ nom: 'A', seuil: 0 }], pointsParEuro: 1 })).s === 400);
+    const r = await P('/api/admin/club/regles', { statuts: [{ nom: 'Discovery', seuil: 0 }, { nom: 'Jade', seuil: 0.01 }], pointsParEuro: 2 }); t('club: statuses and points rate saved', r.s === 200 && (await Gt('/api/admin/club')).b.clients.some(c => c.statut === 'Jade' && c.points > 0), r.b);
+    await P('/api/admin/club/regles', { statuts: [{ nom: 'Discovery', seuil: 0 }, { nom: 'Jade', seuil: 300 }, { nom: 'Gold', seuil: 900 }, { nom: 'Black Lotus', seuil: 2400 }], pointsParEuro: 1 });
+    t('club: closed to strangers', (await fetch(U + '/api/admin/club')).status === 401); }
   { const v = () => Gt('/api/admin/ventes'); let z = await v(); t('ventes: site orders counted', z.s === 200 && z.b.lignes.some(l => l.c === 'site' && l.src === 'direct') && !JSON.stringify(z.b).includes('a@b.fr'), z.b.lignes?.length);
     t('ventes: no test payments', !z.b.lignes.some(l => l.c === 'site' && JSON.parse(fs.readFileSync(D + '/orders/' + l.cmd + '.json')).test));
     t('ventes: no cancelled', !z.b.lignes.some(l => l.c === 'site' && JSON.parse(fs.readFileSync(D + '/orders/' + l.cmd + '.json')).statut === 'annulee'));

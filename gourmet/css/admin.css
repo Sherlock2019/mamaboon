@@ -543,3 +543,14 @@ main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"
 #app>header .moi .lien[aria-current="page"]{color:#c6e212}
 @media(max-width:760px){main>.sous{flex-wrap:nowrap;overflow-x:auto}main>.sous button{flex:none}}
 /* nav-one-row: 7 groups fit on one line from 1280 px */@media(min-width:1201px) and (max-width:1600px){#app>header nav .grp{font-size:15px;padding:8px 9px}#app>header .moi{gap:12px;font-size:14px}#app>header img{width:130px}}
+
+/* MamaBoon Club dashboard (20 Dec 2026) */
+.club-f{flex-wrap:wrap;gap:8px}.club-k{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:16px 0}
+.club-k>div{background:#fff;border:1px solid #d9e3d0;border-radius:14px;padding:14px}.club-k b{display:block;font-size:24px;color:#033217}.club-k span{font-size:14px;color:#4a5a45}
+.club-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}.club-t{min-width:0;overflow-x:auto}.club-t table,.club-l table{width:100%;border-collapse:collapse;font-size:14px}
+.club-t th,.club-t td,.club-l th,.club-l td{padding:6px 8px;border-bottom:1px solid #e4ebdd;text-align:left;vertical-align:top}.club-l{overflow-x:auto}
+.club-c{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.club-c input[type=search]{min-width:220px;padding:8px}
+.club-s{display:inline-block;padding:3px 10px;border-radius:99px;background:#eef3e8;color:#033217;white-space:nowrap}
+.club-s[data-s=Jade]{background:#d6f0e0;color:#0b5a32}.club-s[data-s=Gold]{background:#f6e7b4;color:#6b4e00}.club-s[data-s="Black Lotus"]{background:#1d1d1d;color:#f3d98b}
+.club-h{display:flex;align-items:flex-end;gap:4px;height:150px;margin:8px 0 20px}.club-h>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px}
+.club-h i{display:block;width:100%;background:#7fb347;border-radius:4px 4px 0 0;min-height:2px}.club-h small{order:-1}
