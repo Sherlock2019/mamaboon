@@ -11,7 +11,9 @@ const plus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.ge
 const jw = j => (new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7; /* 0 = Monday … 6 = Sunday, as in Boon Brain */
 const r2 = x => Math.round(x * 100) / 100;
 
-export function creerEquipe({ toutes, ventesImportees, gestion, reglages, STOCK, BOUTIQUES, CARTE = [], FORMULES = [], MENUS_EQUIPE = [], CLUB, Err, egal, limite, env = process.env, maintenant = () => Date.now() }) {
+/* VAT on a sale, same rule as Boon Brain (gestion.js tvaVente): 20 % on alcohol, 10 % on food */
+const tvaVente = l => /bi[eè]re|\bvin\b|champagne|spritz|cocktail|mule|ros[ée] de|blanc de|rouge de/i.test(l.p) && !/virgin|sans alcool|mocktail/i.test(l.p) ? 20 : 10;
+export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], gestion, reglages, STOCK, BOUTIQUES, CARTE = [], FORMULES = [], MENUS_EQUIPE = [], CLUB, Err, egal, limite, env = process.env, maintenant = () => Date.now() }) {
   /* a customer as the team sees them: first name and initial, never e-mail, phone, birth date or address */
   const court = n => { const [p = '', f = ''] = String(n || '').trim().split(/\s+/); return p ? p + (f ? ' ' + f[0].toUpperCase() + '.' : '') : 'Client'; };
   /* Boon Brain's demo sales, same formula as gestion.js caDemoJour (closed on Sunday, +25 % Friday and Saturday) */
@@ -37,15 +39,16 @@ export function creerEquipe({ toutes, ventesImportees, gestion, reglages, STOCK,
     const ouvertes = O.filter(o => ['nouvelle', 'acceptee', 'preparation', 'prete', 'payee', 'attente'].includes(o.statut) || (jourO(o) === auj && !['retiree', 'livree', 'annulee'].includes(o.statut)))
       .slice(0, 60).map(o => ({ id: o.id, num: o.num || '', boutique: o.boutique, source: src(o), jour: jourO(o), heure: o.heure || '', statut: o.statut, total: r2((o.total || 0) / 100), paye: !!o.payeLe, essai: !!o.test }));
     /* 2. till sales imported in Boon Brain, else Boon Brain's demo sales (same numbers as the back office shows) */
-    const g = gestion() || {}, R = g.reglages || {}, V = (ventesImportees().lignes || []).filter(l => l.d);
-    const demo = !V.length && (!g.ingredients || !!R.demo), ps = (R.partSophia ?? 60) / 100, caisseJour = {};
-    if (V.length) for (const l of V) { const j = jourDe(l.d); if (j < de) continue; const k = `${j}|${l.b === 'antibes' ? 'antibes' : 'sophia'}`; caisseJour[k] = (caisseJour[k] || 0) + (l.m || 0) / 100; }
-    else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); caisseJour[`${j}|sophia`] = t * ps; caisseJour[`${j}|antibes`] = t * (1 - ps); }
-    const ventes = Object.entries(caisseJour).map(([k, v]) => { const [jour, boutique] = k.split('|'); return { jour, boutique, ca: r2(v) }; }).sort((a, b) => a.jour.localeCompare(b.jour) || a.boutique.localeCompare(b.boutique));
+    /* exactly Boon Brain's sales lines (server /api/admin/ventes): paid site orders (no tests, no counter: those go through the real till) + imported till sales */
+    const g = gestion() || {}, R = g.reglages || {}, V = [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d);
+    const demo = !V.length && (!g.ingredients || !!R.demo), ps = (R.partSophia ?? 60) / 100, caisseJour = {}, htJour = {};
+    if (V.length) for (const l of V) { const j = jourDe(l.d); if (j < de) continue; const k = `${j}|${l.b === 'antibes' ? 'antibes' : 'sophia'}`, t = (l.m || 0) / 100; caisseJour[k] = (caisseJour[k] || 0) + t; htJour[k] = (htJour[k] || 0) + t / (1 + tvaVente(l) / 100); }
+    else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); caisseJour[`${j}|sophia`] = t * ps; caisseJour[`${j}|antibes`] = t * (1 - ps); htJour[`${j}|sophia`] = t * ps / 1.1; htJour[`${j}|antibes`] = t * (1 - ps) / 1.1; }
+    const ventes = Object.entries(caisseJour).map(([k, v]) => { const [jour, boutique] = k.split('|'); return { jour, boutique, ca: r2(v), ht: r2(htJour[k]) }; }).sort((a, b) => a.jour.localeCompare(b.jour) || a.boutique.localeCompare(b.boutique));
     /* 3. the month in Boon Brain's terms: sales, purchases, wages (entered or estimated from hours), other costs, result */
     const mois = auj.slice(0, 7), dep = (g.depenses || []).filter(d => (d.date || '').startsWith(mois)), som = c => dep.filter(d => c.includes(d.cat)).reduce((t, d) => t + (d.ht || 0), 0);
     const ch = (R.charges || 0) / 100, paie = (g.heures || []).filter(h => (h.jour || '').startsWith(mois)).reduce((t, h) => { const e = (g.employes || []).find(x => x.id === h.emp); return t + (e ? heures(h) * (e.taux || 0) * (1 + ch) : 0); }, 0);
-    const caMois = ventes.filter(v => v.jour.startsWith(mois)).reduce((t, v) => t + v.ca, 0) / 1.1, salReel = som(['salaires', 'charges']);
+    const caMois = ventes.filter(v => v.jour.startsWith(mois)).reduce((t, v) => t + v.ht, 0), salReel = som(['salaires', 'charges']);
     const achats = som(['achats']), autres = som(['loyer', 'energie', 'emballages', 'marketing', 'banque', 'assurance', 'entretien', 'impots', 'autre']), salaires = salReel > 0 ? salReel : paie;
     const aPayer = (g.depenses || []).filter(d => !d.paye).map(d => ({ libelle: d.libelle, ttc: r2((d.ht || 0) * (1 + (d.tva || 0) / 100)), echeance: d.echeance || d.date, retard: (d.echeance || d.date) < auj })).sort((a, b) => a.echeance.localeCompare(b.echeance)).slice(0, 15);
     /* 4. stock: dishes out or limited on the site, kiosk and counter; ingredients per shop; this week's production */
@@ -57,7 +60,7 @@ export function creerEquipe({ toutes, ventesImportees, gestion, reglages, STOCK,
       commandes: { parJour: Object.values(parJour).map(x => ({ ...x, ca: r2(x.ca), site: r2(x.site), kiosque: r2(x.kiosque), caisse: r2(x.caisse) })).sort((a, b) => a.jour.localeCompare(b.jour)),
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
         parHeure: parHeure.map(r2), parSemaine: parSemaine.map(r2), plats: Object.entries(plats).map(([nom, y]) => ({ nom, q: y.q, ca: r2(y.ca) })).sort((a, b) => b.ca - a.ca).slice(0, 25), ouvertes },
-      ventes: { source: V.length ? 'caisse importée' : demo ? 'démo Boon Brain' : 'aucune', lignes: ventes },
+      ventes: { source: V.length ? 'Boon Brain (commandes payées du site + caisse importée)' : demo ? 'démo Boon Brain' : 'aucune', lignes: ventes },
       mois: { mois, ca: r2(caMois), achats: r2(achats), salaires: r2(salaires), salairesEstimes: !(salReel > 0), autres: r2(autres), resultat: r2(caMois - achats - salaires - autres), aPayer },
       stock: { plats: dispo, ingredients, lots: (g.lots || []).slice(-20).map(l => ({ recette: l.recette, qte: l.qte, jour: l.jour, dlc: l.dlc, statut: l.statut })) },
       carte: CARTE.map(c => ({ section: c.nom, plats: (c.plats || []).map(p => ({ nom: p.nom, prix: p.prix, vegetal: !!p.vegetal, allergenes: p.allergenes || '', indispo: !!p.indispo })) })),
