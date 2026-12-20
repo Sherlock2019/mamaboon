@@ -117,12 +117,12 @@
   /* grouped menu (owner, 20 Dec 2026: « the backend is too complicated, regroup… »): Boon Brain = the manager's overview; orders and sales together;
      central kitchen and stock; accounting; everything about customers; the website; its statistics; payments; the team. No screen removed.
      MENU is the flat list (rights, addresses admin.<key>.html, guide order); GROUPES draws the top bar, the open group's tabs show under it. */
-  const MENU = [['pilotage', 'Boon Brain'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['croisiere', 'Menus'], ['catalogue', 'Boon Market'], ['club', 'Tableau de bord'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['compta', 'Comptabilité'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['stats', 'Statistiques du site'], ['franchise', 'Franchise'], ['boutique', 'Ma boutique'], ['equipe', 'Équipe'], ['utilisateurs', 'Utilisateurs'], ['guide', 'Mode d’emploi']];
+  const MENU = [['pilotage', 'Boon Brain'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['croisiere', 'Menus'], ['catalogue', 'Boon Market'], ['club', 'Tableau de bord'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['compta', 'Comptabilité'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['stats', 'Statistiques du site'], ['franchise', 'Franchise'], ['boutique', 'Ma boutique'], ['equipe', 'Équipe'], ['utilisateurs', 'Utilisateurs'], ['architecture', 'Architecture'], ['guide', 'Mode d’emploi']];
   /* 7 groups agreed on the call (owner, 20 Dec 2026): Boon Brain stays the overview; payments sit with accounting; the site's figures inside Site web */
-  const GROUPES = [['Boon Brain', ['pilotage']], ['Commandes', ['commandes', 'enligne', 'ventes']], ['Cuisine & stock', ['atelier', 'stock', 'croisiere', 'catalogue']], ['MamaBoon Club', ['club', 'inscrits', 'avis']], ['Finances', ['compta', 'paiements', 'zelty']], ['Site web', ['site', 'v2', 'bascule', 'stats', 'franchise']], ['Réglages', ['boutique', 'equipe', 'utilisateurs']]];
+  const GROUPES = [['Boon Brain', ['pilotage']], ['Commandes', ['commandes', 'enligne', 'ventes']], ['Cuisine & stock', ['atelier', 'stock', 'croisiere', 'catalogue']], ['MamaBoon Club', ['club', 'inscrits', 'avis']], ['Finances', ['compta', 'paiements', 'zelty']], ['Site web', ['site', 'v2', 'bascule', 'stats', 'franchise']], ['Réglages', ['boutique', 'equipe', 'utilisateurs']], ['Architecture', ['architecture']]];
   const moi = () => (etat && etat.moi) || { role: 'admin', sections: [] };
   /* « Commandes en ligne » (owner, 19 Dec 2026) is opened with the same right as « Commandes » */
-  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'stats' && (k = 'v2'), k === 'club' && (k = 'inscrits'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
+  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'stats' && (k = 'v2'), k === 'club' && (k = 'inscrits'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'architecture' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
   const CACHES = []; /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
   const groupesVisibles = () => GROUPES.map(([g, l]) => [g, l.filter(k => permis(k) && !CACHES.includes(k))]).filter(([, l]) => l.length);
   const nomOnglet = k => (MENU.find(x => x[0] === k) || [k, k])[1];
@@ -204,7 +204,7 @@
     /* accounts (owner, 3 Dec 2026): admin creates people and chooses which tabs each one may open; checked again on the server */
     utilisateurs() {
       cadre('<h1>Utilisateurs</h1><p>Chargement…</p>');
-      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs' && k !== 'bascule' && k !== 'stats' && k !== 'club'); T.push(['appcaisse', 'Applis Caisse et Cuisine']);
+      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs' && k !== 'architecture' && k !== 'bascule' && k !== 'stats' && k !== 'club'); T.push(['appcaisse', 'Applis Caisse et Cuisine']);
         const estC = u => !!u && u.role !== 'admin' && u.sections.length === 1 && u.sections[0] === 'appcaisse';
         const btqSel = (u, attr) => `<label>Boutique <select ${attr}><option value="">Toutes</option>${[['sophia', 'Sophia Antipolis'], ['antibes', 'Antibes']].map(([k, v]) => `<option value="${k}"${u && u.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
         const MODELE_GERANT = `<div class="u-modele carte-int" id="u-modele" hidden><h3>🏪 Modèle « Gérant de boutique »</h3><p>Onglets cochés : <b>Ma boutique</b>, <b>Équipe</b>, <b>Ventes</b>. Choisir sa boutique ci-dessus. Le gérant peut :</p><ul>
@@ -260,6 +260,7 @@
     compta() { window.mbGestion('compta'); },
     site() { window.mbSite(); },
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
+    architecture() { window.mbArchitecture({ cadre }); },
     bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
     /* « Statistiques du site » (owner, 20 Dec 2026): the site's figures; today the « Ventes et parcours » block of Version du site */
