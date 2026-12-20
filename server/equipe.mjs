@@ -10,6 +10,14 @@ const jourDe = t => fJ.format(new Date(t)), heureDe = t => +fH.format(new Date(t
 const plus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const jw = j => (new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7; /* 0 = Monday … 6 = Sunday, as in Boon Brain */
 const r2 = x => Math.round(x * 100) / 100;
+/* Boon Brain's « Chantiers » (owner, 20 Dec 2026: « use what exist already in boon brain … like this in small list »): titles and steps
+   are written in gestion.js (CHANTIERS); state and note are saved in gestion.json. Read from that one list, never retyped here. */
+import fs from 'node:fs';
+let chantiersCache = null;
+const chantiersListe = () => { if (chantiersCache) return chantiersCache;
+  for (const f of [new URL('./gestion.js', import.meta.url), new URL('../gourmet/js/gestion.js', import.meta.url)]) { try { const s = fs.readFileSync(f, 'utf8'), m = s.match(/const CHANTIERS = (\[[\s\S]*?\]\]);\n/);
+    if (m) return chantiersCache = new Function('return ' + m[1])().map(([id, icone, titre, etapes]) => ({ id, icone, titre, etapes })); } catch { /* next place */ } }
+  return []; };
 
 /* VAT on a sale, same rule as Boon Brain (gestion.js tvaVente): 20 % on alcohol, 10 % on food */
 const tvaVente = l => /bi[eè]re|\bvin\b|champagne|spritz|cocktail|mule|ros[ée] de|blanc de|rouge de/i.test(l.p) && !/virgin|sans alcool|mocktail/i.test(l.p) ? 20 : 10;
@@ -56,7 +64,8 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], ge
     const ingredients = (g.ingredients || []).map(i => ({ nom: i.nom, unite: i.unite, stocks: i.stocks || { sophia: i.stock || 0 }, fournisseur: i.fournisseur || '' }));
     const lun = plus(auj, -jw(auj)), sem = (g.heures || []).filter(h => h.jour >= lun && h.jour < plus(lun, 7));
     return {
-      le: new Date(maintenant()).toISOString(), aujourdhui: auj, de, demo, boutiques: Object.fromEntries(shops.map(b => [b, BOUTIQUES[b]?.nom || b])),
+      le: new Date(maintenant()).toISOString(), aujourdhui: auj, de, demo,
+      chantiers: chantiersListe().map(c => { const x = (g.chantiers || []).find(y => y.id === c.id) || {}; return { ...c, etat: x.etat || 'afaire', note: x.note || '', maj: x.maj || '' }; }), boutiques: Object.fromEntries(shops.map(b => [b, BOUTIQUES[b]?.nom || b])),
       commandes: { parJour: Object.values(parJour).map(x => ({ ...x, ca: r2(x.ca), site: r2(x.site), kiosque: r2(x.kiosque), caisse: r2(x.caisse) })).sort((a, b) => a.jour.localeCompare(b.jour)),
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
         parHeure: parHeure.map(r2), parSemaine: parSemaine.map(r2), plats: Object.entries(plats).map(([nom, y]) => ({ nom, q: y.q, ca: r2(y.ca) })).sort((a, b) => b.ca - a.ca).slice(0, 25), ouvertes },

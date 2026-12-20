@@ -34,7 +34,7 @@ $SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
 set -e
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
 tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
-mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $T/server/v2.mjs $T/server/comptes.mjs $T/server/courriel.mjs $T/server/bascule.mjs $T/server/cuisine.mjs $T/server/impression.mjs $T/server/bonus.mjs $T/server/club.mjs $T/server/equipe.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
+mkdir -p $A; mv $T/gourmet $N; cp $T/server/server.mjs $T/server/v2.mjs $T/server/comptes.mjs $T/server/courriel.mjs $T/server/bascule.mjs $T/server/cuisine.mjs $T/server/impression.mjs $T/server/bonus.mjs $T/server/club.mjs $T/server/equipe.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $N/js/gestion.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
 for k in $(grep -m1 'const MENU' $N/js/admin.js | grep -oP "\['\K[a-z0-9]+(?=', )"); do cp $N/admin.html $N/admin.$k.html; done  # one address per admin section: admin.ventes.html (owner, 20 Dec 2026)
 chown -R root:root $N $A; chmod -R a+rX $N $A
 [ -d /var/lib/mamaboon ] && { mkdir -p /root/mamaboon-backups; tar -C /var/lib -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon; ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --; }

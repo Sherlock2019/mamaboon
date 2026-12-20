@@ -134,6 +134,7 @@ try {
     const r = await f({ authorization: 'Bearer ' + 'e'.repeat(40) }), d = await r.json(), txt = JSON.stringify(d), L = fs.readdirSync(D + '/orders').map(x => JSON.parse(fs.readFileSync(D + '/orders/' + x)));
     const noms = L.flatMap(o => [/\s/.test(o.client?.nom || '') && o.client.nom.trim(), o.client?.tel, o.client?.email]).filter(x => x && String(x).length > 3);
     t('team feed: orders by day, source and payment, Boon Brain month, stock, menu, recipes, customers', r.status === 200 && d.commandes.parJour.length > 0 && d.commandes.parJour.some(x => x.caisse > 0) && d.commandes.parHeure.length === 24 && d.commandes.parSemaine.length === 7 && 'resultat' in d.mois && d.stock.ingredients && d.ventes.source && d.carte.length > 3 && d.carte.some(c => c.plats.some(p => p.prix > 0)) && Array.isArray(d.recettes) && d.clients?.club && Array.isArray(d.clients.liste), txt.slice(0, 300));
+    t('team feed: Boon Brain projects (Chantiers) with their state', d.chantiers.length >= 4 && d.chantiers.some(c => /paiement/i.test(c.titre)) && d.chantiers.every(c => ['afaire', 'encours', 'fait'].includes(c.etat) && c.etapes.length), d.chantiers);
     t('team feed: no customer full name, phone or e-mail', !noms.some(n => txt.includes(n)) && !/@/.test(JSON.stringify(d.clients)), noms.filter(n => txt.includes(n)));
   }
   t('no server error', !/Error|error:/.test(err), err.slice(0, 600));
