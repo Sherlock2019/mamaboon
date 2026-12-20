@@ -575,3 +575,4 @@ main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"
 @media(max-width:1240px){.ar{grid-template-columns:minmax(0,1fr)}.ar .ar-l{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;padding:12px 0}.ar-l i{display:inline-block;font-size:22px;margin:0 6px 0 0;transform:rotate(90deg)}.ar-w ol{grid-template-columns:repeat(3,minmax(0,1fr))}.ar-c{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.ar-w ol{grid-template-columns:minmax(0,1fr)}.ar-w .ar-b1{margin-left:0;margin-right:0}.ar-b1 span{font-size:12.5px;padding:6px 12px}.ar-p table{font-size:14px}.ar-p th,.ar-p td{padding:8px}}
 /* stacked calendar rows on phones: the column titles ran together */@media(max-width:640px){#b-cal thead{display:none}}
+/* sales by hour: scrolls inside its card on phones */#cal-v{overflow-x:auto;max-width:100%}
