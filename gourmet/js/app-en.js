@@ -4,7 +4,7 @@
    Dish and section names come from the website's own English menu (catalogue.js + en.js), never a second list. */
 window.MB_EN = (() => {
   const U = {
-    'Caissier': 'Cashier', 'Cuisine': 'Kitchen', 'Caisse': 'Counter', 'Site': 'Website', 'Boutique': 'Shop', 'Les deux boutiques': 'Both shops',
+    'Caissier': 'Cashier', 'Cuisine': 'Kitchen', 'Caisse': 'Counter', 'Site': 'Website', 'Boutique': 'Shop', 'Les deux boutiques': 'Both shops', 'Quelle boutique ?': 'Which shop?', 'Cette tablette affichera seulement ses commandes.': 'This tablet will show only its orders.',
     'Commandes en ligne': 'Online orders', 'Nouvelle commande': 'New order', 'Commandes': 'Orders', 'Commande': 'Order', 'Réglages': 'Settings',
     'Installer l’appli': 'Install the app', 'Installer l’application': 'Install the app', 'Installer la version simple': 'Install the simple version',
     'Télécharger l’appli Android': 'Download the Android app', 'Ajouter à l’écran d’accueil': 'Add to Home Screen', 'Sur l’écran d’accueil': 'On the home screen',

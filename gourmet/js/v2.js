@@ -52,7 +52,7 @@ window.MBV2 = (() => {
       <div class="v2-barre"><button type="button" class="v2-ic" id="v2-burger" aria-expanded="false" aria-controls="v2-tiroir" aria-label="${T('Menu', 'Menu')}">${SVG(I.menu)}</button>
       <a class="v2-logo logo" href="index.html"><img src="assets/logo-fr.webp" width="1100" height="353" alt="MamaBoon Gourmet"></a>
       <div class="v2-badges"><img src="assets/gault-millau.png" width="56" height="56" alt="Gault&amp;Millau 2024 2025"><a class="v2-gl" href="${GOOGLE}" target="_blank" rel="noopener"><img src="assets/google-avis.png" width="178" height="40" alt="${T('Google, 993 avis', 'Google, 993 reviews')}"></a><img class="tr" src="assets/ticket-restaurant.png" width="100" height="42" alt="Ticket Restaurant"><div class="v2-rh" id="v2-rh"></div><a class="v2-tel" href="${X.tel()}">${T('Téléphone', 'Phone')}<b>${X.shop().tel}</b></a></div>
-      ${estAccueil() ? '' : choixBtq()}
+      ${/* kiosk: the shop choice beside the logo on every screen (owner, 20 Dec 2026, red box) */ KIOSQUE ? choixBtq(false, 'v2-boutique-borne') : estAccueil() ? '' : choixBtq()}
       <details class="v2-lang notranslate" translate="no" data-brut id="v2-lang"><summary aria-label="Langue / Language : ${esc(l)}">${X.drapeau(l)}${X.LANGUES.some(x => x[0] === l) ? '' : `<b>${esc(l.slice(0, 2).toUpperCase())}</b>`}</summary><div class="v2-drap">${X.LANGUES.map(([k, n]) => `<button type="button" data-v2-lg="${k}" lang="${k}"${k === l ? ' aria-current="true"' : ''}>${X.drapeau(k)}<span>${n}</span></button>`).join('')}<label>${X.drapeau('')}<select id="v2-langue" aria-label="${T('Autres langues', 'Other languages')}"><option value="">${T('Autres langues', 'Other languages')}</option>${X.AUTRES.map(([k, n]) => `<option value="${k}" lang="${k}"${k === l ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></details>
       ${appBtn()}
       <a class="v2-ic v2-pan" href="panier.html" id="v2-pan">${SVG(I.sac)}<b id="v2-nb" data-brut>0</b></a></div>
@@ -67,7 +67,7 @@ window.MBV2 = (() => {
     $('#v2-burger').onclick = e => { const t = $('#v2-tiroir'); t.hidden = !t.hidden; e.currentTarget.setAttribute('aria-expanded', !t.hidden); };
     /* Boon Market opens at Sophia only: not in the footer at Antibes (owner, 13 Dec 2026) */
     if (X.boutique() !== 'sophia') { $$('footer a[href^="market.html"]').forEach(a => a.remove()); $('footer a[href^="epicerie.html"]')?.parentElement.remove(); $('footer .pied-grille')?.classList.add('v2-p4'); const c = $('footer .copy'); if (c) c.textContent = '© 2026 SAS MamaBoon.'; }
-    document.addEventListener('change', e => { if (e.target.id === 'v2-boutique' || e.target.id === 'v2-boutique-haut') { X.ecrire('boutique', e.target.value); location.reload(); } });
+    document.addEventListener('change', e => { if (e.target.id === 'v2-boutique' || e.target.id === 'v2-boutique-haut' || e.target.id === 'v2-boutique-borne') { X.ecrire('boutique', e.target.value); location.reload(); } });
     /* owner, 14 Dec 2026: flags instead of the « FR » box; a tap opens the list of flags */
     $('#v2-langue').onchange = e => { if (e.target.value) X.choisirLangue(e.target.value); };
     $$('[data-v2-lg]').forEach(b => { b.onclick = () => X.choisirLangue(b.dataset.v2Lg); });
@@ -429,14 +429,16 @@ window.MBV2 = (() => {
      no link leaves the kiosk; after 90 s without a touch it asks « Toujours là ? », 15 s later the basket empties and the menu starts again. */
   const KIOSQUE = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
   function kiosque() {
-    const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1'; { const signe = () => fetch('/api/sante/borne?b=' + encodeURIComponent(X.boutique()), { cache: 'no-store' }).catch(() => {}); setTimeout(signe, 3000); setInterval(signe, 30000); } /* sign of life for the health diagram */
+    const h = document.documentElement, q = new URLSearchParams(location.search), b = q.get('b'); h.dataset.kiosque = '1'; { const signe = () => fetch('/api/sante/borne?b=' + encodeURIComponent(X.lire('kq-boutique', '') || X.boutique()), { cache: 'no-store' }).catch(() => {}); setTimeout(signe, 3000); setInterval(signe, 30000); } /* sign of life for the health diagram */
+    if (['antibes', 'sophia'].includes(b) && q.get('caisse') !== '1') X.ecrire('kq-boutique', b); /* the shop of this tablet: a customer's choice in the header lasts for that customer only */
     if (['antibes', 'sophia'].includes(b) && X.boutique() !== b) { X.ecrire('boutique', b); q.delete('b'); location.replace(location.pathname + (q.toString() ? '?' + q : '') + location.hash); return true; }
+    if (b && q.get('caisse') !== '1') { q.delete('b'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } /* out of the address, or every reload would undo the customer's choice */
     X.ecrire('v2-mode', 'retrait');
     /* inside the counter app (?caisse=1, owner 20 Dec 2026): the cashier's screen, never reset after 90 s (the order being built lives in the counter) */
     if (q.get('caisse') === '1') { h.dataset.caisse = '1'; document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a && new URL(a.href, location.href).origin !== location.origin) { e.preventDefault(); e.stopPropagation(); } }, true); return false; }
     document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; const u = new URL(a.href, location.href); if (u.origin !== location.origin || a.target === '_blank' || /^(tel|mailto|sms):/i.test(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); } }, true);
     let attente = 0, fin = 0;
-    const repartir = () => { X.viderPanier(); sessionStorage.clear(); location.href = '/#la-carte'; if (location.pathname === '/' || location.pathname.endsWith('index.html')) location.reload(); };
+    const repartir = () => { X.viderPanier(); { const b0 = X.lire('kq-boutique', ''); if (b0) X.ecrire('boutique', b0); } sessionStorage.clear(); location.href = '/#la-carte'; if (location.pathname === '/' || location.pathname.endsWith('index.html')) location.reload(); };
     const encore = () => { clearTimeout(attente); clearTimeout(fin); document.getElementById('kq-la')?.remove(); attente = setTimeout(() => {
       const d = document.createElement('div'); d.id = 'kq-la'; d.setAttribute('role', 'alertdialog'); d.innerHTML = `<div><p>${T('Toujours là ?', 'Still there?')}</p><small>${T('Touchez l’écran pour continuer votre commande.', 'Touch the screen to continue your order.')}</small><button type="button">${T('Continuer', 'Continue')}</button></div>`; document.body.append(d);
       fin = setTimeout(repartir, window.__KQ_FIN || 15000); }, window.__KQ_MS || 90000); }; /* __KQ_*: shorter waits for the browser test only */

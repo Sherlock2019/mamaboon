@@ -368,7 +368,7 @@ html[data-ui=v2] body[data-vue=business].v2-tk-on .v2-bas:not([hidden]){display:
 html[data-kiosque] #v2-haut,html[data-kiosque] .v2-nav,html[data-kiosque] #pied,html[data-kiosque] .v2-une,html[data-kiosque] #avis-clients,html[data-kiosque] .v3-qui,html[data-kiosque] #tickets,html[data-kiosque] .v2-plusloin,html[data-kiosque] #v2-idee,html[data-kiosque] #v2-appl,html[data-kiosque] .v2-badges,html[data-kiosque] #v2-burger,html[data-kiosque] .app-btn,html[data-kiosque] .v2-bienv,html[data-kiosque] #v2-ventes,html[data-kiosque] .radio-bande,html[data-kiosque] .onglets{display:none!important}
 html[data-kiosque] .v2-page{padding-top:12px}
 html[data-kiosque] body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-html[data-kiosque] .v2-barre{justify-content:space-between}
+html[data-kiosque] .v2-barre{justify-content:space-between}html[data-kiosque] .v2-barre .v2-btq{order:0;margin:0 auto 0 12px;min-height:48px}html[data-kiosque] .v2-barre .v2-btq select{min-height:48px;font-size:17px}html[data-kiosque] .v2-barre .v2-lang{margin-right:auto}@media(min-width:1000px){html[data-kiosque] .v2-barre .v2-btq{margin-left:44px;padding:0 14px 0 16px}html[data-kiosque] .v2-barre .v2-btq select{max-width:none}}@media(max-width:560px){html[data-kiosque] .v2-barre .v2-btq{margin-left:4px}html[data-kiosque] .v2-barre .v2-btq select{font-size:15px}}
 html[data-kiosque] .v2-cats a,html[data-kiosque] .v2-cats button{min-height:52px}
 #kq-la{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(3,47,23,.82)}
 #kq-la>div{display:grid;gap:14px;justify-items:center;padding:36px 44px;border-radius:24px;background:#FCEFD0;color:#032F17;text-align:center;font-family:var(--titre)}
