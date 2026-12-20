@@ -122,7 +122,10 @@ export function creerCuisine(C) {
   /* pickup screen (retrait.html): numbers only, never a name, a phone or an amount; orders picked up at the shop today */
   function ecranRetrait(b, essai) {
     const ici = paris(), mn = x => +x.slice(0, 2) * 60 + +x.slice(3), maint = mn(ici.heure);
-    const l = toutes().filter(o => o.boutique === b && o.date === ici.date && o.num && !!o.test === essai && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o));
+    /* owner, 20 Dec 2026: « pickup app still not picking up dishes out of the kitchen ». Test orders (numbers E…) now show too, so a
+       test from the counter is seen; ?essai=1 still shows tests only. ailleurs: open orders of the other shops, shown when this screen is empty */
+    const ouv = o => o.date === ici.date && o.num && (!essai || o.test) && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o), T = toutes().filter(ouv);
+    const l = T.filter(o => o.boutique === b), ailleurs = {}; for (const o of T) if (o.boutique !== b && BOUTIQUES[o.boutique]) ailleurs[BOUTIQUES[o.boutique].nom] = (ailleurs[BOUTIQUES[o.boutique].nom] || 0) + 1;
     const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
     const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
     /* owner, 20 Dec 2026: « with name of customer and order number ». The screen faces the street: first name and the initial of the last name only, never the full name */
@@ -133,7 +136,7 @@ export function creerCuisine(C) {
     const vers = o => { const h = !o.asap && /^\d\d:\d\d$/.test(o.heure || '') ? o.heure : hm(Date.parse(o.creeLe) + pm * 6e4); return mn(h) <= maint ? 'bientôt' : h; };
     /* lg: the order's language (site language, or chosen at the counter): the pickup screen announces each order in it (owner, 20 Dec 2026) */
     const vu = o => ({ num: o.num, nom: court(o), lg: o.langue === 'en' ? 'en' : 'fr' }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
-    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu) };
+    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu), ailleurs };
   }
 
   async function agir(o, b, s, moi) {

@@ -73,3 +73,5 @@ html,body{margin:0;height:100%;background:var(--vert);color:var(--vert);font-fam
 .choix a{display:inline-block;margin:10px;padding:18px 30px;border-radius:18px;background:var(--lime);color:var(--vert);font-size:26px;font-weight:800;text-decoration:none}
 @media (max-width:1100px){.tete .esp{font-size:0}.tete .esp::before{font-size:clamp(22px,4vh,40px)}}
 @media (orientation:portrait){.cols{grid-template-columns:1fr;grid-template-rows:auto 1fr}.col.prep{border-right:0;border-bottom:3px solid #e9e1cc;max-height:36vh}.col.prep ul{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.bonap{display:none}}
+
+/* other shop has orders (20 Dec 2026) */.vide .ailleurs{display:block;margin-top:14px;font-size:.6em;font-weight:600;color:#0b5a32}
