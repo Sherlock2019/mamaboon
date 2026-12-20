@@ -13,12 +13,26 @@ const jw = j => (new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7; /* 0 = Monday 
 const r2 = x => Math.round(x * 100) / 100;
 /* Boon Brain's « Chantiers » (owner, 20 Dec 2026: « use what exist already in boon brain … like this in small list »): titles and steps
    are written in gestion.js (CHANTIERS); state and note are saved in gestion.json. Read from that one list, never retyped here. */
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm';
 let chantiersCache = null;
 const chantiersListe = () => { if (chantiersCache) return chantiersCache;
   for (const f of [new URL('./gestion.js', import.meta.url), new URL('../gourmet/js/gestion.js', import.meta.url)]) { try { const s = fs.readFileSync(f, 'utf8'), m = s.match(/const CHANTIERS = (\[[\s\S]*?\]\]);\n/);
     if (m) return chantiersCache = new Function('return ' + m[1])().map(([id, icone, titre, etapes]) => ({ id, icone, titre, etapes })); } catch { /* next place */ } }
   return []; };
+
+/* Boon Brain's alerts for the team (owner, 20 Dec 2026): the page's own code (gestion.js, mbAlertes) run here on a copy of the data, never
+   a second set of rules. No page, no network: the few browser objects it touches at load are empty stand-ins. */
+let alertesScript = null;
+export function alertesBoonBrain(g, lignes) {
+  if (!alertesScript) for (const f of [new URL('./gestion.js', import.meta.url), new URL('../gourmet/js/gestion.js', import.meta.url)]) { try { alertesScript = new vm.Script(fs.readFileSync(f, 'utf8'), { filename: 'gestion.js' }); break; } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+  if (!alertesScript) throw new Error('gestion.js introuvable');
+  const rien = () => {}, w = { MB_ADMIN: { etat: () => ({ moi: { role: 'admin' } }), dire: rien }, addEventListener: rien }, c = vm.createContext({ window: w, location: { search: '', pathname: '/' }, localStorage: { getItem: () => null, setItem: rien, removeItem: rien }, document: { addEventListener: rien, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null }, addEventListener: rien, setTimeout: rien, setInterval: rien, console: { log: rien, warn: rien, error: rien } });
+  alertesScript.runInContext(c, { timeout: 3000 }); c.entree = JSON.stringify({ g, v: { lignes } });
+  return JSON.parse(vm.runInContext('(() => { const e = JSON.parse(entree); return JSON.stringify(window.mbAlertes(e.g, e.v)); })()', c, { timeout: 5000 }));
+}
+const texte = h => String(h ?? '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+/* opening days of the shops, as in gestion.js V6.hor (0 = Monday) */
+const OUVERT = { sophia: [0, 1, 2, 3, 4], antibes: [1, 2, 3, 4, 5] };
 
 /* VAT on a sale, same rule as Boon Brain (gestion.js tvaVente): 20 % on alcohol, 10 % on food */
 const tvaVente = l => /bi[eè]re|\bvin\b|champagne|spritz|cocktail|mule|ros[ée] de|blanc de|rouge de/i.test(l.p) && !/virgin|sans alcool|mocktail/i.test(l.p) ? 20 : 10;
@@ -57,7 +71,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     const g = gestion() || {}, R = g.reglages || {}, V = [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d);
     const demo = !V.length && (!g.ingredients || !!R.demo), ps = (R.partSophia ?? 60) / 100, caisseJour = {}, htJour = {};
     if (V.length) for (const l of V) { const j = jourDe(l.d); if (j < de) continue; const k = `${j}|${l.b === 'antibes' ? 'antibes' : 'sophia'}`, t = (l.m || 0) / 100; caisseJour[k] = (caisseJour[k] || 0) + t; htJour[k] = (htJour[k] || 0) + t / (1 + tvaVente(l) / 100); }
-    else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); caisseJour[`${j}|sophia`] = t * ps; caisseJour[`${j}|antibes`] = t * (1 - ps); htJour[`${j}|sophia`] = t * ps / 1.1; htJour[`${j}|antibes`] = t * (1 - ps) / 1.1; }
+    else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); for (const [b, part] of [['sophia', ps], ['antibes', 1 - ps]]) { const x = OUVERT[b].includes(jw(j)) ? t * part : 0; caisseJour[`${j}|${b}`] = x; htJour[`${j}|${b}`] = x / 1.1; } }
     const ventes = Object.entries(caisseJour).map(([k, v]) => { const [jour, boutique] = k.split('|'); return { jour, boutique, ca: r2(v), ht: r2(htJour[k]) }; }).sort((a, b) => a.jour.localeCompare(b.jour) || a.boutique.localeCompare(b.boutique));
     /* 3. the month in Boon Brain's terms: sales, purchases, wages (entered or estimated from hours), other costs, result */
     const mois = auj.slice(0, 7), { ca: caMois, achats, salaires, estimes, autres } = resultatMois(g, ventes, mois);
@@ -173,6 +187,10 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
       ['site', 'vente en ligne ouverte', !!s.vente], ['site', 'version', s.ui || 'v1'], ['site', 'paiements activés', Object.keys(s.methodes || {}).filter(m => s.methodes[m]).join(', ')], ['site', 'remise menus équipe (%)', s.remiseEquipe ?? ''],
       ['site', 'thème de la page Menus', s.croisiere?.theme || ''], ['site', 'bandeau', s.croisiere?.bande || ''], ['site', 'version choisie le', s.uiLe || ''],
       ...Object.entries(g.reglages || {}).flatMap(([k, v]) => aplat(v, k)).filter(x => x[1] !== '' && x[1] != null).map(([k, v]) => ['Boon Brain', k, v]), ['comptes', 'comptes du personnel', (s.utilisateurs || []).length] ], 'ni clé de paiement, ni mot de passe');
+    /* an alert that fails must not cost the team the other tables */
+    let al = [], alNote = 'la liste « Aujourd’hui » de Boon Brain, la plus urgente en premier'; const gd = gestion();
+    if (gd) { try { al = alertesBoonBrain(gd, [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d)); if (gd.reglages?.demo) alNote += ' ; mode démonstration : certaines alertes sont des exemples'; } catch (e) { console.error('alertes Boon Brain :', e.message); alNote = 'calcul impossible pour le moment : liste inconnue, pas forcément vide'; } }
+    T('alertes', 'Alertes du jour de Boon Brain', 'urgence alerte detail section moteur', al.map(a => [a.urgence, net(texte(a.titre)), net(texte(a.detail)), a.section, a.moteur]), alNote);
     return { le: new Date(maintenant()).toISOString(), aujourdhui: auj, tables: tables.map(t => ({ ...t, n: t.lignes.length })) };
   }
 

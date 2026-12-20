@@ -86,7 +86,8 @@
     G.d.ingredients.forEach((i, k) => { const u = c[i.id] || 0; if (!u) return; const q = u * ((i.delai || 0) + J[k % J.length]); const tot = i.unite === 'piece' ? Math.ceil(q) : Math.round(q / 50) * 50, so = i.unite === 'piece' ? Math.ceil(tot * 0.65) : Math.round(tot * 0.65 / 50) * 50; i.stocks = { sophia: so, antibes: Math.max(0, tot - so) }; somme(i); }); };
   /* ── load, save ── */
   const charger = async () => {
-    const [g, v] = await Promise.all([A().api('gestion'), A().api(`ventes?de=${plus(auj(), -400)}&a=${auj()}`).catch(() => ({ lignes: [] }))]);
+    const [g, v] = await Promise.all([A().api('gestion'), A().api(`ventes?de=${plus(auj(), -400)}&a=${auj()}`).catch(() => ({ lignes: [] }))]); poser(g, v); };
+  const poser = (g, v) => {
     G.demo = !!g.vide || !!g.reglages?.demo; G.d = g.vide ? DEMO() : { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 }, ...g }; G.d.demandes = G.d.demandes || [];
     G.ventes = (v.lignes || []).map(l => ({ ...l, j: fJ.format(new Date(l.d)) })); G.caisseAuto = v.caisseAuto || null; G.urlCaisse = v.url || '';
     /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
@@ -615,7 +616,7 @@
   const caDb = (de, fin) => { const L = (G.ventes || []).filter(l => l.j >= de && l.j <= fin), o = { sophia: { ttc: 0, ht: 0 }, antibes: { ttc: 0, ht: 0 } };
     if ((G.ventes || []).length) { for (const l of L) { const b = l.b === 'antibes' ? 'antibes' : 'sophia', t = l.m / 100; o[b].ttc += t; o[b].ht += t / (1 + tvaVente(l) / 100); } return { o, demo: false, L }; }
     if (!G.demo) return { o, demo: false, L };
-    const ps = (G.d.reglages.partSophia ?? 60) / 100; for (const j of joursEntre(de, fin)) { const t = caDemoJour(j); o.sophia.ttc += t * ps; o.antibes.ttc += t * (1 - ps); } for (const b of ['sophia', 'antibes']) o[b].ht = o[b].ttc / 1.1; return { o, demo: true, L }; };
+    const ps = (G.d.reglages.partSophia ?? 60) / 100; for (const j of joursEntre(de, fin)) { const t = caDemoJour(j); if (ouvert6('sophia', j)) o.sophia.ttc += t * ps; if (ouvert6('antibes', j)) o.antibes.ttc += t * (1 - ps); } /* a closed shop sells nothing, demo included */ for (const b of ['sophia', 'antibes']) o[b].ht = o[b].ttc / 1.1; return { o, demo: true, L }; };
   /* one store's (or both stores') figures for a range */
   const chiffresDb = (de, fin, b) => { const C = caDb(de, fin), tot = C.o.sophia.ht + C.o.antibes.ht, part = bb => bb === 'deux' ? 1 : tot > 0 ? C.o[bb].ht / tot : bb === 'sophia' ? (G.d.reglages.partSophia ?? 60) / 100 : 1 - (G.d.reglages.partSophia ?? 60) / 100;
     const ca = b === 'deux' ? tot : C.o[b].ht, quote = d => b === 'deux' ? 1 : (d.boutique === b ? 1 : (!d.boutique || d.boutique === 'deux') ? part(b) : 0);
@@ -671,7 +672,8 @@
       ${p === 'semaine' ? semaineDb(vue) : ''}
       ${graphiques(cur, vue)}
       ${xs.L.length ? `<div class="v-grille db-ventes"><div><h3>Meilleures ventes</h3><ol>${rang.slice(0, 3).map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b></li>`).join('')}</ol><h3>Moins vendus</h3><ol>${rang.slice(-3).reverse().map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b></li>`).join('')}</ol></div><div><h3>Canaux</h3><ul>${Object.entries(can).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b> <small>${pc(v / totC)}</small></li>`).join('')}</ul><button type="button" class="g-btn" data-aller="ventes">Voir le détail des ventes</button></div></div>` : `<p class="aide">Les meilleures ventes et les canaux apparaîtront ici dès que des ventes seront importées (onglet Ventes).</p>`}</section>`; };
-  const pilotage = () => {
+  /* today's alerts, every engine in one list: used by the Boon Brain page and, on the server, by the team's data (owner, 20 Dec 2026) */
+  const syntheseJour = () => {
     const debutMois = +auj().slice(8) < 10, m = debutMois ? mois(plus(auj().slice(0, 8) + '01', -1)) : mois(auj()), B = bilanMois(m), Q = ['sophia', 'antibes'].flatMap(b => avecShop(b, () => quandAcheter().map(x => ({ ...x, b })))).sort((a, b) => a.cover - b.cover), rouge = Q.filter(x => x.statut === 'rouge'), orange = Q.filter(x => x.statut === 'orange'), P = avecShop('deux', plan);
     const aPayer = G.d.depenses.filter(d => !d.paye).sort((a, b) => (a.echeance || a.date).localeCompare(b.echeance || b.date)), retard = aPayer.filter(d => (d.echeance || d.date) < auj());
     const nouv = G.d.candidatures.filter(c => c.etape === 'recue'), vieux = nouv.filter(c => c.date && c.date <= plus(auj(), -3));
@@ -688,6 +690,8 @@
       /* Boon Brain: every engine's alerts in one list, most urgent first, each tagged with the engine that raised it */
       .map(a => a[4] ? a : [...a, { stock: 'Achats et ruptures', compta: 'Comptabilité', equipe: 'Équipe', atelier: 'Production' }[a[2]] || 'Synthèse'])
       .map((a, k) => [a, k]).sort((x, y) => ({ rouge: 0, orange: 1, jaune: 2 }[x[0][3]] - { rouge: 0, orange: 1, jaune: 2 }[y[0][3]]) || x[1] - y[1]).map(x => x[0]);
+    return { actions, debutMois, m, B, Q, rouge, orange, P, aPayer, retard, nouv, vieux, sem, hSem }; };
+  const pilotage = () => { const { actions, debutMois, m, B, Q, rouge, orange, P, aPayer, retard, nouv, vieux, sem, hSem } = syntheseJour();
     return `<h1>Boon Brain</h1>${bandeau()}<p class="aide">Comment chaque boutique se porte, pourquoi, et ce qu’il faut faire aujourd’hui, ${frc(auj())}.</p>
       ${chantiersCarte()}
       ${calendrierCarte()}
@@ -2753,6 +2757,7 @@
     if (!G.d || !G.ventes) await charger();
     rendre();
   })();
+  window.mbAlertes = (g, v) => { poser(g, v); G.memo = new Map(); return syntheseJour().actions.map(([titre, detail, section, urgence, moteur]) => ({ titre, detail, section, urgence, moteur })); };
   window.mbGestionRecharger = () => { G.d = null; };
   /* acceptance tests of V6 only (address with ?mbtest=1): the same functions the page uses, on the data already loaded in this browser */
   if (/[?&]mbtest=1\b/.test(location.search)) window.mbV6t = { G, opt6, tient6, stock6, bon6, couv6, secours6, regles6, plan7, dernierComptage6, compter6, consJ, rendre, auj, plus, jw, pctRemise, finVie6, don6, reset: () => { G.memo = null; } };
