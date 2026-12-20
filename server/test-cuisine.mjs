@@ -149,6 +149,7 @@ try {
     const c2 = (await req('GET', '/api/admin/calendrier?de=2027-01-01&a=2027-01-31', null, 'admin')).b.evenements;
     t('calendar: the administrator adds and removes an event', c2.some(e => e.id === n.id && e.ajoute) && (await req('POST', '/api/admin/calendrier/retirer', { id: n.id }, 'admin')).s === 200 && !(await req('GET', '/api/admin/calendrier?de=2027-01-01&a=2027-01-31', null, 'admin')).b.evenements.some(e => e.id === n.id), n);
     const d = await (await fetch(U + '/api/equipe/donnees', { headers: { authorization: 'Bearer ' + 'e'.repeat(40) } })).json();
+    t('calendar: yachts, film festival and Nice, each with its source', ['voiles-antibes-2027', 'cannes-yachting-2027', 'cannes-fdc-2027', 'carnaval-nice-2027'].every(i => E.some(e => e.id === i && /^https:/.test(e.source) && e.debut <= e.fin)) && E.filter(e => e.lieu === 'nice').length >= 8 && E.every(e => e.debut <= e.fin && c.lieux[e.lieu] !== undefined || e.lieu === 'tous') && new Set(E.map(e => e.id)).size === E.length, E.length);
     t('calendar: the team feed has it', d.calendrier?.evenements?.some(e => e.type === 'ferie') && d.calendrier.ecoles.le);
   }
   t('password change closes the tablet', (await req('POST', '/api/admin/moi/motdepasse', { ancien: 'dzien', nouveau: 'nouveau-mdp-1', motdepasse: 'nouveau-mdp-1' }, 'admin')).s === 200 && (await req('GET', '/api/cuisine/commandes', null, K)).s === 401);

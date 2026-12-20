@@ -66,7 +66,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     const lun = plus(auj, -jw(auj)), sem = (g.heures || []).filter(h => h.jour >= lun && h.jour < plus(lun, 7));
     return {
       le: new Date(maintenant()).toISOString(), aujourdhui: auj, de, demo,
-      calendrier: CAL ? { ...CAL.etat(), evenements: CAL.liste({ de: auj, a: plus(auj, 180) }) } : null,
+      calendrier: CAL ? { ...CAL.etat(), evenements: CAL.liste({ de: plus(auj, -60), a: plus(auj, 400) }) /* the team's calendar has a year view */ } : null,
       chantiers: chantiersListe().map(c => { const x = (g.chantiers || []).find(y => y.id === c.id) || {}; return { ...c, etat: x.etat || 'afaire', note: x.note || '', maj: x.maj || '' }; }), boutiques: Object.fromEntries(shops.map(b => [b, BOUTIQUES[b]?.nom || b])),
       commandes: { parJour: Object.values(parJour).map(x => ({ ...x, ca: r2(x.ca), site: r2(x.site), kiosque: r2(x.kiosque), caisse: r2(x.caisse) })).sort((a, b) => a.jour.localeCompare(b.jour)),
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
