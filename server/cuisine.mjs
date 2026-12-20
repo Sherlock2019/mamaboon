@@ -127,7 +127,9 @@ export function creerCuisine(C) {
        test from the counter is seen; ?essai=1 still shows tests only. ailleurs: open orders of the other shops, shown when this screen is empty */
     /* owner, 20 Dec 2026: « pickup screen is not updating ». It follows the kitchen: today's orders, plus an order for another day that the kitchen
        started or finished today (it is being cooked now, so the customer is coming now) */
-    const cuisineAuj = o => ['acceptee', 'preparation', 'prete'].includes(etapeDe(o)) && paris(Date.parse(finLe(o))).date === ici.date;
+    /* the time of the last kitchen step only: a number or an e-mail written today on an older order must not bring it back (owner's screen showed A001 three times) */
+    const etapeLe = o => [...(o.journal || [])].reverse().find(j => /^Cuisine : /.test(j.texte || ''))?.a;
+    const cuisineAuj = o => { const a = etapeLe(o); return ['acceptee', 'preparation', 'prete'].includes(etapeDe(o)) && !!a && paris(Date.parse(a)).date === ici.date; };
     const ouv = o => (o.date === ici.date || cuisineAuj(o)) && o.num && (!essai || o.test) && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o), T = toutes().filter(ouv);
     const l = T.filter(o => o.boutique === b), ailleurs = {}; for (const o of T) if (o.boutique !== b && BOUTIQUES[o.boutique]) ailleurs[BOUTIQUES[o.boutique].nom] = (ailleurs[BOUTIQUES[o.boutique].nom] || 0) + 1;
     const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
