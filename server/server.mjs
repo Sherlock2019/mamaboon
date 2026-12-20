@@ -15,6 +15,7 @@ import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
 import { creerClub } from './club.mjs';
+import { creerEquipe } from './equipe.mjs';
 import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
@@ -681,6 +682,7 @@ const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, re
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
 const V3_CARTE = new Function(src + '\nreturn { reelles: PHOTOS_REELLES, absents: CARTE.flatMap(x => x.plats.filter(p => p.indispo).map(p => p.id)) };')();
 const CUISINE = creerCuisine({ STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const EQUIPE = creerEquipe({ toutes, ventesImportees, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, Err, egal, limite, env });
 apresCmd = CUISINE.apresCmd;
 
 async function route(req, res, u) {
@@ -760,6 +762,7 @@ async function route(req, res, u) {
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
   }
+  { const r = EQUIPE.route(m, p, req, u, ip); if (r) return envoyer(r); } /* the team app's read-only feed (equipe.mjs) */
   /* the owner's WhatsApp alert (owner, 10 Dec 2026): a job on the owner's PC asks for feedback newer than its last one and
      sends it through OpenClaw. Bearer key MB_ALERTES_JETON (32+ chars) in the env; no key = route absent. No e-mail sent out. */
   if (m === 'GET' && p === '/api/alertes/avis') {

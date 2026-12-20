@@ -2,7 +2,7 @@
 import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net';
 const libre = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcu-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcum-')), PORT = await libre(), U = 'http://127.0.0.1:' + PORT, ICI = path.dirname(new URL(import.meta.url).pathname);
-const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_MAIL_DIR: MAIL, MB_SECRET: 'x'.repeat(40), MB_BASE: U }; let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : (ko++, console.log('FAILED', n, typeof x === 'string' ? x : JSON.stringify(x))); };
+const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_MAIL_DIR: MAIL, MB_SECRET: 'x'.repeat(40), MB_EQUIPE_JETON: 'e'.repeat(40), MB_BASE: U }; let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : (ko++, console.log('FAILED', n, typeof x === 'string' ? x : JSON.stringify(x))); };
 const vendables = ['coms-0', 'boons-1', 'entrees-1', 'boissons-0'];
 fs.writeFileSync(D + '/settings.json', JSON.stringify({ vente: true, methodes: { boutique: true }, vendables }));
 let err = ''; const srv = spawn(process.execPath, [ICI + '/server.mjs'], { env }); srv.stderr.on('data', x => { err += x; });
@@ -128,6 +128,14 @@ try {
   t('shop address checked', (await A({ antibes: 'non', sophia: 'a@b.fr' })).s === 400); t('shop address saved', (await A({ antibes: 'antibes@example.com', sophia: 'sophia@example.com' })).b.mails?.antibes === 'antibes@example.com');
   const v2 = (await req('GET', '/api/admin/v2/etat', null, 'admin')).b; t('counter and test orders not in the web sales', !v2.ventes?.antibes?.retrait, v2.ventes);
   t('password change closes the tablet', (await req('POST', '/api/admin/moi/motdepasse', { ancien: 'dzien', nouveau: 'nouveau-mdp-1', motdepasse: 'nouveau-mdp-1' }, 'admin')).s === 200 && (await req('GET', '/api/cuisine/commandes', null, K)).s === 401);
+  { /* the team app's feed (owner, 20 Dec 2026): key required, figures only, no customer details */
+    const f = (h = {}) => fetch(U + '/api/equipe/donnees?jours=30', { headers: h });
+    t('team feed: refused without the key, or with a wrong one', (await f()).status === 401 && (await f({ authorization: 'Bearer ' + 'x'.repeat(40) })).status === 401);
+    const r = await f({ authorization: 'Bearer ' + 'e'.repeat(40) }), d = await r.json(), txt = JSON.stringify(d), L = fs.readdirSync(D + '/orders').map(x => JSON.parse(fs.readFileSync(D + '/orders/' + x)));
+    const noms = L.flatMap(o => [/\s/.test(o.client?.nom || '') && o.client.nom.trim(), o.client?.tel, o.client?.email]).filter(x => x && String(x).length > 3);
+    t('team feed: orders by day, source and payment, Boon Brain month, stock, menu, recipes, customers', r.status === 200 && d.commandes.parJour.length > 0 && d.commandes.parJour.some(x => x.caisse > 0) && d.commandes.parHeure.length === 24 && d.commandes.parSemaine.length === 7 && 'resultat' in d.mois && d.stock.ingredients && d.ventes.source && d.carte.length > 3 && d.carte.some(c => c.plats.some(p => p.prix > 0)) && Array.isArray(d.recettes) && d.clients?.club && Array.isArray(d.clients.liste), txt.slice(0, 300));
+    t('team feed: no customer full name, phone or e-mail', !noms.some(n => txt.includes(n)) && !/@/.test(JSON.stringify(d.clients)), noms.filter(n => txt.includes(n)));
+  }
   t('no server error', !/Error|error:/.test(err), err.slice(0, 600));
 } catch (e) { ko++; console.log(e, err.slice(0, 1500)); }
 console.log(ok, 'ok', ko, 'failed'); srv.kill(); for (const d of [D, MAIL]) fs.rmSync(d, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
