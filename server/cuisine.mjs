@@ -125,7 +125,10 @@ export function creerCuisine(C) {
     const ici = paris(), mn = x => +x.slice(0, 2) * 60 + +x.slice(3), maint = mn(ici.heure);
     /* owner, 20 Dec 2026: « pickup app still not picking up dishes out of the kitchen ». Test orders (numbers E…) now show too, so a
        test from the counter is seen; ?essai=1 still shows tests only. ailleurs: open orders of the other shops, shown when this screen is empty */
-    const ouv = o => o.date === ici.date && o.num && (!essai || o.test) && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o), T = toutes().filter(ouv);
+    /* owner, 20 Dec 2026: « pickup screen is not updating ». It follows the kitchen: today's orders, plus an order for another day that the kitchen
+       started or finished today (it is being cooked now, so the customer is coming now) */
+    const cuisineAuj = o => ['acceptee', 'preparation', 'prete'].includes(etapeDe(o)) && paris(Date.parse(finLe(o))).date === ici.date;
+    const ouv = o => (o.date === ici.date || cuisineAuj(o)) && o.num && (!essai || o.test) && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o), T = toutes().filter(ouv);
     const l = T.filter(o => o.boutique === b), ailleurs = {}; for (const o of T) if (o.boutique !== b && BOUTIQUES[o.boutique]) ailleurs[BOUTIQUES[o.boutique].nom] = (ailleurs[BOUTIQUES[o.boutique].nom] || 0) + 1;
     const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
     const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
@@ -211,10 +214,8 @@ export function creerCuisine(C) {
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
     /* Boon OS spec 3 (owner, 20 Dec 2026): take-away needs a first name and a mobile; dine-in: optional */
     if (b.service === 'emporter' && (!nom || !tel)) throw new Err(400, 'À emporter : prénom et téléphone obligatoires.');
-    /* pickup day from today to J+3, inside opening hours (same rules as the website) */
-    const jour = b.date || paris().date; if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Err(400, 'Date invalide.');
-    if (b.date || b.heure) { const k = STOCK.ouvert(bt, jour, b.heure || '', s); if (k) throw new Err(409, k); }
-    if (jour !== paris().date && !b.heure) throw new Err(400, 'Choisissez l’heure de retrait pour un autre jour.');
+    /* the counter sells for today only (owner, 20 Dec 2026: « the pos should order only today »); pickup up to J+3 stays on the website */
+    const jour = paris().date;
     STOCK.prendre(bt, lignes, reglages(), b.essai === true);
     const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
       client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
@@ -244,9 +245,7 @@ export function creerCuisine(C) {
     if (m === 'POST' && p === '/api/cuisine/stock') { limite('custk' + moi.id, 600, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : null); if (!bt) throw new Err(400, 'Choisissez une boutique.');
       const r = STOCK.regleStock(bt, b.id, b.etat, s); return envoyer({ boutique: bt, ...r }); }
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
-      /* pickup days for the counter's date chips: today to J+3, open days only */
-      const jours = Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, Array.from({ length: STOCK.JOURS_MAX + 1 }, (_, n) => new Date(Date.parse(ici.date + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)).filter(d => !STOCK.ouvert(k, d, '', s))]));
-      return envoyer({ jours, restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
+      return envoyer({ restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
     /* printer set from the tablet itself (Android apps): the key goes to that tablet only */
     if (p === '/api/cuisine/imprimante') { const b = m === 'POST' ? await lireJson(req) : {}, bt = bq || (m === 'POST' ? b.boutique : u.searchParams.get('b')); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); if (m !== 'POST') return envoyer(IMP.vueTablette(bt, s));
