@@ -137,7 +137,8 @@ export function creerCuisine(C) {
     const vers = o => { const h = !o.asap && /^\d\d:\d\d$/.test(o.heure || '') ? o.heure : hm(Date.parse(o.creeLe) + pm * 6e4); return mn(h) <= maint ? 'bientôt' : h; };
     /* lg: the order's language (site language, or chosen at the counter): the pickup screen announces each order in it (owner, 20 Dec 2026) */
     /* owner, 20 Dec 2026: « I should have details of orders ». Dishes and quantities only (never a price), 3 lines then « +N » */
-    const plats = o => { const L = (o.lignes || []).filter(l => l.q > 0).map(l => `${l.q} × ${String(l.nom || l.id).slice(0, 48)}`); return L.length > 3 ? [...L.slice(0, 3), `+${L.length - 3}`] : L; };
+    /* owner, 20 Dec 2026: « show all text, 3 per row »: every dish (8 lines at most, then « +N »), full names */
+    const plats = o => { const L = (o.lignes || []).filter(l => l.q > 0).map(l => `${l.q} × ${String(l.nom || l.id).slice(0, 80)}`); return L.length > 8 ? [...L.slice(0, 7), `+${L.length - 7}`] : L; };
     const vu = o => ({ num: o.num, nom: court(o), lg: o.langue === 'en' ? 'en' : 'fr', plats: plats(o) }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
     return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu), ailleurs };
   }
