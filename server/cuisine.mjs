@@ -135,7 +135,9 @@ export function creerCuisine(C) {
     const pm = Math.max(5, Number(reglages().v2?.boutiques?.[b]?.prep) || 20), hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
     const vers = o => { const h = !o.asap && /^\d\d:\d\d$/.test(o.heure || '') ? o.heure : hm(Date.parse(o.creeLe) + pm * 6e4); return mn(h) <= maint ? 'bientôt' : h; };
     /* lg: the order's language (site language, or chosen at the counter): the pickup screen announces each order in it (owner, 20 Dec 2026) */
-    const vu = o => ({ num: o.num, nom: court(o), lg: o.langue === 'en' ? 'en' : 'fr' }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
+    /* owner, 20 Dec 2026: « I should have details of orders ». Dishes and quantities only (never a price), 3 lines then « +N » */
+    const plats = o => { const L = (o.lignes || []).filter(l => l.q > 0).map(l => `${l.q} × ${String(l.nom || l.id).slice(0, 48)}`); return L.length > 3 ? [...L.slice(0, 3), `+${L.length - 3}`] : L; };
+    const vu = o => ({ num: o.num, nom: court(o), lg: o.langue === 'en' ? 'en' : 'fr', plats: plats(o) }), vuPrep = o => ({ ...vu(o), vers: vers(o) });
     return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vuPrep), pretes: pretes.map(vu), ailleurs };
   }
 

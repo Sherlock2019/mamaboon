@@ -55,7 +55,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { garderAllume(); charger(); } });
 
   const horloge = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
-  const tuile = (o, cls = '') => `<li class="${cls}"><b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}${o.vers ? `<i>${o.vers === 'bientôt' ? 'Bientôt prête' : 'Vers ' + esc(o.vers)}</i>` : ''}</li>`;
+  const tuile = (o, cls = '') => `<li class="${cls}"><b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}${o.vers ? `<i>${o.vers === 'bientôt' ? 'Bientôt prête' : 'Vers ' + esc(o.vers)}</i>` : ''}${o.plats?.length ? `<div class="plats">${o.plats.map(p => `<small>${esc(/^\+\d+$/.test(p) ? p + (p === '+1' ? ' autre' : ' autres') : p)}</small>`).join('')}</div>` : ''}</li>`;
   /* one call-out after the other, 7 seconds each */
   const suivant = () => { if (appel && Date.now() < finAppel) return; appel = appels.shift() || null; if (appel) { finAppel = Date.now() + 7000; sonner(); lire(appel); setTimeout(() => { suivant(); dessiner(); }, 7100); } };
   function dessiner() {
