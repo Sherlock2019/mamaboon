@@ -76,3 +76,5 @@ body.telecharger{height:auto;min-height:100%;overflow:auto;display:block}.telech
 @media (max-width:1100px){.tete .langues{gap:0;padding:2px}.tete .lg-b{min-width:38px;padding:0 4px}.tete .lg-b .drap{width:24px;height:16px}}
 
 /* kitchen card: total, source and payment method, top right (owner 20 Dec 2026, red box) */.cmd .px{float:right;margin:2px 0 6px 12px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:45%}.cmd .px b{font:800 clamp(18px,2.2vw,24px) var(--titre);color:var(--vert)}.cmd .px span{font-size:14px;font-weight:700;color:#4a5a45}.cmd>ul{overflow:hidden}
+
+/* price block on the right of the dishes (owner's red box): two columns, every other part full width */.cmd{grid-template-columns:minmax(0,1fr) auto}.cmd>*{grid-column:1/-1}.cmd>ul{grid-column:1;grid-row:2}.cmd>.px{grid-column:2;grid-row:2;float:none;margin:0;align-self:start;max-width:none}
