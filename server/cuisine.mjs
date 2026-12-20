@@ -125,7 +125,10 @@ export function creerCuisine(C) {
     const l = toutes().filter(o => o.boutique === b && o.date === ici.date && o.num && !!o.test === essai && visible(o) && !['annulee', 'retiree'].includes(o.statut) && !livree(o));
     const prep = l.filter(o => { const e = etapeDe(o); return ['acceptee', 'preparation'].includes(e) || (e === 'recue' && (o.asap || !o.heure || mn(o.heure) - maint <= 30)); }).sort((x, y) => (x.heure || '').localeCompare(y.heure || '') || x.num.localeCompare(y.num));
     const pretes = l.filter(o => etapeDe(o) === 'prete').sort((x, y) => finLe(x).localeCompare(finLe(y)));
-    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(o => o.num), pretes: pretes.map(o => o.num) };
+    /* owner, 20 Dec 2026: « with name of customer and order number ». The screen faces the street: first name and the initial of the last name only, never the full name */
+    const court = o => { const m = String(o.client?.nom || '').trim().split(/\s+/).filter(Boolean); if (!m.length || /^client (au comptoir|essai)$/i.test(m.join(' '))) return ''; const cap = w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'); return (cap(m[0]).slice(0, 14) + (m.length > 1 && /^\d{1,3}$/.test(m.at(-1)) ? ' ' + m.at(-1) : m.length > 1 ? ' ' + m.at(-1).charAt(0).toLocaleUpperCase('fr') + '.' : '')); };
+    const vu = o => ({ num: o.num, nom: court(o) });
+    return { boutique: BOUTIQUES[b].nom, heure: ici.heure, prep: prep.map(vu), pretes: pretes.map(vu) };
   }
 
   async function agir(o, b, s, moi) {
