@@ -50,7 +50,7 @@ E
 # everything the live server runs, read only there. Goes straight from server to server (this computer only lends its SSH key
 # for that minute) and sends only what changed; the previous copy stays until the new one is complete
 copier() {
-  dit "copying from the live server"; entree "22=$VIP/32"
+  dit "copying from the live server"; entree "22=$VIP/32" ${OUV:-}
   eval "$(ssh-agent -s)" > /dev/null; trap 'ssh-agent -k > /dev/null 2>&1 || true' EXIT; ssh-add -q "$HOME/.ssh/awsssh.pem"
   local cle; cle=$(ssh-keygen -F mamaboon-paris -f "$HOME/.ssh/known_hosts_paris" | grep -v '^#' | base64 -w0)
   root <<< 'rm -rf /srv/clone.new; mkdir -m 700 -p /srv/clone.new /srv/clone'
@@ -63,7 +63,7 @@ rsync -aHAXRz --numeric-ids --link-dest=/srv/clone --rsync-path='sudo rsync' -e 
 (cd /tmp; sudo -u postgres pg_dump -Fc mamaboon) > $K.sql && $S ubuntu@$IP 'sudo tee /srv/clone.new/mamaboon.pgdump > /dev/null' < $K.sql
 E
   } | $LIVE -A 'sudo --preserve-env=SSH_AUTH_SOCK bash -c "$(cat)" < /dev/null' # read whole first: a command inside must not eat the rest
-  ssh-agent -k > /dev/null; trap - EXIT; entree
+  ssh-agent -k > /dev/null; trap - EXIT; entree ${OUV:-}
   root <<'E'
 set -e; N=/srv/clone.new; [ -s $N/mamaboon.pgdump ] && [ -s $N/var/lib/mamaboon/settings.json ] && [ -s $N/etc/mamaboon.env ] && [ -s "$N$(readlink $N/var/www/mamaboon-gourmet/current)/index.html" ]
 rm -rf /srv/clone.old; mv /srv/clone /srv/clone.old; mv $N /srv/clone; rm -rf /srv/clone.old; date -Is > /srv/clone/COPIE-DU
@@ -182,7 +182,7 @@ case "${1:-}" in
   ssh) IP=$(champ PublicIpAddress); shift; paris "$@" ;;
   adresses) IP=$(champ PublicIpAddress); D=${IP//./-}; liens ;;
   copier) # daily. Already on (the owner is testing): only the stored copy is refreshed, the running apps and the server stay as they are
-    if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; copier; entree "443=$(moi)/32" "80=$(moi)/32" "443=$IP/32"; dit "Paris was already on: copy refreshed, left on"
+    if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; OUV="443=$(moi)/32 80=$(moi)/32 443=$IP/32"; copier; dit "Paris was already on: copy refreshed, left on"
     else demarrer; pas_actif; installer; arreter_apps; copier; eteindre; fi ;;
   essai) demarrer; pas_actif; installer; arreter_apps; sortie rien; copier; poser; certificats
     entree "443=$(moi)/32" "80=$(moi)/32" "443=$IP/32"; sortie "$IP"; lancer; essai_redirection; comparer || true; echo "open to this computer only:"; liens; echo "switch off: ops/paris.sh eteindre" ;;
