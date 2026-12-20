@@ -5,7 +5,7 @@ window.MB = (() => {
   const lire = k => { try { return localStorage.getItem('mb-' + APP + '-' + k) || ''; } catch { return ''; } }, garder = (k, v) => { try { localStorage.setItem('mb-' + APP + '-' + k, v); } catch { /* private mode */ } };
   async function api(chemin, corps) {
     let r; try { r = await fetch('/api/cuisine/' + chemin, { method: corps ? 'POST' : 'GET', headers: corps ? { 'content-type': 'application/json', 'x-mb': '1' } : {}, body: corps ? JSON.stringify(corps) : undefined, signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); }
-    catch { const e = new Error('Pas de connexion. Vérifiez le Wi-Fi.'); e.reseau = true; throw e; }
+    catch { const e = new Error(navigator.onLine === false ? 'Pas de connexion. Vérifiez le Wi-Fi.' : 'Le serveur ne répond pas. Rien n’est perdu, réessayez dans une minute.'); e.reseau = true; throw e; }
     const b = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(b.erreur || 'Le serveur ne répond pas. Réessayez.'); e.code = r.status; e.reseau = r.status >= 502; throw e; } return b;
   }
   let mt; const dire = (t, ok = true) => { const p = $('#toast'); p.textContent = t; p.className = ok ? '' : 'ko'; p.hidden = false; clearTimeout(mt); mt = setTimeout(() => { p.hidden = true; }, ok ? 3500 : 7000); };

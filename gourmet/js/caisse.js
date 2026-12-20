@@ -65,8 +65,9 @@
       for (const [id, q] of Object.entries(s)) { const n = Math.min(99, Math.max(0, Math.round(+q || 0))); if (!n) continue; if (art(id)) P[id] = Math.min(99, (P[id] || 0) + n); else absents.push(id); }
       rafraichir(); const k = Object.values(P).reduce((t, x) => t + x, 0); $('#ms-s') && ($('#ms-s').textContent = `${k} article${k > 1 ? 's' : ''} · ${euro(total())}${absents.length ? ' · non vendu en caisse : ' + absents.length : ''}`); };
     const ecoute = e => { if (e.key === 'mbg-panier') copier(); }; addEventListener('storage', ecoute);
-    const f = $('#ms-f'); f.onload = () => { try { if (/\/panier\.html$/.test(f.contentWindow.location.pathname)) { copier(); fermer(); } } catch { /* other page */ } };
-    $('#dlg').addEventListener('close', () => { removeEventListener('storage', ecoute); copier(); try { localStorage.removeItem('mbg-panier'); } catch { /* */ } $('#dlg').classList.remove('site'); if (absents.length) dire(`${absents.length} article(s) du menu ne sont pas vendus en caisse et n’ont pas été ajoutés.`); else if (Object.keys(P).length > Object.keys(base).length || JSON.stringify(P) !== JSON.stringify(base)) dire('Menu ajouté à la commande.'); }, { once: true });
+    const f = $('#ms-f'); f.onload = () => { try { if (/\/panier\.html$/.test(f.contentWindow.location.pathname)) { copier(); fermer(); } } catch { /* the browser could not show the page */ copier(); fermer(); setTimeout(() => dire('Le menu ne s’est pas chargé. La commande est gardée, réessayez.', false), 100); } };
+    const message = e => { if (e.origin === location.origin && e.source === f.contentWindow && e.data === 'mb-panier') { copier(); fermer(); } }; addEventListener('message', message);
+    $('#dlg').addEventListener('close', () => { removeEventListener('storage', ecoute); removeEventListener('message', message); copier(); try { localStorage.removeItem('mbg-panier'); } catch { /* */ } $('#dlg').classList.remove('site'); if (absents.length) dire(`${absents.length} article(s) du menu ne sont pas vendus en caisse et n’ont pas été ajoutés.`); else if (Object.keys(P).length > Object.keys(base).length || JSON.stringify(P) !== JSON.stringify(base)) dire('Menu ajouté à la commande.'); }, { once: true });
     copier();
   }
   function valider() {

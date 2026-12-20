@@ -139,7 +139,7 @@ certificats() {
   entree 80=0.0.0.0/0; sortie tout; dit "certificates"
   root "$D" <<'E'
 set -e; D=$1; A=/var/www/mamaboon-gourmet/acme; mkdir -p $A; systemctl stop nginx
-printf 'pid /run/acme.pid;\nevents{}\nhttp{ server{ listen 80 default_server; location ^~ /.well-known/acme-challenge/ { root %s; } location / { return 404; } } }\n' $A > /root/acme.conf
+printf 'user www-data;\npid /run/acme.pid;\nevents{}\nhttp{ server{ listen 80 default_server; location ^~ /.well-known/acme-challenge/ { root %s; } location / { return 404; } } }\n' $A > /root/acme.conf
 nginx -c /root/acme.conf; trap 'nginx -c /root/acme.conf -s stop' EXIT; sleep 1
 while read -r c l; do certbot certonly --webroot -w $A --cert-name $c $(printf -- '-d %s ' $l) --non-interactive --agree-tos --keep-until-expiring --deploy-hook "systemctl is-active -q nginx && systemctl reload nginx || true" > /tmp/certbot.log 2>&1 < /dev/null || { echo "$c:"; tail -5 /tmp/certbot.log; exit 1; }; done < /root/certificats.txt
 rm -rf /srv/certs-*; cp -a /etc/letsencrypt /srv/certs-$D
@@ -171,7 +171,7 @@ for c in $L/live/*/; do n=$(basename $c); echo "server { listen $S ssl; server_n
 E
 }
 essai_redirection() { redirection | paris 'sudo tee /root/redirection.sh > /dev/null'; root "$D" "$VD" <<'E'
-cd /root; { echo 'pid /run/red.pid; events{} http{ server_names_hash_bucket_size 128;'; bash redirection.sh /srv/clone/etc/letsencrypt $1 $2 8980 8943; echo '}'; } > red.conf
+cd /root; { echo 'user www-data; pid /run/red.pid; events{} http{ server_names_hash_bucket_size 128;'; bash redirection.sh /srv/clone/etc/letsencrypt $1 $2 8980 8943; echo '}'; } > red.conf
 nginx -c /root/red.conf && sleep 1; n=new-mamaboon-v3.fr.com.$2.sslip.io; curl -sk -m 5 -o /dev/null -w 'old address would go to: %{redirect_url}\n' --resolve $n:8943:127.0.0.1 "https://$n:8943/caisse.html?a=1"; nginx -c /root/red.conf -s stop
 E
 }
@@ -184,7 +184,10 @@ case "${1:-}" in
   copier) # daily. Already on (the owner is testing): only the stored copy is refreshed, the running apps and the server stay as they are
     if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; OUV="443=$(moi)/32 80=$(moi)/32 443=$IP/32"; copier; dit "Paris was already on: copy refreshed, left on"
     else demarrer; pas_actif; installer; arreter_apps; copier; eteindre; fi ;;
-  essai) demarrer; pas_actif; installer; arreter_apps; sortie rien; copier; poser; certificats
+  essai) # already on: the apps keep answering during the copy and stop only while the new files are put in place
+    if [ "$(champ State.Name)" = running ]; then IP=$(champ PublicIpAddress); D=${IP//./-}; pas_actif; installer; OUV="443=$(moi)/32 80=$(moi)/32 443=$IP/32"; copier; arreter_apps
+    else demarrer; pas_actif; installer; arreter_apps; sortie rien; copier; fi
+    poser; certificats
     entree "443=$(moi)/32" "80=$(moi)/32" "443=$IP/32"; sortie "$IP"; lancer; essai_redirection; comparer || true; echo "open to this computer only:"; liens; echo "switch off: ops/paris.sh eteindre" ;;
   golive) [ "${2:-}" = --oui ] || { echo "This makes Paris the live shop. Run: ops/paris.sh golive --oui"; exit 1; }
     demarrer; pas_actif; installer; arreter_apps; sortie rien; V=oui; $LIVE true 2> /dev/null || V=non
