@@ -24,7 +24,7 @@ const chantiersListe = () => { if (chantiersCache) return chantiersCache;
 const tvaVente = l => /bi[eè]re|\bvin\b|champagne|spritz|cocktail|mule|ros[ée] de|blanc de|rouge de/i.test(l.p) && !/virgin|sans alcool|mocktail/i.test(l.p) ? 20 : 10;
 export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CAL = null, gestion, reglages, STOCK, BOUTIQUES, CARTE = [], FORMULES = [], MENUS_EQUIPE = [], CLUB, DATA = '', JOURS = {}, HEURES = {}, produits = () => [], vendable = () => true, avis = () => [], abonnes = () => [], Err, egal, limite, env = process.env, maintenant = () => Date.now() }) {
   /* a customer as the team sees them: first name and initial, never e-mail, phone, birth date or address */
-  const court = n => { const [p = '', f = ''] = String(n || '').trim().split(/\s+/); return p ? p + (f ? ' ' + f[0].toUpperCase() + '.' : '') : 'Client'; };
+  const court = n => { const demo = /\(d[ée]mo\)/i.test(n || ''), [p = '', f = ''] = String(n || '').replace(/\([^)]*\)/g, ' ').trim().split(/\s+/); return p ? p + (f ? ' ' + f[0].toUpperCase() + '.' : '') + (demo ? ' (démo)' : '') : 'Client'; }; /* « (démo) » stays: demo staff must never look real */
   /* Boon Brain's demo sales, same formula as gestion.js caDemoJour (closed on Sunday, +25 % Friday and Saturday) */
   const caDemoJour = (j, recettes) => { const w = jw(j); if (w === 6) return 0; let g = Number(j.replace(/-/g, '')) % 2147483647 || 7; g = (g * 16807) % 2147483647; return recettes.reduce((t, r) => t + (r.parJour || 0) * (r.prix || 0), 0) * 0.8 * (w >= 4 ? 1.25 : 1) * (0.85 + g / 2147483647 * 0.3); };
   const heures = h => { const [a, b] = [h.debut, h.fin].map(x => +x.slice(0, 2) * 60 + +x.slice(3)); return Math.max(0, (b - a + (b < a ? 1440 : 0)) / 60); };
