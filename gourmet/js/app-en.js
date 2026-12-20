@@ -56,6 +56,7 @@ window.MB_EN = (() => {
     'Gardez l’appli ouverte et la tablette branchée : fermée, elle ne sonne pas.': 'Keep the app open and the tablet plugged in: closed, it does not ring.',
     'Écran de retrait': 'Pickup screen', 'À ouvrir sur une tablette ou une télé tournée vers les clients : les numéros en préparation et prêts, sans nom.': 'Open on a tablet or TV facing customers: numbers being prepared and ready.',
     'Boons': 'Boons', 'Bánh mì': 'Bánh mì', 'Desserts': 'Desserts', 'Boissons': 'Drinks', 'Nems': 'Nems', 'Phở et plus': 'Phở and more', 'Cơm': 'Cơm',
+    'Plusieurs moyens': 'Several ways', 'Le reste': 'The rest', 'Le compte est bon.': 'The amounts add up.', 'Montant incorrect.': 'Wrong amount.', 'Espèces reçues': 'Cash received', 'Compte juste': 'Exact amount', 'Choisissez le paiement.': 'Choose the payment.',
     'Langue': 'Language', 'Passer en français': 'Passer en français', 'Switch to English': 'Switch to English'
   };
   const J = { 'lun.': 'Mon', 'mar.': 'Tue', 'mer.': 'Wed', 'jeu.': 'Thu', 'ven.': 'Fri', 'sam.': 'Sat', 'dim.': 'Sun' }, M = { 'janv.': 'Jan', 'févr.': 'Feb', mars: 'Mar', avr: 'Apr', 'avr.': 'Apr', mai: 'May', juin: 'Jun', 'juil.': 'Jul', août: 'Aug', 'sept.': 'Sep', 'oct.': 'Oct', 'nov.': 'Nov', 'déc.': 'Dec' };
@@ -69,6 +70,7 @@ window.MB_EN = (() => {
     [/^L’acompte de (.+) sera rendu au client\.$/, 'The deposit of $1 will be refunded to the customer.'],
     [/^Cette commande est payée : (.+) à rembourser au client\. Le remboursement n’est pas automatique\.$/, 'This order is paid: $1 to refund to the customer. The refund is not automatic.'],
     [/^1\. Demandez le prix à (.+)\.$/, '1. Ask $1 for the price.'], [/^Un Mama Mango Coco à (.+) par formule\.$/, 'One Mama Mango Coco at $1 per set lunch.'],
+    [/^Reste à payer : (.+)$/, 'Left to pay: $1'], [/^Il y a (.+) de trop\.$/, '$1 too much.'], [/^Il manque (.+)\.$/, '$1 missing.'], [/^À rendre : (.+)$/, 'Change to give: $1'],
     [/^Commandée le (.+)$/, 'Ordered on $1'], [/^Enlever un (.+)$/, 'Remove one $1'], [/^Ajouter un (.+)$/, 'Add one $1'], [/^Ajouter (.+)$/, 'Add $1'], [/^(\d+) commandes?$/, (m, n) => n + (n === '1' ? ' order' : ' orders')]
   ];
   let plats = {}, prets = false, obs = null; const orig = new Map(), ATTR = ['placeholder', 'aria-label', 'title', 'alt'];

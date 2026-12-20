@@ -58,6 +58,31 @@ window.MB = (() => {
   const connexion = (apres, msg = '') => { fermer(); $('#app').innerHTML = `<main class="entree"><form id="cx"><img src="/assets/logo-fr.webp" alt="MamaBoon Gourmet" width="230"><h1>${NOM}</h1><h2>Connexion caissier</h2><p>Chaque personne a son nom et son mot de passe. L’administrateur crée les comptes dans « Utilisateurs », rôle « Caissier ».</p><label>Nom d’utilisateur<input name="nom" autocomplete="username" autocapitalize="none" required></label><label>Mot de passe<input name="motdepasse" type="password" autocomplete="current-password" required></label><p class="ko" id="cx-m" role="alert">${esc(msg)}</p><button class="b plein">Ouvrir</button>${boutonInstaller()}</form></main>`;
     $('#cx').onsubmit = async e => { e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true; try { await api('connexion', { nom: f.nom.value, motdepasse: f.motdepasse.value }); apres(); } catch (x) { $('#cx-m').textContent = x.message; b.disabled = false; } }; };
   const sortir = async apres => { try { await api('deconnexion', {}); } catch { /* the cookie goes at the next sign-in */ } connexion(apres); };
+  /* ── how the customer pays, same form in both apps (owner, 20 Dec 2026: mixed payment). One way, or several amounts that must add up to the total;
+     with cash: what the customer hands over and the change to give ── */
+  const MOY = [['carte', 'Carte'], ['especes', 'Espèces'], ['ticket', 'Ticket Restaurant']], enCents = v => { const t = String(v || '').trim().replace(',', '.'); return t === '' ? 0 : /^\d{1,5}(\.\d{1,2})?$/.test(t) ? Math.round(parseFloat(t) * 100) : NaN; }, enTexte = c => (c / 100).toFixed(2).replace('.', ',');
+  const reglement = (legende, plusTard = false) => `<fieldset class="moyens" id="regl"><legend>${legende}</legend>${[...MOY, ['mixte', 'Plusieurs moyens'], ...(plusTard ? [['', 'Payer plus tard']] : [])].map(([k, t]) => `<label class="choix"><input type="radio" name="m" value="${k}" required> ${t}</label>`).join('')}
+      <div class="parts" id="rg-p" hidden>${MOY.map(([k, t]) => `<div class="part"><label for="rg-${k}">${t}</label><input id="rg-${k}" inputmode="decimal" autocomplete="off" placeholder="0,00"><button type="button" class="b contour" data-reste="${k}">Le reste</button></div>`).join('')}<p role="status" id="rg-r"></p></div>
+      <div class="parts" id="rg-m" hidden><div class="part"><label for="rg-recu">Espèces reçues</label><input id="rg-recu" inputmode="decimal" autocomplete="off" placeholder="0,00"></div><div class="billets" id="rg-b" role="group" aria-label="Espèces reçues"></div><p role="status" id="rg-d"></p></div><p class="ko" role="alert" id="rg-e"></p></fieldset>`;
+  const partsDe = () => MOY.map(([moyen]) => ({ moyen, cents: enCents($('#rg-' + moyen).value) }));
+  function brancherReglement(total) {
+    let vuCash = -1; const R = $('#regl');
+    const maj = () => { const m = R.querySelector('[name=m]:checked')?.value, P = partsDe(), som = P.reduce((t, p) => t + p.cents, 0), cash = m === 'especes' ? total : m === 'mixte' ? P[1].cents || 0 : 0, recu = enCents($('#rg-recu').value), r = total - som, l = $('#rg-r');
+      $('#rg-e').textContent = ''; $('#rg-p').hidden = m !== 'mixte'; $('#rg-m').hidden = !(cash > 0);
+      l.className = r === 0 ? 'ok' : r < 0 || Number.isNaN(r) ? 'ko' : ''; l.textContent = Number.isNaN(r) ? 'Montant incorrect.' : r > 0 ? `Reste à payer : ${euro(r)}` : r < 0 ? `Il y a ${euro(-r)} de trop.` : 'Le compte est bon.';
+      if (cash !== vuCash) { vuCash = cash; $('#rg-b').innerHTML = [cash, ...[500, 1000, 2000, 5000, 10000, 20000].filter(x => x > cash).slice(0, 3)].map((x, i) => `<button type="button" data-billet="${x}">${i ? x / 100 + ' €' : 'Compte juste'}</button>`).join(''); }
+      const d = $('#rg-d'); d.className = !recu ? '' : recu >= cash ? 'rendre' : 'ko'; d.textContent = Number.isNaN(recu) ? 'Montant incorrect.' : !recu ? '' : recu >= cash ? `À rendre : ${euro(recu - cash)}` : `Il manque ${euro(cash - recu)}.`; };
+    R.oninput = maj; R.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+      if (d.reste) { const autres = partsDe().filter(p => p.moyen !== d.reste).reduce((t, p) => t + (p.cents || 0), 0); $('#rg-' + d.reste).value = total > autres ? enTexte(total - autres) : ''; } else if (d.billet) $('#rg-recu').value = enTexte(+d.billet); maj(); }; maj();
+  }
+  /** what the form says: { moyen, paiements?, recu? }, or null with the reason shown in the form */
+  function lireReglement(total) {
+    const non = t => { $('#rg-e').textContent = t; $('#rg-e').scrollIntoView({ block: 'nearest' }); return null; }, moyen = $('#regl [name=m]:checked')?.value; if (moyen === undefined) return non('Choisissez le paiement.'); const x = { moyen }; let cash = moyen === 'especes' ? total : 0;
+    if (moyen === 'mixte') { const P = partsDe(); if (P.some(p => Number.isNaN(p.cents))) return non('Montant incorrect.'); const L = P.filter(p => p.cents > 0), r = total - L.reduce((t, p) => t + p.cents, 0); if (r) return non(r > 0 ? `Reste à payer : ${euro(r)}` : `Il y a ${euro(-r)} de trop.`);
+      if (L.length === 1) { x.moyen = L[0].moyen; } else x.paiements = L; cash = L.find(p => p.moyen === 'especes')?.cents || 0; }
+    if (cash) { const recu = enCents($('#rg-recu').value); if (Number.isNaN(recu)) return non('Montant incorrect.'); if (recu) { if (recu < cash) return non(`Il manque ${euro(cash - recu)}.`); x.recu = recu; } }
+    return x;
+  }
   /* ── screens used by both apps: one order, e-mail, cancel. agir(id, body, message, button) resolves to the order, or null ── */
   const tel = t => String(t).replace(/[^\d+]/g, '');
   const type = o => o.livraison ? 'Livraison' : o.service === 'place' ? 'Sur place' : o.pos ? 'À emporter' : 'Retrait';
@@ -116,5 +141,5 @@ window.MB = (() => {
     chercher();
   }
   const brancherImprimante = (D, b) => { const x = $('[data-imprimante]'); if (x) x.onclick = () => imprimante(D.moi.boutique ? { [D.moi.boutique]: D.boutiques[D.moi.boutique] } : D.boutiques, b); };
-  return { boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller, boutonLangue };
+  return { reglement, brancherReglement, lireReglement, boutonImprimante, brancherImprimante, boutonTete, boutonQui, brancherQui, ETATS, etat, source, tel, type, paye, fiche, annuler, $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, fermer, connexion, sortir, boutonInstaller, boutonLangue };
 })();

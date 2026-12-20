@@ -36,7 +36,21 @@ export function creerCuisine(C) {
   const jour = (o, l) => new Date(o.date + 'T12:00:00Z').toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   /* ── payment, in one word for the kitchen and one sentence for the customer ── */
-  const paiement = o => o.payeLe ? ['payee', 'Payée' + (MOYENS[o.encaisse] ? ' (' + MOYENS[o.encaisse] + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
+  /* owner, 20 Dec 2026: mixed payment. o.encaisse = one way to pay, or « mixte » with o.paiements [{ moyen, cents }], which always add up to the total.
+     Change is only ever given on cash (never on Ticket Restaurant): o.recu = cash handed over, o.rendu = change */
+  const moyenTxt = o => (o.paiements ? o.paiements.map(p => `${MOYENS[p.moyen]} ${euros(p.cents)}`).join(', ') : MOYENS[o.encaisse] || '') + (o.recu ? `, reçu ${euros(o.recu)}, rendu ${euros(o.rendu)}` : '');
+  const reglement = (moyen, b, total) => {
+    let L = [{ moyen, cents: total }];
+    if (moyen === 'mixte') {
+      L = Array.isArray(b.paiements) ? b.paiements.map(p => ({ moyen: p?.moyen, cents: p?.cents })) : [];
+      if (L.length < 2 || L.length > 3 || new Set(L.map(p => p.moyen)).size !== L.length || L.some(p => typeof p.moyen !== 'string' || !Object.hasOwn(MOYENS, p.moyen) || !Number.isInteger(p.cents) || p.cents <= 0)) throw new Err(400, 'Paiement en plusieurs moyens : au moins deux montants, un par moyen.');
+      const somme = L.reduce((t, p) => t + p.cents, 0); if (somme !== total) throw new Err(400, somme < total ? `Il manque ${euros(total - somme)}.` : `Il y a ${euros(somme - total)} de trop.`);
+    } else if (typeof moyen !== 'string' || !Object.hasOwn(MOYENS, moyen)) throw new Err(400, 'Moyen de paiement inconnu.');
+    const R = { encaisse: moyen, ...(moyen === 'mixte' ? { paiements: L } : {}) }, cash = L.find(p => p.moyen === 'especes')?.cents || 0;
+    if (b.recu !== undefined && b.recu !== null) { if (!cash || !Number.isInteger(b.recu) || b.recu < cash || b.recu - cash > 50000) throw new Err(400, 'Espèces reçues : montant incorrect.'); R.recu = b.recu; R.rendu = b.recu - cash; }
+    return R;
+  };
+  const paiement = o => o.payeLe ? ['payee', 'Payée' + (moyenTxt(o) ? ' (' + moyenTxt(o) + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
   const payeClient = (o, en) => o.payeLe ? (en ? 'Paid' : 'Payée') : o.methode === 'facture' ? (en ? 'On invoice' : 'Sur facture') : o.acompte?.statut === 'paye' ? (en ? `Deposit of ${euros(o.acompte.cents)} paid, refunded when you pay ${euros(o.total)} at pickup` : `Acompte de ${euros(o.acompte.cents)} payé, remboursé quand vous payez ${euros(o.total)} au retrait`) : en ? `To pay: ${euros(o.total)}` : `À payer : ${euros(o.total)}`;
   const detail = (o, en) => [...o.lignes.map(l => `${l.q} x ${l.nom}${l.format ? ` (${l.format})` : ''} : ${euros(l.cents * l.q)}`), ...(o.remise ? [`${en ? 'Member bonus' : 'Bonus membre'} ${pctTxt(o.remise.pct)} : -${euros(o.remise.cents)}`] : []), ...(o.frais ? [`${en ? 'Delivery' : 'Livraison'} : ${euros(o.frais)}`] : []), `TOTAL : ${euros(o.total)}`].join('\n');
   const argentAnnule = (o, en) => o.acompte && o.acompte.statut === 'garde' ? (en ? `As stated in our terms of sale, the deposit of ${euros(o.acompte.cents)} is kept.` : `Comme indiqué dans nos conditions de vente, l’acompte de ${euros(o.acompte.cents)} est conservé.`)
@@ -104,7 +118,7 @@ export function creerCuisine(C) {
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
     return { id: o.id, num: o.num || '', par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, /* owner, 20 Dec 2026: source and how it is paid, on the kitchen card */
-      origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(MOYENS[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
+      origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(o.paiements ? o.paiements.map(p => MOYENS[p.moyen]).join(' + ') : MOYENS[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
       note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
@@ -176,9 +190,9 @@ export function creerCuisine(C) {
     }
     /* money taken at the counter, before or when the order is handed over */
     const encaisser = async () => {
-      if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); if (b.moyen !== undefined && !Object.hasOwn(MOYENS, b.moyen)) throw new Err(400, 'Moyen de paiement inconnu.');
+      if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); const R = b.moyen === undefined ? null : reglement(b.moyen, b, o.total);
       if (o.acompte?.statut === 'paye') try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé. Réessayez.'); }
-      o.payeLe = new Date().toISOString(); if (b.moyen) o.encaisse = b.moyen; if (o.statut === 'a_payer') o.statut = 'payee'; journal(o, `Encaissée en boutique${b.moyen ? ', ' + MOYENS[b.moyen] : ''} (${moi.nom})`);
+      o.payeLe = new Date().toISOString(); Object.assign(o, R); if (o.statut === 'a_payer') o.statut = 'payee'; journal(o, `Encaissée en boutique${R ? ', ' + moyenTxt(o) : ''} (${moi.nom})`);
     };
     if (b.action === 'encaisser') { await encaisser(); ecrireCmd(o); return o; }
     if (b.action !== 'etape' || !ETAPES.includes(b.etape)) throw new Err(400, 'Action inconnue.');
@@ -215,8 +229,9 @@ export function creerCuisine(C) {
   }
   function commandeCaisse(b, s, bt, moi) {
     const cle = texte(b.cle, 60, 'Clé'), deja = toutes().find(o => o.pos && o.cle === cle); if (deja) return [deja, true];
-    if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); if (b.paiement !== '' && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
+    if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); if (b.paiement !== '' && b.paiement !== 'mixte' && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
     const lignes = validerPanier(b, s), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
+    const R = b.paiement ? reglement(b.paiement, b, total) : null;
     const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
     /* Boon OS spec 3 (owner, 20 Dec 2026): take-away needs a first name and a mobile; dine-in: optional */
@@ -224,8 +239,8 @@ export function creerCuisine(C) {
     /* the counter sells for today only (owner, 20 Dec 2026: « the pos should order only today »); pickup up to J+3 stays on the website */
     const jour = paris().date;
     STOCK.prendre(bt, lignes, reglages(), b.essai === true);
-    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(b.paiement ? { payeLe: le, encaisse: b.paiement } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
-      client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${b.paiement ? ', payée : ' + MOYENS[b.paiement] : ', à encaisser'}` }] };
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(R ? { payeLe: le, ...R } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+      client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${R ? ', payée : ' + moyenTxt(R) : ', à encaisser'}` }] };
     ecrireCmd(o); return [o, false];
   }
 
