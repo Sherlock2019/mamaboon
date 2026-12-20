@@ -114,12 +114,19 @@
      Each person only sees the tabs their account may open. */
   /* menu order set by the owner (4 Dec 2026): Boon Brain > Menus > Commandes > Ventes > Atelier > Stock > Comptabilité > Équipe >
      Inscrits > (target marketing, later) > Franchise > Boon Market; the tabs not in that list follow, in their previous order */
-  const MENU = [['pilotage', 'Boon Brain'], ['boutique', 'Ma boutique'], ['|'], ['croisiere', 'Menus'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['|'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['|'], ['compta', 'Comptabilité'], ['equipe', 'Équipe'], ['|'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['franchise', 'Franchise'], ['catalogue', 'Boon Market'], ['|'], ['guide', 'Mode d’emploi'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['utilisateurs', 'Utilisateurs']];
+  /* grouped menu (owner, 20 Dec 2026: « the backend is too complicated, regroup… »): Boon Brain = the manager's overview; orders and sales together;
+     central kitchen and stock; accounting; everything about customers; the website; its statistics; payments; the team. No screen removed.
+     MENU is the flat list (rights, addresses admin.<key>.html, guide order); GROUPES draws the top bar, the open group's tabs show under it. */
+  const MENU = [['pilotage', 'Boon Brain'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['croisiere', 'Menus'], ['catalogue', 'Boon Market'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['compta', 'Comptabilité'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['stats', 'Statistiques du site'], ['franchise', 'Franchise'], ['boutique', 'Ma boutique'], ['equipe', 'Équipe'], ['utilisateurs', 'Utilisateurs'], ['guide', 'Mode d’emploi']];
+  /* 7 groups agreed on the call (owner, 20 Dec 2026): Boon Brain stays the overview; payments sit with accounting; the site's figures inside Site web */
+  const GROUPES = [['Boon Brain', ['pilotage']], ['Commandes', ['commandes', 'enligne', 'ventes']], ['Cuisine & stock', ['atelier', 'stock', 'croisiere', 'catalogue']], ['Clients', ['inscrits', 'avis']], ['Finances', ['compta', 'paiements', 'zelty']], ['Site web', ['site', 'v2', 'bascule', 'stats', 'franchise']], ['Réglages', ['boutique', 'equipe', 'utilisateurs']]];
   const moi = () => (etat && etat.moi) || { role: 'admin', sections: [] };
   /* « Commandes en ligne » (owner, 19 Dec 2026) is opened with the same right as « Commandes » */
-  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
+  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'stats' && (k = 'v2'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
   const CACHES = []; /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
-  const ongletsVisibles = () => MENU.filter(([k]) => k === '|' || (permis(k) && !CACHES.includes(k))).filter((x, i, l) => x[0] !== '|' || (i > 0 && l[i - 1][0] !== '|' && i < l.length - 1));
+  const groupesVisibles = () => GROUPES.map(([g, l]) => [g, l.filter(k => permis(k) && !CACHES.includes(k))]).filter(([, l]) => l.length);
+  const nomOnglet = k => (MENU.find(x => x[0] === k) || [k, k])[1];
+  const sousMenu = () => { const g = groupesVisibles().find(([, l]) => l.includes(onglet)); return g && g[1].length > 1 ? `<nav class="sous" aria-label="${g[0]}">${g[1].map(k => `<button data-o="${k}"${k === onglet ? ' aria-current="page"' : ''}>${nomOnglet(k)}</button>`).join('')}</nav>` : ''; };
 
   /* Mode d’emploi of every tab (owner, 3 Dec 2026): shown on the Mode d’emploi page and, folded, at the top of each tab */
   const GUIDE = () => [
@@ -181,8 +188,8 @@
     return `<details class="carte guide-tab" open><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd>${etapesHtml(etapes)}</dd></dl>${schema === 'flux6' ? FLUX6() : ''}</details>`; };
   const cadre = contenu => {
     if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav>${ongletsVisibles().map(([k, v]) => k === '|' ? '<span class="sep" aria-hidden="true"></span>' : `<button data-o="${k}" ${k === onglet ? 'aria-current="page"' : ''}>${v}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
-      <main>${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
+    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav aria-label="Menu">${groupesVisibles().map(([g, l]) => `<button data-o="${l.includes(onglet) ? onglet : l[0]}" class="grp"${l.includes(onglet) ? ' aria-current="page"' : ''}>${g}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="guide"${onglet === 'guide' ? ' aria-current="page"' : ''}>Mode d’emploi</button><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
+      <main>${sousMenu()}${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
   };
@@ -196,7 +203,7 @@
     /* accounts (owner, 3 Dec 2026): admin creates people and chooses which tabs each one may open; checked again on the server */
     utilisateurs() {
       cadre('<h1>Utilisateurs</h1><p>Chargement…</p>');
-      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs' && k !== 'bascule'); T.push(['appcaisse', 'Applis Caisse et Cuisine']);
+      action(async () => { const L = await api('utilisateurs'), T = MENU.filter(([k]) => k !== '|' && k !== 'guide' && k !== 'utilisateurs' && k !== 'bascule' && k !== 'stats'); T.push(['appcaisse', 'Applis Caisse et Cuisine']);
         const estC = u => !!u && u.role !== 'admin' && u.sections.length === 1 && u.sections[0] === 'appcaisse';
         const btqSel = (u, attr) => `<label>Boutique <select ${attr}><option value="">Toutes</option>${[['sophia', 'Sophia Antipolis'], ['antibes', 'Antibes']].map(([k, v]) => `<option value="${k}"${u && u.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`;
         const MODELE_GERANT = `<div class="u-modele carte-int" id="u-modele" hidden><h3>🏪 Modèle « Gérant de boutique »</h3><p>Onglets cochés : <b>Ma boutique</b>, <b>Équipe</b>, <b>Ventes</b>. Choisir sa boutique ci-dessus. Le gérant peut :</p><ul>
@@ -254,6 +261,8 @@
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
     bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
+    /* « Statistiques du site » (owner, 20 Dec 2026): the site's figures; today the « Ventes et parcours » block of Version du site */
+    stats() { vues.v2(); let n = 0; const viser = () => { if (onglet !== 'stats') return; const h = $$('main h2').find(x => /Ventes et parcours/.test(x.textContent)); if (!h) return ++n < 40 && setTimeout(viser, 150); const s = h.closest('section') || h; s.classList.add('cible'); s.scrollIntoView({ block: 'start' }); }; viser(); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));
       const ligne = o => `<article class="cmd"><div><b>${esc(o.id)}</b> <span class="pastille ${o.statut}">${STATUTS[o.statut]}</span>${o.test ? ' <span class="pastille test">TEST, pas d’argent réel</span>' : ''}${o.statut === 'annulee' && o.payeLe ? ' <span class="pastille test">Payée : à rembourser</span>' : ''}${o.acompte ? ` <span class="pastille ${o.acompte.statut === 'paye' ? 'payee' : o.acompte.statut === 'a_rembourser' ? 'test' : ''}">Acompte ${euro(o.acompte.cents / 100)} : ${{ attente: 'pas encore payé', paye: 'payé par carte, remboursé au retrait', rembourse: 'remboursé', a_rembourser: 'à rembourser dans ' + esc(o.acompte.fournisseur), garde: 'conservé (non retirée)' }[o.acompte.statut] || esc(o.acompte.statut)}</span>` : ''}

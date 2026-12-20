@@ -532,3 +532,14 @@ main.large{max-width:1400px}
 /* Cuisine & caisse (owner, 19 Dec 2026) */
 .tab-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}.tab-app a{overflow-wrap:anywhere}.tab-b{min-height:44px;border:2px solid var(--vert);border-radius:99px;padding:6px 18px;margin:4px 4px 4px 0;font:700 15px var(--titre);background:#fff;color:var(--vert);cursor:pointer}.tab-b.plein{background:var(--vert);color:#fff}.tab-imp{border-top:1.5px solid var(--filet);padding-top:14px;margin-top:14px}
 .tab-imp .rang>label:not(.rang){display:grid!important;gap:4px}.tab-imp input[name=ip],.tab-imp input[name=port],#tab-m input{min-height:46px;border:2px solid var(--vert);border-radius:10px;padding:6px 12px;font:inherit;font-weight:700;background:#fff}#tab-m label{display:grid;gap:4px;flex:1 1 260px}.tab-imp input[name=port]{width:110px}
+
+/* grouped menu (owner, 20 Dec 2026): 7 groups in the bar, the open group's tabs under it */
+#app>header nav .grp{white-space:nowrap}
+@media(min-width:761px){#app>header nav .grp{font-size:16px;padding:9px 12px}}@media(min-width:761px) and (max-width:1200px){#app>header nav .grp{font-size:14px;padding:7px 8px}#app>header .moi{gap:10px}}
+main>.sous{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:8px;border-radius:18px;background:#fff;box-shadow:0 1px 0 rgba(3,50,23,.08)}
+main>.sous button{min-height:44px;padding:8px 16px;border:2px solid #033217;border-radius:99px;background:#fff;color:#033217;font:inherit;font-weight:800;cursor:pointer}
+main>.sous button[aria-current="page"]{background:#033217;color:#fff}
+main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"]:hover{background:#033217}
+#app>header .moi .lien[aria-current="page"]{color:#c6e212}
+@media(max-width:760px){main>.sous{flex-wrap:nowrap;overflow-x:auto}main>.sous button{flex:none}}
+/* nav-one-row: 7 groups fit on one line from 1280 px */@media(min-width:1201px) and (max-width:1600px){#app>header nav .grp{font-size:15px;padding:8px 9px}#app>header .moi{gap:12px;font-size:14px}#app>header img{width:130px}}
