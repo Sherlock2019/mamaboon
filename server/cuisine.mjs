@@ -266,6 +266,13 @@ export function creerCuisine(C) {
     }
     /* stock from the kitchen or the counter (owner, 20 Dec 2026): out of stock, back on sale, portions left (1 = last portion); same rules on the website */
     /* opening and closing checklists: signed with a name and the password of the signed-in account */
+    /* history of the lists (any signed-in account of the app) and corrections (admin only, password asked again) — owner, 21 Dec 2026 */
+    if (m === 'GET' && p === '/api/cuisine/routine/historique') { const bt = bq || u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
+      return envoyer({ admin: moi.role === 'admin', liste: C.ROUTINES.historique(u.searchParams.get('app'), bt, u.searchParams.get('jours') || 31) }); }
+    if (m === 'POST' && p === '/api/cuisine/routine/corriger') { const q = await lireJson(req), bt = bq || q.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
+      if (moi.role !== 'admin') throw new Err(403, 'Seul un administrateur peut corriger une liste terminée.');
+      limite('cucor' + moi.id, 40, 36e5); if (!egal(await scrypt(String(q.motdepasse || '').slice(0, 200), moi.sel), moi.hash)) throw new Err(400, 'Mot de passe incorrect.');
+      return envoyer(C.ROUTINES.corriger(q, bt, moi)); }
     if (p === '/api/cuisine/routine') { const q = m === 'POST' ? await lireJson(req) : { app: u.searchParams.get('app'), moment: u.searchParams.get('moment'), boutique: u.searchParams.get('b') }, bt = bq || q.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.');
       const juste = async mdp => egal(await scrypt(String(mdp || '').slice(0, 200), moi.sel), moi.hash);
       if (m !== 'POST') return envoyer({ ...C.ROUTINES.liste(q.app, bt, q.moment), moi: moi.nom, facile: await juste(moi.nom) }); /* test account whose password is its own name: the signature is filled in */

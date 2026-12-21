@@ -26,9 +26,9 @@ window.MBR = (() => {
     const garde = () => essai || garder(cle(), JSON.stringify(R)), re = id => { const l = Z.querySelector(`[data-id="${id}"]`), p = L.points.find(x => x.id === id); l.outerHTML = ligne(p); garde(); compte(); };
     Z.onclick = e => { const l = e.target.closest('.rt-l'), b = e.target.closest('button'); if (!l || !b) return; const id = l.dataset.id, r = R[id] ||= {};
       if ('ok' in b.dataset) r.ok = r.ok === true ? undefined : true; else if ('pb' in b.dataset) r.ok = r.ok === false ? (nb(r.v) !== null ? true : undefined) : false; else if ('signe' in b.dataset) { const v = String(r.v || '').trim(); r.v = /^[-−]/.test(v) ? v.slice(1) : '-' + v; if (nb(r.v) !== null) r.ok = true; }
-      re(id); const n = Z.querySelector(`[data-id="${id}"]`); if ('signe' in b.dataset) { const i = n.querySelector('[data-v]'); i.focus(); i.setSelectionRange(9, 9); } else if (r.ok === false) n.querySelector('[data-n]').focus(); else n.querySelector('ok' in b.dataset ? '[data-ok]' : '[data-pb]')?.focus(); };
+      if (r.ok === undefined) delete r.h; else if (!('signe' in b.dataset)) r.h = heureMaint(); re(id); const n =Z.querySelector(`[data-id="${id}"]`); if ('signe' in b.dataset) { const i = n.querySelector('[data-v]'); i.focus(); i.setSelectionRange(9, 9); } else if (r.ok === false) n.querySelector('[data-n]').focus(); else n.querySelector('ok' in b.dataset ? '[data-ok]' : '[data-pb]')?.focus(); };
     Z.oninput = e => { const l = e.target.closest('.rt-l'); if (!l) return; const r = R[l.dataset.id] ||= {}, p = L.points.find(x => x.id === l.dataset.id); if ('n' in e.target.dataset) r.note = e.target.value;
-      else { r.v = e.target.value; if (r.ok !== false) r.ok = nb(r.v) === null ? undefined : true; const pb = r.ok === false || hors(p); l.className = `rt-l${r.ok === undefined ? '' : pb ? ' pb' : ' bon'}`; l.querySelector('.rt-n').hidden = !pb; } garde(); compte(); };
+      else { r.v = e.target.value; if (r.ok !== false) r.ok = nb(r.v) === null ? undefined : true; if (r.ok === undefined) delete r.h; else r.h ||= heureMaint(); const pb = r.ok === false || hors(p); l.className = `rt-l${r.ok === undefined ? '' : pb ? ' pb' : ' bon'}`; l.querySelector('.rt-n').hidden = !pb; } garde(); compte(); };
     let force = false; const f = $('#rt-f');
     if ($('#rt-fo')) $('#rt-fo').onclick = () => { force = true; $('#rt-r').hidden = false; f.raison.required = true; const b = $('#rt-ok'); b.disabled = false; b.textContent = `${o ? 'Ouvrir' : 'Fermer'} sans finir la liste`; $('#rt-fo').remove(); f.raison.focus(); };
     if ($('#rt-pl')) $('#rt-pl').onclick = () => { if (!essai) rap = Date.now() + 9e5; L = null; bloquer(false); suivre(); };
@@ -51,10 +51,61 @@ window.MBR = (() => {
     B.hidden = e.moment !== 'fermeture' && !e.semaine; if (e.semaine && !B.hidden) { B.innerHTML = '<span>Stock de la semaine à vérifier</span><button type="button" class="b plein">Commencer</button>'; B.querySelector('button').onclick = () => ouvrir('semaine'); } else if (!B.hidden) { B.innerHTML = `<span>${e.reste ? `Fermeture dans ${e.reste} min` : 'Liste de fermeture à terminer'}</span><button type="button" class="b plein">Commencer la liste</button>`; B.querySelector('button').onclick = () => ouvrir('fermeture'); }
   }
   /** Called at every refresh of the app. D = the server's answer, b = the shop on screen ('' = both: no list), maj = refresh now */
-  const voir = (D, b, maj) => { btq = b || ''; etat = b ? D.routine || null : null; nouvelles = D.commandes.filter(o => o.etape === 'recue').length; relire = maj || relire; suivre(); };
+  const voir = (D, b, maj) => { btq = b || ''; etat = b ? D.routine || null : null; nouvelles = D.commandes.filter(o => o.etape === 'recue').length; relire = maj || relire; suivre(); pastille(); };
+
+  /* ── always-visible routines button, history, read-only lists, admin corrections (owner, 21 Dec 2026: « a button always visible: they press it
+     and see the opening and closing routine, the dining room on the counter app, the kitchen on the kitchen app; keep a record of every day;
+     once done the chef or the cashier cannot change it, only the admin ») ── */
+  function heureMaint() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  const SUJET = APP === 'caisse' ? 'salle' : 'cuisine', DE = APP === 'caisse' ? 'de la salle' : 'de la cuisine', MOM = { ouverture: 'Ouverture', fermeture: 'Fermeture', semaine: 'Stock de la semaine' };
+  const P = document.createElement('button'); P.type = 'button'; P.id = 'rt-btn'; P.hidden = true; P.setAttribute('data-brut', ''); document.body.append(P);
+  const enCours = m => { try { return Object.values(JSON.parse(lire(`rt-${btq}-${etat?.date}-${m}`) || '{}')).filter(r => r && (r.ok === true || r.ok === false)).length; } catch { return 0; } };
+  const actuel = () => !etat?.faits?.ouverture ? 'ouverture' : 'fermeture';
+  function pastille() {
+    const e = etat; P.hidden = !btq || !e?.date || !e.total; if (P.hidden) return; const m = actuel(), fait = !!e.faits[m], n = fait ? e.total[m] : Math.min(enCours(m), e.total[m]);
+    P.innerHTML = `<span>Routines ${SUJET}</span><b class="${fait ? 'ok' : ''}">${MOM[m]} ${fait ? '✓' : `${n}/${e.total[m]}`}</b>`;
+    P.setAttribute('aria-label', `Routines ${DE} : ${MOM[m].toLowerCase()} ${fait ? 'faite' : `${n} sur ${e.total[m]} cochés`}. Voir les listes et l’historique`); place();
+  }
+  /* never over the counter's bottom basket bar (phones and small tablets): sit just above it */
+  function place() { const x = document.getElementById('barre'), r = x && x.offsetParent !== null ? x.getBoundingClientRect() : null; P.style.bottom = r && r.height && r.top < innerHeight ? `${Math.round(innerHeight - r.top + 10)}px` : ''; }
+  addEventListener('resize', () => { if (!P.hidden) place(); });
+  const jourTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const etatTxt = r => r.force ? `<span class="ko">Passée sans finir</span>` : r.problemes ? `<span class="ko">${r.problemes} problème${r.problemes > 1 ? 's' : ''}</span>` : `<span class="ok">✓ ${r.faits}/${r.total}</span>`;
+  let H = null;
+  async function panneau() {
+    window.MB.dialogue(`<h2>Routines ${DE}</h2><p class="aide">Chargement…</p>`, true);
+    try { H = await api(`routine/historique?app=${APP}&b=${btq}`); } catch (e) { window.MB.fermer(); return dire(e.message, false); }
+    const auj = etat?.date, jour = m => { const r = H.liste.find(x => x.date === auj && x.moment === m), n = enCours(m);
+      return `<li><b>${MOM[m]}</b>${r ? `${etatTxt(r)}<span>${esc(r.nom)} à ${esc(r.heure)}</span><button type="button" class="b contour" data-rt-voir="${r.date}|${m}">Voir</button>`
+        : `<span>${n}/${etat?.total?.[m] ?? '?'} cochés</span><button type="button" class="b plein" data-rt-faire="${m}">${n ? 'Continuer' : 'Commencer'}</button>`}</li>`; };
+    const passe = H.liste.filter(r => r.date !== auj);
+    window.MB.dialogue(`<h2>Routines ${DE}</h2>${etat?.total ? `<h3>Aujourd’hui</h3><ul class="rt-hl">${jour('ouverture')}${jour('fermeture')}</ul>${etat.faits?.ouverture || etat.moment === 'fermeture' ? '' : '<p class="aide">La liste de fermeture ferme l’appli quand elle est terminée.</p>'}` : '<p class="aide">Boutique fermée aujourd’hui.</p>'}
+      <h3>Historique, 31 derniers jours</h3>${passe.length ? `<ul class="rt-hl">${passe.map(r => `<li><b>${jourTxt(r.date)}</b><span>${MOM[r.moment]}</span>${etatTxt(r)}<span>${esc(r.nom)} à ${esc(r.heure)}</span>${r.corrections.length ? '<i>corrigée</i>' : ''}<button type="button" class="b contour" data-rt-voir="${r.date}|${r.moment}">Voir</button></li>`).join('')}</ul>` : '<p class="aide">Aucune autre liste enregistrée.</p>'}
+      <p class="aide">Une liste terminée ne peut plus être changée par l’équipe. Seul un administrateur peut la corriger, et la correction reste visible.</p><div class="fin"><button type="button" class="b contour" data-fermer>Fermer</button></div>`, true);
+  }
+  function lecture(r, edit = false) {
+    const G = [...new Set(r.points.map(p => p.groupe))], marque = p => p.ok === true ? '✓' : p.ok === false ? '✗' : '–';
+    const pt = p => `<li data-p="${esc(p.id)}" class="${p.ok === false ? 'pb' : p.ok === true ? 'bon' : ''}"><b class="rt-e" aria-label="${p.ok === true ? 'Fait' : p.ok === false ? 'Problème' : 'Sans réponse'}">${marque(p)}</b><span><b>${esc(p.t)}</b>${Number.isFinite(p.v) ? ` · ${String(p.v).replace('.', ',').replace('-', '−')} °C` : ''}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span><small>${p.h ? esc(p.h) : ''}</small>
+      ${edit ? `<span class="rt-x"><select data-c-ok aria-label="Réponse"><option value="">${p.ok === null || p.ok === undefined ? 'Sans réponse' : 'Inchangé'}</option><option value="1"${p.ok === true ? ' selected' : ''}>✓ Fait</option><option value="0"${p.ok === false ? ' selected' : ''}>✗ Problème</option></select>${p.temp ? `<input data-c-v inputmode="decimal" value="${esc(p.v ?? '')}" placeholder="°C" maxlength="6" aria-label="Température">` : ''}<input data-c-n value="${esc(p.note || '')}" placeholder="Note" maxlength="300" aria-label="Note"></span>` : ''}</li>`;
+    const corr = r.corrections.length ? `<h3>Corrections</h3><ul class="rt-hl">${r.corrections.map(c => `<li><span>${esc(c.le)} par <b>${esc(c.par)}</b> : ${esc(c.raison)}</span><small>${c.changes.map(x => esc(r.points.find(p => p.id === x.id)?.t || x.id)).join(', ')}</small></li>`).join('')}</ul>` : '';
+    window.MB.dialogue(`<h2>${MOM[r.moment]} ${DE}, ${jourTxt(r.date)}</h2><p>Signée par <b>${esc(r.nom)}</b> à ${esc(r.heure)}${r.compte ? ` (compte ${esc(r.compte)})` : ''}. ${etatTxt(r)}</p>${r.force ? `<p class="ko">Passée sans finir : ${esc(r.raison)}</p>` : ''}
+      <form id="rt-cf">${G.map(g => `<h3>${esc(g)}</h3><ul class="rt-hl rt-v">${r.points.filter(p => p.groupe === g).map(pt).join('')}</ul>`).join('')}${corr}
+      ${edit ? `<h3>Correction par un administrateur</h3><label>Raison<input name="raison" required minlength="5" maxlength="300"></label><label>Votre mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label><p class="ko" id="rt-cm" role="alert"></p>` : ''}
+      <div class="fin"><button type="button" class="b contour" data-rt-retour>Retour</button>${edit ? '<button class="b plein">Enregistrer la correction</button>' : H?.admin ? `<button type="button" class="b plein" data-rt-corriger="${r.date}|${r.moment}">Corriger (administrateur)</button>` : ''}</div></form>`, true);
+    const f = document.getElementById('rt-cf'); if (!edit) { f.onsubmit = e => e.preventDefault(); return; }
+    f.onsubmit = async e => { e.preventDefault(); const pts = {}; f.querySelectorAll('[data-p]').forEach(li => { const x = {}, ok = li.querySelector('[data-c-ok]').value, v = li.querySelector('[data-c-v]'); if (ok) x.ok = ok === '1'; if (v) x.v = v.value.trim(); x.note = li.querySelector('[data-c-n]').value; pts[li.dataset.p] = x; });
+      const b = f.querySelector('button.plein'); b.disabled = true;
+      try { const n = await api('routine/corriger', { app: APP, boutique: btq, date: r.date, moment: r.moment, points: pts, raison: f.raison.value, motdepasse: f.mdp.value }); H.liste = H.liste.map(x => x.date === n.date && x.moment === n.moment ? n : x); dire('Correction enregistrée.'); lecture(n); }
+      catch (x) { document.getElementById('rt-cm').textContent = x.message; b.disabled = false; } };
+  }
+  const trouve = v => { const [d, m] = v.split('|'); return H?.liste.find(x => x.date === d && x.moment === m); };
+  P.onclick = () => panneau();
+  document.addEventListener('click', e => { const t = e.target.closest('[data-rt-voir],[data-rt-corriger],[data-rt-faire],[data-rt-retour]'); if (!t) return;
+    if (t.dataset.rtFaire) { window.MB.fermer(); return ouvrir(t.dataset.rtFaire); } if ('rtRetour' in t.dataset) return panneau();
+    const r = trouve(t.dataset.rtVoir || t.dataset.rtCorriger); if (r) lecture(r, !!t.dataset.rtCorriger); });
   /* from the settings: close early */
   const bouton = () => !btq || !etat?.date ? '' : `<h3>Ouverture et fermeture</h3><p>${etat.ferme ? '' : `<button type="button" class="b contour" data-rt-fermer>Fermer ${NOM}</button> `}<button type="button" class="b contour" data-rt-essai="ouverture">Essayer la liste d’ouverture</button> <button type="button" class="b contour" data-rt-essai="fermeture">Essayer la liste de fermeture</button>${APP === 'cuisine' ? ' <button type="button" class="b contour" data-rt-essai="semaine">Essayer le stock de la semaine</button>' : ''}</p><p class="aide">Un essai n’enregistre rien et n’envoie rien.</p>`;
   document.addEventListener('click', e => { if (e.target.closest('[data-rt-fermer]')) { window.MB.fermer(); ouvrir('fermeture'); } const t = e.target.closest('[data-rt-essai]'); if (t) { window.MB.fermer(); ouvrir(t.dataset.rtEssai, true); } });
-  const partir = () => { L = null; etat = null; bloquer(false); B.hidden = true; };
+  const partir = () => { L = null; etat = null; bloquer(false); B.hidden = true; P.hidden = true; };
   return { voir, bouton, partir };
 })();

@@ -51,8 +51,11 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   const points = (a, m, b) => m !== 'semaine' ? plate(a, m) : [{ id: 'froid', groupe: 'Rangement', t: 'Frigos, congélateurs et réserve rangés : le plus ancien devant' }, { id: 'sol', groupe: 'Rangement', t: 'Rien au sol, tout est fermé et étiqueté' }, ...ingredients(b).filter(i => i.stock > 0).map(i => ({ id: 'i-' + i.id, groupe: 'Ingrédients : date et aspect', t: i.nom, info: `En stock : ${String(Math.round(i.stock * 100) / 100).replace('.', ',')} ${i.unite}`.trim() }))];
   const bornes = b => [min(HEURES[b][0][0]), min(HEURES[b].at(-1)[1])];
 
-  /** What the app must show now: { moment: ouverture|fermeture|'' , plein, ferme, reste } ; light, sent with every refresh of the app */
-  function ou(a, b) {
+  /** What the app must show now: { moment: ouverture|fermeture|'' , plein, ferme, reste, faits, total } ; light, sent with every refresh of the app.
+      faits / total feed the always-visible routines button and its badge (owner, 21 Dec 2026) */
+  function ou(a, b) { const r = ou0(a, b); if (!r?.date) return r;
+    return { ...r, faits: { ouverture: !!trouver(r.date, b, a, 'ouverture'), fermeture: !!trouver(r.date, b, a, 'fermeture') }, total: { ouverture: plate(a, 'ouverture').length, fermeture: plate(a, 'fermeture').length } }; }
+  function ou0(a, b) {
     if (!NOM[a] || !Object.hasOwn(BOUTIQUES, b || '')) return null; const { date, heure } = ici(), h = min(heure); if (!jourOuvert(b, date)) return { date, moment: '' };
     const [o, f] = bornes(b); if (trouver(date, b, a, 'fermeture')) return { date, moment: '', ferme: true };
     if (h >= o - AVANT && h < f - BANDEAU && !trouver(date, b, a, 'ouverture')) return { date, moment: 'ouverture', plein: true };
@@ -72,11 +75,11 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
     const force = q.force === true, raison = net(q.raison, 300); if (force && raison.length < 5) throw new Err(400, 'Indiquez la raison.');
     const reponses = {}, ecarts = [];
     for (const p of PT) {
-      const x = q.points?.[p.id] || {}, note = net(x.note, 300); let v = null, bon = x.ok === true;
+      const x = q.points?.[p.id] || {}, note = net(x.note, 300), h = /^([01]\d|2[0-3]):[0-5]\d$/.test(x.h || '') ? x.h : ''; let v = null, bon = x.ok === true; /* h = when the box was ticked on the tablet (owner, 21 Dec 2026) */
       if (p.temp && bon) { v = typeof x.v === 'number' ? x.v : parseFloat(String(x.v ?? '').replace(',', '.').replace('−', '-')); if (!Number.isFinite(v) || v < -60 || v > 90) { if (!force) throw new Err(400, `Indiquez la température : ${p.t}.`); v = null; } else if (v < p.temp[0] || v > p.temp[1]) bon = false; }
       if (x.ok !== true && x.ok !== false) { if (!force) throw new Err(400, `Il manque une réponse : ${p.t}.`); reponses[p.id] = { ok: null }; continue; }
       if (!bon && !note && !force) throw new Err(400, `Dites ce que vous avez fait : ${p.t}.`);
-      reponses[p.id] = { ok: bon, ...(v === null ? {} : { v }), ...(note ? { note } : {}) }; if (!bon) ecarts.push(`${p.t}${v === null ? '' : ` : ${String(v).replace('.', ',')} °C`}${note ? ` (${note})` : ''}`);
+      reponses[p.id] = { ok: bon, ...(v === null ? {} : { v }), ...(note ? { note } : {}), ...(h ? { h } : {}) }; if (!bon) ecarts.push(`${p.t}${v === null ? '' : ` : ${String(v).replace('.', ',')} °C`}${note ? ` (${note})` : ''}`);
     }
     const r = { date, heure, boutique: b, app: a, moment: m, nom, compte: compte?.nom || '', points: reponses, ...(m === 'semaine' ? { noms: Object.fromEntries(PT.map(p => [p.id, p.t])) } : {}), ...(force ? { force: true, raison } : {}) };
     if (q.essai) return { ...r, essai: true }; /* tried from the settings: nothing kept, nothing sent */
@@ -105,5 +108,33 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
           J.push({ ...ligne, etat: r.force ? 'force' : pb.length ? 'probleme' : 'ok', heure: r.heure, problemes: pb, ...(r.force && noms ? { raison: r.raison } : {}), temp: P.filter(p => p.temp && Number.isFinite(r.points[p.id]?.v)).map(p => `${p.t} ${String(r.points[p.id].v).replace('.', ',')} °C`), nom: court ? court(r.nom) : r.nom }); } } }
     return J;
   }
-  return { ou, liste, enregistrer, passage, bilan };
+  /* history and corrections (owner, 21 Dec 2026): « keep a record of all the opening and closing for each day, in the POS and kitchen app »;
+     « once the list has been done by the chef or the cashier, they cannot change that. Only the admin can change that ». */
+  const vueRecord = r => { const P = r.moment === 'semaine' ? Object.entries(r.noms || {}).map(([id, t]) => ({ id, groupe: 'Stock', t })) : plate(r.app, r.moment), connus = new Set(P.map(p => p.id));
+    const L = [...P, ...Object.keys(r.points || {}).filter(id => !connus.has(id)).map(id => ({ id, groupe: 'Autres', t: id }))].map(p => ({ id: p.id, groupe: p.groupe, t: p.t, ...(p.temp ? { temp: p.temp } : {}), ...(r.points?.[p.id] || { ok: null }) }));
+    return { date: r.date, heure: r.heure, moment: r.moment, nom: r.nom, compte: r.compte || '', ...(r.force ? { force: true, raison: r.raison || '' } : {}), points: L, faits: L.filter(p => p.ok === true).length, problemes: L.filter(p => p.ok === false).length, total: L.length, corrections: r.corrections || [] }; };
+  /** Every list kept for this app and shop over the last `jours` days, newest first */
+  function historique(a, b, jours = 31) {
+    if (!NOM[a] || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.'); const n = Math.max(1, Math.min(400, Math.round(+jours) || 31)), { date } = ici(), debut = recule(date, n - 1), mois = [];
+    for (let d = date.slice(0, 7) + '-15'; d.slice(0, 7) >= debut.slice(0, 7); d = recule(d.slice(0, 7) + '-15', 30)) mois.push(d.slice(0, 7));
+    const ordre = { ouverture: 0, semaine: 1, fermeture: 2 };
+    return mois.flatMap(m => duMois(m)).filter(r => r.app === a && r.boutique === b && r.date >= debut && r.date <= date).sort((x, y) => y.date.localeCompare(x.date) || ordre[y.moment] - ordre[x.moment]).map(vueRecord);
+  }
+  /** q = { app, date, moment, points: { id: { ok, v, note } }, raison } ; only an admin; every change is kept in r.corrections (who, when, before, after) */
+  function corriger(q, b, compte) {
+    if (compte?.role !== 'admin') throw new Err(403, 'Seul un administrateur peut corriger une liste terminée.');
+    const a = q.app, m = q.moment, d = String(q.date || ''); if (!NOM[a] || !MOMENT[m] || !/^\d{4}-\d{2}-\d{2}$/.test(d) || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.');
+    const net = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), raison = net(q.raison, 300); if (raison.length < 5) throw new Err(400, 'Indiquez la raison de la correction.');
+    const toutes = [...duMois(d.slice(0, 7))], i = toutes.findLastIndex(x => x.date === d && x.boutique === b && x.app === a && x.moment === m); if (i < 0) throw new Err(404, 'Aucune liste enregistrée ce jour-là.');
+    const r = structuredClone(toutes[i]), changes = [];
+    for (const [id, x] of Object.entries(q.points || {})) { if (!Object.hasOwn(r.points || {}, id) || !x || typeof x !== 'object') continue; const avant = r.points[id], apres = { ...avant };
+      if (x.ok === true || x.ok === false) apres.ok = x.ok; if ('note' in x) { const n = net(x.note, 300); if (n) apres.note = n; else delete apres.note; }
+      if ('v' in x) { const v = typeof x.v === 'number' ? x.v : parseFloat(String(x.v ?? '').replace(',', '.').replace('−', '-')); if (Number.isFinite(v) && v >= -60 && v <= 90) apres.v = v; else if (x.v === '' || x.v === null) delete apres.v; }
+      if (JSON.stringify(avant) !== JSON.stringify(apres)) { r.points[id] = apres; changes.push({ id, avant, apres }); } }
+    if (!changes.length) throw new Err(400, 'Rien n’a changé.');
+    const { date: jour, heure } = ici(); r.corrections = [...(r.corrections || []), { le: `${jour} ${heure}`, par: compte.nom, raison, changes }];
+    toutes[i] = r; fs.mkdirSync(DIR, { recursive: true }); ecrire(F(d.slice(0, 7)), toutes); memo.clear();
+    return vueRecord(r);
+  }
+  return { ou, liste, enregistrer, passage, bilan, historique, corriger };
 }
