@@ -1,0 +1,32 @@
+{
+ "id": "/?app=kiosque",
+ "name": "MamaBoon Borne",
+ "short_name": "Borne",
+ "description": "Borne de commande en boutique.",
+ "lang": "fr",
+ "start_url": "/index.html?kiosque=1",
+ "scope": "/",
+ "display": "fullscreen",
+ "display_override": ["fullscreen", "standalone"],
+ "orientation": "any",
+ "background_color": "#032F17",
+ "theme_color": "#032F17",
+ "icons": [
+  {
+   "src": "/assets/app-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-masque-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
