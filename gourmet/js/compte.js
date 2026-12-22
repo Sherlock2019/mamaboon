@@ -2,7 +2,8 @@
    in a panel that slides in from the right. Ordering without an account still works. Server: server/comptes.mjs. */
 window.MBCompte = (() => {
   'use strict';
-  let moi = null, jeton = '', EN = false, form = null, boite = null, dlg = null, pret = null, btn = null;
+  let moi = null, jeton = '', EN = false, form = null, boite = null, dlg = null, pret = null;
+  const btns = new Set(); // every members' button on the page (banner, footer…): all show the same state (owner, 23 Dec 2026)
   const T = (f, e) => EN ? e : f, esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), eu = c => (c / 100).toLocaleString(EN ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
   /* server messages, in English */
   const MSG = { 'E-mail invalide.': 'Invalid email.', 'Téléphone invalide.': 'Invalid phone number.', 'Code postal invalide.': 'Invalid postcode.', 'Date de naissance invalide.': 'Invalid date of birth.', 'Compte à partir de 15 ans. Demandez à un parent de créer le sien.': 'You must be 15 or older. Ask a parent to create an account.', 'Un compte existe déjà avec cet e-mail. Connectez-vous.': 'An account already exists with this email. Please sign in.', 'E-mail ou mot de passe incorrect.': 'Wrong email or password.', 'Mot de passe actuel incorrect.': 'Wrong current password.', 'Acceptez les conditions générales.': 'Please accept the terms.', 'Mot de passe : au moins 12 caractères, un chiffre et un caractère spécial.': 'Password: at least 12 characters, one number and one special character.', 'Trop de tentatives. Patientez quelques minutes.': 'Too many attempts. Please wait a few minutes.', 'Connectez-vous à votre compte.': 'Please sign in.' };
@@ -20,7 +21,7 @@ window.MBCompte = (() => {
   /* ── the block in the basket ── */
   function dessiner() {
     document.dispatchEvent(new CustomEvent('mb-compte')); // the basket works out its total again
-    if (btn) btn.innerHTML = moi ? `<b>${T('Bonjour', 'Hello')} ${esc(moi.prenom)} !</b><small>${T('Mon compte et mes commandes', 'My account and orders')}</small>` : `<b>${T('Se connecter ou créer votre compte', 'Sign in or create your account')}</b><small>${T('pour bénéficier de réductions pour nos membres !', 'to enjoy discounts for our members!')}</small>`;
+    for (const b of btns) { if (!b.isConnected) { btns.delete(b); continue; } b.innerHTML = moi ? `<b>${T('Bonjour', 'Hello')} ${esc(moi.prenom)} !</b><small>${T('Mon compte et mes commandes', 'My account and orders')}</small>` : `<b>${T('Se connecter ou créer votre compte', 'Sign in or create your account')}</b><small>${T('pour bénéficier de réductions pour nos membres !', 'to enjoy discounts for our members!')}</small>`; }
     if (!boite) return;
     boite.innerHTML = moi ? `<p class="mbc-t">${T('Bonjour', 'Hello')} ${esc(moi.prenom)} !</p>${bonusTxt() ? `<p class="mbc-s mbc-bonus">${bonusTxt()}</p>` : ''}<p class="mbc-l"><button type="button" class="mbc-b2" data-mbc="compte">${T('Mon compte et mes commandes', 'My account and orders')}</button><button type="button" class="mbc-lien" data-mbc="sortir">${T('Se déconnecter', 'Sign out')}</button></p>`
       : `<p class="mbc-t">${T('Commandez plus vite la prochaine fois !', 'Order faster next time!')}</p><p class="mbc-s">${T('Avec un compte, vos coordonnées sont déjà remplies et vous retrouvez vos commandes.', 'With an account, your details are already filled in and you can find your orders.')}</p><p class="mbc-s"><b>${T('Bénéficiez de réductions en rejoignant la famille MamaBoon !', 'Enjoy discounts by joining the MamaBoon family!')}</b></p><button type="button" class="mbc-b1" data-mbc="creer">${T('Créer un compte', 'Create an account')}</button><p class="mbc-d">${T('Vous avez déjà un compte ?', 'Already have an account?')} <button type="button" class="mbc-lien" data-mbc="entrer">${T('Se connecter', 'Sign in')}</button></p>`;
@@ -30,8 +31,10 @@ window.MBCompte = (() => {
   function remplir(tout) { if (!moi || !form) return; for (const [n, v] of CH()) { const e = form.elements[n]; if (e && (tout || !e.value)) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } } }
   async function sortir() { const l = CH(); try { await api('/deconnexion', {}); } catch { return; } for (const [n, v] of l) { const e = form?.elements[n]; if (e && e.value === v) { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); } } moi = null; dessiner(); }
   const charger = () => pret ||= api('').then(o => { moi = o.connecte ? o : null; }).catch(() => {});
-  /** The members' button of the V3 home page. */
-  function bouton(b, en) { EN = !!en; btn = b; dessiner(); b.onclick = () => ouvrir(moi ? 'compte' : 'choix'); charger().then(dessiner); }
+  /** A members' button (V3 home page, V1 banner, footer of every version): its label follows the signed-in state. */
+  function bouton(b, en) { EN = !!en; btns.add(b); dessiner(); b.onclick = () => ouvrir(moi ? 'compte' : 'choix'); charger().then(dessiner); }
+  /** Only the label (the footer button opens through the page's own [data-compte] handler). */
+  function etiquette(b, en) { if (!b) return; EN = !!en; btns.add(b); dessiner(); charger().then(dessiner); }
   /** Adds the block to a checkout form. avant = the element it goes before. */
   function brancher(f, avant, en) {
     EN = !!en; form = f; boite = document.createElement('div'); boite.className = 'mbc notranslate'; boite.setAttribute('translate', 'no'); boite.id = 'mbc'; avant.before(boite); dessiner();
@@ -96,5 +99,8 @@ window.MBCompte = (() => {
   /* the link of the reset e-mail: index.html#reinit=<token> opens « New password » (the token never reaches the server logs) */
   if (/^#reinit=[\w-]{20,}$/.test(location.hash)) { jeton = location.hash.slice(8); history.replaceState(null, '', location.pathname + location.search);
     const go = () => { EN = document.documentElement.lang === 'en'; ouvrir('reinit'); }; document.readyState === 'loading' ? addEventListener('DOMContentLoaded', go) : go(); }
-  return { brancher, bouton, menu, remise, actualiser };
+  /* the footer's members' button, wherever this file is loaded: « Bonjour … ! » once signed in */
+  const pied = () => etiquette(document.querySelector('#pied .pied-membre'), document.documentElement.lang === 'en');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(pied, 0)); else setTimeout(pied, 0);
+  return { brancher, bouton, etiquette, menu, remise, actualiser };
 })();

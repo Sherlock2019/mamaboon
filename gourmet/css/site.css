@@ -401,6 +401,10 @@ dl{border-top:2px solid var(--filet);padding-top:14px}dt{font-weight:800}dd{marg
 .pied-grille{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:34px}
 #pied h2{font-size:18px;margin-bottom:10px}#pied a{display:block;padding:4px 0;text-decoration:none}#pied a:hover{color:var(--lime)}
 #pied img{width:270px;margin-bottom:12px}.copy{margin-top:26px;font-size:15px}
+/* members' button in the footer, above « © 2026 SAS MamaBoon », every version (owner, 23 Dec 2026) */
+#pied .pied-membre{display:inline-grid;gap:2px;justify-items:center;text-align:center;margin-top:26px;padding:12px 26px;background:#f7c934;color:#032F17;border-radius:14px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.18)}#pied .pied-membre:hover{background:#ffd84d;color:#032F17}#pied .pied-membre:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#pied .pied-membre b{font:800 16px/1.2 var(--titre)}#pied .pied-membre small{font:700 13.5px/1.25 var(--texte)}#pied .pied-membre+.copy{margin-top:14px}
+@media(max-width:620px){#pied .pied-membre{display:grid;padding:12px 16px}}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:#075e45;color:#fff;border:2.5px solid var(--lime);border-radius:14px;padding:13px 22px;font-weight:700;z-index:50;transition:transform .25s;max-width:calc(100vw - 32px);visibility:hidden}
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast a{color:var(--lime)}
 
