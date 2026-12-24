@@ -139,6 +139,7 @@ try {
   const ticketAcompte = async () => { const x = await cmd('ticket'); etat.stripe[x.f.paiement.ref].payment_status = 'paid'; await P('/api/admin/orders/' + x.id, { verifier: true }); return { ...x, f: JSON.parse(fs.readFileSync(`${D}/orders/${x.id}.json`)) }; };
   await cartes(false); t('no card live: no deposit announced', (await Gt('/api/config')).b.acompte === 0);
   t('no card live: paper Ticket Restaurant refused (owner, 19 Dec 2026)', (await P('/api/orders', { ...base, methode: 'ticket', total: 1430 })).s === 400);
+  await P('/api/admin/settings', { paieBoutique: true }); o = await cmd('ticket'); t('no card live, paying in the shop open: paper Ticket Restaurant without deposit (owner, 24 Dec 2026)', o.f.statut === 'a_payer' && o.f.titreResto && !o.f.acompte && !o.f.payeLe, o.f); await P('/api/admin/orders/' + o.id, { statut: 'annulee' }); await P('/api/admin/settings', { paieBoutique: false });
   await cartes(true);
   o = await ticketAcompte(); t('pay in shop (Ticket Restaurant, deposit paid)', o.f.statut === 'a_payer' && o.f.acompte?.statut === 'paye' && !o.f.payeLe, o.f);
   t('admin marks paid, deposit refunded', (await P('/api/admin/orders/' + o.id, { statut: 'payee' })).b.statut === 'payee' && etat.refunds?.at(-1)?.amount === 715, etat.refunds);
