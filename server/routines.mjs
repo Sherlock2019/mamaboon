@@ -72,7 +72,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
     const a = q.app, m = q.moment; if (!NOM[a] || !MOMENT[m] || m === 'semaine' && a !== 'cuisine' || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.');
     const net = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), nom = net(q.nom, 40); if (nom.length < 2) throw new Err(400, 'Indiquez votre nom.');
     const { date, heure } = ici(), deja = q.essai ? null : m === 'semaine' ? faitSemaine(b, date) : trouver(date, b, a, m), PT = points(a, m, b); if (deja) return { ...deja, deja: true };
-    const force = q.force === true, raison = net(q.raison, 300); if (force && raison.length < 5) throw new Err(400, 'Indiquez la raison.');
+    const force = q.force === true, raison = net(q.raison, 300); if (force && raison.length < 2) throw new Err(400, 'Indiquez la raison, en 2 lettres au moins.');
     const reponses = {}, ecarts = [];
     for (const p of PT) {
       const x = q.points?.[p.id] || {}, note = net(x.note, 300), h = /^([01]\d|2[0-3]):[0-5]\d$/.test(x.h || '') ? x.h : ''; let v = null, bon = x.ok === true; /* h = when the box was ticked on the tablet (owner, 21 Dec 2026) */
@@ -124,7 +124,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   function corriger(q, b, compte) {
     if (compte?.role !== 'admin') throw new Err(403, 'Seul un administrateur peut corriger une liste terminée.');
     const a = q.app, m = q.moment, d = String(q.date || ''); if (!NOM[a] || !MOMENT[m] || !/^\d{4}-\d{2}-\d{2}$/.test(d) || !Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Liste inconnue.');
-    const net = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), raison = net(q.raison, 300); if (raison.length < 5) throw new Err(400, 'Indiquez la raison de la correction.');
+    const net = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), raison = net(q.raison, 300); if (raison.length < 5) throw new Err(400, 'Indiquez la raison de la correction, en 5 lettres au moins.');
     const toutes = [...duMois(d.slice(0, 7))], i = toutes.findLastIndex(x => x.date === d && x.boutique === b && x.app === a && x.moment === m); if (i < 0) throw new Err(404, 'Aucune liste enregistrée ce jour-là.');
     const r = structuredClone(toutes[i]), changes = [];
     for (const [id, x] of Object.entries(q.points || {})) { if (!Object.hasOwn(r.points || {}, id) || !x || typeof x !== 'object') continue; const avant = r.points[id], apres = { ...avant };
