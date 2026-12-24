@@ -124,7 +124,7 @@ export function creerV2(C) {
   const restes = (s, b) => (s.stock || {})[b] || {};
   function prendre(b, lignes, s, essai = false, quand = null) {
     /* promotion portions were put aside when the offer was published: they have their own count */
-    if (lignes.some(l => l.promo)) { if (!quand) throw new Err(409, 'Les plats Last Minute Promotion se commandent à part pour le moment.'); C.PROMO().prendre(lignes, { boutique: b, essai, ...quand }); lignes = lignes.filter(l => !l.promo); }
+    if (lignes.some(l => l.promo)) { if (!quand) throw new Err(409, 'Les plats Last Minute Promotion ne se commandent pas ici. Retirez-les du panier.'); C.PROMO().prendre(lignes, { boutique: b, essai, ...quand }); lignes = lignes.filter(l => !l.promo); }
     const V = reglagesV2(s).boutiques[b], R = restes(s, b), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[b].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
     const besoin = {}; for (const l of lignes) for (const id of new Set([l.id, ...C.composants(l.id)])) if (Number.isInteger(R[id])) besoin[id] = (besoin[id] || 0) + l.q;

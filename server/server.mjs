@@ -341,7 +341,7 @@ function validerPanier(b, s, promo = false) {
   const entrees = Object.entries(b.items); if (!entrees.length || entrees.length > 60) throw new Err(400, 'Votre panier est vide.');
   const liste = produits(s);
   const lignes = entrees.map(([id, q]) => {
-    if (/^lm-/.test(id)) { if (!promo) throw new Err(409, 'Les plats Last Minute Promotion se commandent à part pour le moment. Retirez-les du panier.'); return PROMOS.ligne(id, q, b.boutique); }
+    if (/^lm-/.test(id)) { if (!promo) throw new Err(409, 'Les plats Last Minute Promotion ne se commandent pas ici. Retirez-les du panier.'); return PROMOS.ligne(id, q, b.boutique); }
     const p = liste.find(x => x.id === id);
     if (!p || p.masque || !venteOk(id, s)) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
     if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
@@ -696,9 +696,9 @@ const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
-const GROUPES = creerGroupes({ Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
+const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
-const PROMOS = creerPromos({ Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
+const PROMOS = creerPromos({ reserves: () => GROUPES.reserves(), Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });

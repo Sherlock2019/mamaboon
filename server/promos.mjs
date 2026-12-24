@@ -33,7 +33,9 @@ export function creerPromos(C) {
   const jourOuvert = (b, date, s) => JOURS[b].includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !reglagesV2(s).boutiques[b].fermetures.includes(date);
 
   /* ── sold and reserved, from the orders themselves ── */
-  function ventes() { const r = {}; for (const o of toutes()) { if (o.test || o.statut === 'annulee') continue; for (const l of o.lignes || []) if (l.promo) { const x = r[l.promo.id] ||= { q: 0, payees: 0, ca: 0, remise: 0 }; x.q += l.q; if (o.payeLe) { x.payees += l.q; x.ca += l.q * l.cents; x.remise += l.q * (l.promo.ref - l.cents); } } } return r; }
+  /* an open pickup group holds its portions too, before its orders exist. sauf = the caller's own order or place, not counted against them */
+  function ventes(sauf = {}) { const r = {}; for (const x of C.reserves?.() || []) if (x.cle !== sauf.cle) for (const l of x.lignes) if (l.promo) (r[l.promo.id] ||= { q: 0, payees: 0, ca: 0, remise: 0 }).q += l.q;
+    for (const o of toutes()) { if (o.test || o.statut === 'annulee' || (sauf.commande && o.id === sauf.commande)) continue; for (const l of o.lignes || []) if (l.promo) { const x = r[l.promo.id] ||= { q: 0, payees: 0, ca: 0, remise: 0 }; x.q += l.q; if (o.payeLe) { x.payees += l.q; x.ca += l.q * l.cents; x.remise += l.q * (l.promo.ref - l.cents); } } } return r; }
   const trouver = (d, id) => { for (const l of d.listes) { const x = l.lignes.find(y => y.id === id); if (x) return [l, x]; } return [null, null]; };
 
   /* ── basket: the line as the server sells it. A price or a rate from the browser is never read ── */
@@ -44,15 +46,18 @@ export function creerPromos(C) {
     if (!venteOk(x.plat, reglages())) throw fini();
     return { id: x.plat, nom: `${x.nom} · ${NOM} −${String(x.bps / 100).replace('.', ',')} %`, format: '', q, cents: x.cents, promo: { id, ref: x.ref, bps: x.bps, lot: x.lot, version: l.version, service: l.service } };
   }
+  /** ferme = when the group stops taking orders: it must be before the end of the offer. honore = the portion was already held, so the end of the sale changes nothing.
+      strict = a check only, but it also refuses when nothing is left. */
   /** Last check, in the same step as the order is written (no await in between): two buyers can never both get the last portion. */
-  function prendre(lignes, { boutique, date, heure, mode, essai = false }) {
-    const P = lignes.filter(l => l.promo); if (!P.length) return; const d = lire(), n = paris(), V = ventes();
+  function prendre(lignes, { boutique, date, heure, mode, essai = false, ferme = null, honore = false, strict = false, sauf = {} }) {
+    const P = lignes.filter(l => l.promo); if (!P.length) return; const d = lire(), n = paris(), V = ventes(sauf);
     for (const p of P) { const [l, x] = trouver(d, p.promo.id), nom = p.nom.split(' · ')[0];
-      if (!l || l.boutique !== boutique || phase(l, n) !== 'encours') throw new Err(409, `Offre ${NOM} terminée : ${nom}. Retirez-la du panier.`);
+      if (!l || l.boutique !== boutique || (honore ? l.etat === 'brouillon' : phase(l, n) !== 'encours')) throw new Err(409, `Offre ${NOM} terminée : ${nom}. Retirez-la du panier.`);
       if (x.cents !== p.cents) throw new Err(409, `Le prix de ${nom} a changé. Vérifiez votre panier.`);
       if (date !== l.date) throw new Err(409, `${nom} : cette offre est à recevoir le ${l.date.split('-').reverse().slice(0, 2).join('/')} seulement.`);
+      if (ferme && (ferme.date > l.date || ferme.heure > l.fin)) throw new Err(409, `${nom} : ce groupe ferme à ${ferme.heure.replace(':', ' h ')}, après la fin de l’offre (${l.fin.replace(':', ' h ')}). Retirez ce plat ou choisissez un groupe qui ferme plus tôt.`);
       if (!possible(l, x, mode === 'retrait' ? 'retrait' : 'livraison', min(heure))) throw new Err(409, !(mode === 'retrait' ? x.retrait : x.livraison) ? `${nom} : cette offre est ${mode === 'retrait' ? 'en livraison' : 'en retrait'} seulement.` : `${nom} : trop tard pour cette heure. Choisissez un créneau plus tôt ou retirez ce plat.`);
-      const reste = x.q - (V[x.id]?.q || 0); if (!essai && p.q > reste) throw new Err(409, reste > 0 ? `${nom} : plus que ${reste} portion${reste > 1 ? 's' : ''} en ${NOM}.` : `${nom} : toutes les portions sont réservées. Retirez ce plat du panier.`); }
+      const reste = x.q - (V[x.id]?.q || 0); if ((!essai || strict) && p.q > reste) throw new Err(409, reste > 0 ? `${nom} : plus que ${reste} portion${reste > 1 ? 's' : ''} en ${NOM}.` : `${nom} : toutes les portions sont réservées. Retirez ce plat du panier.`); }
   }
   /** Keeps only the times at which every promotion of the basket can be handed over. */
   function filtrer(jours, ids, mode) { const d = lire(), L = ids.map(i => trouver(d, i)); if (!L.length) return jours; if (L.some(([l]) => !l)) return [];

@@ -415,6 +415,8 @@ window.MBV2 = (() => {
   const EST_REPAS = id => /^(boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/.test(id);
   const PANIER3 = {
     p3: true, etape: 1,
+    /* « Last Minute Promotion » part of the basket: paid as it is, outside every discount and delivery step */
+    lm() { return totLM(); },
     net() { return sousStd() - (this.bonus()?.cents || 0); },
     det() { return X.lire('v3-details', {}) || {}; },
     /* the next delivery step: from the server's quote when the address is known, else from the public price table */
