@@ -62,4 +62,4 @@ try {
   E.st[o.paiement.ref].payment_status = 'paid'; await adm({}); await post('/api/admin/orders/' + o.id, { verifier: true }, true); t('paid: the kitchen can start', cmd(o.id).statut === 'payee' && (await adm({ cuisine: 'preparation' })).s === 200, cmd(o.id));
   t('no server error', !/Error|error:/.test(err.replace(/geocodage.*/g, '')), err.slice(0, 500));
 } catch (e) { ko++; console.log(e, err.slice(0, 1200)); }
-console.log(ok, 'ok', ko, 'failed'); srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true }); fs.rmSync(M, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
+console.log(ok, 'ok', ko, 'failed'); await new Promise(r => { srv.once('exit', r); srv.kill(); }); faux.close(); fs.rmSync(D, { recursive: true, force: true }); fs.rmSync(M, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
