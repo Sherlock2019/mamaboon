@@ -107,10 +107,12 @@
     $('#lien-panier').setAttribute('aria-label', `Panier, ${n} article${n > 1 ? 's' : ''}`);
   };
   let timer;
-  const toast = msg => {
+  const toast = msg => { if (DANS && parent.MB_TOAST) return parent.MB_TOAST(msg); /* inside another page's frame: say it there */
     const t = $('#toast'); t.innerHTML = msg; t.classList.add('on');
     clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 2800);
   };
+
+  window.MB_TOAST = msg => toast(msg);
 
   /* ── shared pieces ── */
   const visuel = p => p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : CONTENU_COFFRET[p.id] ? `<span class="coffret-v">${CONTENU_COFFRET[p.id].map(x => `<img src="${PHOTOS[x]}" alt="" loading="lazy">`).join('')}</span>` : dessin(p.dessin, p.couleur, p.vn);
@@ -417,15 +419,48 @@
       /* always there, last, at every shop (owner, 24 Dec 2026); with nothing on sale its panel says so and shows examples */
       promo: kiosque ? '' : (h => window.MB_V3 ? `<button type="button" class="tc-lm" aria-haspopup="dialog">${h}</button>` : `<a class="tc-lm" data-vers-groupe="promo" href="${lienGroupe('promo')}">${h}</a>`)(sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '<span>Last Minute Promotion</span>') };
     return `<nav class="tc-menus" aria-label="${T('Nos autres menus', 'Our other menus')}" data-brut>${ici === 'carte' ? '' : F.carte}${((CONFIG.barre || {})[boutique] || BARRE[boutique]).filter(k => ici === 'carte' || !['entreprise', 'tickets', 'equipe'].includes(k)).sort((a, b) => ici === 'carte' ? 0 : (b === 'promo') - (a === 'promo')).map(k => F[k] || '').join('')}</nav>`; };
+  /* ── everything opens under the bar (owner, 24 Dec 2026: « make all menus show under this bar »), on every version ──
+     The dish menus are the site's own pages (business.html, croisiere.html) in a frame of the same address, without header (?dans=1): same basket, no second code.
+     The panels (group, promotion, large order) are their usual dialogs, shown in the page instead of over it; without a bar on the page they stay pop-ups. */
+  const DANS = params.get('dans') === '1' && window.self !== window.top;
+  const laBarre = () => $$('.tc-tete').find(t => $('.tc-menus', t) && t.offsetParent !== null);
+  const sousQuoi = t => { const b = t.nextElementSibling; return b?.classList.contains('g-bande') ? b : t; };
+  const KIOSQUE_ICI = /(^|\.)kiosk\./i.test(location.hostname) || params.get('kiosque') === '1';
+  const marquer = c => $$('.tc-menus .tc-vu').forEach(x => x.classList.remove('tc-vu')) || (c && $$('.tc-menus ' + c).forEach(x => (x.closest('.tc-ent')?.querySelector('button') || x).classList.add('tc-vu')));
+  const montrerBarre = t => { const y = t.getBoundingClientRect().top; if (y < 70 || y > innerHeight * .6) scrollTo({ top: scrollY + y - 96, behavior: 'instant' }); };
+  const fermerMenu = () => { const z = $('#la-carte.sous-ouvert'); if (!z) return; z.classList.remove('sous-ouvert'); $('.sous-menu', z)?.remove(); marquer(); };
+  const fermerPanneaux = sauf => $$('dialog.sous[open]').forEach(d => { if (d !== sauf) d.close(); });
+  /** Shows a dialog under the bar. False when the page has no bar (basket): the caller opens it as a pop-up. */
+  window.MB_SOUS = (d, bouton) => { const t = laBarre(); if (!t || DANS || KIOSQUE_ICI) { d.classList.remove('sous'); if (d.parentElement !== document.body) document.body.append(d); return false; }
+    fermerMenu(); fermerPanneaux(d); const a = sousQuoi(t); if (a.nextElementSibling !== d) a.after(d); d.classList.add('sous'); if (!d.dataset.sous) { d.dataset.sous = '1'; d.addEventListener('close', () => { if (d.classList.contains('sous') && !$('dialog.sous[open],.sous-menu')) marquer(); }); }
+    d.show(); marquer(bouton); montrerBarre(t); return true; };
+  function ouvrirMenu(a) {
+    const T = (f, e) => LANGUE === 'en' ? e : f, z = $('#la-carte'), t = laBarre(), u = new URL(a.href, location.href); fermerPanneaux(); fermerMenu(); u.searchParams.set('dans', '1');
+    const d = document.createElement('div'); d.className = 'sous-menu'; d.dataset.brut = ''; d.innerHTML = `<button type="button" class="sous-x">← ${T('Revenir à la carte', 'Back to the full menu')}</button><p class="sous-att" role="status">${T('Chargement du menu…', 'Loading the menu…')}</p><iframe title="${esc(a.textContent.trim())}" src="${esc(u.href)}"></iframe>`;
+    const f = $('iframe', d); let suivi = false; const poser = () => { let w = null; try { w = f.contentWindow; const p = w.location.pathname; if (!/\/(business|croisiere)\.html$/.test(p)) { if (/^http/.test(w.location.href)) location.href = w.location.href; return; } } catch { return; }
+      const c = w.document.getElementById('contenu'); if (!c || suivi === w.document || w.document.readyState === 'loading') return; suivi = w.document; $('.sous-att', d)?.remove(); ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(n => w.addEventListener(n, lacher, { passive: true }));
+      const haut = () => { const h = Math.ceil(c.getBoundingClientRect().height) + 8; if (h > 100 && Math.abs(h - f.offsetHeight) > 3) f.style.height = h + 'px'; }; haut(); new w.ResizeObserver(haut).observe(c); };
+    /* sized as soon as its text is there, without waiting for the photos; while it settles its own anchor must not push the bar off the screen */
+    const garde = setInterval(() => { poser(); if (suivi) montrerBarre(t); }, 120), lacher = () => clearInterval(garde); f.onload = poser; setTimeout(lacher, 6000); ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(n => addEventListener(n, lacher, { passive: true, once: true }));
+    sousQuoi(t).after(d); z.classList.add('sous-ouvert'); marquer('.' + a.classList[0]); montrerBarre(t); }
+  document.addEventListener('click', e => { if (DANS || KIOSQUE_ICI) return; const c = e.target.closest?.bind(e.target); if (!c) return;
+    if (c('.sous-x') || (c('#la-carte.sous-ouvert .tc-tete h2'))) { fermerMenu(); return; }
+    const a = c('#la-carte .tc-menus :is(a.tc-cr,a.tc-tr,a.tc-eq)'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); ouvrirMenu(a); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { fermerPanneaux(); fermerMenu(); } });
+  /* what the framed menu puts in the basket shows here at once */
+  addEventListener('storage', e => { if (e.key !== 'mbg-panier' || !$('.sous-menu')) return; Object.keys(panier).forEach(k => delete panier[k]); Object.assign(panier, lire('panier', {}) || {}); majCompteur(); });
+  if (DANS) { document.documentElement.dataset.dans = '1';
+    /* a dialog of the framed page is centred on what the visitor sees, not on the whole tall frame */
+    new MutationObserver(l => l.forEach(m => { const d = m.target; if (d.tagName !== 'DIALOG' || !d.open) return; const f = window.frameElement, y = Math.max(0, 84 - f.getBoundingClientRect().top); d.style.cssText = `margin:0 auto;top:${y}px;bottom:auto;max-height:${Math.max(320, parent.innerHeight - 110)}px;overflow:auto`; })).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] }); }
   /* « Grande Commande » (owner, 19 Dec 2026): the quote form, the same in V1, V2, V3 and V4; saved with the other quote requests (Admin › Version du site) */
   function grandeCommande() {
     const T = (f, e) => LANGUE === 'en' ? e : f, m = lire('v2-moi', {}) || {}; let d = $('#gc-dlg');
-    if (!d) { d = document.createElement('dialog'); d.id = 'gc-dlg'; d.setAttribute('data-brut', ''); d.setAttribute('aria-labelledby', 'gc-t'); document.body.append(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-gc-x]')) d.close(); }); }
+    if (!d) { d = document.createElement('dialog'); d.id = 'gc-dlg'; d.setAttribute('data-brut', ''); d.setAttribute('aria-labelledby', 'gc-t'); document.body.append(d); d.addEventListener('click', e => { if ((e.target === d && !d.classList.contains('sous')) || e.target.closest('[data-gc-x]')) d.close(); }); }
     const ch = (nom, lib, attrs) => `<label>${lib}<input name="${nom}" ${attrs}></label>`;
     d.innerHTML = `<button type="button" class="gc-x" data-gc-x aria-label="${T('Fermer', 'Close')}">×</button><form><h2 id="gc-t">${T('Grande commande ?', 'Large order?')}</h2><p>${T('Au-delà de 60 personnes, ou pour un événement, demandez un devis.', 'For more than 60 people, or an event, ask for a quote.')}</p>
       ${ch('nom', T('Nom', 'Name'), `required maxlength="80" autocomplete="name" value="${esc(m.nom || '')}"`)}${ch('societe', T('Entreprise (facultatif)', 'Company (optional)'), `maxlength="100" autocomplete="organization" value="${esc(m.societe || '')}"`)}${ch('email', 'E-mail', `type="email" required maxlength="120" autocomplete="email" value="${esc(m.email || '')}"`)}${ch('tel', T('Téléphone', 'Phone'), `type="tel" maxlength="25" autocomplete="tel" value="${esc(m.tel || '')}"`)}${ch('personnes', T('Nombre de personnes', 'Number of people'), 'type="number" min="1" max="2000" required inputmode="numeric"')}${ch('date', T('Date souhaitée', 'Date'), 'type="date"')}
       <label>${T('Votre demande', 'Your request')}<textarea name="message" rows="3" maxlength="1500"></textarea></label><input name="site" class="piege" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="gc-non" role="alert"></p><button class="gc-ok">${T('Demander un devis', 'Ask for a quote')}</button></form>`;
-    if (!d.open) d.showModal();
+    if (!d.open && !window.MB_SOUS(d, '.tc-gc')) d.showModal();
     d.querySelector('form').onsubmit = async e => { e.preventDefault(); const f = e.target, o = Object.fromEntries(new FormData(f)), b = f.querySelector('.gc-ok'); b.disabled = true;
       try { const r = await fetch('/api/v2/devis', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...o, personnes: parseInt(o.personnes, 10), boutique }) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || T('Envoi impossible. Réessayez.', 'Could not send. Try again.'));
