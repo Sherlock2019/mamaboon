@@ -3,6 +3,7 @@
 // V1 keeps its own routes in server.mjs, untouched.
 import { totalDe } from './bonus.mjs';
 import { tarifDe, tarifer, rayon, permis, lireTarif, etiquettesDe } from './livraison.mjs';
+import { groupeDe } from './groupes.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -102,7 +103,7 @@ export function creerV2(C) {
   const admin = (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } };
 
   /* ── funnel: daily counters only, no personal data ── */
-  const FS = path.join(DATA, 'v2-stats.json'), EV = ['visite', 'produit', 'ajout', 'caisse', 'etape_liv', 'etape_pay', 'plus', 'paiement', 'zone_ko', 'creneau_ko'];
+  const FS = path.join(DATA, 'v2-stats.json'), EV = ['visite', 'produit', 'ajout', 'caisse', 'etape_liv', 'etape_pay', 'plus', 'paiement', 'zone_ko', 'creneau_ko', 'groupe_panneau', 'groupe_cree', 'groupe_whatsapp', 'groupe_copie', 'groupe_qr', 'groupe_mail', 'groupe_partage', 'groupe_rejoint', 'groupe_valide', 'groupe_paye', 'groupe_livre'];
   const lireStats = () => { try { return JSON.parse(fs.readFileSync(FS, 'utf8')); } catch { return {}; } };
   let tampon = {}, minuterie = null;
   const viderStats = () => { clearTimeout(minuterie); minuterie = null; if (!Object.keys(tampon).length) return; const o = lireStats(); for (const [c, n] of Object.entries(tampon)) o[c] = (o[c] || 0) + n; tampon = {};
@@ -127,10 +128,14 @@ export function creerV2(C) {
     const besoin = {}; for (const l of lignes) for (const id of new Set([l.id, ...C.composants(l.id)])) if (Number.isInteger(R[id])) besoin[id] = (besoin[id] || 0) + l.q;
     const manque = Object.entries(besoin).filter(([id, n]) => n > R[id]);
     if (manque.length) throw new Err(409, manque.map(([id, n]) => { const l = lignes.find(x => x.id === id || C.composants(x.id).includes(id)); return `${l ? l.nom : id} : plus que ${R[id]} portion${R[id] > 1 ? 's' : ''}`; }).join(', ') + '. Corrigez le panier.');
-    if (!essai && Object.keys(besoin).length) sauver(x => { x.stock ||= {}; const S = (x.stock[b] ||= {}); const fini = [];
+    const fini = []; if (!essai && Object.keys(besoin).length) sauver(x => { x.stock ||= {}; const S = (x.stock[b] ||= {});
       for (const [id, n] of Object.entries(besoin)) { S[id] = Math.max(0, S[id] - n); if (!S[id]) { delete S[id]; fini.push(id); } }
       if (fini.length) { x.v2 ||= {}; x.v2.boutiques ||= {}; const B = (x.v2.boutiques[b] ||= {}); B.indispo = [...new Set([...(B.indispo || reglagesV2(x).boutiques[b].indispo), ...fini])]; } });
+    return { besoin, fini };
   }
+  /* portions given back when a group order is left out before cooking: exactly what `prendre` took, once */
+  const rendre = (b, pris) => { if (!pris || !Object.keys(pris.besoin || {}).length) return; sauver(x => { x.stock ||= {}; const S = (x.stock[b] ||= {}), B = x.v2?.boutiques?.[b]; for (const [id, n] of Object.entries(pris.besoin)) { if (pris.fini.includes(id)) { S[id] = n; if (B?.indispo) B.indispo = B.indispo.filter(y => y !== id); } else if (Number.isInteger(S[id])) S[id] += n; } }); };
+  let groupesOuverts = () => [];
   /* kitchen and counter: « rupture » / back on sale / portions left (1 = last portion) */
   function regleStock(b, id, etat, s) {
     if (!IDP.test(id || '')) throw new Err(400, 'Plat inconnu.');
@@ -143,7 +148,8 @@ export function creerV2(C) {
   function creneaux(b, mode, s, { repas = 0, cmds = occupees(b) } = {}) {
     const V = reglagesV2(s).boutiques[b], L = V.livraison, la = paris(), liv = mode !== 'retrait', out = [];
     const delai = mode === 'entreprise' ? L.entreprise.delaiH * 60 : liv ? L.prep : V.prep;
-    const pris = new Map(); for (const o of cmds) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; x[0]++; x[1] += nbRepas(o.lignes); pris.set(c, x); }
+    /* the orders of one group leave together: one place in the slot, all their meals */
+    const pris = new Map(), vusG = new Set(); for (const o of [...cmds, ...groupesOuverts().filter(g => g.boutique === b)]) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; if (!o.groupe || !vusG.has(o.groupe.id)) x[0]++; if (o.groupe) vusG.add(o.groupe.id); x[1] += nbRepas(o.lignes); pris.set(c, x); }
     /* Boon OS spec 3: pickup from today to today + 3 (owner, 20 Dec 2026), was 21 days */
     for (let n = 0; n <= JOURS_MAX; n++) {
       const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || V.fermetures.includes(date) || (liv && !L.jours.includes(js))) continue;
@@ -335,7 +341,7 @@ export function creerV2(C) {
       const o = await x; if (!o.test) compter('paiement', o.boutique, b.mobile ? 'mobile' : 'ordinateur'); envoyer({ id: o.id, k: o.jeton, url: versPaiement(o) }, 201); return true;
     }
     if (m === 'POST' && (r = p.match(/^\/api\/v2\/orders\/([^/]+)\/payer$/))) {
-      memeSite(req); limite('pay' + ip, 30, 6e5); const b = await lireJson(req); let o = lireCmd(r[1]); if (!C.egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable');
+      memeSite(req); limite('pay' + ip, 30, 6e5); const b = await lireJson(req); let o = lireCmd(r[1]); if (!C.egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable'); if (o.groupe && !o.paiement) throw new Err(409, 'Payez votre part depuis votre groupe.');
       /* ask the provider first: a paid order is never sent to a payment page again */
       o = await verifier(o.id, true); if (o.payeLe || o.statut !== 'attente') { envoyer({ url: retour(o) }); return true; }
       if (Date.now() - Date.parse(o.creeLe) > 20 * 36e5) throw new Err(409, 'Cette demande de paiement a expiré. Refaites la commande depuis votre panier.');
@@ -379,7 +385,7 @@ export function creerV2(C) {
       for (const [c, n] of Object.entries(st)) { const [d, b, dev, e] = c.split('|'); if (d < de) continue; const x = ((ent[b] ||= {})[e] ||= { mobile: 0, ordinateur: 0 }); x[dev] = (x[dev] || 0) + n; }
       const val = toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.statut !== 'attente') && o.creeLe.slice(0, 10) >= de), K = {}, cl = new Map(); for (const o of toutes()) if (!o.test && !o.pos && o.statut !== 'annulee' && o.statut !== 'attente') cl.set(o.client.email, (cl.get(o.client.email) || 0) + 1);
       for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
-      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
+      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), groupes: Object.fromEntries(Object.keys(JOURS).map(b => [b, groupeDe(s, b)])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
     if (p === '/api/admin/v2/bascule') {
       if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); }
@@ -419,7 +425,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
+  return { creneaux, localiser, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */

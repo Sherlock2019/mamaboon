@@ -76,7 +76,7 @@ export function creerCuisine(C) {
   /* ── which e-mail is due, sent once, tried again when it fails ── */
   const du = (o, M) => {
     if (o.statut === 'annulee') return o.annulation || Object.keys(M.envoyes || {}).some(x => !x.startsWith('annule')) ? 'annule' : null;
-    if (o.statut === 'attente' || o.statut === 'retiree' || o.acompte?.statut === 'attente' || o.creeLe < DEPUIS) return null;
+    if (o.statut === 'attente' || o.groupe?.attente || o.statut === 'retiree' || o.acompte?.statut === 'attente' || o.creeLe < DEPUIS) return null;
     return o.coursier && !o.coursier.confirme ? 'recue' : 'confirme';
   };
   const enCours = new Set(), prevus = new Map();
@@ -120,7 +120,7 @@ export function creerCuisine(C) {
     return { id: o.id, num: o.num || '', par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, /* owner, 20 Dec 2026: source and how it is paid, on the kitchen card */
       origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(o.paiements ? o.paiements.map(p => MOYENS[p.moyen]).join(' + ') : MOYENS[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', total: o.total, frais: o.frais || 0, remise: o.remise || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, prixFixe: !!o.coursier?.prixFixe, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
-      note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
+      ...(o.groupe ? { groupe: { id: o.groupe.id, code: o.groupe.code, ord: o.groupe.ord, rang: o.groupe.rang, sur: o.groupe.sur, confirme: o.groupe.confirme } } : {}), note: o.note || '', etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
       mail: M.erreurs?.client ? { etat: 'erreur', texte: M.erreurs.client.texte } : e.length ? { etat: 'ok', type: e.at(-1).split(/[:>]/)[0] } : null }; };
   const finLe = o => o.annulation?.le || (o.journal || []).at(-1)?.a || o.creeLe;
@@ -129,7 +129,7 @@ export function creerCuisine(C) {
      One count per shop and pickup day for web AND counter orders, so two active orders never share a number. Given once, when the
      order first reaches the kitchen; kept in DATA/numeros.json by order id too, so a later save of an older copy keeps the same number. ── */
   const FN = path.join(DATA, 'numeros.json'), LETTRE = { antibes: 'A', sophia: 'S' };
-  const visible = o => o.statut !== 'attente' && o.acompte?.statut !== 'attente';
+  const visible = o => o.statut !== 'attente' && !o.groupe?.attente /* a paid share waits until the whole group is confirmed */ && o.acompte?.statut !== 'attente';
   function numeroter(o) {
     if (o.num || !visible(o) || !o.date || !o.boutique) return false;
     let d; try { d = JSON.parse(fs.readFileSync(FN, 'utf8')); } catch { d = {}; } d.n ||= {}; d.ids ||= {};
@@ -198,6 +198,8 @@ export function creerCuisine(C) {
     if (b.action === 'encaisser') { await encaisser(); ecrireCmd(o); return o; }
     if (b.action !== 'etape' || !ETAPES.includes(b.etape)) throw new Err(400, 'Action inconnue.');
     if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
+    if (o.groupe && !o.groupe.confirme) throw new Err(400, `Attendez que le groupe ${o.groupe.code} soit confirmé.`);
+    if (o.groupe && b.etape === 'remise') throw new Err(400, `Commande du groupe ${o.groupe.code} : vérifiez tous les sacs dans « Livraisons groupées ».`);
     if (!o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
     if (b.etape === 'remise' && !o.payeLe && o.methode === 'boutique') {
       if (b.encaisse !== true) throw new Err(400, 'Encaissez d’abord le client.');
@@ -245,6 +247,7 @@ export function creerCuisine(C) {
     ecrireCmd(o); return [o, false];
   }
 
+  let GROUPES_ = null;
   const occupe = new Set();
   async function route(req, u, s, ip, envoyer) {
     const p = u.pathname, m = req.method; let r; if (m !== 'GET') memeSite(req);
@@ -260,7 +263,7 @@ export function creerCuisine(C) {
     const moi = qui(req, s), bq = boutiqueDe(moi), ici = paris();
     if (m === 'GET' && p === '/api/cuisine/commandes') {
       { const a = u.searchParams.get('app'), x = bq || u.searchParams.get('b'); if (['caisse', 'cuisine'].includes(a)) for (const k of Object.hasOwn(BOUTIQUES, x || '') ? [x] : Object.keys(BOUTIQUES)) C.SANTE?.battre(a + ':' + k); } /* a screen showing both shops counts for both */
-      const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && o.statut !== 'attente' && o.acompte?.statut !== 'attente');
+      const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && visible(o));
       const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
       return envoyer({ moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(vue) });
@@ -280,6 +283,9 @@ export function creerCuisine(C) {
       limite('curou' + moi.id, 40, 36e5); if (!await juste(q.motdepasse)) throw new Err(400, 'Mot de passe incorrect.'); return envoyer(C.ROUTINES.enregistrer(q, bt, moi)); }
     if (m === 'POST' && p === '/api/cuisine/stock') { limite('custk' + moi.id, 600, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : null); if (!bt) throw new Err(400, 'Choisissez une boutique.');
       const r = STOCK.regleStock(bt, b.id, b.etat, s); return envoyer({ boutique: bt, ...r }); }
+    if (m === 'GET' && p === '/api/cuisine/groupes') { await GROUPES_.tournee(); return envoyer({ groupes: GROUPES_.liste({ date: u.searchParams.get('date') || '', tout: u.searchParams.get('tout') === '1' }, bq || (Object.hasOwn(BOUTIQUES, u.searchParams.get('b') || '') ? u.searchParams.get('b') : '')), livreurs: LIVREURS }); }
+    if (m === 'POST' && p === '/api/cuisine/groupes/regrouper') { limite('cugr' + moi.id, 120, 36e5); return envoyer(await GROUPES_.regrouper(await lireJson(req), moi, bq)); }
+    if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/groupes\/([a-z0-9]{12})$/))) return envoyer(await GROUPES_.agir(r[1], await lireJson(req), moi, bq));
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
       return envoyer({ restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), groupes: GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length) }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
@@ -300,5 +306,5 @@ export function creerCuisine(C) {
       if (b.action) ({ s, fichier } = await IMP.admin(b, s)); else { for (const k of Object.keys(BOUTIQUES)) { const e = texte(b[k], 120, 'E-mail ' + BOUTIQUES[k].nom).toLowerCase(); if (!EMAIL.test(e)) throw new Err(400, `E-mail ${BOUTIQUES[k].nom} invalide.`); mails[k] = e; } s = sauver(x => { x.cuisine = { ...(x.cuisine || {}), mails }; }); } }
     return envoyer({ ...(fichier ? { fichier } : {}), imprimantes: IMP.vueAdmin(s), cuisine: adresseCuisine(BASE), caisse: adresseCaisse(BASE), mails: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, mailBoutique(s, k)])) });
   }
-  return { route, routeAdmin, apresCmd };
+  return { route, routeAdmin, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
 }

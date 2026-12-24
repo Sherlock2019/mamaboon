@@ -13,6 +13,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
+import { creerGroupes } from './groupes.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
 import { creerClub } from './club.mjs';
 import { creerEquipe } from './equipe.mjs';
@@ -376,7 +377,7 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), ...(o.groupe ? { groupe: { code: o.groupe.code, ord: o.groupe.ord, confirme: o.groupe.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -693,6 +694,8 @@ const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const CUISINE = creerCuisine({ SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const GROUPES = creerGroupes({ Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
+CUISINE.brancherGroupes(GROUPES);
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
@@ -705,6 +708,9 @@ async function route(req, res, u) {
   if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
+  if (p !== '/api/health') GROUPES.passage();
+  if (GROUPES.avancerHorloge && m === 'POST' && p === '/api/g/horloge') { GROUPES.avancerHorloge((await lireJson(req)).ms); await GROUPES.tournee(); return envoyer({ ok: true }); } /* automated tests only (MB_ESSAI_GROUPES=1) */
+  if (p.startsWith('/api/g/')) return GROUPES.route(req, u, s, ip, envoyer);
   if (p.startsWith('/api/cuisine/')) return CUISINE.route(req, u, s, ip, envoyer);
   if (p.startsWith('/api/imprimante/')) return IMP.route(req, u, s, ip, envoyer);
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
@@ -884,6 +890,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : alertes de panne activées', 'Cette adresse recevra un e-mail quand une appli, une imprimante ou un service s’arrête plus de 3 minutes, puis un autre quand tout remarche.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
+    if (m === 'POST' && p === '/api/admin/v2/groupes') return envoyer({ ok: true, reglages: GROUPES.regler(await lireJson(req)) });
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
     /* own account: change one's password (clears the "default password" flag) */
     if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
@@ -1200,6 +1207,7 @@ function statique(req, res, u) {
 const srv = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
+    if (u.pathname.startsWith('/g/')) return GROUPES.page(req, res);
     if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
     await route(req, res, u);
   } catch (e) {

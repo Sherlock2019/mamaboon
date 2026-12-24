@@ -105,7 +105,7 @@ window.MBV2 = (() => {
   /** called by site.js each time the basket changes, also from V1 pages shown inside V2 */
   function maj() {
     if (!X) return; const n = nb(), t = sousTotal(), b = $('#v2-bas'); if ($('#v2-nb')) { $('#v2-nb').textContent = n; $('#v2-pan').setAttribute('aria-label', T(`Panier, ${n} article(s)`, `Basket, ${n} item(s)`)); }
-    if (b) { b.hidden = !n; document.body.classList.toggle('v2-plein', !!n); b.innerHTML = `<span class="v2-bn">${n}</span><span>${T('Voir mon panier', 'View my basket')}</span><b>${eu(t)}</b>`; }
+    if (b) { b.hidden = !n; document.body.classList.toggle('v2-plein', !!n); b.innerHTML = `<span class="v2-bn">${n}</span><span>${T('Voir mon panier', 'View my basket')}</span><b>${eu(t)}</b>`; window.MBG?.pret && window.MBG.bandes(); }
     $$('[data-v2-pas]').forEach(x => { const id = x.dataset.v2Pas, h = pas(id, x.dataset.grand); if (x.innerHTML !== h) { const foc = x.contains(document.activeElement) && document.activeElement.dataset.d; x.innerHTML = h; if (foc) (x.querySelector(`[data-d="${foc}"]`) || x.querySelector('button')).focus(); } });
     if (X.page === 'panier' && caisseOuverte) caisse.maj();
   }
@@ -552,13 +552,17 @@ window.MBV2 = (() => {
     if (X.page === 'trattoria') setTimeout(() => document.getElementById('la-carte')?.scrollIntoView({ block: 'start' }), 300);
     return false;
   }
+  const script = u => new Promise(ok => { const s = document.createElement('script'); s.src = u; s.onload = s.onerror = () => ok(); document.head.append(s); });
+  const groupe = async () => { await Promise.all([script('js/qr.js'), script('js/groupe.js')]); return window.MBG || null; };
   const api = { prise: false, maj, kiosque: () => KIOSQUE,
     async lancer(x) {
       X = x; ({ $, $$, esc } = x); T = (fr, en) => X.LANGUE === 'en' ? en : fr; cents = n => Math.round(n * 100); eu = c => X.euro(c / 100);
       if (KIOSQUE && kiosque()) return;
       try {
         const r = await fetch('/api/v2/config', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('config ' + r.status); C = await r.json();
-        const vue = X.page === 'trattoria' && (!X.vue || X.vue === 'traiteur') ? accueil : X.page === 'trattoria' && X.vue === 'business' ? business : X.page === 'panier' ? () => { if (estP3()) Object.assign(caisse, PANIER3); caisse.ouvrir(); } : X.page === 'commande' ? commande : null;
+        /* « Commande groupée » (V3 only): the basket waits for the group's state, the other pages do not */
+        const G = estP3() ? await groupe() : null; if (G) { const p = G.init(X, { T, eu, esc, C }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => G.apres()).catch(() => {}); }
+        const vue = X.page === 'trattoria' && (!X.vue || X.vue === 'traiteur') ? accueil : X.page === 'trattoria' && X.vue === 'business' ? business : X.page === 'panier' ? () => { if (estP3()) { Object.assign(caisse, PANIER3); window.MBG?.brancherPanier(caisse); } caisse.ouvrir(); } : X.page === 'commande' ? commande : null;
         api.prise = !!vue; entete(); if (vue) vue(); maj(); if (!sessionStorage.getItem('v2-vu')) { sessionStorage.setItem('v2-vu', '1'); ev('visite'); } document.body.classList.add('v2-pret');
       } catch (e) {
         /* V2 must never leave a visitor without a shop: this visit goes on in V1 */

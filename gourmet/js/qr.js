@@ -1,0 +1,29 @@
+/* QR codes drawn on the page itself (24 Dec 2026): invitation links and bag labels never go to another site.
+   Byte mode, error correction M, versions 1 to 10 (up to 213 characters). MBQR.svg(text) → an <svg> string. */
+window.MBQR = (() => {
+  const PAR = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLOCS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const brut = v => { let r = (16 * v + 128) * v + 64; if (v > 1) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v > 6) r -= 36; } return r; };
+  const cap = v => Math.floor(brut(v) / 8) - PAR[v] * BLOCS[v];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z; };
+  const diviseur = n => { const r = Array(n - 1).fill(0).concat(1); let k = 1; for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) { r[j] = mul(r[j], k); if (j + 1 < n) r[j] ^= r[j + 1]; } k = mul(k, 2); } return r; };
+  const reste = (d, g) => { const r = g.map(() => 0); for (const b of d) { const f = b ^ r.shift(); r.push(0); g.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; };
+  const MASQUES = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => (x * y) % 2 + (x * y) % 3 === 0, (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0];
+  function matrice(texte) {
+    const o = [...new TextEncoder().encode(texte)]; let v = 1; while (v <= 10 && o.length + (v < 10 ? 2 : 3) > cap(v)) v++; if (v > 10) throw new Error('QR: too long');
+    const bits = [], met = (n, l) => { for (let i = l - 1; i >= 0; i--) bits.push((n >>> i) & 1); }; met(4, 4); met(o.length, v < 10 ? 8 : 16); o.forEach(x => met(x, 8)); const C = cap(v) * 8; met(0, Math.min(4, C - bits.length)); met(0, (8 - bits.length % 8) % 8); for (let p = 0xec; bits.length < C; p ^= 0xec ^ 0x11) met(p, 8);
+    const D = []; for (let i = 0; i < bits.length; i += 8) D.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    const nb = BLOCS[v], e = PAR[v], tot = Math.floor(brut(v) / 8), courts = nb - tot % nb, lc = Math.floor(tot / nb), g = diviseur(e), B = []; for (let i = 0, k = 0; i < nb; i++) { const d = D.slice(k, k + lc - e + (i < courts ? 0 : 1)); k += d.length; const r = reste(d, g); if (i < courts) d.push(null); B.push(d.concat(r)); }
+    const M = []; for (let i = 0; i < B[0].length; i++) B.forEach(b => { if (b[i] !== null) M.push(b[i]); });
+    const n = v * 4 + 17, m = Array.from({ length: n }, () => Array(n).fill(false)), f = Array.from({ length: n }, () => Array(n).fill(false)), pose = (x, y, c) => { m[y][x] = !!c; f[y][x] = true; };
+    for (let i = 0; i < n; i++) { pose(6, i, i % 2 === 0); pose(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy; if (x >= 0 && x < n && y >= 0 && y < n) pose(x, y, d !== 2 && d !== 4); }
+    if (v > 1) { const na = Math.floor(v / 7) + 2, pas = Math.ceil((v * 4 + 4) / (na * 2 - 2)) * 2, P = [6]; for (let p = n - 7; P.length < na; p -= pas) P.splice(1, 0, p); P.forEach((x, i) => P.forEach((y, j) => { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) return; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) pose(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); })); }
+    const format = k => { let r = k; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = (k << 10 | r) ^ 0x5412, q = i => (b >>> i) & 1; for (let i = 0; i <= 5; i++) pose(8, i, q(i)); pose(8, 7, q(6)); pose(8, 8, q(7)); pose(7, 8, q(8)); for (let i = 9; i < 15; i++) pose(14 - i, 8, q(i)); for (let i = 0; i < 8; i++) pose(n - 1 - i, 8, q(i)); for (let i = 8; i < 15; i++) pose(8, n - 15 + i, q(i)); pose(8, n - 8, 1); }; format(0);
+    if (v > 6) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25); const b = v << 12 | r; for (let i = 0; i < 18; i++) { const a = n - 11 + i % 3, c = Math.floor(i / 3); pose(a, c, (b >>> i) & 1); pose(c, a, (b >>> i) & 1); } }
+    let i = 0; for (let d = n - 1; d >= 1; d -= 2) { if (d === 6) d = 5; for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) { const x = d - j, y = ((d + 1) & 2) === 0 ? n - 1 - k : k; if (!f[y][x] && i < M.length * 8) { m[y][x] = !!((M[i >>> 3] >>> (7 - (i & 7))) & 1); i++; } } }
+    const applique = k => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!f[y][x] && MASQUES[k](x, y)) m[y][x] = !m[y][x]; };
+    const laid = () => { let s = 0, noirs = 0; for (const T of [m, m[0].map((_, x) => m.map(l => l[x]))]) for (const l of T) { let c = null, q = 0; for (const z of l) { if (z === c) { q++; if (q === 5) s += 3; else if (q > 5) s++; } else { c = z; q = 1; } } } for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (m[y][x]) noirs++; if (x < n - 1 && y < n - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) s += 3; } return s + Math.floor(Math.abs(noirs * 20 - n * n * 10) / (n * n)) * 10; };
+    let mieux = 0, min = Infinity; for (let k = 0; k < 8; k++) { applique(k); format(k); const s = laid(); if (s < min) { min = s; mieux = k; } applique(k); } applique(mieux); format(mieux); return m;
+  }
+  return { matrice, svg(texte, titre = 'QR code') { const m = matrice(texte), n = m.length + 8; let d = ''; m.forEach((l, y) => l.forEach((c, x) => { if (c) d += `M${x + 4} ${y + 4}h1v1h-1z`; })); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" role="img" aria-label="${titre.replace(/[<>&"]/g, '')}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path fill="#000" d="${d}"/></svg>`; } };
+})();
