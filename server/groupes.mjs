@@ -9,6 +9,12 @@ import { tarifDe, tarifer, fraisClient, etiquettesDe, NOMS_COURSIER, permis } fr
 import { totalDe } from './bonus.mjs';
 
 /* ── pure rules, tested alone ── */
+/** Savings on delivery only (owner's brief, 24 Dec 2026). solos = what each person would really pay alone (null = unknown), shares = the split of the one group delivery.
+    Never deducted from anything, never invented: one unknown price and no saving is announced. */
+export function comparer(solos, shares, moi) {
+  const ids = Object.keys(shares), som = o => ids.reduce((t, i) => t + o[i], 0), connus = ids.length > 0 && ids.every(i => Number.isInteger(solos[i])), groupe = som(shares), sep = connus ? som(solos) : null, a = Object.hasOwn(shares, moi), solo = a && Number.isInteger(solos[moi]) ? solos[moi] : null;
+  return { participantCount: ids.length, currency: 'EUR', separateTotalCents: sep, groupDeliveryCents: groupe, groupSavingsCents: sep === null ? null : sep - groupe, mySoloCents: solo, myShareCents: a ? shares[moi] : null, mySavingsCents: solo === null ? null : solo - shares[moi], comparisonStatus: connus ? 'estimated' : 'unavailable' };
+}
 export const GROUPE = b => ({ actif: b === 'sophia', max: 10, clotureMin: 60, paiementMin: 10, trajet: 15, simultanes: 6, port: 'partage' });
 export const groupeDe = (s, b) => ({ ...GROUPE(b), ...((s.groupes || {})[b] || {}) });
 /** Owner, 24 Dec 2026: the group always pays the courier, split between the people (« partage »). « bareme » = the price bands of a single delivery. */
@@ -75,12 +81,21 @@ export function creerGroupes(C) {
     const qui = [...new Set(v.map(p => p.id))].sort(), q = parts(t.frais, qui.length); return { total, n: v.length, frais: t.frais, cout: t.cout, livreur: t.livreur, parts: Object.fromEntries(qui.map((id, i) => [id, q[i]])), prochain: t.prochain, offert: t.offert };
   }
 
+  /** The caller's comparison. `ajout` = their basket not yet in the group, counted once. After closing, the frozen prices. */
+  function economies(g, moi, s = reglages(), ajout = null) {
+    const T = tarifDe(s, g.boutique), solo = c => tarifer(T, g.boutique, g.km, c)?.frais ?? null, fin = { groupVersion: hash(JSON.stringify([g.participants.map(p => [p.id, p.statut, p.panier?.net]), g.etat])).slice(0, 12), expiresAt: g.cloture };
+    if (g.etat !== 'OPEN') { if (!g.solos) return null; const v = valides(g).map(p => p.id).filter(i => Number.isInteger((g.parts || {})[i])); return { ...comparer(g.solos, Object.fromEntries(v.map(i => [i, g.parts[i]])), moi), ...fin }; }
+    const P = Object.fromEntries(valides(g).map(p => [p.id, produitsDe(p)])); if (ajout !== null) P[moi] = ajout; const ids = Object.keys(P).sort(); if (!ids.length) return null;
+    const t = tarifGroupe(T, g.boutique, g.km, ids.reduce((x, i) => x + P[i], 0), g.port); if (!t) return null; const q = parts(t.frais, ids.length);
+    return { ...comparer(Object.fromEntries(ids.map(i => [i, solo(P[i])])), Object.fromEntries(ids.map((i, k) => [i, q[k]])), moi), ...fin };
+  }
+
   /* ── what a participant sees: totals and their own part, never the others' names, dishes, phones or payments ── */
   function vue(g, p, s = reglages()) {
     const R = groupeDe(s, g.boutique), base = { id: g.id, code: g.code, nom: g.nom, entreprise: g.entreprise || '', etat: g.etat, test: !!g.test, boutique: g.boutique, boutiqueNom: BOUTIQUES[g.boutique].nom, date: g.date, heure: g.heure, cloture: g.cloture, serveur: iso(), max: g.max, n: participe(g).length };
     if (p.statut === 'demande') return { ...base, demande: true, nom: '', entreprise: '', n: undefined };
     const E = g.etat === 'OPEN' ? estimer(g, s) : { ...g.bilan, parts: g.parts || {} }, o = p.commande ? (() => { try { return lireCmd(p.commande); } catch { return null; } })() : null;
-    return { ...base, adresse: g.adresse, point: g.point, organisateurNom: g.organisateur, valides: valides(g).length, total: E.total || 0, frais: E.frais ?? null, cout: E.cout ?? null, port: g.port || 'partage', prochain: E.prochain || null, offert: E.offert || null, limite: g.limite || null, raison: g.etat === 'REVIEW' || g.etat === 'CANCELLED' ? g.raison || '' : '',
+    return { ...base, adresse: g.adresse, point: g.point, organisateurNom: g.organisateur, valides: valides(g).length, total: E.total || 0, frais: E.frais ?? null, cout: E.cout ?? null, port: g.port || 'partage', shippingComparison: p.panier ? economies(g, p.id, s) : null, prochain: E.prochain || null, offert: E.offert || null, limite: g.limite || null, raison: g.etat === 'REVIEW' || g.etat === 'CANCELLED' ? g.raison || '' : '',
       moi: { alias: p.alias, ord: p.ord || null, statut: p.statut, organisateur: !!p.organisateur, total: p.panier ? p.panier.net : 0, part: p.panier ? E.parts?.[p.id] ?? null : null, raison: p.raison || '', items: p.panier?.items || null, commande: o ? { id: o.id, k: o.jeton, payee: !!o.payeLe, statut: o.statut, total: o.total, aPayer: g.etat === 'PAYMENT_PENDING' && !g.arranger && !o.payeLe && o.statut === 'attente' } : null },
       arranger: !!g.arranger, methodes: g.etat === 'PAYMENT_PENDING' && !g.arranger ? V2.enLigne(s, g.boutique, !!g.test) : [], suivi: o?.suivi?.lien || '', peutInviter: g.etat === 'OPEN' && participe(g).length < g.max && (p.organisateur || !g.prive), ...(g.etat === 'OPEN' && (p.organisateur || !g.prive) ? { lien: lienDe(g) } : {}),
       ...(p.organisateur ? { prive: !!g.prive, demandes: g.participants.filter(x => x.statut === 'demande').map(x => ({ id: x.id, alias: x.alias })) } : {}), clotureMin: R.clotureMin };
@@ -139,13 +154,13 @@ export function creerGroupes(C) {
     for (const p of valides(g)) if (p.existante) { const o = lireCmd(p.existante), r = refusRegrouper(o, g); if (r) { p.statut = 'exclu'; p.raison = 'Votre commande ne peut plus rejoindre le groupe : ' + r + '. Elle continue seule.'; delete p.panier; } }
       else try { p.pris = V2.prendre(g.boutique, p.panier.lignes, reglages()); } catch (e) { if (!(e instanceof Err)) throw e; p.statut = 'exclu'; p.raison = e.message; }
     const v = valides(g); if (!v.length) { passer(g, 'EXPIRED', 'aucun panier validé'); return; }
-    const E = estimer(g, s); g.bilan = { total: E.total, n: E.n, frais: E.frais, cout: E.cout }; g.parts = E.parts || {};
+    const E = estimer(g, s); g.bilan = { total: E.total, n: E.n, frais: E.frais, cout: E.cout }; g.parts = E.parts || {}; g.solos = Object.fromEntries(v.map(p => [p.id, tarifer(tarifDe(s, g.boutique), g.boutique, g.km, produitsDe(p))?.frais ?? null]));
     if (E.frais === null) { g.raison = 'Aucun coursier disponible pour cette adresse.'; passer(g, 'REVIEW', g.raison); return; }
     g.devis = { livreur: E.livreur, cout: E.cout, le: iso(), source: 'tarif de référence' };
     const cartes = V2.enLigne(s, g.boutique, !!g.test); g.arranger = !cartes.length;
     v.forEach((p, i) => {
       const part = E.parts[p.id], G = { id: g.id, code: g.code, ord: p.ord, rang: i + 1, sur: v.length, attente: !g.arranger, confirme: false };
-      if (p.existante) { const o = lireCmd(p.existante); poserPart(o, part); o.groupe = { ...G, attente: false }; p.commande = o.id; journal(o, `Ajoutée au groupe ${g.code}`); ecrireCmd(o); return; }
+      if (p.existante) { const o = lireCmd(p.existante); g.parts[p.id] = Math.min(o.frais, part); poserPart(o, part); o.groupe = { ...G, attente: false }; p.commande = o.id; journal(o, `Ajoutée au groupe ${g.code}`); ecrireCmd(o); return; }
       const B = p.panier, o = { ...(B.compte ? { compte: B.compte } : {}), id: `MB-${parisDe(maintenant()).date.replace(/-/g, '').slice(2)}-${code6()}`, v2: true, cle: 'groupe-' + g.id + '-' + p.id, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: g.arranger ? 'a_payer' : 'attente', methode: g.arranger ? 'boutique' : '', test: !!g.test, langue: B.langue, source: 'groupe', ...(g.site !== BASE ? { site: g.site } : {}), boutique: g.boutique, date: g.date, heure: g.depart, mode: 'livraison',
         client: { nom: B.nom, email: B.email, tel: B.tel, ...(g.entreprise ? { societe: g.entreprise } : {}), adresse: g.adresse }, note: B.note, lignes: B.lignes, frais: part, ...(B.remise ? { remise: B.remise } : {}), total: B.net + part, ...(B.etiquettes.length ? { etiquettes: B.etiquettes } : {}), livraison: { zone: 'Groupe ' + g.code, km: g.km, rue: g.rue, code: g.cp, ville: g.ville, acces: `${g.point} · livraison ${g.heure} · contact ${g.organisateur}, ${g.tel}`, cout: i ? 0 : E.cout, aide: i ? 0 : E.cout - E.frais },
         suivi: { cuisine: 'recue', livraison: 'a_prevoir', livreur: E.livreur, lien: '' }, coursier: { livreur: E.livreur, confirme: !g.arranger, prixFixe: true }, groupe: G, journal: [] };
@@ -258,6 +273,8 @@ export function creerGroupes(C) {
     if (p === '/api/g/quitter') { const x = actif(req); if (!x) return envoyer({ ok: true }); if (x.p) await changer(x.id, g => { const q = moiDans(g, x.k); if (!q) return; if (g.etat !== 'OPEN') { if (FINIS.includes(g.etat)) return; throw new Err(409, 'Le groupe est fermé : on ne peut plus le quitter.'); } if (q.organisateur) { annuler(g, 'annulé par l’organisateur'); return; } q.statut = 'parti'; delete q.panier; noter(g, 'Un participant est parti'); }); return envoyer({ ok: true }, 200, poser(badges(req).filter(y => y[0] !== x.id))); }
     const x = exiger(req);
     if (p === '/api/g/panier') { const ord = x.p.ord || await numero('ORD'); const g = await changer(x.id, y => { const q = moiDans(y, x.k); if (!q) throw new Err(401, 'Rejoignez d’abord un groupe.'); valider(y, q, b, s, req); q.ord ||= ord; }); V2.compter('groupe_valide', g); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
+    /* « if you join this group »: read only, no place held, no stock touched */
+    if (p === '/api/g/apercu') { limite('gap' + ip, 400, 6e5); const g = x.g; if (g.etat !== 'OPEN') throw new Err(409, 'Les commandes sont closes pour ce déjeuner.'); if (b.boutique !== g.boutique) throw new Err(409, 'Ce groupe commande dans une autre boutique.'); const l = validerPanier(b, s); if (l.some(y => y.id.startsWith('eq-'))) throw new Err(409, 'Le menu équipe se commande à part.'); const brut = l.reduce((t, y) => t + y.cents * y.q, 0); return envoyer({ shippingComparison: economies(g, x.p.id, s, brut - (C.BONUS.remise(C.clientDe(req), brut)?.cents || 0)) }); }
     if (p === '/api/g/modifier') { const g = await changer(x.id, y => { if (y.etat !== 'OPEN') throw new Err(409, 'Le groupe est fermé : le panier ne change plus.'); const q = moiDans(y, x.k); q.statut = 'choix'; delete q.panier; delete q.existante; }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     if (p === '/api/g/rattacher') { const o = lireCmd(b.id); if (!egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable'); const ord = x.p.ord || await numero('ORD'); const g = await changer(x.id, y => { if (y.etat !== 'OPEN') throw new Err(409, 'Les commandes sont closes pour ce déjeuner.'); const r = refusRegrouper(o, y); if (r) throw new Err(409, `Cette commande ne peut pas rejoindre le groupe : ${r}.`); if (y.participants.some(z => z.existante === o.id)) throw new Err(409, 'Cette commande est déjà dans le groupe.'); const q = moiDans(y, x.k); q.existante = o.id; q.panier = { net: o.total - o.frais, items: Object.fromEntries(o.lignes.map(l => [l.id, l.q])) }; q.statut = 'valide'; q.ord ||= ord; }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     if (p === '/api/g/payer') {
