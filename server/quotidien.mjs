@@ -26,7 +26,7 @@ export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
       r.nb++; r.total += o.total; const c = r.canaux[canal] ||= { nb: 0, total: 0 }; c.nb++; c.total += o.total;
       const parts = Array.isArray(o.paiements) && o.paiements.length ? o.paiements : [{ moyen: o.encaisse || (o.methode === 'facture' ? 'facture' : o.methode === 'boutique' ? 'autre' : 'ligne'), cents: o.total }];
       for (const p of parts) { const k = MOY[p.moyen] ? p.moyen : 'autre'; r.moyens[k] = (r.moyens[k] || 0) + p.cents; }
-      for (const l of o.lignes || []) { const p = r.plats[l.nom] ||= { q: 0, total: 0 }; p.q += l.q; p.total += Math.round(l.cents * l.q * (1 - (o.remise?.pct || 0) / 100)); }
+      for (const l of o.lignes || []) { const p = r.plats[l.nom] ||= { q: 0, total: 0 }; p.q += l.q; p.total += Math.round(l.cents * l.q * (1 - (o.remise?.pct || 0) / 100) * (o.remiseGroupe ? 1 - o.remiseGroupe.cents / (o.total - (o.frais || 0) + o.remiseGroupe.cents) : 1)); }
       r.commandes.push({ heure: ici(Date.parse(o.payeLe)).heure, num: o.num || o.id, canal: CANAL[canal], total: o.total, moyen: parts.map(p => MOY[p.moyen] || MOY.autre).join(' + ') }); }
     r.plats = Object.entries(r.plats).map(([nom, x]) => ({ nom, ...x })).sort((x, y) => y.q - x.q || y.total - x.total); r.canaux = Object.entries(r.canaux).map(([k, x]) => ({ nom: CANAL[k], ...x })); r.moyens = Object.entries(r.moyens).map(([k, total]) => ({ nom: MOY[k], total })); r.commandes.sort((x, y) => x.heure.localeCompare(y.heure)); return r;
   }

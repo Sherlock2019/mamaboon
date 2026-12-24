@@ -4,7 +4,7 @@
 // The server works out the bonus; the browser only shows it.
 
 /** The one formula for an order's total: dishes, less the member bonus, plus delivery. */
-export const totalDe = o => o.lignes.reduce((t, l) => t + l.cents * l.q, 0) - (o.remise?.cents || 0) + (o.frais || 0);
+export const totalDe = o => o.lignes.reduce((t, l) => t + l.cents * l.q, 0) - (o.remise?.cents || 0) - (o.remiseGroupe?.cents || 0) + (o.frais || 0);
 export const pctTxt = p => String(p).replace('.', ',') + ' %';
 
 export function creerBonus({ Err, toutes, reglages, sauver }) {

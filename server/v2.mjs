@@ -3,7 +3,7 @@
 // V1 keeps its own routes in server.mjs, untouched.
 import { totalDe } from './bonus.mjs';
 import { tarifDe, tarifer, rayon, permis, lireTarif, etiquettesDe } from './livraison.mjs';
-import { groupeDe } from './groupes.mjs';
+import { groupeDe, offreDe, TYPES } from './groupes.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -385,7 +385,7 @@ export function creerV2(C) {
       for (const [c, n] of Object.entries(st)) { const [d, b, dev, e] = c.split('|'); if (d < de) continue; const x = ((ent[b] ||= {})[e] ||= { mobile: 0, ordinateur: 0 }); x[dev] = (x[dev] || 0) + n; }
       const val = toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.statut !== 'attente') && o.creeLe.slice(0, 10) >= de), K = {}, cl = new Map(); for (const o of toutes()) if (!o.test && !o.pos && o.statut !== 'annulee' && o.statut !== 'attente') cl.set(o.client.email, (cl.get(o.client.email) || 0) + 1);
       for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
-      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), groupes: Object.fromEntries(Object.keys(JOURS).map(b => [b, groupeDe(s, b)])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
+      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), groupes: Object.fromEntries(Object.keys(JOURS).map(b => [b, groupeDe(s, b)])), offres: Object.fromEntries(Object.keys(JOURS).map(b => [b, Object.fromEntries(TYPES.map(t => [t, { publiee: offreDe(s, b, t), brouillon: s.offres?.[b]?.[t]?.brouillon || null, historique: s.offres?.[b]?.[t]?.historique || [] }]))])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
     if (p === '/api/admin/v2/bascule') {
       if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); }
@@ -425,7 +425,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { creneaux, localiser, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
+  return { creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */
