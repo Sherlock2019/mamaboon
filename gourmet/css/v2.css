@@ -207,7 +207,10 @@ html[data-ui=v2] body{background:#fffdf4}
 .v3-qui li{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--filet);box-shadow:0 4px 14px #0332170f}
 .v3-qui h3{margin:0;font:800 18px/1.2 var(--titre);color:#032F17}.v3-qui p{margin:0;font-size:15px;line-height:1.4}.v3-qui a{margin-top:auto;font-weight:800;color:#2f7d3a}.v3-e{font-size:28px;line-height:1}
 @media(max-width:699px){.v3-qui ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.v3-qui ul::-webkit-scrollbar{display:none}.v3-qui li{flex:0 0 78vw;scroll-snap-align:start}}
-@media(min-width:700px){.v3-qui ul{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+/* icon, title, text and link of every card on the same lines, links on one line; the menu starts at the same left edge as the cards (owner, 24 Dec 2026: « align those ») */
+.v3-qui a{font-size:15.5px;white-space:nowrap}.v2-bloc#la-carte{max-width:none;padding-inline:0}
+@media(min-width:700px){.v3-qui li{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:6px}.v3-qui a{margin-top:4px;align-self:end}}
+@media(min-width:700px){.v3-qui ul{grid-template-columns:repeat(auto-fit,minmax(212px,1fr))}}
 @media(min-width:1000px){.v2-une>.v3-promesse{max-width:calc(100% - 340px)}}@media(min-width:1280px){.v2-une>.v3-promesse{max-width:calc(100% - 440px)}}
 @media(min-width:1000px){.v3-promesse .v3-note{display:none}}
 /* V3: logo and promise open the page, the 2-step order block comes under them (owner, 14 Dec 2026) */
