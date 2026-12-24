@@ -379,3 +379,29 @@ html[data-kiosque] .v2-cats a,html[data-kiosque] .v2-cats button{min-height:52px
 #kq-la button{min-height:60px;padding:0 40px;border:0;border-radius:99px;background:#c6e212;color:#032F17;font:900 22px var(--titre);cursor:pointer}
 /* inside the counter app (owner, 20 Dec 2026): the kiosk look, but with the Ticket Resto block the kiosk hides */html[data-kiosque][data-caisse] #tickets{display:block!important}
 html[data-caisse] .v2-apercu{display:none!important} /* the counter takes the order itself: no preview banner (20 Dec 2026) */
+/* V3 basket (owner, 24 Dec 2026): two columns on computers, three steps on phones; delivery bar, suggestions, names per meal */
+html[data-p3] .v2-badges :is(.uber-ent,.deliv-ent,.cyclo-ent){display:none}
+.p3 .v2-bloc>h2,.p3 #p3-recap>h2{font:700 21px var(--titre);color:var(--vert);margin:0 0 6px}.p3 #p3-recap>h2{color:var(--creme)}
+.p3-sous{color:var(--gris);margin:0 0 6px}
+.p3-l li{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px!important;align-items:start!important;padding:14px 0!important}.p3-l li:first-child{border-top:0}
+.p3-l .v2-img img,.p3-l .v2-sansphoto{width:72px;height:72px;border-radius:12px}.p3-l .v2-img{grid-row:1/3}.p3-nom b{line-height:1.3;color:var(--vert)}.p3-l .v2-som{text-align:right}
+.p3-act{grid-column:2/4;display:flex!important;align-items:center;gap:12px;justify-content:space-between}.p3-act .v2-lien,.p3-liens .v2-lien,.p3-liens a{min-height:44px}
+.p3-det{grid-column:1/4}.p3-det summary{font-size:15px}.p3-qui{display:grid;gap:8px;padding:8px 0;border-top:1px dashed var(--filet)}
+.p3-qui input{width:100%;min-height:46px;padding:8px 12px;border:1.5px solid #b9c4b4;border-radius:12px;background:#fff;font:inherit}
+.p3-st{display:flex;justify-content:space-between;padding:12px 0 4px;border-top:2px solid var(--vert);font-size:18px;color:var(--vert)}
+.p3-liens{display:flex;flex-wrap:wrap;gap:0 18px;margin:0}.p3-liens a{display:inline-flex;align-items:center;color:var(--vert);font-weight:700}
+.p3-barre{margin-top:8px;padding:14px;border-radius:14px;background:var(--creme);color:var(--vert)}.p3-barre p{margin:0}.p3-barre.plein{background:#e3f5a0}
+.p3-jauge{height:12px;margin:10px 0 6px;border-radius:6px;background:#fff;overflow:hidden}.p3-jauge i{display:block;height:100%;border-radius:6px;background:var(--lime)}.p3-barre.plein .p3-jauge i{background:#075e45}.p3-mnt{font-size:14px;text-align:right}
+.p3-plus{display:grid;gap:10px;margin-top:8px}.p3-plus li{display:flex;align-items:center;gap:12px}.p3-plus img,.p3-plus .v2-sansphoto{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}.p3-plus li>span:not(.v2-sansphoto){flex:1;min-width:0;display:grid;line-height:1.3}.p3-plus small{color:#075e45;font-weight:700}.p3-plus .fort{background:var(--menthe);border-radius:14px;padding:8px}.p3-plus .v2-plus{white-space:nowrap;font-size:16px}
+.p3-mode>i,.p3-bord>i{font-style:normal;font-size:24px}.p3-mode>span,.p3-bord>span{flex:1;min-width:0}.p3-mode em{font-style:normal;font-weight:800;color:var(--vert);text-align:right;max-width:110px;line-height:1.2;font-size:15px}
+.p3-bord{display:flex;align-items:center;gap:12px;min-height:54px;padding:9px 14px;margin-top:8px;border:1.5px dashed var(--filet);border-radius:14px;color:var(--vert);text-decoration:none}.p3-bord span{display:grid;line-height:1.3}.p3-bord small{color:var(--gris);font-size:14px}
+.p3 #v2-tt dl{margin:0;padding:0;border:0}.p3 #v2-tt .v2-tot{display:flex;justify-content:space-between;margin:4px 0 6px;color:var(--creme)}.p3-ou{margin:0;font-size:15px;line-height:1.4}.p3-eco dt,.p3-eco dd{color:var(--lime)!important;font-weight:700}
+.p3 #p3-recap a{color:var(--creme)}.p3 #p3-recap .v2-case input{accent-color:var(--lime)}
+.p3-pas{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 0;padding:0}.p3-pas button{display:grid;justify-items:center;gap:4px;width:100%;min-height:56px;padding:4px 2px;border:0;background:none;font:700 13px/1.2 var(--texte);color:var(--gris);cursor:pointer}.p3-pas i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e6eadf;font-style:normal}.p3-pas [aria-current],.p3-pas .fait button{color:var(--vert)}.p3-pas [aria-current] i{background:#075e45;color:#fff}.p3-pas .fait i{background:var(--lime);color:var(--vert)}
+.v2-caisse.p3{display:block}
+@media(max-width:999px){.p3[data-etape="1"] [data-s]:not([data-s="1"]),.p3[data-etape="2"] [data-s]:not([data-s="2"]),.p3[data-etape="3"] [data-s]:not([data-s="3"]){display:none!important}.p3[data-etape="3"] #p3-suite{display:none}.p3 #p3-recap{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:60}.p3:not([data-etape="3"]){padding-bottom:170px}.p3 #p3-recap .v2-non:empty{margin:0}.p3[data-etape="3"] #p3-recap{position:static;margin:18px 0 0;border-radius:18px}}
+@media(min-width:1000px){.p3-pas,#p3-suite{display:none!important}.v2-caisse.p3{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:0 28px;align-items:start}.p3 #p3-recap{position:sticky;bottom:0;margin:18px 0 0;border-radius:18px 18px 0 0}.p3-qui{grid-template-columns:2fr 3fr}}
+html[data-p3] :is(.onglets,.v2-appl){display:none}
+/* the shop name must not push the basket button off a small phone (24 Dec 2026) */
+@media(max-width:400px){.v2-barre .v2-btq{min-width:0;flex:0 1 auto;overflow:hidden}.v2-barre .v2-btq select{max-width:88px;min-width:0}}@media(max-width:340px){.v2-barre{gap:2px}.v2-barre .v2-btq svg{display:none}.v2-barre .v2-logo{flex:0 1 auto;min-width:0}.v2-barre .v2-logo img{max-width:72px;height:auto}.v2-barre .v2-btq select{max-width:66px}}
+@media(max-width:340px){.v2-rangee>*{min-width:0;max-width:100%;box-sizing:border-box}.v2-rangee .v2-modes button{min-width:0;padding-inline:6px}.v2-rangee .v2-jesuis select{min-width:0}}

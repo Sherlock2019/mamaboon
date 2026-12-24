@@ -2,6 +2,7 @@
 // Everything that decides money or delivery is computed here; the browser only shows it.
 // V1 keeps its own routes in server.mjs, untouched.
 import { totalDe } from './bonus.mjs';
+import { tarifDe, tarifer, rayon, permis, lireTarif, etiquettesDe } from './livraison.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -101,7 +102,7 @@ export function creerV2(C) {
   const admin = (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } };
 
   /* ── funnel: daily counters only, no personal data ── */
-  const FS = path.join(DATA, 'v2-stats.json'), EV = ['visite', 'produit', 'ajout', 'caisse', 'paiement', 'zone_ko', 'creneau_ko'];
+  const FS = path.join(DATA, 'v2-stats.json'), EV = ['visite', 'produit', 'ajout', 'caisse', 'etape_liv', 'etape_pay', 'plus', 'paiement', 'zone_ko', 'creneau_ko'];
   const lireStats = () => { try { return JSON.parse(fs.readFileSync(FS, 'utf8')); } catch { return {}; } };
   let tampon = {}, minuterie = null;
   const viderStats = () => { clearTimeout(minuterie); minuterie = null; if (!Object.keys(tampon).length) return; const o = lireStats(); for (const [c, n] of Object.entries(tampon)) o[c] = (o[c] || 0) + n; tampon = {};
@@ -183,7 +184,7 @@ export function creerV2(C) {
   }
 
   /* ── courier chosen by the customer: the address is checked, the price comes from the courier and is confirmed by the shop ── */
-  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu ? COURSIERS : []; };
+  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu ? COURSIERS.filter(c => permis(c, b)) : []; }; /* CycloSophia: Sophia only (owner, 24 Dec 2026) */
   async function adresseCoursier(b, adresse) {
     const g = await localiser(adresse, b), code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
     if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
@@ -195,17 +196,30 @@ export function creerV2(C) {
   async function coursierDe(b, s) {
     const bt = existe(b.boutique); if (!COURSIERS.includes(b.coursier)) throw new Err(400, 'Choisissez le service de livraison.');
     if (!coursiersOuverts(s, bt).length) throw new Err(409, 'La livraison est fermée pour le moment. Choisissez le retrait en boutique.');
+    if (!permis(b.coursier, bt)) throw new Err(409, 'CycloSophia ne livre pas à Antibes. Choisissez un autre service.');
     const d = await adresseCoursier(bt, texte(b.adresse, 200, 'Adresse de livraison')); if (!d.ok) throw new Err(409, d.message);
     return { ...d, livreur: b.coursier, zone: 'Prix à confirmer', frais: 0, manque: 0 };
   }
   /* what an order with a courier carries, the same from V1, V2 and V3 */
   const champsCoursier = (d, acces) => ({ v2: true, mode: 'livraison', frais: 0, coursier: { livreur: d.livreur, confirme: false }, livraison: { zone: d.zone, km: d.km, rue: d.rue, code: d.code, ville: d.ville, acces }, suivi: { cuisine: 'recue', livraison: 'a_prevoir', livreur: d.livreur, lien: '' } });
 
+  /* ── V3 (owner, 24 Dec 2026): the customer chooses « livraison », the engine in livraison.mjs gives the price and the courier ── */
+  const autoOuvert = (s, b) => tarifDe(s, b).actif && coursiersOuverts(s, b).length > 0;
+  async function devisAuto(b, adresse, panier, s) {
+    if (!autoOuvert(s, b)) return { ok: false, raison: 'suspendu', message: 'La livraison est suspendue pour le moment. Le retrait en boutique reste possible.' };
+    const g = await localiser(adresse, b);
+    if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
+    if (g.panne) return { ok: false, raison: 'panne', message: 'Nous ne pouvons pas vérifier cette adresse pour le moment. Réessayez, ou choisissez le retrait.' };
+    const d = Math.round(km(POINTS[b], g.point) * 10) / 10, t = tarifer(tarifDe(s, b), b, d, panier);
+    if (!t) return { ok: false, raison: 'zone', message: `Cette adresse est hors de notre zone de livraison (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`, km: d };
+    return { ok: true, auto: true, adresse: g.label, ville: g.ville, code: g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '', rue: g.rue, km: d, zone: 'Prix fixé en ligne', manque: 0, ...t };
+  }
+
   /* ── what a visitor may choose ── */
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -216,19 +230,23 @@ export function creerV2(C) {
     if (!essai && !s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
     const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
-    const cou = b.mode === 'coursier', mode = cou ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
+    const cou = b.mode === 'coursier', auto = b.mode === 'auto', mode = cou || auto ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
     const lignes = validerPanier(b, s), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[bt].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
     const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0);
     const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail').toLowerCase(), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false), societe = texte(b.societe, 100, 'Entreprise', false), facture = texte(b.facture, 300, 'Facturation', false), acces = texte(b.acces, 300, 'Accès', false);
     if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
     if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
-    const etiquettes = (Array.isArray(b.etiquettes) ? b.etiquettes : []).slice(0, 60).map(x => texte(x, 40, 'Prénom', false)).filter(Boolean);
+    const etiquettes = (Array.isArray(b.etiquettes) ? b.etiquettes : []).slice(0, 60).map(x => texte(x, 40, 'Prénom', false)).filter(Boolean).concat(etiquettesDe(b.details, lignes, texte));
+    const client = C.clientDe(req), bonus = C.BONUS.remise(client, sousTotal);
     /* delivery */
     let liv = null;
     if (cou) {
       if (!['coursier', 'facture'].includes(b.methode)) throw new Err(400, 'Ce paiement n’est pas possible pour une livraison par coursier.');
       liv = await coursierDe(b, s);
+    } else if (auto) {
+      /* the server prices the delivery again, on the basket after discounts: a different total is refused below, never raised in silence */
+      liv = await devisAuto(bt, texte(b.adresse, 200, 'Adresse de livraison'), sousTotal - (bonus?.cents || 0), s); if (!liv.ok) throw new Err(409, liv.message);
     } else if (mode !== 'retrait') {
       if (!livOuverte(s, V, essai)) throw new Err(409, 'La livraison n’est pas ouverte pour cette boutique. Choisissez le retrait.');
       if (mode === 'entreprise' && !societe) throw new Err(400, 'Entreprise : à remplir');
@@ -236,16 +254,16 @@ export function creerV2(C) {
       if (!liv.ok) throw new Err(409, liv.message);
       if (liv.manque) throw new Err(409, `Minimum de commande pour ${liv.zone} : ${C.euros(liv.min)}. Il manque ${C.euros(liv.manque)}.`);
     } else if (!V.retrait) throw new Err(409, 'Le retrait est fermé pour cette boutique.');
-    const frais = liv ? liv.frais : 0, client = C.clientDe(req), bonus = C.BONUS.remise(client, sousTotal), total = sousTotal - (bonus?.cents || 0) + frais;
+    const frais = liv ? liv.frais : 0, total = sousTotal - (bonus?.cents || 0) + frais;
     if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
     if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
     /* payment method */
-    const titreResto = b.methode === 'ticket', m = titreResto || (cou && b.methode === 'coursier') ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
+    const titreResto = b.methode === 'ticket', arranger = auto && b.methode === 'coursier' && !enLigne(s, V, false).length /* until cards are open the shop arranges the payment, at the price shown */, m = titreResto || (cou && b.methode === 'coursier') || arranger ? 'boutique' : b.methode, R = reglagesV2(s); let compte = null;
     if (m === 'facture') { const c = String(b.codeEntreprise || '').trim().toUpperCase(); compte = R.entreprises.find(e => c && e.code === c); if (!compte) throw new Err(403, 'Code entreprise inconnu. Demandez votre code à la boutique.'); }
-    else if (m === 'boutique') { if (cou) { /* checked above */ } else if (!titreResto && !C.surPlace(s)) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.'); else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); else if (titreResto && !essai && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).'); }
+    else if (m === 'boutique') { if (cou || arranger) { /* checked above */ } else if (!titreResto && !C.surPlace(s)) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.'); else if (mode !== 'retrait' || !V.payRetrait || !s.methodes.boutique) throw new Err(400, 'Ce paiement n’est pas possible pour cette commande.'); else if (titreResto && !essai && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).'); }
     else if (!enLigne(s, V, essai).includes(m)) throw new Err(400, 'Choisissez un moyen de paiement.');
     /* slot: last, with no await afterwards, so two customers cannot take the same last place */
-    const L = creneaux(bt, cou ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
+    const L = creneaux(bt, cou || auto ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
     prendre(bt, lignes, reglages(), !!essai);
@@ -253,10 +271,12 @@ export function creerV2(C) {
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...(cou ? champsCoursier(liv, acces) : {}), journal: [] };
+    /* confirme = nothing left to arrange with the customer; prixFixe = the price was accepted online and can no longer change */
+    if (auto) { o.coursier = { livreur: liv.livreur, confirme: !arranger, prixFixe: true }; o.suivi.livreur = liv.livreur; Object.assign(o.livraison, { cout: liv.cout, aide: liv.aide }); }
     ecrireCmd(o);
     /* Ticket Restaurant at pickup: 50 % card deposit first (owner, 18 Dec 2026); test orders use the simulator */
     { const fa = titreResto && !cou && (essai ? 'simu' : fournisseurAcompte(s)); if (fa) { journal(o, 'Commande à payer en boutique, en Ticket Restaurant'); return lancerAcompte(o, s, fa); } }
-    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : (cou ? 'Livraison demandée : ' + LIVREURS[b.coursier] + ', prix à confirmer au client' : 'Commande à payer en boutique') + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
+    if (o.statut === 'a_payer') { journal(o, m === 'facture' ? 'Commande sur facture : ' + compte.nom : (cou ? 'Livraison demandée : ' + LIVREURS[b.coursier] + ', prix à confirmer au client' : arranger ? `Livraison à ${C.euros(frais)}, prix accepté en ligne, coursier proposé : ${LIVREURS[liv.livreur]}. Paiement à organiser avec le client` : 'Commande à payer en boutique') + (titreResto ? ', en Ticket Restaurant' : '')); ecrireCmd(o); return o; }
     try { o.paiement = await FOURNISSEURS[m].creer(o, s); journal(o, 'Page de paiement créée : ' + m); ecrireCmd(o); return o; }
     catch (e) { console.error(o.id, m, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
   }
@@ -301,6 +321,7 @@ export function creerV2(C) {
     if (m === 'POST' && p === '/api/v2/livraison') {
       memeSite(req); limite('liv' + ip, 60, 6e5); const b = await lireJson(req), bt = existe(b.boutique);
       if (b.mode === 'coursier') { envoyer(coursiersOuverts(s, bt).length ? await adresseCoursier(bt, texte(b.adresse, 200, 'Adresse')) : { ok: false, raison: 'suspendu', message: 'La livraison est fermée pour le moment. Choisissez le retrait en boutique.' }); return true; }
+      if (b.mode === 'auto') { const d = await devisAuto(bt, texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s), { livreur, aide, ...pub } = d; if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(pub); return true; }
       const essai = uiDe(req, s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
       const d = await devisLivraison(bt, b.mode === 'entreprise' ? 'entreprise' : 'livraison', texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s);
       if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(d); return true;
@@ -358,7 +379,7 @@ export function creerV2(C) {
       for (const [c, n] of Object.entries(st)) { const [d, b, dev, e] = c.split('|'); if (d < de) continue; const x = ((ent[b] ||= {})[e] ||= { mobile: 0, ordinateur: 0 }); x[dev] = (x[dev] || 0) + n; }
       const val = toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.statut !== 'attente') && o.creeLe.slice(0, 10) >= de), K = {}, cl = new Map(); for (const o of toutes()) if (!o.test && !o.pos && o.statut !== 'annulee' && o.statut !== 'attente') cl.set(o.client.email, (cl.get(o.client.email) || 0) + 1);
       for (const o of val) { const x = ((K[o.boutique] ||= {})[o.mode || 'retrait'] ||= { n: 0, ca: 0, repas: 0, paye: 0, equipe: 0 }); x.n++; x.ca += o.total; x.repas += nbRepas(o.lignes); if (o.payeLe) x.paye++; if (o.lignes.some(l => l.id.startsWith('eq-'))) x.equipe++; }
-      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
+      envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
     if (p === '/api/admin/v2/bascule') {
       if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); }
@@ -375,6 +396,8 @@ export function creerV2(C) {
       if (b.entreprises !== undefined) { if (!Array.isArray(b.entreprises) || b.entreprises.length > 300) throw new Err(400, 'Liste d’entreprises invalide.'); n.entreprises = b.entreprises.map(e => { const code = String(e?.code || '').trim().toUpperCase(); if (!/^[A-Z0-9-]{6,24}$/.test(code)) throw new Err(400, 'Code entreprise : 6 à 24 lettres ou chiffres.'); return { nom: texte(e.nom, 100, 'Entreprise'), code }; }); if (new Set(n.entreprises.map(e => e.code)).size !== n.entreprises.length) throw new Err(400, 'Deux entreprises ont le même code.'); }
       sauver(x => { x.v2 = { ...(x.v2 || {}), ...n, boutiques: { ...((x.v2 || {}).boutiques || {}), ...(n.boutiques || {}) } }; }); envoyer({ ok: true, reglages: reglagesV2(reglages()) }); return true;
     }
+    /* automatic delivery prices, one configuration per shop; kept apart from the other V2 settings so saving those never resets them */
+    if (m === 'POST' && p === '/api/admin/v2/tarif') { const b = await lireJson(req), bt = existe(b.boutique), T = lireTarif(b.tarif, bt, t => { throw new Err(400, t); }); if (b.essai === true) { if (typeof b.km !== 'number' || !(b.km >= 0) || !Number.isInteger(b.panier) || b.panier < 0) throw new Err(400, 'Indiquez un panier et une distance.'); envoyer({ essai: tarifer(T, bt, b.km, b.panier) }); return true; } sauver(x => { x.livraisonAuto = { ...(x.livraisonAuto || {}), [bt]: T }; }); envoyer({ ok: true, tarif: tarifDe(reglages(), bt) }); return true; }
     if (m === 'POST' && p === '/api/admin/v2/devis') { const b = await lireJson(req); ecrire(FD, devisL().map(d => d.id === b.id ? { ...d, fait: b.fait === true } : d)); envoyer({ ok: true }); return true; }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/v2\/orders\/([^/]+)$/))) {
       const b = await lireJson(req), o = lireCmd(r[1]); if (!o.v2) throw new Err(400, 'Commande de la V1 : utilisez les boutons habituels.');
@@ -382,7 +405,8 @@ export function creerV2(C) {
       if (b.rembourse === true) { if (!o.payeLe || o.statut !== 'annulee') throw new Err(400, 'Annulez d’abord la commande payée.'); o.rembourseLe = new Date().toISOString(); journal(o, 'Marquée remboursée'); }
       /* courier order: the shop tells the customer the price, then confirms it here; nothing is cooked or sent before */
       if (b.frais !== undefined) { if (!o.coursier) throw new Err(400, 'Cette commande n’a pas de coursier à confirmer.'); if (o.payeLe || ['annulee', 'retiree'].includes(o.statut)) throw new Err(400, 'Commande déjà payée ou terminée : le prix ne change plus.');
-        o.frais = Math.round(N(b.frais, 0, 200, 'Prix de la livraison') * 100); o.total = totalDe(o); o.coursier.confirme = true; o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + C.euros(o.frais)); }
+        if (o.coursier.prixFixe) { o.coursier.confirme = true; journal(o, 'Paiement organisé avec le client, livraison à ' + C.euros(o.frais)); }
+        else { o.frais = Math.round(N(b.frais, 0, 200, 'Prix de la livraison') * 100); o.total = totalDe(o); o.coursier.confirme = true; o.livraison.zone = 'Prix confirmé'; journal(o, 'Livraison confirmée au client : ' + C.euros(o.frais)); } }
       if (o.coursier && !o.coursier.confirme && (['preparation', 'prete', 'remise'].includes(b.cuisine) || ['reservee', 'en_route', 'livree'].includes(b.livraison))) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
       if (b.cuisine !== undefined) { if (!['recue', 'acceptee', 'preparation', 'prete', 'remise'].includes(b.cuisine)) throw new Err(400, 'Étape inconnue'); if (du) throw new Err(400, 'Cette commande n’est pas payée.'); if (o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.');
         S.cuisine = b.cuisine; if (b.cuisine === 'prete') o.statut = 'prete'; if (b.cuisine === 'remise') { o.statut = 'retiree'; if (S.livraison) S.livraison = 'livree'; } journal(o, 'Cuisine : ' + b.cuisine); }
