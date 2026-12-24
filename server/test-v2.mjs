@@ -143,7 +143,8 @@ try {
   E.geoPanne = true; t('address service down', (await liv('autre rue')).raison === 'panne'); E.geoPanne = false;
   const L = async (o = {}) => base({ mode: 'livraison', adresse: 'pres sophia', methode: 'stripe', total: 3390, ...o });
   t('Ticket Restaurant refused for a delivery', (await post('/api/v2/orders', await L({ methode: 'ticket' }))).s === 400); t('pay at shop refused for a delivery', (await post('/api/v2/orders', await L({ methode: 'boutique' }))).s === 400); t('fee cannot be skipped', (await post('/api/v2/orders', await L({ total: 3100 }))).s === 409); t('outside the zone refused', (await post('/api/v2/orders', await L({ adresse: 'loin sophia' }))).s === 409); t('below minimum refused', (await post('/api/v2/orders', await L({ items: { 'boissons-0': 1 }, total: 540 }))).s === 409);
-  t('office delivery minimum', (await post('/api/v2/orders', await L({ mode: 'entreprise', societe: 'ACME', total: 3100 }))).s === 409);
+  /* an ordinary delivery slot: offices need 24 h notice, so from Thursday afternoon there is no office slot before the weekend; the minimum is checked before the slot */
+  { const x = await post('/api/v2/orders', { ...(await L()), mode: 'entreprise', societe: 'ACME', total: 3100 }); t('office delivery minimum', x.s === 409 && /minimum/i.test(JSON.stringify(x.b)), x.b); }
   /* till link */
   await post('/api/admin/keys/hubrise', { clientId: 'hid', clientSecret: 'sec' }, true); const co = await post('/api/admin/hubrise/connecter', { boutique: 'sophia' }, true); await get('/api/hubrise/retour?code=bon&state=' + new URL(co.b.url).searchParams.get('state')); await post('/api/admin/hubrise/refs', { boutique: 'sophia', refs: { 'coms-0': 'CS' } }, true); await post('/api/admin/hubrise/actif', { actif: true }, true);
   /* card: one charge, one order, one ticket */
