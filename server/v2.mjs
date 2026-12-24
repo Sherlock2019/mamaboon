@@ -122,7 +122,9 @@ export function creerV2(C) {
      portions left = s.stock[b][id], kept apart from the V2 settings so saving them never resets a count. Taken in the same synchronous step
      as the check, when the order is created (site or counter): two buyers cannot both get the last portion. At 0 the dish goes out of stock. */
   const restes = (s, b) => (s.stock || {})[b] || {};
-  function prendre(b, lignes, s, essai = false) {
+  function prendre(b, lignes, s, essai = false, quand = null) {
+    /* promotion portions were put aside when the offer was published: they have their own count */
+    if (lignes.some(l => l.promo)) { if (!quand) throw new Err(409, 'Les plats Last Minute Promotion se commandent à part pour le moment.'); C.PROMO().prendre(lignes, { boutique: b, essai, ...quand }); lignes = lignes.filter(l => !l.promo); }
     const V = reglagesV2(s).boutiques[b], R = restes(s, b), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[b].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
     const besoin = {}; for (const l of lignes) for (const id of new Set([l.id, ...C.composants(l.id)])) if (Number.isInteger(R[id])) besoin[id] = (besoin[id] || 0) + l.q;
@@ -211,13 +213,15 @@ export function creerV2(C) {
 
   /* ── V3 (owner, 24 Dec 2026): the customer chooses « livraison », the engine in livraison.mjs gives the price and the courier ── */
   const autoOuvert = (s, b) => tarifDe(s, b).actif && coursiersOuverts(s, b).length > 0;
-  async function devisAuto(b, adresse, panier, s) {
+  async function devisAuto(b, adresse, panier, s, promoSeul = false) {
     if (!autoOuvert(s, b)) return { ok: false, raison: 'suspendu', message: 'La livraison est suspendue pour le moment. Le retrait en boutique reste possible.' };
     const g = await localiser(adresse, b);
     if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
     if (g.panne) return { ok: false, raison: 'panne', message: 'Nous ne pouvons pas vérifier cette adresse pour le moment. Réessayez, ou choisissez le retrait.' };
     const d = Math.round(km(POINTS[b], g.point) * 10) / 10, t = tarifer(tarifDe(s, b), b, d, panier);
     if (!t) return { ok: false, raison: 'zone', message: `Cette adresse est hors de notre zone de livraison (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`, km: d };
+    /* only promotions: the customer pays the whole trip, no step and no free delivery (owner, 24 Dec 2026) */
+    if (promoSeul && C.PROMO().portClient(b)) Object.assign(t, { frais: t.cout, aide: 0, prochain: null, offert: null });
     return { ok: true, auto: true, adresse: g.label, ville: g.ville, code: g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '', rue: g.rue, km: d, zone: 'Prix fixé en ligne', manque: 0, ...t };
   }
 
@@ -237,14 +241,15 @@ export function creerV2(C) {
     const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
     const cou = b.mode === 'coursier', auto = b.mode === 'auto', mode = cou || auto ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
-    const lignes = validerPanier(b, s), hors = lignes.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
+    const lignes = validerPanier(b, s, true), std = lignes.filter(l => !l.promo), hors = std.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[bt].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
-    const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0);
+    const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0), sousStd = std.reduce((t, l) => t + l.cents * l.q, 0) /* promotions count for no discount and no delivery step */;
+    if (std.length < lignes.length && !(mode === 'retrait' || auto)) throw new Err(409, 'Les plats Last Minute Promotion se commandent en retrait ou avec la livraison de la V3.');
     const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail').toLowerCase(), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false), societe = texte(b.societe, 100, 'Entreprise', false), facture = texte(b.facture, 300, 'Facturation', false), acces = texte(b.acces, 300, 'Accès', false);
     if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.');
     if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
     const etiquettes = (Array.isArray(b.etiquettes) ? b.etiquettes : []).slice(0, 60).map(x => texte(x, 40, 'Prénom', false)).filter(Boolean).concat(etiquettesDe(b.details, lignes, texte));
-    const client = C.clientDe(req), bonus = C.BONUS.remise(client, sousTotal);
+    const client = C.clientDe(req), bonus = sousStd ? C.BONUS.remise(client, sousStd) : null;
     /* delivery */
     let liv = null;
     if (cou) {
@@ -252,7 +257,7 @@ export function creerV2(C) {
       liv = await coursierDe(b, s);
     } else if (auto) {
       /* the server prices the delivery again, on the basket after discounts: a different total is refused below, never raised in silence */
-      liv = await devisAuto(bt, texte(b.adresse, 200, 'Adresse de livraison'), sousTotal - (bonus?.cents || 0), s); if (!liv.ok) throw new Err(409, liv.message);
+      liv = await devisAuto(bt, texte(b.adresse, 200, 'Adresse de livraison'), sousStd - (bonus?.cents || 0), s, !std.length); if (!liv.ok) throw new Err(409, liv.message);
     } else if (mode !== 'retrait') {
       if (!livOuverte(s, V, essai)) throw new Err(409, 'La livraison n’est pas ouverte pour cette boutique. Choisissez le retrait.');
       if (mode === 'entreprise' && !societe) throw new Err(400, 'Entreprise : à remplir');
@@ -272,7 +277,7 @@ export function creerV2(C) {
     const L = creneaux(bt, cou || auto ? 'retrait' : mode, s, { repas: nbRepas(lignes) }); let { date, heure } = b;
     if (heure === 'asap') { const j = L.find(x => x.libres.length); if (!j) throw new Err(409, 'Aucun créneau libre. Appelez la boutique.'); if (j.date !== date) throw new Err(409, 'Ce jour est complet. Choisissez un autre créneau.'); heure = j.libres[0]; }
     const j = L.find(x => x.date === date); if (!j || !j.libres.includes(heure)) { const p = j && j.libres[0]; throw new Err(409, (j && j.pleins.includes(heure) ? 'Ce créneau est complet.' : 'Ce créneau n’est plus disponible.') + (p ? ` Prochain créneau : ${p}.` : ' Choisissez un autre jour.')); }
-    prendre(bt, lignes, reglages(), !!essai);
+    prendre(bt, lignes, reglages(), !!essai, { date, heure, mode });
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
       ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
@@ -322,12 +327,12 @@ export function creerV2(C) {
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
-      const repas = Math.min(500, Math.max(0, parseInt(u.searchParams.get('repas'), 10) || 0)), la = paris(); envoyer({ aujourdhui: la.date, demain: plusJours(la.date, 1), jours: creneaux(b, mode, s, { repas }) }); return true;
+      const repas = Math.min(500, Math.max(0, parseInt(u.searchParams.get('repas'), 10) || 0)), la = paris(); envoyer({ aujourdhui: la.date, demain: plusJours(la.date, 1), jours: (j => { const l = (u.searchParams.get('promo') || '').split(',').filter(x => /^lm-[a-z2-9]{8}$/.test(x)).slice(0, 40); return l.length ? C.PROMO().filtrer(j, l, u.searchParams.get('liv') === '1' ? 'livraison' : 'retrait') : j; })(creneaux(b, mode, s, { repas })) }); return true;
     }
     if (m === 'POST' && p === '/api/v2/livraison') {
       memeSite(req); limite('liv' + ip, 60, 6e5); const b = await lireJson(req), bt = existe(b.boutique);
       if (b.mode === 'coursier') { envoyer(coursiersOuverts(s, bt).length ? await adresseCoursier(bt, texte(b.adresse, 200, 'Adresse')) : { ok: false, raison: 'suspendu', message: 'La livraison est fermée pour le moment. Choisissez le retrait en boutique.' }); return true; }
-      if (b.mode === 'auto') { const d = await devisAuto(bt, texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s), { livreur, aide, ...pub } = d; if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(pub); return true; }
+      if (b.mode === 'auto') { const d = await devisAuto(bt, texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s, b.promoSeul === true), { livreur, aide, ...pub } = d; if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(pub); return true; }
       const essai = uiDe(req, s) !== 'v2' && !!admin(req, s); if (!livOuverte(s, reglagesV2(s).boutiques[bt], essai)) { envoyer({ ok: false, raison: 'fermee', message: 'La livraison par MamaBoon n’est pas encore ouverte pour cette boutique.' }); return true; }
       const d = await devisLivraison(bt, b.mode === 'entreprise' ? 'entreprise' : 'livraison', texte(b.adresse, 200, 'Adresse'), Number.isInteger(b.sousTotal) && b.sousTotal > 0 ? b.sousTotal : 0, s);
       if (d.raison === 'zone') compter('zone_ko', bt, b.mobile ? 'mobile' : 'ordinateur'); envoyer(d); return true;
@@ -425,7 +430,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
+  return { livraisonOuverte: autoOuvert, creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */

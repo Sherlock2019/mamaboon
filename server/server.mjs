@@ -13,7 +13,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { creerV2, SIMU, LIVREURS } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
-import { creerGroupes } from './groupes.mjs';
+import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
 import { creerClub } from './club.mjs';
 import { creerEquipe } from './equipe.mjs';
@@ -335,11 +335,13 @@ async function verifier(id, force = false) {
 /* ── validation ── */
 const texte = (v, max, nom, oblig = true) => { const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''; if (oblig && !t) throw new Err(400, `${nom} : à remplir`); if (t.length > max) throw new Err(400, `${nom} : trop long`); return t; };
 /* the basket check, shared by the V1 and V2 checkouts: prices and availability come from the server */
-function validerPanier(b, s) {
+/* promo: only the V3 checkout and the counter sell « Last Minute Promotion » lines (owner, 24 Dec 2026) */
+function validerPanier(b, s, promo = false) {
   if (!b.items || typeof b.items !== 'object' || Array.isArray(b.items)) throw new Err(400, 'Votre panier est vide.');
   const entrees = Object.entries(b.items); if (!entrees.length || entrees.length > 60) throw new Err(400, 'Votre panier est vide.');
   const liste = produits(s);
   const lignes = entrees.map(([id, q]) => {
+    if (/^lm-/.test(id)) { if (!promo) throw new Err(409, 'Les plats Last Minute Promotion se commandent à part pour le moment. Retirez-les du panier.'); return PROMOS.ligne(id, q, b.boutique); }
     const p = liste.find(x => x.id === id);
     if (!p || p.masque || !venteOk(id, s)) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
     if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
@@ -425,7 +427,7 @@ const droitsRoute = (m, p) => {
   if (p === '/api/admin/ventes-jour') return ['compta']; /* daily sales: accounting right only */
   if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
   if (/^\/api\/admin\/utilisateurs/.test(p)) return 'admin';
-  if (/^\/api\/admin\/(v2\/)?orders/.test(p)) return ['commandes'];
+  if (/^\/api\/admin\/(v2\/)?orders/.test(p) || p === '/api/admin/v2/promos') return ['commandes'];
   if (p === '/api/admin/gestion') return GESTION;
   if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
   if (/^\/api\/admin\/ventes(\/import|\/retirer|\/jeton)$/.test(p)) return ['ventes'];
@@ -575,7 +577,7 @@ const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
 /* counter orders (POS) are left out: they are rung up in the till too, whose sales are imported, and would count twice */
-const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: Math.round(l.cents * l.q * (1 - (o.remise?.pct || 0) / 100)), cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: Math.round(l.cents * l.q * (1 - (l.promo ? 0 : o.remise?.pct || 0) / 100)), cmd: o.id, src: o.source || 'direct', lg: o.langue })));
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
 /* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),
@@ -682,7 +684,7 @@ const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw
 const BONUS = creerBonus({ Err, toutes, reglages, sauver });
 const CLUB = creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
 const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
-const V2 = creerV2({ BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const V2 = creerV2({ PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
@@ -693,9 +695,10 @@ const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSA
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
-const CUISINE = creerCuisine({ SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
 const GROUPES = creerGroupes({ Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
+const PROMOS = creerPromos({ Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
@@ -708,7 +711,8 @@ async function route(req, res, u) {
   if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
-  if (p !== '/api/health') GROUPES.passage();
+  if (p !== '/api/health') { GROUPES.passage(); PROMOS.passage().catch(e => console.error('promos', e.message)); }
+  if (m === 'GET' && p === '/api/promos') { limite('promo' + ip, 1200, 6e5); const b = u.searchParams.get('b'), id = u.searchParams.get('id'); if (id) return envoyer(PROMOS.une(id)); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer({ offres: PROMOS.offres(b) }); }
   if (GROUPES.avancerHorloge && m === 'POST' && p === '/api/g/horloge') { GROUPES.avancerHorloge((await lireJson(req)).ms); await GROUPES.tournee(); return envoyer({ ok: true }); } /* automated tests only (MB_ESSAI_GROUPES=1) */
   if (p.startsWith('/api/g/')) return GROUPES.route(req, u, s, ip, envoyer);
   if (p.startsWith('/api/cuisine/')) return CUISINE.route(req, u, s, ip, envoyer);
@@ -890,6 +894,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : alertes de panne activées', 'Cette adresse recevra un e-mail quand une appli, une imprimante ou un service s’arrête plus de 3 minutes, puis un autre quand tout remarche.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
+    if (p === '/api/admin/v2/promos') { const l = boutiqueDe(moi), q = { nom: moi.nom, boutique: l, publie: true }; if (m === 'POST') return envoyer(PROMOS.agir(await lireJson(req), q)); const b = u.searchParams.get('b'); if (l && l !== b) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(PROMOS.etat(b, u.searchParams.get('date'), q)); }
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
     if (m === 'POST' && p === '/api/admin/v2/groupes') return envoyer({ ok: true, reglages: GROUPES.regler(await lireJson(req)) });
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
@@ -1209,6 +1214,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     if (u.pathname.startsWith('/g/')) return GROUPES.page(req, res);
+    if (u.pathname.startsWith('/offres/')) return PROMOS.page(req, res, u.pathname);
     if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
     await route(req, res, u);
   } catch (e) {

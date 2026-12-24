@@ -27,6 +27,7 @@ window.mbAdminV2 = (() => {
           <h3>Simulation</h3><div class="rang"><label>Panier (€)<input id="ts-p" type="number" min="0" step="0.01" value="32"></label><label>Distance (km)<input id="ts-k" type="number" min="0" step="0.1" value="2"></label><button type="button" id="ts-go">Simuler sans enregistrer</button></div><p id="ts-r" role="status"></p>
           <p><button>Enregistrer la livraison de ${NB[btq]}</button></p></form></section>
       <section class="carte"><h2>MamaBoon Together · Offres et remises, ${NB[btq]}</h2><p class="aide">Rien ne change pour les clients avant « Publier ». Les groupes déjà créés gardent leurs conditions.</p>${carteOffre('GROUP_PICKUP')}${carteOffre('GROUP_DELIVERY')}</section>
+      <section class="carte" id="lm-admin"><h2>Last Minute Promotion, ${NB[btq]}</h2><div id="ps"></div></section>
       <section class="carte"><h2>Livraison groupée, coursier, ${NB[btq]}</h2><form id="gr-r">
           <label>Qui paie la livraison ?<select name="port"><option value="partage"${E.groupes[btq].port !== 'bareme' ? ' selected' : ''}>Les clients : prix du coursier partagé entre eux</option><option value="bareme"${E.groupes[btq].port === 'bareme' ? ' selected' : ''}>Paliers ci-dessus, avec livraison offerte</option></select></label>
           <label class="rang"><input type="checkbox" name="avance"${E.groupes[btq].avance !== false ? ' checked' : ''}> <span>Chacun paie avant d’entrer dans le groupe</span></label>
@@ -60,6 +61,7 @@ window.mbAdminV2 = (() => {
       $('#ts-go').onclick = action(async () => { const r = (await api('v2/tarif', { boutique: btq, tarif: lu(), essai: true, panier: cts($('#ts-p').value, 'Panier'), km: Number($('#ts-k').value) })).essai; $('#ts-r').innerHTML = r ? `<b>${LIVREURS[r.livreur]}</b>, coût ${EUR(r.cout)}. Le client paie <b>${EUR(r.frais)}</b>, MamaBoon paie <b>${EUR(r.aide)}</b>.` : 'Hors zone : aucun coursier actif à cette distance.'; });
       f.onsubmit = action(async e => { e.preventDefault(); await api('v2/tarif', { boutique: btq, tarif: lu() }); await refaire(); dire('Livraison enregistrée pour ' + NB[btq] + '. Les nouveaux prix sont en ligne.'); }); }
     brancherOffres();
+    window.MBPS.monter($('#ps'), { api: (p, b) => api('v2/' + p, b), boutique: btq, dire, esc });
     $('#gr-r').onsubmit = action(async e => { e.preventDefault(); const f = e.target; await api('v2/groupes', { boutique: btq, reglages: { ...E.groupes[btq], port: f.port.value, avance: f.avance.checked, trajet: +f.trajet.value } }); await refaire(); dire('Livraison groupée enregistrée pour ' + NB[btq] + '.'); });
     $('#v2b').onchange = e => { btq = e.target.value; refaire(); }; $('#v2j').onchange = e => { jours = +e.target.value; refaire(); };
     $('#v2za').onclick = () => $('#v2z').insertAdjacentHTML('beforeend', ligneZ({ nom: 'Zone ' + ($('#v2z').rows.length + 1), km: '', min: '', frais: '' })); $('#v2ea').onclick = () => $('#v2e').insertAdjacentHTML('beforeend', ligneE({ nom: '', code: 'MB-' + [...crypto.getRandomValues(new Uint8Array(6))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('') }));

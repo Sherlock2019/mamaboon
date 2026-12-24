@@ -59,7 +59,7 @@
   /* menus created in the admin "Menus" tab (owner, 3 Dec 2026): published ones come with /api/config; ?apercu=1 shows drafts to a logged-in owner */
   let MENUS_APERCU = null; const MENUS_PERSO = () => MENUS_APERCU || CONFIG.menus || [];
   const platVente = id => PLATS_VENTE().find(p => p.id === id);
-  const produit = id => PRODUITS.find(p => p.id === id) || platVente(id);
+  const produit = id => PRODUITS.find(p => p.id === id) || platVente(id) || (window.MB_PROMOS || {})[id];
   const lienAncre = h => ({ tickets: 'business.html', 'menus-equipe': 'business.html', 'calc-equipe': 'business.html', yacht: 'croisiere.html' }[h] || 'index.html') + '#' + h;
   const lienProduit = p => p.plat ? lienAncre(/^e[qbed]-/.test(p.id) ? 'menus-equipe' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
   const rayon = id => RAYONS.find(r => r.id === id);
@@ -67,6 +67,8 @@
   /* ── storage (falls back to memory if the browser blocks it) ── */
   const mem = {};
   const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('mbg-' + k)) ?? d; } catch { return mem[k] ?? d; } };
+  /* « Last Minute Promotion » (V3 only): the offers of js/promos.js, kept here so a basket with one always has a name and a price */
+  window.MB_PROMOS = window.MB_V3 ? lire('lm', {}) || {} : {};
   const ecrire = (k, v) => { mem[k] = v; try { localStorage.setItem('mbg-' + k, JSON.stringify(v)); } catch { /* memory only */ } };
 
   let boutique = lire('boutique', 'antibes');
