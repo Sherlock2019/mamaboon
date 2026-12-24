@@ -11,7 +11,7 @@ import { totalDe } from './bonus.mjs';
 /* ── pure rules, tested alone ── */
 /* two offers, each with its own rule per shop (owner, 24 Dec 2026): GROUP_PICKUP « Commande groupée », GROUP_DELIVERY « Livraison groupée » */
 export const TYPES = ['GROUP_PICKUP', 'GROUP_DELIVERY'];
-export const OFFRE = (b, t) => ({ version: 0, actif: t === 'GROUP_DELIVERY' || b === 'sophia', remise: true, bps: 1000, seuil: 10000, min: 2, max: 10, clotureMin: 60 });
+export const OFFRE = (b, t) => ({ version: 0, actif: true, remise: true, bps: 1000, seuil: 10000, min: 2, max: 10, clotureMin: 60 });
 export const offreDe = (s, b, t) => { const o = { ...OFFRE(b, t), ...(s.offres?.[b]?.[t]?.publiee || {}) }; if (t === 'GROUP_DELIVERY') { const { actif, max, clotureMin } = groupeDe(s, b); Object.assign(o, { actif, max, clotureMin }); } return o; };
 /** The group discount, once, on dishes only: rounded to the cent, shared by largest remainder, ties by stable id. rows {id, member, cents}. */
 export function groupDiscount(rows, rule) {
@@ -27,6 +27,7 @@ export function comparer(solos, shares, moi) {
   const ids = Object.keys(shares), som = o => ids.reduce((t, i) => t + o[i], 0), connus = ids.length > 0 && ids.every(i => Number.isInteger(solos[i])), groupe = som(shares), sep = connus ? som(solos) : null, a = Object.hasOwn(shares, moi), solo = a && Number.isInteger(solos[moi]) ? solos[moi] : null;
   return { participantCount: ids.length, currency: 'EUR', separateTotalCents: sep, groupDeliveryCents: groupe, groupSavingsCents: sep === null ? null : sep - groupe, mySoloCents: solo, myShareCents: a ? shares[moi] : null, mySavingsCents: solo === null ? null : solo - shares[moi], comparisonStatus: connus ? 'estimated' : 'unavailable' };
 }
+/* Livraison groupée: Sophia; not at Antibes (owner, 24 Dec 2026). Commande groupée is open at both. The admin can change either. */
 export const GROUPE = b => ({ actif: b === 'sophia', max: 10, clotureMin: 60, paiementMin: 10, trajet: 15, simultanes: 6, port: 'partage', avance: true });
 export const groupeDe = (s, b) => ({ ...GROUPE(b), ...((s.groupes || {})[b] || {}) });
 /** Owner, 24 Dec 2026: the group always pays the courier, split between the people (« partage »). « bareme » = the price bands of a single delivery. */
