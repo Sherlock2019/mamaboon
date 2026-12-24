@@ -182,4 +182,4 @@ try {
   }
   t('no server error', !/Error|error:/.test(err), err.slice(0, 600));
 } catch (e) { ko++; console.log(e, err.slice(0, 1500)); }
-console.log(ok, 'ok', ko, 'failed'); srv.kill(); for (const d of [D, MAIL]) fs.rmSync(d, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
+console.log(ok, 'ok', ko, 'failed'); await new Promise(r => { if (srv.exitCode !== null || srv.signalCode) return r(); srv.once('exit', r); srv.kill(); setTimeout(r, 3000).unref(); }); /* its last file is written: the folder can go */ for (const d of [D, MAIL]) fs.rmSync(d, { recursive: true, force: true }); process.exit(ko ? 1 : 0);

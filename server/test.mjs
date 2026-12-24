@@ -384,4 +384,4 @@ try {
     const st = []; for (const methode of ['boutique', 'stripe', 'paypal', 'mollie', 'stancer', 'square', 'mypos']) st.push((await fetch(U2 + '/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...base, methode, items: { 'ramen-carbo': 1 } }) })).status);
     t('zelty: every order refused', st.every(x => x === 403), st); t('zelty: nothing stored', fs.readdirSync(D + '/orders').length === av); z.kill(); }
 } catch (e) { ko++; console.log(e, err.slice(0, 800)); }
-console.log(ok, 'ok', ko, 'failed'); srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
+console.log(ok, 'ok', ko, 'failed'); await new Promise(r => { if (srv.exitCode !== null || srv.signalCode) return r(); srv.once('exit', r); srv.kill(); setTimeout(r, 3000).unref(); }); /* its last file is written: the folder can go */ faux.close(); fs.rmSync(D, { recursive: true, force: true }); process.exit(ko ? 1 : 0);

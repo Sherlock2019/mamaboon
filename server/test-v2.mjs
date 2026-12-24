@@ -187,4 +187,4 @@ try {
   let trop = 0; for (let i = 0; i < 32; i++) trop += (await fetch(U + '/api/v2/orders', { method: 'POST', headers: { ...J, 'x-real-ip': '9.9.9.9' }, body: '{}' })).status === 429; t('order flood limited', trop === 2, trop);
   t('no server error', !/Error|error:/.test(err.replace(/geocodage.*|.*hubrise.*/g, '')), err.slice(0, 600));
 } catch (e) { ko++; console.log(e, err.slice(0, 1200)); }
-console.log(ok, 'ok', ko, 'failed'); srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
+console.log(ok, 'ok', ko, 'failed'); await new Promise(r => { if (srv.exitCode !== null || srv.signalCode) return r(); srv.once('exit', r); srv.kill(); setTimeout(r, 3000).unref(); }); /* its last file is written: the folder can go */ faux.close(); fs.rmSync(D, { recursive: true, force: true }); process.exit(ko ? 1 : 0);
