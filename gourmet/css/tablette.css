@@ -117,3 +117,4 @@ body.telecharger{height:auto;min-height:100%;overflow:auto;display:block}.telech
 .gs-p{padding-bottom:100px!important}
 .cmd.grp{border-left:8px solid #7fd8ba}.cmd.grp.lg{border-left-color:#b9a4ff}.cmd.grp .t{background:#A7E9D2;color:#064C39}.cmd.grp.lg .t{background:#E0D4FF}.bandeau.ail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#E0D4FF;color:#064C39}.gs-f{display:flex;flex-wrap:wrap;gap:8px}
 .cmd .grp-m{display:grid;gap:8px;margin:0;padding:10px 0 0;border-top:1px solid #dde3d8}.cmd .grp-m p{margin:0;font-size:16px;line-height:1.35}.cmd .grp-m b{font-size:17px}
+.cmd.grp.lot{border-left-color:#032F17}.cmd.grp.lot .t{background:#032F17;color:#fff}.cmd .gr-m.cg{background:#A7E9D2}.cmd .grp-m em{font-style:normal;font-weight:700}
