@@ -69,7 +69,7 @@ window.MB = (() => {
       <div class="parts" id="rg-p" hidden>${MOY.map(([k, t]) => `<div class="part"><label for="rg-${k}">${t}</label><input id="rg-${k}" inputmode="decimal" autocomplete="off" placeholder="0,00"><button type="button" class="b contour" data-reste="${k}">Le reste</button></div>`).join('')}<p role="status" id="rg-r"></p></div>
       <div class="parts" id="rg-m" hidden><div class="part"><label for="rg-recu">Espèces reçues</label><input id="rg-recu" inputmode="decimal" autocomplete="off" placeholder="0,00"></div><div class="billets" id="rg-b" role="group" aria-label="Espèces reçues"></div><p role="status" id="rg-d"></p></div><p class="ko" role="alert" id="rg-e"></p></fieldset>`;
   const partsDe = () => MOY.map(([moyen]) => ({ moyen, cents: enCents($('#rg-' + moyen).value) }));
-  function brancherReglement(total) {
+  function brancherReglement(total, prevu) {
     let vuCash = -1; const R = $('#regl');
     const maj = () => { const m = R.querySelector('[name=m]:checked')?.value, P = partsDe(), som = P.reduce((t, p) => t + p.cents, 0), cash = m === 'especes' ? total : m === 'mixte' ? P[1].cents || 0 : 0, recu = enCents($('#rg-recu').value), r = total - som, l = $('#rg-r');
       $('#rg-e').textContent = ''; $('#rg-p').hidden = m !== 'mixte'; $('#rg-m').hidden = !(cash > 0);
@@ -77,7 +77,9 @@ window.MB = (() => {
       if (cash !== vuCash) { vuCash = cash; $('#rg-b').innerHTML = [cash, ...[500, 1000, 2000, 5000, 10000, 20000].filter(x => x > cash).slice(0, 3)].map((x, i) => `<button type="button" data-billet="${x}">${i ? x / 100 + ' €' : 'Compte juste'}</button>`).join(''); }
       const d = $('#rg-d'); d.className = !recu ? '' : recu >= cash ? 'rendre' : 'ko'; d.textContent = Number.isNaN(recu) ? 'Montant incorrect.' : !recu ? '' : recu >= cash ? `À rendre : ${euro(recu - cash)}` : `Il manque ${euro(cash - recu)}.`; };
     R.oninput = maj; R.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-      if (d.reste) { const autres = partsDe().filter(p => p.moyen !== d.reste).reduce((t, p) => t + (p.cents || 0), 0); $('#rg-' + d.reste).value = total > autres ? enTexte(total - autres) : ''; } else if (d.billet) $('#rg-recu').value = enTexte(+d.billet); maj(); }; maj();
+      if (d.reste) { const autres = partsDe().filter(p => p.moyen !== d.reste).reduce((t, p) => t + (p.cents || 0), 0); $('#rg-' + d.reste).value = total > autres ? enTexte(total - autres) : ''; } else if (d.billet) $('#rg-recu').value = enTexte(+d.billet); maj(); };
+    /* the split the customer chose in the basket: filled in, staff can change it */
+    if (prevu?.length) { R.querySelector(`[value=${prevu.length > 1 ? 'mixte' : prevu[0].moyen}]`).checked = true; if (prevu.length > 1) prevu.forEach(p => { $('#rg-' + p.moyen).value = enTexte(p.cents); }); } maj();
   }
   /** what the form says: { moyen, paiements?, recu? }, or null with the reason shown in the form */
   function lireReglement(total) {

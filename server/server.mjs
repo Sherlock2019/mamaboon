@@ -11,7 +11,7 @@ import vm from 'node:vm';
 import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
-import { creerV2, SIMU, LIVREURS, barreDe, lireBarre } from './v2.mjs';
+import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
@@ -355,7 +355,7 @@ function validerPanier(b, s, promo = false) {
 function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   if (!s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
   /* Ticket Restaurant (owner, 14 Dec 2026): an order paid at pickup, with the voucher announced to the shop */
-  const titreResto = b.methode === 'ticket'; if (titreResto) b = { ...b, methode: 'boutique' };
+  const titreResto = b.methode === 'ticket', mix = b.methode === 'mixte'; if (mix && viaCoursier) throw new Err(400, 'Ce paiement n’est pas possible pour une livraison.'); if (titreResto || mix) b = { ...b, methode: 'boutique' };
   if (b.methode === 'boutique' && !viaCoursier && !titreResto && !surPlace(s)) throw new Err(400, 'Le paiement en espèces au retrait n’est plus proposé : payez par carte ou en Ticket Restaurant.');
   if (titreResto && !viaCoursier && !fournisseurAcompte(s)) throw new Err(400, 'Le Ticket Restaurant papier au retrait ouvre bientôt, avec le paiement par carte (acompte de 50 %).');
   if (!methodesActives(s).includes(b.methode)) throw new Err(400, 'Choisissez un moyen de paiement.');
@@ -365,7 +365,7 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   const brut = lignes.reduce((t, l) => t + l.cents * l.q, 0), bonus = BONUS.remise(membre, brut), total = brut - (bonus?.cents || 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
-  const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail'), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false);
+  const mixte = mix ? lireMixte(b.mixte, total, Err) : null, nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail'), tel = texte(b.tel, 25, 'Téléphone'), note = texte(b.note, 300, 'Message', false);
   /* company and address, optional (owner, 7 Dec 2026) */
   const societe = texte(b.societe, 100, 'Entreprise', false), adresse = texte(b.adresse, 200, 'Adresse', false);
   if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) throw new Err(400, 'E-mail invalide.');
@@ -377,9 +377,9 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !HEURES[b.boutique].some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
-  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
+  return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), ...(mixte ? { mixte } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), ...(o.remiseGroupe ? { remiseGroupe: o.remiseGroupe } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), ...(o.groupe ? { groupe: { code: o.groupe.code, ord: o.groupe.ord, confirme: o.groupe.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.mixte ? { mixte: partsMixte(o) } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), ...(o.remiseGroupe ? { remiseGroupe: o.remiseGroupe } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), ...(o.groupe ? { groupe: { code: o.groupe.code, ord: o.groupe.ord, confirme: o.groupe.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
