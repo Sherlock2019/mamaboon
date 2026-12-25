@@ -29,7 +29,7 @@ export const publique = s => Object.fromEntries(Object.entries(s.tarifs || {}).m
 const NOM_MODE = { place: 'sur place', retrait: 'click & collect' };
 export function etat(s, b, C) {
   const base = C.produits(s).filter(p => p.rayon === 'trattoria' && !/^e[a-z]-/.test(p.id) && !p.masque);
-  return { boutique: b, taux: TAUX, plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), menus: !!t.menus, vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
+  return { boutique: b, taux: TAUX, formules: lu(s.formulesMidi, b) || [], plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, sous: p.sous, alcool: alcool(s, p.id, p.nom), groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), menus: !!t.menus, vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
 const prix = (v, nom, Err) => { if (v === null) return null; if (typeof v !== 'number' || !Number.isFinite(v) || v < .1 || v > 999) throw new Err(400, `${nom} : prix manquant ou invalide (entre 0,10 et 999 €).`); return Math.round(v * 100) / 100; };
 function lireTarif(f, nom, Err) {
   if (!f || typeof f !== 'object' || typeof f.vendu !== 'boolean') throw new Err(400, `${nom} : réglage incomplet.`);
@@ -41,6 +41,19 @@ export function ecrire(x, b, L, C, Err) {
   if (!L || typeof L !== 'object' || Array.isArray(L) || Object.keys(L).length > 300) throw new Err(400, 'Liste invalide.');
   const P = new Map(C.produits(x).map(p => [p.id, p])), out = {}; for (const [id, f] of Object.entries(L)) { const p = P.get(id); if (!p || p.rayon !== 'trattoria' || /^e[a-z]-/.test(id)) throw new Err(400, 'Plat inconnu.'); out[id] = lireTarif(f, p.nom, Err); }
   x.tarifs = { ...(x.tarifs || {}), [b]: { ...(x.tarifs?.[b] || {}), ...out } }; }
+
+/* ── lunch formulas of a shop: a main, then a starter, a dessert, a drink to choose; one price, or the sum of the dishes ── */
+const PARTS = ['Plat', 'Entrée', 'Dessert', 'Boisson'], RANG = { entrees: 'Entrée', desserts: 'Dessert', boissons: 'Boisson' };
+export const formulesPubliques = s => Object.fromEntries(Object.entries(s.formulesMidi || {}).map(([b, l]) => [b, l.filter(f => f.actif)]));
+export function ecrireFormules(x, b, L, C, Err) {
+  if (!Array.isArray(L) || L.length > 12) throw new Err(400, 'Douze formules au maximum.'); const P = new Map(C.produits(x).map(p => [p.id, p])), cles = new Set(); let total = 0;
+  const out = L.map(f => { const nom = typeof f?.nom === 'string' ? f.nom.replace(/\s+/g, ' ').trim() : ''; if (nom.length < 2 || nom.length > 50 || /[<>&"]/.test(nom)) throw new Err(400, 'Donnez un nom à chaque formule (2 à 50 caractères).');
+    if (f.prix !== null && !(typeof f.prix === 'number' && f.prix >= 1 && f.prix <= 25)) throw new Err(400, `${nom} : le prix doit être entre 1 et 25 €, ou vide pour la somme des plats.`); if (typeof f.actif !== 'boolean') throw new Err(400, `${nom} : réglage incomplet.`);
+    const parts = PARTS.map(n => ({ nom: n, ids: [...new Set((Array.isArray(f.parts) ? f.parts : []).find(p => p?.nom === n)?.ids || [])] })).filter(p => p.ids.length); if (parts[0]?.nom !== 'Plat' || parts.length < 2) throw new Err(400, `${nom} : choisissez au moins un plat, et une entrée, un dessert ou une boisson.`);
+    for (const p of parts) for (const id of p.ids) { const q = typeof id === 'string' && P.get(id); if (!q || q.rayon !== 'trattoria' || /^(e[a-z]|menu)-/.test(id) || (RANG[q.sous] || 'Plat') !== p.nom) throw new Err(400, `${nom} : plat inconnu.`); if (alcool(x, id, q.nom)) throw new Err(400, `${nom} : pas d’alcool dans une formule (${q.nom}).`); }
+    const n = parts.reduce((t, p) => t * p.ids.length, 1); total += n; if (total > 600) throw new Err(400, 'Trop de choix : 600 combinaisons au maximum par boutique.');
+    let cle = /^[a-z0-9][a-z0-9-]{0,29}$/.test(f.cle || '') ? f.cle : plat(nom).replace(/ /g, '-').slice(0, 26).replace(/-$/, '') || 'formule'; for (let i = 2, c = cle; cles.has(cle); i++) cle = `${c}-${i}`; cles.add(cle); return { cle, nom, prix: f.prix === null ? null : Math.round(f.prix * 100) / 100, actif: f.actif, parts }; });
+  x.formulesMidi = { ...(x.formulesMidi || {}), [b]: out }; }
 
 /* ── price list, CSV ── */
 export const plat = t => String(t || '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\bda lat\b/g, 'dalat').replace(/\bsai gon\b/g, 'saigon').replace(/\bha noi\b/g, 'hanoi').replace(/\bhoi an\b/g, 'hoian');

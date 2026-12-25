@@ -91,7 +91,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
       mois: { mois, ca: r2(caMois), achats: r2(achats), salaires: r2(salaires), salairesEstimes: estimes, autres: r2(autres), resultat: r2(caMois - achats - salaires - autres), aPayer },
       stock: { plats: dispo, ingredients, lots: (g.lots || []).slice(-20).map(l => ({ recette: l.recette, qte: l.qte, jour: l.jour, dlc: l.dlc, statut: l.statut })) },
       carte: CARTE.map(c => ({ section: c.nom, plats: (c.plats || []).map(p => ({ nom: p.nom, prix: p.prix, vegetal: !!p.vegetal, allergenes: p.allergenes || '', indispo: !!p.indispo })) })),
-      formules: FORMULES.map(f => ({ nom: f.nom, prix: f.prix, desc: f.desc })), menusEquipe: MENUS_EQUIPE.map(m => ({ nom: m.nom, prix: m.prix })),
+      formules: FORMULES.map(f => ({ nom: f.nom, prix: f.prix, desc: f.desc })), menusEquipe: MENUS_EQUIPE.filter(m => !m.neuf).map(m => ({ nom: m.nom, prix: m.prix })),
       recettes: (g.recettes || []).map(r => ({ nom: r.nom, prix: r.prix, lot: r.lot, parJour: r.parJour, lignes: r.lignes })), preparations: (g.preparations || []).map(p => ({ nom: p.nom, qte: p.qte, unite: p.unite, lignes: p.lignes })),
       fournisseurs: [...new Set((g.ingredients || []).map(i => i.fournisseur).filter(Boolean))], commandesFournisseurs: (g.commandes || []).slice(-15).map(c => ({ jour: c.jour, fournisseur: c.fournisseur, statut: c.statut || '', lignes: (c.lignes || []).length })),
       clients: (() => { if (!CLUB) return null; const t = CLUB.tableau({ de: de, a: auj }); return { periode: t.periode, kpi: t.kpi, canaux: t.canaux, boutiques: t.boutiques, club: t.club, regles: t.regles, produits: t.produits,
@@ -137,7 +137,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     T('ventes', 'Ventes de Boon Brain (commandes payées du site + caisse importée)', 'date boutique canal plat quantite total_ttc_eur tva_pct', V.map(l => [l.d, shop(l.b), l.c, l.p, l.q, r2((l.m || 0) / 100), tvaVente(l)]), 'c’est la base du chiffre d’affaires affiché dans Boon Brain');
     /* menu */
     T('carte', 'Carte du site, prix du jour', 'id rayon plat format prix_eur vegetal en_vente masque description', produits(s).map(p => [p.id, p.sous || p.rayon, p.nom, p.format, p.prix, !!p.vegetal, vendable(p.id, s), !!p.masque, net(p.desc)]), 'aucune information allergène n’est saisie dans le back-office : ne jamais en déduire une');
-    T('formules', 'Formules et menus équipe', 'type nom prix_eur description', [...FORMULES.map(f => ['formule', f.nom, f.prix, net(f.desc)]), ...MENUS_EQUIPE.map(m => ['menu équipe', m.nom, m.prix, net(m.desc)])]);
+    T('formules', 'Formules et menus équipe', 'type nom prix_eur description', [...FORMULES.map(f => ['formule', f.nom, f.prix, net(f.desc)]), ...MENUS_EQUIPE.filter(m => !m.neuf).map(m => ['menu équipe', m.nom, m.prix, net(m.desc)])]);
     /* kitchen and stock */
     T('ingredients', 'Ingrédients et stock', 'id nom unite stock_sophia stock_antibes prix_achat_ht fournisseur delai_jours lot_achat rendement_pct dlc boutique cycle', G('ingredients').map(i => [i.id, i.nom, i.unite, i.stocks ? i.stocks.sophia : i.stock, i.stocks?.antibes ?? 0, i.prix, net(i.fournisseur), i.delai, i.lot, i.rendement, i.dlc, shop(i.boutique), i.cycle]), 'stock en g, ml ou pièces ; prix d’achat HT par kg, litre ou pièce');
     T('prix-achat-historique', 'Historique des prix d’achat', 'ingredient date prix_ht', G('ingredients').flatMap(i => (i.historique || []).map(h => [i.nom, h[0], h[1]])));

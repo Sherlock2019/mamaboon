@@ -18,7 +18,7 @@ export function creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA
   for (const s of CARTE) for (const p of s.plats) { parId.set(p.id, s.id); parNom.set(String(p.nom).toLowerCase(), s.id); }
   const repas = new Set([...FORMULES, ...MENUS_EQUIPE].map(x => x.id).filter(Boolean));
   /** a main dish (one meal) or not: drinks, desserts, starters and extras are not meals */
-  const estRepas = (id, nom) => repas.has(id) || /^(formule|equipe|menu)/i.test(id || '') || PLATS_PRINCIPAUX.has(parId.get(id) || parNom.get(String(nom || '').toLowerCase()) || '');
+  const estRepas = (id, nom) => repas.has(id) || /^(ef-|formule|equipe|menu)/i.test(id || '') || PLATS_PRINCIPAUX.has(parId.get(id) || parNom.get(String(nom || '').toLowerCase()) || '');
   const regles = (s = reglages()) => { const c = s.club || {}; const st = Array.isArray(c.statuts) && c.statuts.length ? c.statuts : STATUTS_DEF; return { statuts: [...st].sort((a, b) => a.seuil - b.seuil), points: Number(c.pointsParEuro) > 0 ? Number(c.pointsParEuro) : 1 }; };
   const comptes = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'clients.json'), 'utf8')); } catch { return []; } };
   const tel = t => { const d = String(t || '').replace(/[^\d+]/g, ''); return d.startsWith('+33') ? '0' + d.slice(3) : d.startsWith('0033') ? '0' + d.slice(4) : d; };

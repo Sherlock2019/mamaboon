@@ -108,7 +108,7 @@ const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(
 const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
 const enMin = h => +h.slice(0, 2) * 60 + +h.slice(3), enH = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const plusJours = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * JOUR_MS).toISOString().slice(0, 10), jourSem = d => new Date(d + 'T12:00:00Z').getUTCDay();
-const REPAS = /^(eq-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/;
+const REPAS = /^(eq-|ef-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/;
 export const nbRepas = l => l.reduce((t, x) => t + (REPAS.test(x.id) ? x.q : 0), 0);
 
 export function creerV2(C) {

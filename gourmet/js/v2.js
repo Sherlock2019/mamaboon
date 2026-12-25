@@ -343,7 +343,7 @@ window.MBV2 = (() => {
     plus() { const l = idees(Object.keys(P())[0]).slice(0, 3); return l.length ? `<h3>${T('Un petit plus ?', 'Something extra?')}</h3><ul class="v2-mini">${l.map(x => `<li><span>${esc(X.produit(x).nom)}</span><b>${eu(pr(x))}</b><button type="button" class="v2-plus" data-v2-q="${x}" data-d="1" aria-label="${T('Ajouter', 'Add')} ${esc(X.produit(x).nom)}">+</button></li>`).join('')}</ul>` : ''; },
     frais() { return this.mode !== 'retrait' && this.liv?.ok ? this.liv.frais || 0 : 0; },
     methodes() { const r = reglage(), cou = this.mode === 'coursier', l = cou ? ['coursier']   : [...r.carte]; if (this.mode === 'retrait' && r.surPlace) l.push('boutique', 'mixte') /* back for the test period, switch in Admin › Paiements (owner, 19 Dec 2026) */; if (this.mode === 'retrait' && r.payRetrait && (r.acompte || r.surPlace)) l.push('ticket') /* 50 % card deposit once a card provider is live (owner, 19 Dec 2026); until then without deposit, with paying in the shop (owner, 24 Dec 2026) */; if (C.facture) l.push('facture'); return l; },
-    repas() { return Object.entries(P()).reduce((t, [id, q]) => t + (/^(eq-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/.test(id) ? q : 0), 0); },
+    repas() { return Object.entries(P()).reduce((t, [id, q]) => t + (/^(eq-|ef-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/.test(id) ? q : 0), 0); },
     ouvrir() {
       if (!nb()) return this.vide(); ev('caisse'); caisseOuverte = true; const m = X.lire('v2-moi', {}), eq = NB_EQUIPE(P()), r = reglage(); this.d = m; { const l = r.coursiers || [], c = X.lire('v2-coursier', ''); this.cou = l.includes(c) ? c : l[0] || ''; this.mode = mode() !== 'livraison' ? 'retrait' : r.livraison.ouverte && !l.includes(c) ? 'livraison' : this.cou ? 'coursier' : 'retrait'; } const choisi = this.mode === 'coursier' ? 'c-' + this.cou : this.mode;
       const modes = [...(r.retrait || r.mangerSurPlace ? [['retrait', r.retrait ? T('Retrait en boutique', 'Pickup at the shop') : T('Sur place', 'Eat in'), X.shop().adresse]] : []), ...(r.coursiers || []).map(k => ['c-' + k, T('Livraison par ', 'Delivery by ') + COURS()[k][2], COURS()[k][3]]), ...(r.livraison.ouverte ? [['livraison', T('Livraison', 'Delivery'), T('À votre adresse', 'To your address')], ...(r.livraison.entreprise.actif ? [['entreprise', T('Livraison entreprise', 'Office delivery'), T(`Dès ${eu(cents(r.livraison.entreprise.min))}, à commander ${r.livraison.entreprise.delaiH} h avant`, `From ${eu(cents(r.livraison.entreprise.min))}, order ${r.livraison.entreprise.delaiH} h ahead`)]] : [])] : [])];
@@ -422,7 +422,7 @@ window.MBV2 = (() => {
   /* ── V3 basket (owner, 24 Dec 2026): basket on the left, reception and payment on the right, three steps on phones. MamaBoon picks the
      courier; the full price is known before ordering. Changes only what differs from the V2 checkout above; V2 and the kiosk keep theirs. ── */
   const estP3 = () => !!window.MB_V3 && !KIOSQUE, tarifP = () => reglage().tarif || { ouvert: false, bandes: [], km: 0 };
-  const EST_REPAS = id => /^(boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/.test(id);
+  const EST_REPAS = id => /^(ef-|boons-|banhmi-|coms-|menu-banhbao|aussi-1|t-)/.test(id);
   const PANIER3 = {
     p3: true, etape: 1,
     /* « Last Minute Promotion » part of the basket: paid as it is, outside every discount and delivery step */

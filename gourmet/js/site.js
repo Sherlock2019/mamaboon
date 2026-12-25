@@ -527,7 +527,8 @@
       <p class="prix">${euro(c.prix)}</p>${budget ? `<p class="reste-b"></p>` : ''}${btnAjout(c.ids.join(','))}</div></article>`;
   };
   /* choice or add-on changed: price, photo, remaining budget and basket button follow */
-  const majFormule = a => {
+  const majFormule = (a, k) => {
+    if (a.dataset.midi) return majMidi(a, k);
     const m = FORMULES.find(x => x.cle === a.dataset.f), bt = a.querySelector('[data-ajout]'), b = +a.dataset.budget || 0, r = a.querySelector('.reste-b');
     let prix = 0;
     if (m) {
@@ -544,15 +545,25 @@
   const lireBudget = () => { const v = parseFloat(String($('#budget').value).replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 100) / 100 : 0; };
   /* formulas with only the choices that pass the dish filter (each choice keeps its index), sorted by price */
   const formulesF = () => fpTri(formules().map(m => { const choix = m.choix.map((c, i) => ({ ...c, i })).filter(c => fpOkIds(c.ids)); return choix.length ? { ...m, choix, prix: Math.min(...choix.map(c => c.prix)) } : null; }).filter(Boolean), m => m.prix);
-  const tousMenus = () => { const l = formulesF(); return l.length ? `<div class="formules quatre">${l.map(m => carteFormule(m)).join('')}</div>` : `<p class="fp-vide">${fpVide()}</p>`; };
+  /* lunch formulas of the chosen shop (Jeff, 25 Dec 2026), under 25 €: one list per choice; the server works out the price again */
+  const midis = budget => ((CONFIG.formulesMidi || {})[boutique] || []).map(f => { const l = MENUS_EQUIPE.filter(m => m.midi === f.cle && !m.masque && (!CONFIG.vente || enVente(m.id)) && fpOkIds(m.ids) && (!budget || m.prix <= budget)); return l.length ? { ...f, l, prix: Math.min(...l.map(m => m.prix)) } : null; }).filter(Boolean);
+  const photosMidi = ids => ids.map(platCarte).map(p => p && photoPlat(p)).filter(Boolean).slice(0, 2).map(u => `<span><img src="${esc(u)}" alt=""></span>`).join('');
+  const carteMidi = (f, budget) => { const m = f.l.find(x => x.prix === f.prix);
+    return `<article class="formule midi" data-midi="${f.cle}"${budget ? ` data-budget="${budget}"` : ''}><div class="f-photos n2">${photosMidi(m.ids)}</div><div class="f-corps"><h4>${esc(f.nom)}</h4>${f.parts.map((p, i) => { const o = p.ids.filter(id => f.l.some(x => x.ids[i] === id)); return `<label class="f-sel"><span>${p.nom}</span><select data-part="${i}">${o.map(id => `<option value="${id}"${id === m.ids[i] ? ' selected' : ''}>${platCarte(id).nom}</option>`).join('')}</select></label>`; }).join('')}<p class="prix">${euro(m.prix)}</p>${budget ? '<p class="reste-b"></p>' : ''}${btnAjout(m.id)}</div></article>`; };
+  const blocMidi = (l, budget) => l.length ? `<h3 class="midi-t">Formules du midi, moins de 25 €</h3><div class="formules">${l.map(f => carteMidi(f, budget)).join('')}</div>` : '';
+  const majMidi = (a, k) => { const b = +a.dataset.budget || 0, f = midis(b).find(x => x.cle === a.dataset.midi); if (!f) return; const s = [...a.querySelectorAll('[data-part]')], v = s.map(x => x.value), pareil = m => m.ids.reduce((t, id, i) => t + (id === v[i] ? (String(i) === String(k) ? 10 : 1) : 0), 0);
+    /* the exact choice, else (above 25 €) the closest one that keeps what was just picked */
+    const m = f.l.reduce((x, y) => pareil(y) > pareil(x) ? y : x); s.forEach((x, i) => { x.value = m.ids[i]; }); a.querySelector('.prix').textContent = euro(m.prix); a.querySelector('.f-photos').innerHTML = photosMidi(m.ids); a.querySelector('[data-ajout]').dataset.ajout = m.id;
+    if (b) a.querySelector('.reste-b').innerHTML = `<span class="ticket">${euro(Math.round((b - m.prix) * 100) / 100)}</span> <span>restent sur votre budget</span>`; };
+  const tousMenus = () => { const l = formulesF(), M = midis(); return blocMidi(M) + (M.length && l.length ? '<h3 class="midi-t">Menus plat et boisson</h3>' : '') + (l.length ? `<div class="formules quatre">${l.map(m => carteFormule(m)).join('')}</div>` : M.length ? '' : `<p class="fp-vide">${fpVide()}</p>`); };
   function trouver() {
     const b = lireBudget(), z = $('#resultats'), msg = $('#calc-msg');
     if (!b) { msg.textContent = 'Indiquez votre budget en euros, par exemple 15.'; $('#budget').focus(); return; }
-    const l = formulesF().filter(m => m.prix <= b);
-    const seuls = l.length ? [] : fpTri(platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).filter(p => p.prix <= b && fpOkPlat(p.id)), p => p.prix).map(p => ({ seul: true, nom: p.nom, prix: p.prix, choix: [{ court: '', ids: [p.id], prix: p.prix }] }));
-    const n = l.length || seuls.length;
-    msg.textContent = l.length ? `${n} menu${n > 1 ? 's' : ''} pour votre budget de ${euro(b)}` : seuls.length ? `Pas de menu complet à ce prix, mais ${n} plat${n > 1 ? 's' : ''} pour ${euro(b)}` : fpActif() ? fpVide() : `Le premier plat est à ${euro(Math.min(...platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).map(p => p.prix)))}. Essayez un budget un peu plus grand.`;
-    z.innerHTML = n ? `<div class="formules">${(l.length ? l : seuls).map(m => carteFormule(m, b)).join('')}</div><p class="tout"><button class="lien" id="voir-tout">Voir tous les menus</button></p>` : '';
+    const l = formulesF().filter(m => m.prix <= b), M = midis(b), nm = l.length + M.length;
+    const seuls = nm ? [] : fpTri(platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).filter(p => p.prix <= b && fpOkPlat(p.id)), p => p.prix).map(p => ({ seul: true, nom: p.nom, prix: p.prix, choix: [{ court: '', ids: [p.id], prix: p.prix }] }));
+    const n = nm || seuls.length;
+    msg.textContent = nm ? `${n} menu${n > 1 ? 's' : ''} pour votre budget de ${euro(b)}` : seuls.length ? `Pas de menu complet à ce prix, mais ${n} plat${n > 1 ? 's' : ''} pour ${euro(b)}` : fpActif() ? fpVide() : `Le premier plat est à ${euro(Math.min(...platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).map(p => p.prix)))}. Essayez un budget un peu plus grand.`;
+    z.innerHTML = n ? `${blocMidi(M, b)}<div class="formules">${(nm ? l : seuls).map(m => carteFormule(m, b)).join('')}</div><p class="tout"><button class="lien" id="voir-tout">Voir tous les menus</button></p>` : '';
     $$('.formule', z).forEach(majFormule);
     if ($('#voir-tout')) $('#voir-tout').onclick = () => { z.innerHTML = tousMenus(); msg.textContent = ''; };
     majChoix();
@@ -572,7 +583,7 @@
     $('#budget').oninput = majChoix;
     $('#tickets').addEventListener('change', e => {
       const a = e.target.closest('.formule'), i = e.target.closest('[data-idee]');
-      if (a) return majFormule(a);
+      if (a) return majFormule(a, e.target.dataset.part);
       if (i) { const c = IDEES.filter(m => m.choix.length)[i.dataset.idee].choix[e.target.value]; i.querySelector('strong').textContent = euro(c.prix); i.querySelector('[data-ajout]').dataset.ajout = c.ids.join(','); }
     });
     $('#tickets').addEventListener('click', e => {
@@ -590,7 +601,7 @@
   }
   const prixDe = id => platCarte(id).prix;
   const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
-  const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
+  const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${midis().map(f => `<li><span>${esc(f.nom)}</span><b>${euro(f.prix)}</b></li>`).join('')}${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
   /* ── team menus: 4, 6, 8 or 10 people ── */
   const equipeMenus = () => MENUS_EQUIPE.filter(m => !m.boisson && !m.masque && (!CONFIG.vente || enVente(m.id)));
   const EXTRAS_EQ = [['b', 'Boissons en plus', 'boisson'], ['e', 'Entrées en plus', 'entrée'], ['d', 'Desserts en plus', 'dessert']];
@@ -1607,7 +1618,7 @@
     for (let i = TRAITEUR.length - 1; i >= 0; i--) if (TRAITEUR[i].masque) TRAITEUR.splice(i, 1);
     { const tous = CARTE.flatMap(s => s.plats);
       TRAITEUR.forEach(t => { const d = tous.find(p => p.id === t.id); if (d) t.prix = d.prix; });
-      EXTRAS_NEUFS(CARTE.flatMap(s => s.plats.filter(p => p.nouveau && p.prix && !(CONFIG.fiches || {})[p.id]?.al).map(p => ({ id: p.id, nom: p.nom, sous: s.id })))); REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); MENUS_EQUIPE.forEach(m => { if (m.cat && tous.some(p => p.id === m.ids[0] && p.indispo)) m.masque = true; }); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
+      EXTRAS_NEUFS(CARTE.flatMap(s => s.plats.filter(p => p.nouveau && p.prix && !(CONFIG.fiches || {})[p.id]?.al).map(p => ({ id: p.id, nom: p.nom, sous: s.id }))), CHOIX_MIDI((CONFIG.formulesMidi || {})[boutique], boutique, id => tous.find(p => p.id === id)?.nom || id)); REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); MENUS_EQUIPE.forEach(m => { if (m.cat && tous.some(p => p.id === m.ids[0] && p.indispo)) m.masque = true; }); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
     [...CARTE.flatMap(s => s.plats), ...TRAITEUR].forEach(p => { const f = (CONFIG.fiches || {})[p.id]; if (!f) return; p.allergenes = f.a.join(', ') || (f.v ? (LANGUE === 'en' ? 'none of the 14 declared allergens' : 'aucun des 14 allergènes à déclarer') : ''); p.origine = f.o || ''; p.viande = !!f.vi; p.alcool = !!f.al; });
     /* sold only inside the menus: out of the à la carte lists, still found by id (menus, basket, pictures) */
     CARTE.forEach(s => { const l = s.plats.filter(p => p.menuSeul); if (l.length) { HORS_CARTE.push({ id: s.id, nom: s.nom, plats: l }); s.plats = s.plats.filter(p => !p.menuSeul); } }); for (let i = TRAITEUR.length - 1; i >= 0; i--) if (horsCarte(TRAITEUR[i].id)) TRAITEUR.splice(i, 1);
