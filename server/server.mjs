@@ -915,6 +915,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/v2/fiches') { if (m === 'POST') { const d = await lireJson(req); return envoyer(LEGAL.etat(sauver(x => LEGAL.ecrire(x, d, CARTE, PLATS, Err)), CARTE, PLATS)); } return envoyer(LEGAL.etat(s, CARTE, PLATS)); }
     if (p === '/api/admin/v2/enseigne') { if (m === 'POST') { const n = ENS.lireEnseigne(await lireJson(req), Err); return envoyer(ENS.etat(sauver(x => { x.enseigne = n; }), BOUTIQUES)); } return envoyer(ENS.etat(s, BOUTIQUES)); }
     /* add, change or remove a shop (Jeff, 25 Dec 2026). The address is looked up on the national address base for the delivery distances. */
+    if (m === 'POST' && p === '/api/admin/v2/adresses') { const d = await lireJson(req); return envoyer({ lieux: await V2.chercherLieux(d.q, d.ville) }); }
     if (m === 'POST' && p === '/api/admin/v2/boutique') { const d = await lireJson(req), b = d.boutique || '', lieu = async a => (await V2.localiser(a, 'sophia')).point || null; let id = b;
       if (d.action === 'ajouter') { const c = ENS.lireCoordonnees(d, Err), pt = await lieu(c.adresse); sauver(x => { id = ENS.ajouterBoutique(x, c, pt, BOUTIQUES, Err); }); }
       else if (!estBtq(b)) throw new Err(400, 'Boutique inconnue.');

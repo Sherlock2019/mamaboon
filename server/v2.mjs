@@ -181,6 +181,20 @@ export function creerV2(C) {
     return out;
   }
 
+  /* ── back office: address search while typing (Jeff, 25 Dec 2026) ── streets and known places of the French national service.
+     A place has no street number there: the nearest address is looked up. The shop's name is tried as the town first. */
+  const lieux = new Map();
+  async function chercherLieux(q, ville = '') {
+    const net = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 100), a = net(q), v = net(ville).slice(0, 40), c = (a + '|' + v).toLowerCase(); if (a.length < 3) return []; if (lieux.has(c)) return lieux.get(c);
+    const [lon, lat] = COORD.sophia, ask = async (u, o) => { const r = await fetch(u + '?' + new URLSearchParams(o), { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).features || []; };
+    const adr = f => { const p = f?.properties; return p?.postcode && p.city && p.name && ['housenumber', 'street', 'locality'].includes(p.type) ? `${p.name}, ${p.postcode} ${p.city}` : ''; }, out = [], met = (adresse, lieu = '') => { if (adresse && out.length < 6 && !out.some(x => x.adresse === adresse && x.lieu === lieu)) out.push({ adresse, lieu }); };
+    const Q = [...new Set([v && !a.toLowerCase().includes(v.toLowerCase()) ? `${a} ${v}` : a, a])], num = /^\d/.test(a), sur = p => p.then(x => x, e => { console.error('recherche adresse', e.message); return null; });
+    const R = await Promise.all(Q.map(async x => { const [A, P] = await Promise.all([sur(ask(GEO, { q: x, index: 'address', limit: '4', lon, lat })), num ? [] : sur(ask(GEO, { q: x, index: 'poi', limit: '3', lon, lat }))]); if (!A && !P) return null;
+      const L = await Promise.all((P || []).filter(f => f.properties?.toponym && f.properties.score >= .5).map(async f => { const [x1, y1] = f.geometry.coordinates; return [adr((await sur(ask(GEO.replace(/search$/, 'reverse'), { lon: x1, lat: y1, index: 'address', limit: '1' })))?.[0]), String(f.properties.toponym)]; })); return { A: (A || []).filter(f => f.properties?.score >= .5), L }; }));
+    if (R.every(x => !x)) throw new Err(502, 'La recherche d’adresses ne répond pas. Tapez l’adresse complète à la main.');
+    for (const x of R) if (x && !out.length) { /* without the town only when the town gave nothing */ for (const l of x.L) met(...l); for (const f of x.A) met(adr(f)); }
+    if (lieux.size > 500) lieux.clear(); lieux.set(c, out); return out; }
+
   /* ── address → distance → zone ── */
   const geo = new Map();
   async function localiser(adresse, b) {
@@ -447,7 +461,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { livraisonOuverte: autoOuvert, creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(COORD[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
+  return { livraisonOuverte: autoOuvert, creneaux, localiser, chercherLieux, devisAuto, kmDe: (b, pt) => Math.round(km(COORD[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */
