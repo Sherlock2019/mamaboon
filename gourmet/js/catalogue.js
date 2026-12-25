@@ -481,7 +481,12 @@ let REMISE_EQUIPE = 10;
 const TAILLES_EQUIPE = [4, 6, 8, 10];
 const MENUS_EQUIPE = FORMULES.flatMap(m => m.choix.map((c, i) => ({ id: 'eq-' + m.cle + '-' + i, formule: m.nom, court: c.court, ids: c.ids, nom: m.nom + (c.court ? ' ' + c.court : '') + ', menu équipe' })));
 /* extra drinks of a team, at the team discount: no alcohol, one per person at most (checked by the server too) */
-[['b', 'boissons'], ['e', 'entrees'], ['d', 'desserts']].forEach(([cat, sec]) => CARTE.find(x => x.id === sec).plats.filter(p => p.prix && !p.indispo && !/bacho/i.test(p.nom)).forEach(p => MENUS_EQUIPE.push({ id: 'e' + cat + '-' + p.id, cat, boisson: p.nom, ids: [p.id], nom: p.nom + ', menu équipe' })));
+[['b', 'boissons'], ['e', 'entrees'], ['d', 'desserts']].forEach(([cat, sec]) => CARTE.find(x => x.id === sec).plats.filter(p => p.prix && !/bacho/i.test(p.nom)).forEach(p => MENUS_EQUIPE.push({ id: 'e' + cat + '-' + p.id, cat, boisson: p.nom, ids: [p.id], nom: p.nom + ', menu équipe' })));
+/* the dishes created in the back office (a shop's imported menu) are extras of a team too: called again when they change, on the site and on the server */
+const EXTRAS_NEUFS = l => { for (let i = MENUS_EQUIPE.length - 1; i >= 0; i--) if (MENUS_EQUIPE[i].neuf) MENUS_EQUIPE.splice(i, 1);
+  l.forEach(p => { const cat = { boissons: 'b', entrees: 'e', desserts: 'd' }[p.sous]; if (cat) MENUS_EQUIPE.push({ id: 'e' + cat + '-' + p.id, cat, boisson: p.nom, ids: [p.id], nom: p.nom + ', menu équipe', neuf: true }); }); };
+/* dishes a shop sells only inside its menus (Ticket Restaurant, team), not à la carte: [{ id, nom, plats }], filled by the page */
+const HORS_CARTE = [];
 const BOISSONS_EQUIPE_OK = items => ['eb-', 'ee-', 'ed-'].every(px => Object.entries(items).reduce((t, [id, q]) => t + (id.startsWith(px) ? q : 0), 0) <= NB_EQUIPE(items));
 const PRIX_EQUIPE = (plein, remise) => Math.round(Math.round(plein * 100) * (100 - remise) / 100) / 100;
 /* Mama Mango Coco already has its price with a formula (AJOUT): a team never pays more */
@@ -577,11 +582,11 @@ const PHOTOS_AUSSI = ['traiteur/pho', 'carte/aussi-1', 'traiteur/baie-halong', '
 
 /* Everything from the trattoria that has a price and can go in the basket */
 const PLATS_VENTE = () => [
-  ...CARTE.flatMap(s => s.plats.filter(p => p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: p.prix, format: '1 part', rayon: 'trattoria', sous: s.id, plat: true, photo: p.nouveau ? p.photo : p.photo || (s.id === 'aussi' ? (PHOTOS_AUSSI[p.id.split('-')[1]] ? 'assets/' + PHOTOS_AUSSI[p.id.split('-')[1]] + (PHOTOS_AUSSI[p.id.split('-')[1]].includes('.') ? '' : '.webp') : '') : 'assets/carte/' + p.id + '.webp'), dessin: 'bol', couleur: '#88c013' }))),
+  ...[...CARTE, ...HORS_CARTE].flatMap(s => s.plats.filter(p => p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: p.prix, format: '1 part', rayon: 'trattoria', sous: s.id, plat: true, photo: p.nouveau ? p.photo : p.photo || (s.id === 'aussi' ? (PHOTOS_AUSSI[p.id.split('-')[1]] ? 'assets/' + PHOTOS_AUSSI[p.id.split('-')[1]] + (PHOTOS_AUSSI[p.id.split('-')[1]].includes('.') ? '' : '.webp') : '') : 'assets/carte/' + p.id + '.webp'), dessin: 'bol', couleur: '#88c013' }))),
   ...TRAITEUR.filter(t => t.id && t.id.startsWith('t-')).map(t => ({ id: t.id, nom: t.nom, vn: '', desc: t.desc, prix: t.prix, format: '1 part', rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo })),
   { id: MENU_BANH_BAO.id, nom: MENU_BANH_BAO.nom, vn: '', desc: MENU_BANH_BAO.lignes.join(', '), prix: MENU_BANH_BAO.prix, format: '1 menu', rayon: 'trattoria', sous: 'menus', plat: true, photo: MENU_BANH_BAO.photo || '', dessin: 'bao', couleur: '#fffaf0' },
   { id: AJOUT.id, nom: AJOUT.nom, vn: '', desc: AJOUT.desc, prix: AJOUT.prix, format: '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: AJOUT.photo || 'assets/carte/desserts-1.webp', dessin: 'bol', couleur: '#88c013' },
-  ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: m.cat === 'b' ? '1 boisson' : m.cat ? '1 part' : '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
+  ...MENUS_EQUIPE.filter(m => !m.masque).map(m => ({ id: m.id, nom: m.nom, vn: '', desc: '', prix: m.prix, format: m.cat === 'b' ? '1 boisson' : m.cat ? '1 part' : '1 repas', rayon: 'trattoria', sous: 'menus', plat: true, photo: m.neuf || m.ids[0] === MENU_BANH_BAO.id ? '' : 'assets/carte/' + m.ids[0] + '.webp', dessin: 'bao', couleur: '#fffaf0' }))
 ];
 /* Rejoindre MamaBoon (owner, 2 Dec 2026). Example posts: titles, contracts and dates to confirm by MamaBoon. */
 const RECRUTEMENT = [

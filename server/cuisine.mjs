@@ -227,7 +227,7 @@ export function creerCuisine(C) {
   /* same picture as the site: an uploaded photo, else the real photo, unless the admin chose drawings */
   const photoV3 = (x, s) => !/^(\/|https:)/.test(x.photo || '') && s.imagesPlats !== 'dessins' && V3_CARTE.reelles.includes(x.id) ? `assets/carte-photo/${x.id}.webp` : x.photo || '';
   const enVente = s => produits(s).filter(p => !p.masque && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id) /* team-menu prices */);
-  const absent = (ids, s) => Object.keys(BOUTIQUES).filter(b => ids.some(id => (t => t && (t.vendu === false || (t.place === null && t.retrait === null)))(s.tarifs?.[b]?.[id])) || ids.some(id => V3_CARTE.absents.includes(id) || (s.v2?.boutiques?.[b]?.indispo || []).includes(id)));
+  const absent = (ids, s) => Object.keys(BOUTIQUES).filter(b => ids.some(id => (t => t && (t.vendu === false || (t.place === null && t.retrait === null)))(s.tarifs?.[b]?.[id])) || ids.some(id => (V3_CARTE.absents.includes(id) && !s.tarifs?.[b]?.[id]) /* a shop's own list wins over the catalogue file */ || (s.v2?.boutiques?.[b]?.indispo || []).includes(id)));
   /* « Menu Ticket Resto » and « Menu d'équipe » at the counter (owner, 19 Dec 2026): the site's formulas and team menus, with today's prices */
   function menusCaisse(s) {
     const l = produits(s), v = id => l.find(x => x.id === id && !x.masque && x.prix > 0 && venteOk(id, s)), ct = id => Math.round(v(id).prix * 100), a = v(AJOUT.id) && v(AJOUT.base);

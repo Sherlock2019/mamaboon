@@ -1689,3 +1689,4 @@ body[data-livraison=non] :is([data-iv=retrait],[data-v2-mode=retrait]){padding-l
 .ouvert.ferme::before{background:#f7c934!important}
 body:not([data-alcool=oui]) .cas-alcool{display:none!important}
 /* address of the chosen shop in the top bar, computers (owner, 25 Dec 2026) */.barre #adresse-b{display:none}@media(min-width:1240px){.barre #adresse-b{display:block;flex:0 1 205px;min-width:130px;max-width:205px;margin:0!important;white-space:normal;text-wrap:balance;font:700 14.5px/1.2 var(--texte);text-decoration:none}.barre #adresse-b:hover{text-decoration:underline}}@media(min-width:1240px) and (max-width:1500px){.barre #adresse-b{font-size:13px}}
+/* the other pages also have « Où nous trouver » and the hours in this bar: room for the address from 1700 px only */@media(max-width:1699px){body:not(.v1-accueil) .barre #adresse-b{display:none}}

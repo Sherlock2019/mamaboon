@@ -9,7 +9,7 @@ window.MBV2 = (() => {
 
   /* ── dishes ── */
   const PLATS = () => CARTE.flatMap(s => s.plats.map(p => ({ ...p, sec: s.id })));
-  const plat = id => PLATS().find(p => p.id === id);
+  const plat = id => PLATS().find(p => p.id === id) || HORS_CARTE.flatMap(s => s.plats.map(p => ({ ...p, sec: s.id }))).find(p => p.id === id);
   const PORC = /porc|pork|jambon|\bham\b|lardon|bacon/i, VIANDE = /porc|pork|poulet|chicken|b(œ|oe)uf|beef|canard|duck|crevette|shrimp|poisson|jambon|\bham\b/i, VEGE = /tofu|végé|vegan|vegetarian/i;
   const txt = p => p.nom + ' ' + (p.desc || '');
   const cote = p => ['desserts', 'boissons'].includes(p.sec), aPorc = p => PORC.test(txt(p)), estVege = p => p.vegetal || (VEGE.test(txt(p)) && !VIANDE.test(txt(p)));
@@ -232,7 +232,7 @@ window.MBV2 = (() => {
   const bienvenue = () => `<section class="v2-bienv"><img class="v2-bv-logo logo-m" src="${esc(MARQUE().logo)}" alt="${esc(MARQUE().nom)}"><p class="v2-bv-pill">${T('Traiteur vietnamien à ' + VILLES(), 'Vietnamese caterer in ' + VILLES(' and '))}</p>
     <h1>${T('Le Meilleur du <em>Vietnam</em> et de la <em>France</em> dans votre assiette', 'The best of <em>Vietnam</em> and <em>France</em> on your plate')}</h1><p class="v2-bv-txt">${T('Boons, bánh mì, phở et nems préparés dans nos cuisines, à emporter' + (OUVERT('livraison') ? ' ou en livraison.' : '.'), 'Boons, bánh mì, phở and nems made in our kitchens, to take away' + (OUVERT('livraison') ? ' or delivered.' : '.'))}</p><div class="v2-bv-ou"><a class="v3-ou" href="boutiques.html">${SVG(I.lieu)}${T('Où nous trouver', 'Find us')}</a></div></section>`;
   function accueil() {
-    const ved = C.vedettes.filter(id => plat(id)?.prix && dispo(id));
+    const ved = C.vedettes.filter(id => PLATS().some(p => p.id === id && p.prix) && dispo(id));
     /* owner, 13 Dec 2026: a carousel of the best sellers above the title; tap a dish to open it, + to add it */
     const caro = ved.length ? `<div class="v2-caro" id="v2-caro" aria-label="${T('Nos meilleures ventes', 'Our bestsellers')}"><ul>${(V3 ? l => l.map(([, h]) => h).join('') : caroMix)(ved.map(id => { const p = plat(id); return [p, `<li data-id="${p.id}"><button type="button" class="v2-voir" data-v2-fiche="${p.id}"><span class="v2-img">${photoH(p.id)}</span><b>${esc(nomCourt(p))}</b><span class="v2-prix">${eu(cents(p.prix))}</span></button>${ajoutable(p.id)}</li>`]; }))}</ul></div>` : '';
     const court = V3 ? T('Régalez-vous en 2 étapes', 'Enjoy your meal in 2 steps') : T('Votre repas en 2 étapes', 'Your meal in 2 steps');

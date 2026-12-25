@@ -24,7 +24,7 @@ import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine, nomCourt } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
 import { creerSante } from './sante.mjs';
-import * as ENS from './enseigne.mjs'; import * as LEGAL from './legal.mjs'; import * as TARIFS from './tarifs.mjs';
+import * as ENS from './enseigne.mjs'; import * as LEGAL from './legal.mjs'; import * as TARIFS from './tarifs.mjs'; import * as MENUS_EXT from './menus-externes.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -41,7 +41,7 @@ fs.mkdirSync(path.join(DATA, 'orders'), { recursive: true, mode: 0o700 });
 
 /* ── catalogue ── */
 const src = fs.readFileSync(env.MB_CATALOGUE || new URL('../gourmet/js/catalogue.js', import.meta.url), 'utf8');
-const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, FORMULES, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, BOISSONS_EQUIPE_OK, PRIX_EXTRA, REMISE_EQUIPE, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,FORMULES,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,BOISSONS_EQUIPE_OK,PRIX_EXTRA,REMISE_EQUIPE,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
+const { PRODUITS: EPICERIE, RAYONS: RAYONS_EPICERIE, BOUTIQUES, PLATS, CARTE, AJOUT, FORMULES, NB_FORMULES, MENUS_EQUIPE, PRIX_EQUIPE, NB_EQUIPE, EQUIPE_OK, BOISSONS_EQUIPE_OK, PRIX_EXTRA, REMISE_EQUIPE, EXTRAS_NEUFS, ZELTY: ZELTY_CATALOGUE } = vm.runInNewContext(src + ';({PRODUITS,RAYONS,BOUTIQUES,PLATS:PLATS_VENTE(),CARTE,AJOUT,FORMULES,NB_FORMULES,MENUS_EQUIPE,PRIX_EQUIPE,NB_EQUIPE,EQUIPE_OK,BOISSONS_EQUIPE_OK,PRIX_EXTRA,REMISE_EQUIPE,EXTRAS_NEUFS,ZELTY:COMMANDES_ZELTY})', {}, { timeout: 2000 });
 // MB_ZELTY=0 exists for the tests only
 const ZELTY = env.MB_ZELTY === undefined ? ZELTY_CATALOGUE !== false : env.MB_ZELTY !== '0';
 /* the add-on is on sale when its base dessert is, a team menu when all its dishes are */
@@ -55,9 +55,12 @@ const HEURES = {}, JOURS = {}; for (const [b, p] of Object.entries(ENS.DEPART)) 
 
 /** The shop's products: the catalogue file overlaid with the admin's changes (s.produits[id]). */
 const PHOTO = /^[0-9a-f]{24}\.(webp|jpg|png)$/;
+/* the drinks, starters and desserts created in the back office can be picked in a team menu; no alcohol */
+let extrasVus = ''; const majExtras = s => { const l = Object.entries(s.produits).filter(([id, p]) => p.nouveau && p.rayon === 'trattoria' && !p.masque && !s.fiches?.[id]?.alcool).map(([id, p]) => ({ id, nom: p.nom, sous: p.sous })), k = JSON.stringify(l); if (k !== extrasVus) { extrasVus = k; EXTRAS_NEUFS(l); } };
 function produits(s, b = '', mode = 'retrait') { /* b: with this shop's own prices, on site or click & collect */
   const l = BASE_PRODUITS.map(p => ({ ...p, base: true, ...(s.produits[p.id] || {}), id: p.id }));
   for (const [id, p] of Object.entries(s.produits)) if (p.nouveau) l.push({ dessin: 'sachet', couleur: '#f7c934', ...p, id });
+  majExtras(s); for (const e of MENUS_EQUIPE) if (e.neuf) l.push({ id: e.id, nom: e.nom, vn: '', desc: '', prix: 0, format: e.cat === 'b' ? '1 boisson' : '1 part', rayon: 'trattoria', sous: 'menus', plat: true, photo: '', dessin: 'bol', couleur: '#fffaf0', base: true });
   for (const p of l) if (Number.isFinite(s.prix[p.id])) p.prix = s.prix[p.id];
   if (b) TARIFS.appliquer(l, s, b, mode);
   for (const p of l) { const e = equipeDe(p.id); if (!e) continue; const c = e.ids.map(id => l.find(x => x.id === id)); p.masque = c.some(x => !x || x.masque); p.prix = PRIX_EXTRA(e, c.reduce((t, x) => t + (x ? x.prix : 0), 0), remise(s)); }
@@ -366,6 +369,8 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   { const x = ENS.refus(s, b.boutique, viaCoursier ? 'livraison' : b.service === 'place' ? 'place' : 'retrait'); if (x) throw new Err(409, x); }
   if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
   const lignes = validerPanier(b, s); LEGAL.exigerMajeur(lignes, b, Err);
+  { const R = s.v2?.boutiques?.[b.boutique]?.indispo || [], hors = lignes.filter(l => (equipeDe(l.id)?.ids || [l.id, ...(l.id === AJOUT.id ? [AJOUT.base] : [])]).some(id => R.includes(id))); /* sold out at this shop: V1 and V4 too (25 Dec 2026) */
+    if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[b.boutique].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`); }
   const brut = lignes.reduce((t, l) => t + l.cents * l.q, 0), bonus = BONUS.remise(membre, brut), total = brut - (bonus?.cents || 0);
   if (Number.isInteger(b.total) && b.total !== total) throw new Err(409, 'Un prix a changé. Rechargez la page pour voir le nouveau total.');
   if (total < 50 || total > 100000) throw new Err(400, 'Montant de commande non accepté en ligne.');
@@ -724,7 +729,7 @@ async function route(req, res, u) {
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
   const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
-  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, tarifs: TARIFS.publique(s), vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, tarifs: TARIFS.publique(s), ruptures: Object.fromEntries(Object.keys(JOURS).map(b => [b, s.v2?.boutiques?.[b]?.indispo || []])), vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   /* one address for the current logo: apps, admin, link previews */
   { const r = m === 'GET' && p.match(/^\/api\/icone\/(app|caisse|cuisine|fav)-(180|192|512|masque)\.png$/); if (r) { res.writeHead(302, { location: ENS.iconeDe(s, r[1], r[2]), 'cache-control': 'no-cache' }); return res.end(); } }
   if (m === 'GET' && p === '/api/logo') { res.writeHead(302, { location: ENS.logoDe(s), 'cache-control': 'no-cache' }); return res.end(); }
@@ -907,10 +912,12 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
     if (m === 'POST' && p === '/api/admin/v2/barre') { const b = await lireJson(req), l = boutiqueDe(moi), n = lireBarre(b.boutique, b.liste); if (!n) throw new Err(400, 'Liste de boutons invalide.'); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); sauver(x => { x.barre = { ...(x.barre || {}), [b.boutique]: n }; }); return envoyer({ ok: true, barre: n }); }
     /* name, logo, shops (founder's request, 25 Dec 2026): full administrators only, by droitsRoute's default */
-    if (p.startsWith('/api/admin/v2/tarifs')) { const C = { produits, venteOk, boutiques: Object.keys(JOURS), sous: RAYONS.find(r => r.id === 'trattoria').sous, allergenes: id => (CARTE.flatMap(x => x.plats).find(x => x.id === id)?.allergenes || '').split(',').map(x => x.trim()).filter(Boolean) }, d = m === 'POST' ? await lireJson(req, 400000) : {}, bt = m === 'POST' ? d.boutique : u.searchParams.get('b'), k = p.slice('/api/admin/v2/tarifs'.length);
+    if (p.startsWith('/api/admin/v2/tarifs')) { const C = { produits, venteOk, enMenu: new Set(FORMULES.flatMap(f => f.choix.flatMap(c => [...c.ids]))), boutiques: Object.keys(JOURS), sous: RAYONS.find(r => r.id === 'trattoria').sous, allergenes: id => (CARTE.flatMap(x => x.plats).find(x => x.id === id)?.allergenes || '').split(',').map(x => x.trim()).filter(Boolean) }, d = m === 'POST' ? await lireJson(req, 400000) : {}, bt = m === 'POST' ? d.boutique : u.searchParams.get('b'), k = p.slice('/api/admin/v2/tarifs'.length);
       if (m === 'GET' && k === '/tva') { const de = u.searchParams.get('de') || '', a = u.searchParams.get('a') || ''; if (![de, a].every(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) || de > a) throw new Err(400, 'Choisissez deux dates dans l’ordre.'); const L = TARIFS.journalTva(toutes(), de, a, jourParis); return envoyer({ lignes: L.length, csv: TARIFS.csvTva(L) }); }
       if (!Object.hasOwn(JOURS, bt || '')) throw new Err(400, 'Choisissez une boutique.');
       if (m === 'GET' && !k) return envoyer(TARIFS.etat(s, bt, C)); if (m === 'GET' && k === '/export') return envoyer({ csv: TARIFS.exporter(s, bt, C) });
+      if (m === 'POST' && k === '/menu') { if (typeof d.texte !== 'string' || d.texte.length > 300000) throw new Err(400, 'Texte manquant ou trop long.'); const l = MENUS_EXT.lireMenu(d.texte); if (!l.length) throw new Err(400, 'Aucun plat trouvé. Copiez toute la page du menu : les noms et les prix en euros doivent être dans le texte.'); if (l.length > 300) throw new Err(400, 'Plus de 300 plats : copiez le menu en plusieurs fois.');
+        const E = TARIFS.etat(s, bt, C).plats, A = TARIFS.apercu(s, bt, MENUS_EXT.enCsv(l, E), C, Err), pris = new Set(A.lignes.map(x => x.id)); return envoyer({ ...A, menu: true, horsMenu: E.filter(p => p.vendu && p.enVente && p.retrait !== null && !p.menus && !/^menu-/.test(p.id) && !pris.has(p.id)).map(p => ({ ...p, enMenu: C.enMenu.has(p.id) })) }); }
       if (m === 'POST' && !k) return envoyer(TARIFS.etat(sauver(x => TARIFS.ecrire(x, bt, d.plats, C, Err)), bt, C)); if (m === 'POST' && k === '/apercu') return envoyer(TARIFS.apercu(s, bt, d.csv, C, Err)); if (m === 'POST' && k === '/publier') return envoyer(TARIFS.etat(sauver(x => TARIFS.publier(x, bt, d.lignes, C, Err)), bt, C)); }
     if (p === '/api/admin/v2/fiches') { if (m === 'POST') { const d = await lireJson(req); return envoyer(LEGAL.etat(sauver(x => LEGAL.ecrire(x, d, CARTE, PLATS, Err)), CARTE, PLATS)); } return envoyer(LEGAL.etat(s, CARTE, PLATS)); }
     if (p === '/api/admin/v2/enseigne') { if (m === 'POST') { const n = ENS.lireEnseigne(await lireJson(req), Err); return envoyer(ENS.etat(sauver(x => { x.enseigne = n; }), BOUTIQUES)); } return envoyer(ENS.etat(s, BOUTIQUES)); }

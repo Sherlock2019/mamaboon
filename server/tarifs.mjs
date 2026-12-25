@@ -24,18 +24,18 @@ export function ventiler(o) {
 /** Called at each save of an order: follows the total until the payment, then never moves. */
 export const poserTva = o => { if (o.payeLe && o.tva) return; const v = ventiler(o); if (v) { o.tva = v; if (o.lignes.some(l => l.tvaP)) o.tvaProposee = true; else delete o.tvaProposee; } };
 /** For the public pages: prices only. [on site, click & collect]; null = not sold that way, undefined (left out) = common price. */
-export const publique = s => Object.fromEntries(Object.entries(s.tarifs || {}).map(([b, T]) => [b, Object.fromEntries(Object.entries(T).map(([id, t]) => [id, t.vendu === false ? { place: null, retrait: null } : { ...(t.place !== undefined ? { place: t.place } : {}), ...(t.retrait !== undefined ? { retrait: t.retrait } : {}) }]))]));
+export const publique = s => Object.fromEntries(Object.entries(s.tarifs || {}).map(([b, T]) => [b, Object.fromEntries(Object.entries(T).map(([id, t]) => [id, t.vendu === false ? { place: null, retrait: null } : { ...(t.place !== undefined ? { place: t.place } : {}), ...(t.retrait !== undefined ? { retrait: t.retrait } : {}), ...(t.menus ? { menus: true } : {}) }]))]));
 
 const NOM_MODE = { place: 'sur place', retrait: 'click & collect' };
 export function etat(s, b, C) {
   const base = C.produits(s).filter(p => p.rayon === 'trattoria' && !/^e[a-z]-/.test(p.id) && !p.masque);
-  return { boutique: b, taux: TAUX, plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
+  return { boutique: b, taux: TAUX, plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), menus: !!t.menus, vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
 const prix = (v, nom, Err) => { if (v === null) return null; if (typeof v !== 'number' || !Number.isFinite(v) || v < .1 || v > 999) throw new Err(400, `${nom} : prix manquant ou invalide (entre 0,10 et 999 €).`); return Math.round(v * 100) / 100; };
 function lireTarif(f, nom, Err) {
   if (!f || typeof f !== 'object' || typeof f.vendu !== 'boolean') throw new Err(400, `${nom} : réglage incomplet.`);
   const place = prix(f.place, nom, Err), retrait = prix(f.retrait, nom, Err); if (f.vendu && place === null && retrait === null) throw new Err(400, `${nom} : donnez au moins un prix, ou décochez « Vendu ici ».`);
   if (!TAUX.includes(f.tvaPlace) || !TAUX.includes(f.tvaRetrait)) throw new Err(400, `${nom} : choisissez la TVA (5,5, 10 ou 20 %).`);
-  return { vendu: f.vendu, place, retrait, tva: { place: f.tvaPlace, retrait: f.tvaRetrait } }; }
+  return { vendu: f.vendu, place, retrait, tva: { place: f.tvaPlace, retrait: f.tvaRetrait }, ...(f.menus === true && f.vendu && retrait !== null ? { menus: true } : {}) }; } /* menus: online, sold only inside a menu (Ticket Restaurant, team), not à la carte */
 /** Admin: the changed dishes of one shop. */
 export function ecrire(x, b, L, C, Err) {
   if (!L || typeof L !== 'object' || Array.isArray(L) || Object.keys(L).length > 300) throw new Err(400, 'Liste invalide.');
@@ -43,8 +43,8 @@ export function ecrire(x, b, L, C, Err) {
   x.tarifs = { ...(x.tarifs || {}), [b]: { ...(x.tarifs?.[b] || {}), ...out } }; }
 
 /* ── price list, CSV ── */
-const plat = t => String(t || '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\bda lat\b/g, 'dalat').replace(/\bsai gon\b/g, 'saigon').replace(/\bha noi\b/g, 'hanoi').replace(/\bhoi an\b/g, 'hoian');
-const cle = nom => { const n = plat(nom), f = /\bbanh mi\b/.test(n) ? 'banhmi' : (n.match(/^(boon|com)s?\b/) || [])[1], v = (n.match(/\b(dalat|saigon|hanoi|hoian)\b/) || [])[1]; return f && v ? f + ' ' + v : n; };
+export const plat = t => String(t || '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\bda lat\b/g, 'dalat').replace(/\bsai gon\b/g, 'saigon').replace(/\bha noi\b/g, 'hanoi').replace(/\bhoi an\b/g, 'hoian');
+export const cle = nom => { const n = plat(nom), f = /\bbanh mi\b/.test(n) ? 'banhmi' : (n.match(/^(boon|com)s?\b/) || [])[1], v = (n.match(/\b(dalat|saigon|hanoi|hoian)\b/) || [])[1]; return f && v ? f + ' ' + v : n; };
 /** ; or , separated, quotes allowed. */
 export function lireCsv(t) {
   t = t.replace(/^\uFEFF/, ''); const sep = (t.split('\n', 1)[0].match(/;/g) || []).length ? ';' : ',', R = []; let l = [], c = '', q = false;
@@ -67,7 +67,7 @@ export function apercu(s, b, texte, C, Err) {
 /** Publishes the ticked lines, for this shop only. A new dish is created hidden from every other shop. */
 export function publier(x, b, L, C, Err) {
   if (!Array.isArray(L) || !L.length || L.length > 300) throw new Err(400, 'Cochez au moins une ligne.'); const P = C.produits(x), T = {}, neufs = [], vus = new Set(P.map(p => p.id)), deja = new Set();
-  for (const l of L) { const nom = typeof l?.nom === 'string' ? l.nom.replace(/\s+/g, ' ').trim() : ''; if (!nom || nom.length > 80 || /[<>]/.test(nom)) throw new Err(400, 'Nom de plat manquant, trop long ou invalide.'); const t = lireTarif({ ...l, vendu: l.vendu !== false }, nom, Err); let id = l.id || '';
+  for (const l of L) { const nom = typeof l?.nom === 'string' ? l.nom.replace(/\s+/g, ' ').trim() : ''; if (!nom || nom.length > 80 || /[<>]/.test(nom)) throw new Err(400, 'Nom de plat manquant, trop long ou invalide.'); const t = lireTarif({ ...l, vendu: l.vendu !== false, menus: typeof l.menus === 'boolean' ? l.menus : !!tarif(x, b, l.id || '')?.menus }, nom, Err); let id = l.id || '';
     if (id) { const p = P.find(y => y.id === id); if (!p || p.rayon !== 'trattoria' || /^e[a-z]-/.test(id)) throw new Err(400, `${nom} : plat inconnu.`); }
     else { const desc = String(l.desc || '').replace(/\s+/g, ' ').trim().slice(0, 400), sl = plat(nom).replace(/ /g, '-').slice(0, 40).replace(/-$/, '') || 'plat'; if (/[<>]/.test(desc)) throw new Err(400, `${nom} : description invalide.`); if (P.some(p => !p.masque && cle(p.nom) === cle(nom)) || neufs.some(n => cle(n.q.nom) === cle(nom))) throw new Err(409, `${nom} : ce plat existe déjà. Reliez la ligne au plat existant.`);
       id = 'p-' + sl; for (let i = 2; vus.has(id); i++) id = `p-${sl}-${i}`; vus.add(id); neufs.push({ id, al: ALLERGENES.filter(a => (l.allergenes || []).includes(a)), q: { nom, vn: '', desc, nomEn: '', descEn: '', format: '1 part', prix: t.retrait ?? t.place ?? 1, rayon: 'trattoria', sous: SOUS[plat(l.cat)] || 'aussi', vegetal: /\bv[ée]g/i.test(nom), masque: false, photo: '', nouveau: true } }); }

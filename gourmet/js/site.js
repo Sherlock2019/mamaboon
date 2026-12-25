@@ -51,13 +51,15 @@
   for (let i = RAYONS.length - 1; i >= 0; i--) if (RAYONS_CACHES.includes(RAYONS[i].id)) RAYONS.splice(i, 1);
   for (let i = PRODUITS.length - 1; i >= 0; i--) if (RAYONS_CACHES.includes(PRODUITS[i].rayon)) PRODUITS.splice(i, 1);
   const CONFIG = { zelty: COMMANDES_ZELTY, vente: false, methodes: [], prix: {}, vendables: [], produits: {}, remiseEquipe: REMISE_EQUIPE, croisiere: { theme: 'azur', fond: '', photos: {} } };
-  const enVente = id => !CONFIG.vente || ((MENUS_EQUIPE.find(m => m.id === id) || {}).ids || [id === AJOUT.id ? AJOUT.base : id]).every(x => CONFIG.vendables.includes(x));
-  const vendable = id => enVente(id) || !!platVente(id);
+  const enVente = id => !CONFIG.vente || ((MENUS_EQUIPE.find(m => m.id === id) || {}).ids || [id === AJOUT.id ? AJOUT.base : id]).every(x => CONFIG.vendables.includes(x) && !enRupture(x));
+  const enRupture = id => ((CONFIG.ruptures || {})[boutique] || []).includes(id); /* sold out today at the chosen shop */
+  const vendable = id => !enRupture(id) && (enVente(id) || !!platVente(id));
   const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
   const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
   const params = new URLSearchParams(location.search);
   /* menus created in the admin "Menus" tab (owner, 3 Dec 2026): published ones come with /api/config; ?apercu=1 shows drafts to a logged-in owner */
   let MENUS_APERCU = null; const MENUS_PERSO = () => MENUS_APERCU || CONFIG.menus || [];
+  const horsCarte = id => HORS_CARTE.flatMap(s => s.plats).find(p => p.id === id);
   const platVente = id => PLATS_VENTE().find(p => p.id === id);
   /* legal notices per dish, from Admin > Allergènes et viandes: alcohol in the basket shows the « 18 ans ou plus » box (25 Dec 2026) */
   const basesDe = id => (window.MB_PROMOS || {})[id]?.plat ? [window.MB_PROMOS[id].plat] : (MENUS_EQUIPE.find(m => m.id === id) || {}).ids || [id === AJOUT.id ? AJOUT.base : id];
@@ -65,7 +67,7 @@
   const TXT_18 = 'Interdit aux moins de 18 ans. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.';
   const produit = id => PRODUITS.find(p => p.id === id) || platVente(id) || (window.MB_PROMOS || {})[id];
   const lienAncre = h => ({ tickets: 'business.html', 'menus-equipe': 'business.html', 'calc-equipe': 'business.html', yacht: 'croisiere.html' }[h] || 'index.html') + '#' + h;
-  const lienProduit = p => p.plat ? lienAncre(/^e[qbed]-/.test(p.id) ? 'menus-equipe' : p.sous === 'menus' ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
+  const lienProduit = p => p.plat ? lienAncre(/^e[qbed]-/.test(p.id) ? 'menus-equipe' : p.sous === 'menus' || horsCarte(p.id) ? 'tickets' : p.sous === 'traiteur' ? 'traiteur' : 'plat-' + p.id) : 'produit.html?id=' + p.id;
   const rayon = id => RAYONS.find(r => r.id === id);
 
   /* ── storage (falls back to memory if the browser blocks it) ── */
@@ -385,7 +387,7 @@
   const btnAjout = (ids, cls = 'btn vert') => `<button class="${cls}" data-ajout="${ids}">Ajouter au panier</button>`;
   /* owner, 14 Dec 2026: V1 dish cards like V3: photo on top, price left, "+" right, then a counter once the dish is in the basket */
   const actPlat = id => panier[id] ? `<span class="pl-pas"><button type="button" data-fixer="${id}" data-q="${panier[id] - 1}" aria-label="Retirer un ${esc(produit(id)?.nom || '')}">−</button><b>${panier[id]}</b><button type="button" data-fixer="${id}" data-q="${panier[id] + 1}" aria-label="Ajouter un ${esc(produit(id)?.nom || '')}">+</button></span>` : btnAjout(id, 'plus');
-  const platLigne = p => `<li id="plat-${p.id}" class="plat${p.indispo ? ' off' : ''}">${photoPlat(p) ? `<img src="${photoPlat(p)}" alt="">` : ''}<div><h3>${p.nom}${p.vegetal ? ' <span class="feuille" title="Végétal ou végétarien">végé</span>' : ''}</h3><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'}${p.indispo ? ' <span class="indispo">Indisponible en ligne</span>' : ''}</p><p>${p.desc}</p>${p.allergenes ? `<p class="allergenes">Allergènes : ${p.allergenes}</p>` : ''}${p.origine ? `<p class="allergenes"><span>Origine de la viande :</span> <span>${esc(p.origine)}</span></p>` : p.viande ? '<p class="allergenes">Origine de la viande : à demander en boutique</p>' : ''}${p.alcool ? `<p class="allergenes">${TXT_18}</p>` : ''}<div class="pl-b"${p.prix ? ` data-pl="${p.id}"` : ''}>${p.prix ? (p.indispo && !vendable(p.id) ? '' : actPlat(p.id)) : lienZelty('Commander en ligne', 'plus')}</div></div></li>`;
+  const platLigne = p => `<li id="plat-${p.id}" class="plat${p.indispo || enRupture(p.id) ? ' off' : ''}">${photoPlat(p) ? `<img src="${photoPlat(p)}" alt="">` : ''}<div><h3>${p.nom}${p.vegetal ? ' <span class="feuille" title="Végétal ou végétarien">végé</span>' : ''}</h3><p class="prix">${p.prix ? euro(p.prix) : '<span>Prix en boutique</span>'}${enRupture(p.id) ? ' <span class="indispo">Épuisé</span>' : p.indispo ? ' <span class="indispo">Indisponible en ligne</span>' : ''}</p><p>${p.desc}</p>${p.allergenes ? `<p class="allergenes">Allergènes : ${p.allergenes}</p>` : ''}${p.origine ? `<p class="allergenes"><span>Origine de la viande :</span> <span>${esc(p.origine)}</span></p>` : p.viande ? '<p class="allergenes">Origine de la viande : à demander en boutique</p>' : ''}${p.alcool ? `<p class="allergenes">${TXT_18}</p>` : ''}<div class="pl-b"${p.prix ? ` data-pl="${p.id}"` : ''}>${p.prix ? (enRupture(p.id) || p.indispo && !vendable(p.id) ? '' : actPlat(p.id)) : lienZelty('Commander en ligne', 'plus')}</div></div></li>`;
 
 
   /* ── dish filter (owner, 7 Dec 2026): type of dish, no pork, price order. One bar in each tool (Ticket Resto, Composer,
@@ -394,7 +396,7 @@
   const FP = { type: '', sansPorc: false, tri: 'asc' }, fpAbonnes = [];
   const FP_TYPES = [['', 'Tous les plats'], ['banhmi', 'Sandwichs (bánh mì)'], ['coms', 'Riz (cơm)'], ['boons', 'Bò bún'], ['salade', 'Salades'], ['vege', 'Végétarien']];
   const FP_VIANDE = /porc|poulet|bœuf|boeuf|canard|crevette|poisson|langouste|jambon|lardon|saucisse/i;
-  const fpPlat = id => id === MENU_BANH_BAO.id ? { id, nom: MENU_BANH_BAO.nom, desc: 'bánh bao porc' } : CARTE.flatMap(s => s.plats).find(p => p.id === id);
+  const fpPlat = id => id === MENU_BANH_BAO.id ? { id, nom: MENU_BANH_BAO.nom, desc: 'bánh bao porc' } : CARTE.flatMap(s => s.plats).find(p => p.id === id) || horsCarte(id);
   const fpCote = id => /^(entrees|desserts|boissons)-/.test(id) || id === AJOUT.id;
   const fpTexte = p => (p.nom + ' ' + (p.desc || '')).toLowerCase();
   const fpPorc = p => !p || /^jour-/.test(p.id) || /porc|jambon|lardon/i.test(fpTexte(p));
@@ -511,7 +513,7 @@
   /* ── Traiteur Gourmet: dish carousel + Ticket Resto Menu ── */
   const carteTraiteur = d => `<li class="t-carte"><img src="${d.photo}" alt="${esc(d.nom)}"><div><h3>${d.nom}</h3><p>${d.desc}</p><p class="prix">${d.prix ? euro(d.prix) : '<span>Prix en boutique</span>'}</p>${d.id ? btnAjout(d.id) : lienZelty('Commander en ligne', 'btn vert')}</div></li>`;
   const formules = () => { const l = FORMULES.filter(m => m.choix.length); return boutique === 'sophia' ? [...l].sort((x, y) => (y.cle === 'banhmi') - (x.cle === 'banhmi')) : l; };
-  const platCarte = id => CARTE.flatMap(s => s.plats).find(p => p.id === id);
+  const platCarte = id => CARTE.flatMap(s => s.plats).find(p => p.id === id) || horsCarte(id);
   const photosDe = c => c.ids[0] === MENU_BANH_BAO.id ? (MENU_BANH_BAO.photo ? `<span><img src="${esc(MENU_BANH_BAO.photo)}" alt=""></span>${MENU_BANH_BAO.boisson ? `<span><img src="${esc(MENU_BANH_BAO.boisson)}" alt=""></span>` : ''}` : `<span>${dessin('bao', '#fffaf0')}</span>`) : c.ids.map(id => `<span><img src="${photoPlat(platCarte(id))}" alt=""></span>`).join('');
   const ajoutDispo = () => !AJOUT.masque && !!platCarte(AJOUT.base) && enVente(AJOUT.base);
   const prixBarres = m => [...new Set(m.choix.map(c => euro(c.prix)))].join(' / ');
@@ -586,7 +588,7 @@
     fpGrille();
     majChoix();
   }
-  const prixDe = id => CARTE.flatMap(s => s.plats).find(p => p.id === id).prix;
+  const prixDe = id => platCarte(id).prix;
   const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
   const carteMenus = () => { const [photo, titre, ligne] = BANNIERE.find(b => !b[3]); return `<li class="t-ticket"><img src="assets/banniere/${photo}.webp" alt="${esc(titre)}"><div><div class="tr-titre"><h2>${titre}</h2>${logoTR}</div><p>${ligne}</p><ul>${formules().map(m => `<li><span>${m.nom}</span><b>${prixBarres(m)}</b></li>`).join('')}</ul><a class="btn lime" href="${document.body.dataset.page === 'trattoria' ? '' : 'index.html'}#tickets">Voir les menus</a></div></li>`; };
   /* ── team menus: 4, 6, 8 or 10 people ── */
@@ -861,7 +863,7 @@
     const en = EN.noms(), dits = new Set(PLATS_VENTE().map(p => p.nom));
     const sansPrix = [...CARTE.flatMap(s => s.plats.filter(p => !p.prix).map(p => ({ id: p.id, nom: p.nom, vn: '', desc: p.desc, prix: null, rayon: 'trattoria', sous: s.id, plat: true, photo: photoPlat(p), dessin: 'bol', couleur: '#88c013' }))),
       ...TRAITEUR.filter(t => !t.id && !dits.has(t.nom)).map(t => ({ id: 't-sp', nom: t.nom, vn: '', desc: t.desc, prix: null, rayon: 'trattoria', sous: 'traiteur', plat: true, photo: t.photo }))];
-    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id && !/^e[qbed]-/.test(p.id)), ...sansPrix, ...PRODUITS].map(p => {
+    index = [...PLATS_VENTE().filter(p => p.id !== AJOUT.id && !/^e[qbed]-/.test(p.id) && !horsCarte(p.id)), ...sansPrix, ...PRODUITS].map(p => {
       const o = en[p.id] || [], r = rayon(p.rayon), frs = p.fr || '';
       return { p, nom: decoupe([p.nom, p.vn, o[0], frs.split(' ').slice(0, 5).join(' ')].join(' ')), brut: sansAccent([p.nom, p.vn, o[0]].join(' ')), cat: decoupe(r ? r.nom + ' ' + r.sous[p.sous] : p.sous), desc: decoupe([p.desc, o[1], frs].join(' ')) };
     });
@@ -1185,7 +1187,7 @@
       $('#ramen').innerHTML = PRODUITS.filter(p => p.sous === 'ramen').map(p => `<li>${carte(p)}</li>`).join(''); lancerPiste('#ramen', '#r-prec', '#r-suiv');
       $('#rayons').innerHTML = RAYONS.map(r => `<a class="rayon" href="epicerie.html?rayon=${r.id}">${dessin(...r.art)}<span>${r.nom}</span></a>`).join('');
       $('#selection').innerHTML = ['nuoc-mam', 'nouilles-pho', 'robusta', 'mangue', 'riz-st25', 'pak-choi', 'the-lotus', 'dragon'].map(produit).filter(Boolean).map(carte).join('');
-      $('#apercu-carte').innerHTML = ['boons', 'banhmi', 'coms', 'entrees'].map(id => { const s = CARTE.find(x => x.id === id), min = Math.min(...s.plats.filter(p => p.prix).map(p => p.prix)); return `<a class="plat-tuile" href="index.html#${id}"><span class="rond"><img src="${photoPlat(s.plats[id === 'entrees' ? 1 : 0])}" alt=""></span><b>${s.nom}</b><span>dès ${euro(min)}</span></a>`; }).join('');
+      $('#apercu-carte').innerHTML = ['boons', 'banhmi', 'coms', 'entrees'].filter(id => CARTE.find(x => x.id === id)?.plats.some(p => p.prix)).map(id => { const s = CARTE.find(x => x.id === id), min = Math.min(...s.plats.filter(p => p.prix).map(p => p.prix)); return `<a class="plat-tuile" href="index.html#${id}"><span class="rond"><img src="${photoPlat(s.plats[id === 'entrees' ? 1 : 0])}" alt=""></span><b>${s.nom}</b><span>dès ${euro(min)}</span></a>`; }).join('');
       const liste = ['vermicelles', 'nuoc-mam', 'citronnelle', 'germes', 'coriandre'].filter(produit), prix = liste.reduce((t, id) => t + produit(id).prix, 0);
       $('#recette-liste').innerHTML = liste.map(id => { const p = produit(id); return `<li><a href="produit.html?id=${id}">${visuel(p)}<span>${p.nom}</span></a><b>${euro(p.prix)}</b></li>`; }).join('');
       $('#recette-cta').innerHTML = `<button class="btn vert" data-ajout="${liste.join(',')}">Ajouter les ${liste.length} ingrédients, ${euro(prix)}</button>`;
@@ -1596,15 +1598,19 @@
       if (!p) PRODUITS.push(q);
     }
     /* this shop's own prices, on site or click & collect; the server works out every total again */
-    { const Z = (CONFIG.tarifs || {})[boutique], P0 = POINT(boutique), md = P0.surPlace && (P0.retrait === false || lire('service', '') === 'place') ? 'place' : 'retrait'; if (Z) { [...CARTE.flatMap(s => s.plats), ...TRAITEUR, MENU_BANH_BAO, AJOUT].forEach(p => { const v = Object.hasOwn(Z, p.id || '') ? Z[p.id] : null; if (!v) return; if (v[md] === null) p.masque = true; else if (Number.isFinite(v[md])) p.prix = v[md]; });
+    { const Z = (CONFIG.tarifs || {})[boutique], P0 = POINT(boutique), md = P0.surPlace && (P0.retrait === false || lire('service', '') === 'place') ? 'place' : 'retrait'; if (Z) { [...CARTE.flatMap(s => s.plats), ...TRAITEUR, MENU_BANH_BAO, AJOUT].forEach(p => { const v = Object.hasOwn(Z, p.id || '') ? Z[p.id] : null; if (!v) return; if (v[md] === null) p.masque = true; else if (Number.isFinite(v[md])) { p.prix = v[md]; p.indispo = false; p.menuSeul = md === 'retrait' && !!v.menus; /* the « unavailable » notes of the catalogue file come from Antibes' old list */ } });
+        /* a shop with its own list does not show the dishes that have neither a price nor a line in it */
+        if (Object.values(Z).some(v => Number.isFinite(v[md]))) CARTE.flatMap(s => s.plats).forEach(p => { if (!p.prix && !Object.hasOwn(Z, p.id || '')) p.masque = true; }), TRAITEUR.forEach(t => { if (!t.prix && !t.id) t.masque = true; });
         if (P0.surPlace && P0.retrait !== false) document.addEventListener('change', e => { if (e.target.name === 'service') { ecrire('service', e.target.value); if (Object.values(Z).some(v => v.place !== v.retrait)) location.reload(); } }); } }
     for (let i = PRODUITS.length - 1; i >= 0; i--) if (PRODUITS[i].masque) PRODUITS.splice(i, 1);
     CARTE.forEach(s => { s.plats = s.plats.filter(p => !p.masque); });
     for (let i = TRAITEUR.length - 1; i >= 0; i--) if (TRAITEUR[i].masque) TRAITEUR.splice(i, 1);
     { const tous = CARTE.flatMap(s => s.plats);
       TRAITEUR.forEach(t => { const d = tous.find(p => p.id === t.id); if (d) t.prix = d.prix; });
-      REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
+      EXTRAS_NEUFS(CARTE.flatMap(s => s.plats.filter(p => p.nouveau && p.prix && !(CONFIG.fiches || {})[p.id]?.al).map(p => ({ id: p.id, nom: p.nom, sous: s.id })))); REMISE_EQUIPE = CONFIG.remiseEquipe; calculerMenus(); MENUS_EQUIPE.forEach(m => { if (m.cat && tous.some(p => p.id === m.ids[0] && p.indispo)) m.masque = true; }); FORMULES.find(m => m.id).nom = MENU_BANH_BAO.nom; }
     [...CARTE.flatMap(s => s.plats), ...TRAITEUR].forEach(p => { const f = (CONFIG.fiches || {})[p.id]; if (!f) return; p.allergenes = f.a.join(', ') || (f.v ? (LANGUE === 'en' ? 'none of the 14 declared allergens' : 'aucun des 14 allergènes à déclarer') : ''); p.origine = f.o || ''; p.viande = !!f.vi; p.alcool = !!f.al; });
+    /* sold only inside the menus: out of the à la carte lists, still found by id (menus, basket, pictures) */
+    CARTE.forEach(s => { const l = s.plats.filter(p => p.menuSeul); if (l.length) { HORS_CARTE.push({ id: s.id, nom: s.nom, plats: l }); s.plats = s.plats.filter(p => !p.menuSeul); } }); for (let i = TRAITEUR.length - 1; i >= 0; i--) if (horsCarte(TRAITEUR[i].id)) TRAITEUR.splice(i, 1);
     chargerPanier(); marquerAlcool(panier);
     PRODUITS.forEach(p => { if (Number.isFinite(CONFIG.prix[p.id])) p.prix = CONFIG.prix[p.id]; });
     if (window.MB_V2) await window.MB_V2;
