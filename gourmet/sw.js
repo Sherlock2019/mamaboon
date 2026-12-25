@@ -1,6 +1,6 @@
 /* Network first: visitors always get the newest site; the cache is only used offline. Never caches the API, the admin or orders. */
 const CACHE = 'mamaboon-1';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/index.html', '/css/site.css', '/css/polices.css', '/js/catalogue.js', '/js/art.js', '/js/en.js', '/js/site.js', '/assets/logo-fr.webp'])).catch(() => {})); });
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/index.html', '/css/site.css', '/css/polices.css', '/js/catalogue.js', '/js/art.js', '/js/en.js', '/js/site.js', '/assets/logo-mamaboon.png'])).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

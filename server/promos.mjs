@@ -4,6 +4,7 @@
    portions back by itself. The kitchen confirms the portions before anything can be published; nothing is carried over to the next day. */
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 import { reglagesV2 } from './v2.mjs';
+import { ferme } from './enseigne.mjs';
 
 export const NOM = 'Last Minute Promotion', SERVICES = { AFTER_LUNCH: 'Après le déjeuner', FROM_17H: 'Dès 17 h' };
 export const TRAJET = 30; /* minutes kept for the courier before the kitchen's limit */
@@ -30,7 +31,7 @@ export function creerPromos(C) {
   const regle = (d, b) => ({ lunch: '', attente: 5, portClient: true, ...(d.reglages[b] || {}) });
   const boutiqueOk = b => { if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return b; };
   const cadre = (b, s) => ({ heures: HEURES[b], prep: reglagesV2(s).boutiques[b].prep || 0, livraison: C.V2().livraisonOuverte(s, b) });
-  const jourOuvert = (b, date, s) => JOURS[b].includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !reglagesV2(s).boutiques[b].fermetures.includes(date);
+  const jourOuvert = (b, date, s) => JOURS[b].includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !ferme(s, b, date);
 
   /* ── sold and reserved, from the orders themselves ── */
   /* an open pickup group holds its portions too, before its orders exist. sauf = the caller's own order or place, not counted against them */

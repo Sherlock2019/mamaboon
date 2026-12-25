@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { marque } from './enseigne.mjs';
 
 const PRIVEE = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/, PERIME = 6 * 36e5;
 export const ipOk = ip => PRIVEE.test(ip) && ip.split('.').every(x => +x < 256);
@@ -35,7 +36,7 @@ export function creerImpression(C) {
       [c.nom + (c.societe ? ', ' + c.societe : ''), { b: 1 }], ...(c.tel ? [['Tél. ' + c.tel]] : []), ...(c.adresse ? [[c.adresse]] : []), ...(v.acces ? [['Accès : ' + v.acces]] : []), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' % : -' + euros(v.remise.cents)]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte, { b: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
 
   /* the customer's paper: no phone, no e-mail, no full name (it is left on the counter) */
-  const ticketClient = (v, large) => escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ['MamaBoon Gourmet', { c: 1, b: 1 }], [v.boutiqueNom, { c: 1 }], ['-'], ['VOTRE NUMÉRO', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
+  const ticketClient = (v, large) => escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), [marque(), { c: 1, b: 1 }], [v.boutiqueNom, { c: 1 }], ['-'], ['VOTRE NUMÉRO', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
     ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { b: 1 }]), ['-'], ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte], [`${v.date.split('-').reverse().join('/')} ${v.heure || ''}`.trim()], [v.id], ['-'], ['Votre numéro s’affiche à l’écran quand votre commande est prête.', { c: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large);
 
   const ajouter = (b, cle, commande, data, s, copies = conf(s, b).copies) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false;

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { CIBLES, adresse, etatBascule, ligne, script, verifierBascule } from './bascule.mjs';
+import { ferme, publique, refus, visible } from './enseigne.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const POINTS = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; // [lon, lat], French national address base
@@ -126,9 +127,9 @@ export function creerV2(C) {
   /* ── time slots: opening hours, closed days, preparation time, capacity ── */
   const JOURS_MAX = 3;
   /* the counter's check (owner, 20 Dec 2026: « opening hours synchronised »): the day is open and the time inside opening hours; '' = fine */
-  const ouvert = (b, date, h, s) => { const V = reglagesV2(s).boutiques[b], ici = paris().date;
+  const ouvert = (b, date, h, s) => { const ici = paris().date;
     if (date < ici || date > plusJours(ici, JOURS_MAX)) return `Retrait possible d’aujourd’hui à J+${JOURS_MAX}.`;
-    if (!JOURS[b].includes(jourSem(date)) || V.fermetures.includes(date)) return 'La boutique est fermée ce jour-là.';
+    if (!JOURS[b].includes(jourSem(date)) || ferme(s, b, date)) return 'La boutique est fermée ce jour-là.';
     if (h && !HEURES[b].some(([de, a]) => enMin(h) >= enMin(de) && enMin(h) <= enMin(a))) return `Hors des horaires d’ouverture (${HEURES[b].map(([de, a]) => de + '–' + a).join(', ')}).`;
     return ''; };
   /* stock per shop (owner, 20 Dec 2026: « ruptures de stock synchronisées »). Out of stock = v2.boutiques[b].indispo (site, counter, kiosk);
@@ -167,7 +168,7 @@ export function creerV2(C) {
     const pris = new Map(), vusG = new Set(); for (const o of [...cmds, ...groupesOuverts().filter(g => g.boutique === b)]) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; if (!o.groupe || !vusG.has(o.groupe.id)) x[0]++; if (o.groupe) vusG.add(o.groupe.id); x[1] += nbRepas(o.lignes); pris.set(c, x); }
     /* Boon OS spec 3: pickup from today to today + 3 (owner, 20 Dec 2026), was 21 days */
     for (let n = 0; n <= JOURS_MAX; n++) {
-      const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || V.fermetures.includes(date) || (liv && !L.jours.includes(js))) continue;
+      const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || ferme(s, b, date) || (liv && !L.jours.includes(js))) continue;
       const libres = [], pleins = [];
       for (const [de, a] of liv ? [[L.de, L.a]] : HEURES[b]) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
         if (n * 1440 + m < la.min + delai) continue;
@@ -205,7 +206,7 @@ export function creerV2(C) {
   }
 
   /* ── courier chosen by the customer: the address is checked, the price comes from the courier and is confirmed by the shop ── */
-  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu ? COURSIERS.filter(c => permis(c, b)) : []; }; /* CycloSophia: Sophia only (owner, 24 Dec 2026) */
+  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu && visible(s, b) ? COURSIERS.filter(c => permis(c, b)) : []; }; /* CycloSophia: Sophia only (owner, 24 Dec 2026) */
   async function adresseCoursier(b, adresse) {
     const g = await localiser(adresse, b), code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
     if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
@@ -240,10 +241,10 @@ export function creerV2(C) {
 
   /* ── what a visitor may choose ── */
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
-  const livOuverte = (s, V, essai) => essai || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
+  const livOuverte = (s, V, essai) => essai && !V.livraison.suspendu || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: V.retrait, payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
-      livraison: { ouverte: livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: !refus(s, b, 'retrait'), mangerSurPlace: !refus(s, b, 'place'), payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
+      livraison: { ouverte: visible(s, b) && livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
   const enCreation = new Map();
@@ -251,7 +252,8 @@ export function creerV2(C) {
     const actif = uiDe(req, s) === 'v2', moi = admin(req, s), essai = !actif || b.essai === true;
     if (essai && !moi) throw new Err(403, actif ? 'Connectez-vous à l’administration pour passer une commande d’essai.' : 'Aperçu de la V2 : connectez-vous à l’administration pour passer une commande d’essai.');
     if (!essai && !s.vente) throw new Err(403, 'La vente en ligne n’est pas encore ouverte.');
-    const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt];
+    const bt = existe(b.boutique), V = reglagesV2(s).boutiques[bt], place = b.mode === 'retrait' && b.service === 'place';
+    if (!visible(s, bt)) throw new Err(409, refus(s, bt, 'retrait'));
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
     const cou = b.mode === 'coursier', auto = b.mode === 'auto', mode = cou || auto ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
     const lignes = validerPanier(b, s, true), std = lignes.filter(l => !l.promo), hors = std.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
@@ -277,7 +279,7 @@ export function creerV2(C) {
       liv = await devisLivraison(bt, mode, texte(b.adresse, 200, 'Adresse de livraison'), sousTotal, s);
       if (!liv.ok) throw new Err(409, liv.message);
       if (liv.manque) throw new Err(409, `Minimum de commande pour ${liv.zone} : ${C.euros(liv.min)}. Il manque ${C.euros(liv.manque)}.`);
-    } else if (!V.retrait) throw new Err(409, 'Le retrait est fermé pour cette boutique.');
+    } else { const x = refus(s, bt, place ? 'place' : 'retrait'); if (x) throw new Err(409, x); }
     const frais = liv ? liv.frais : 0, total = sousTotal - (bonus?.cents || 0) + frais;
     if (b.total !== total) throw new Err(409, 'Le total a changé. Vérifiez votre commande avant de payer.');
     if (total < 50 || total > 300000) throw new Err(400, 'Montant de commande non accepté en ligne. Demandez un devis.');
@@ -294,7 +296,7 @@ export function creerV2(C) {
     prendre(bt, lignes, reglages(), !!essai, { date, heure, mode });
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
     const o = { ...(client ? { compte: client.id } : {}), id: `MB-${paris().date.replace(/-/g, '').slice(2)}-${code}`, v2: true, cle: b.cle, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: m === 'boutique' || m === 'facture' ? 'a_payer' : 'attente', methode: m, ...(titreResto ? { titreResto } : {}), ...(mixte ? { mixte } : {}), test: essai || (m !== 'boutique' && m !== 'facture' && modeTest(m, s)), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct',
-      ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
+      ...((HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '')) && C.origineOk('https://' + req.headers.host) ? { site: 'https://' + req.headers.host } : {}), boutique: bt, date, heure, mode, ...(place ? { service: 'place' } : {}), client: { nom, email, tel, ...(societe || compte ? { societe: societe || compte.nom } : {}), ...(liv ? { adresse: liv.adresse } : {}) }, note, lignes, frais, ...(bonus ? { remise: bonus } : {}), total, ...(facture ? { facture } : {}), ...(etiquettes.length ? { etiquettes } : {}),
       ...(liv ? { livraison: { zone: liv.zone, km: liv.km, rue: liv.rue, code: liv.code, ville: liv.ville, acces } } : {}), suivi: { cuisine: 'recue', ...(liv ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...(cou ? champsCoursier(liv, acces) : {}), journal: [] };
     /* confirme = nothing left to arrange with the customer; prixFixe = the price was accepted online and can no longer change */
     if (auto) { o.coursier = { livreur: liv.livreur, confirme: !arranger, prixFixe: true }; o.suivi.livreur = liv.livreur; Object.assign(o.livraison, { cout: liv.cout, aide: liv.aide }); }
@@ -334,7 +336,7 @@ export function creerV2(C) {
     /* one small blocking script on every public page: which version, how to load it, and which app it installs (MamaBoon_V1, _V2, _V3, owner 14 Dec 2026). Preview: ?ui=v2, back: ?ui=v1 or ?ui=off */
     if (m === 'GET' && p === '/api/ui.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-      res.end(`(function(){var A=${JSON.stringify(uiDe(req, s))},U=A,V3=${uiV3(req, s)},V4=${uiV4(req, s)};try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2'||q==='v3'||q==='v4')sessionStorage.setItem('mb-ui',q);var S=sessionStorage.getItem('mb-ui');if(S){U=S==='v3'?'v2':S==='v4'?'v1':S;V3=S==='v3';V4=S==='v4'}}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;window.MB_V3=U==='v2'&&V3;window.MB_V4=U==='v1'&&V4;window.MB_SITE_V3=${JSON.stringify(SITE_V3)};var K=/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1',M=K?'manifest-kiosque.json':'manifest-'+(window.MB_V3?'v3':U)+'.json',sm=function(){var l=document.querySelector('link[rel=manifest]');if(l&&l.getAttribute('href')!==M)l.setAttribute('href',M)};sm();document.addEventListener('DOMContentLoaded',sm);if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';if(window.MB_V3)h.dataset.v3='1';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
+      res.end(`window.MB_ENSEIGNE=${JSON.stringify(publique(s)).replace(/</g, '\\u003c')};(function(){var A=${JSON.stringify(uiDe(req, s))},U=A,V3=${uiV3(req, s)},V4=${uiV4(req, s)};try{var q=new URLSearchParams(location.search).get('ui');if(q==='off')sessionStorage.removeItem('mb-ui');else if(q==='v1'||q==='v2'||q==='v3'||q==='v4')sessionStorage.setItem('mb-ui',q);var S=sessionStorage.getItem('mb-ui');if(S){U=S==='v3'?'v2':S==='v4'?'v1':S;V3=S==='v3';V4=S==='v4'}}catch(e){}window.MB_UI=U;window.MB_UI_ACTIVE=A;window.MB_V3=U==='v2'&&V3;window.MB_V4=U==='v1'&&V4;window.MB_SITE_V3=${JSON.stringify(SITE_V3)};var K=/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1',M=K?'manifest-kiosque.json':'manifest-'+(window.MB_V3?'v3':U)+'.json',sm=function(){var l=document.querySelector('link[rel=manifest]');if(l&&l.getAttribute('href')!==M)l.setAttribute('href',M)};sm();document.addEventListener('DOMContentLoaded',sm);if(U!=='v2')return;var h=document.documentElement;h.dataset.ui='v2';if(window.MB_V3)h.dataset.v3='1';var l=document.createElement('link');l.rel='stylesheet';l.href='css/v2.css';document.head.appendChild(l);var t=document.createElement('style');t.textContent='html[data-ui=v2] body:not(.v2-pret)>*{visibility:hidden}';document.head.appendChild(t);window.MB_V2=new Promise(function(ok){var c=document.createElement('script');c.src='js/v2.js';c.onload=function(){ok(window.MBV2||null)};c.onerror=function(){ok(null)};document.head.appendChild(c);setTimeout(function(){ok(window.MBV2||null)},8000)});window.MB_V2.then(function(V){if(!V){delete h.dataset.ui;window.MB_UI='v1'}})})();`); return true;
     }
     /* Website Switch: the line pasted in the current WordPress site asks here on every page */
     if (m === 'GET' && p === '/api/bascule.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' }); res.end(script(C.BASE, s)); return true; }

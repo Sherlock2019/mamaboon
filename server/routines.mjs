@@ -3,6 +3,7 @@
 // Kept one file per month in DATA/routines. Temperature limits: usual French food-safety values, to be confirmed with the shop's own hygiene plan.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ferme } from './enseigne.mjs';
 
 const FROID = [0, 4], GEL = [-40, -18];
 /* [group, [id, text, { temp, sante }]…] ; sante = id of the health diagram, its live state is shown beside the line */
@@ -41,7 +42,7 @@ const min = h => +h.slice(0, 2) * 60 + +h.slice(3);
 export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE = null, equipe = () => [], ingredients = () => [], envoyer = null, Err, maintenant = () => Date.now() }) {
   const DIR = path.join(DATA, 'routines'), F = m => path.join(DIR, m + '.json'), lire = (f, v) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return v; throw e; } };
   const ici = (t = maintenant()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
-  const jourOuvert = (b, d) => (JOURS[b] || []).includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !(reglages().v2?.boutiques?.[b]?.fermetures || []).includes(d);
+  const jourOuvert = (b, d) => (JOURS[b] || []).includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !ferme(reglages(), b, d);
   const memo = new Map(), duMois = m => { let k = 0; try { k = fs.statSync(F(m)).mtimeMs; } catch { return []; } const c = memo.get(m); if (c?.k === k) return c.l; const l = lire(F(m), []); memo.set(m, { k, l }); return l; }; /* read again only when the file changed */
   const trouver = (d, b, a, m) => duMois(d.slice(0, 7)).filter(x => x.date === d && x.boutique === b && x.app === a && x.moment === m).at(-1);
   const recule = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);

@@ -3,6 +3,7 @@
 // server asks for one every minute, so it also runs with no app open.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ferme } from './enseigne.mjs';
 
 const MOY = { carte: 'Carte', especes: 'Espèces', ticket: 'Ticket Restaurant', ligne: 'Carte en ligne', facture: 'Sur facture', autre: 'Autre' }, CANAL = { site: 'Site', borne: 'Borne', caisse: 'Comptoir' }, APRES = 60;
 const min = h => +h.slice(0, 2) * 60 + +h.slice(3), H = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,7 +12,7 @@ export const euro = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', 
 export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, envoyer, maintenant = () => Date.now() }) {
   const F = path.join(DATA, 'quotidien.json'), lire = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } };
   const ici = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
-  const jourSem = d => new Date(d + 'T12:00:00Z').getUTCDay(), fr = d => d.split('-').reverse().join('/'), ouvert = (b, d) => (JOURS[b] || []).includes(jourSem(d)) && !(reglages().v2?.boutiques?.[b]?.fermetures || []).includes(d);
+  const jourSem = d => new Date(d + 'T12:00:00Z').getUTCDay(), fr = d => d.split('-').reverse().join('/'), ouvert = (b, d) => (JOURS[b] || []).includes(jourSem(d)) && !ferme(reglages(), b, d);
   const noter = (id, ok, texte) => { const d = lire(); (d.routines ||= {})[id] = { le: new Date(maintenant()).toISOString(), ok, texte }; ecrire(F, d); };
 
   /** Sales of one day and shop, from the orders themselves: money received that day, by channel, means of payment and dish */

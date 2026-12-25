@@ -434,3 +434,5 @@ html[data-p3] :is(.onglets,.v2-appl){display:none}
 /* « À la carte » is the current menu: its title in the bar, first, with the other menus (owner, 24 Dec 2026) */
 @media(min-width:1000px){html[data-v3]:not([data-kiosque]) .tc-tete:has(.tc-menus){gap:8px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class]){display:contents}html[data-v3]:not([data-kiosque]) #la-carte .tc-tete:has(.tc-menus) h2{font-size:25px;margin-right:4px!important;white-space:nowrap}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>*{padding-inline:10px;gap:6px;font-size:15.5px}}
 @media(min-width:1000px) and (max-width:1199px){html[data-v3]:not([data-kiosque]) #la-carte .tc-tete:has(.tc-menus) h2{font-size:22px;gap:8px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>*{padding-inline:9px;font-size:14.5px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>* svg{display:none}}
+/* the official logo is taller than the old one (25 Dec 2026) */
+.v3-logo.logo-m{height:clamp(84px,20vw,112px)}.v2-bv-logo.logo-m{height:clamp(120px,34vw,190px);width:auto!important;max-width:78vw}

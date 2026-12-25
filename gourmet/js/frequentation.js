@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet — admin "Site": website audience and click heatmap (cookie-free, no IP stored).
+/* MamaBoon — admin "Site": website audience and click heatmap (cookie-free, no IP stored).
    The heatmap loads the live page in a same-origin frame and paints the clicks inside it. */
 (() => {
   const A = () => window.MB_ADMIN;

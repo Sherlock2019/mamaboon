@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { tarifDe, tarifer, fraisClient, etiquettesDe, NOMS_COURSIER, permis } from './livraison.mjs';
 import { totalDe } from './bonus.mjs';
 import { lireMixte, partsMixte } from './v2.mjs';
+import { refus } from './enseigne.mjs';
 
 /* ── pure rules, tested alone ── */
 /* two offers, each with its own rule per shop (owner, 24 Dec 2026): GROUP_PICKUP « Commande groupée », GROUP_DELIVERY « Livraison groupée » */
@@ -98,7 +99,7 @@ export function creerGroupes(C) {
   /** Promotion portions held by baskets already in an open pickup group (when people pay first, their orders hold them). */
   const reserves = () => tous().filter(g => g.etat === 'OPEN' && !g.test).flatMap(g => g.participants.filter(p => p.statut === 'valide' && p.panier?.promo && !p.commande && !p.existante).map(p => ({ cle: g.id + p.id, lignes: p.panier.lignes })));
   /** Rules of one offer in one shop. A collective pickup has no trip and no courier. */
-  const regleDe = (s, b, t) => { const R = groupeDe(s, b); if (t !== 'GROUP_PICKUP') return R; const O = offreDe(s, b, t); return { ...R, actif: O.actif, max: O.max, clotureMin: O.clotureMin, trajet: 0, port: 'partage' }; };
+  const regleDe = (s, b, t) => { const R = groupeDe(s, b); if (t !== 'GROUP_PICKUP') return R; const O = offreDe(s, b, t); return { ...R, actif: O.actif && !refus(s, b, 'retrait'), max: O.max, clotureMin: O.clotureMin, trajet: 0, port: 'partage' }; };
   /* one person = one member, even with two places in the group; an order placed before is never discounted afterwards */
   const remiseDe = g => groupDiscount(valides(g).filter(p => !p.existante).map(p => ({ id: p.id, member: String(p.panier.email || p.id).toLowerCase(), cents: stdDe(p) })), g.offre);
 
@@ -354,7 +355,7 @@ export function creerGroupes(C) {
   async function route(req, u, s, ip, envoyer) {
     const p = u.pathname, m = req.method;
     if (m === 'GET' && p === '/api/g/config') { limite('gcf' + ip, 300, 6e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); const R = groupeDe(s, b), ok = R.actif && tarifDe(s, b).actif && V2.coursiersOuverts(s, b).length > 0, RP = regleDe(s, b, 'GROUP_PICKUP'), pub = t => { const o = offreDe(s, b, t); return { type: t, avance: R.avance !== false, remise: o.remise && o.bps > 0, bps: o.bps, seuil: o.seuil, min: o.min }; };
-      return envoyer({ offres: { GROUP_PICKUP: { actif: RP.actif, max: RP.max, clotureMin: RP.clotureMin, jours: RP.actif ? horaires(b, s, 'GROUP_PICKUP') : [], offre: pub('GROUP_PICKUP'), ouvertes: Object.keys(BOUTIQUES).filter(k => offreDe(s, k, 'GROUP_PICKUP').actif).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) }, GROUP_DELIVERY: { actif: ok, max: R.max, clotureMin: R.clotureMin, jours: ok ? horaires(b, s) : [], offre: pub('GROUP_DELIVERY'), ouvertes: Object.keys(BOUTIQUES).filter(k => groupeDe(s, k).actif).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) } }, actif: ok, max: R.max, clotureMin: R.clotureMin, jours: ok ? horaires(b, s) : [], ouvertes: Object.keys(BOUTIQUES).filter(k => groupeDe(s, k).actif).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) }); }
+      return envoyer({ offres: { GROUP_PICKUP: { actif: RP.actif, max: RP.max, clotureMin: RP.clotureMin, jours: RP.actif ? horaires(b, s, 'GROUP_PICKUP') : [], offre: pub('GROUP_PICKUP'), ouvertes: Object.keys(BOUTIQUES).filter(k => regleDe(s, k, 'GROUP_PICKUP').actif).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) }, GROUP_DELIVERY: { actif: ok, max: R.max, clotureMin: R.clotureMin, jours: ok ? horaires(b, s) : [], offre: pub('GROUP_DELIVERY'), ouvertes: Object.keys(BOUTIQUES).filter(k => groupeDe(s, k).actif && !refus(s, k, 'livraison')).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) } }, actif: ok, max: R.max, clotureMin: R.clotureMin, jours: ok ? horaires(b, s) : [], ouvertes: Object.keys(BOUTIQUES).filter(k => groupeDe(s, k).actif && !refus(s, k, 'livraison')).map(k => ({ id: k, nom: BOUTIQUES[k].nom })) }); }
     if (m === 'GET' && p === '/api/g/moi') { limite('gmoi' + ip, 3000, 6e5); const x = actif(req); if (!x) return envoyer({ groupe: null, autres: [] }); if (!x.p) return envoyer({ groupe: null, autres: [], ...(x.g && x.g.participants.some(y => y.h === hash(x.k)) ? { sorti: true } : { demande: true }) }); await avancer(x.id); const g = lire(x.id), q = moiDans(g, x.k); return envoyer({ groupe: vue(g, q || x.p, s), autres: siens(req).filter(y => y.p && y.id !== x.id && !FINIS.includes(y.g.etat)).map(y => ({ id: y.id, type: y.g.type || 'GROUP_DELIVERY', code: y.g.code, nom: y.p.statut === 'demande' ? '' : y.g.nom, date: y.g.date, heure: y.g.heure, n: participe(y.g).length, max: y.g.max })) }); }
     if (m !== 'POST') throw new Err(404, 'Introuvable'); memeSite(req); limite('g' + ip, 240, 6e5); const b = await lireJson(req);
     if (p === '/api/g/creer') { limite('gcr' + ip, 12, 36e5); const { g, secret } = await creer(b, s, req, ip); V2.compter('groupe_cree', g); return envoyer({ groupe: vue(g, g.participants[0], s) }, 201, poser([[g.id, secret], ...badges(req)])); }

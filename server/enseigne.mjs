@@ -1,0 +1,65 @@
+/* Brand and shops, set in the back office (founder's request, 25 Dec 2026): name and logo used everywhere; each shop can be shown or hidden,
+   with its opening days, hours, public holidays, exceptional closures, and its own switches for click & collect, eat-in and delivery.
+   Settings: s.enseigne { nom, logo } and s.points[shop] { actif, jours, heures, feries, surPlace }. Pickup, delivery and exceptional closures stay
+   where they already were (s.v2.boutiques[shop]). Without a saved setting everything works as before.
+   A hidden shop takes no online order; its counter and kitchen apps keep working. */
+import { feries } from './calendrier.mjs';
+export const NOM = 'MamaBoon', LOGO = '/assets/logo-mamaboon.png';
+export const DEPART = { antibes: { jours: [2, 3, 4, 5, 6], heures: [['11:30', '15:30'], ['17:30', '21:00']] }, sophia: { jours: [1, 2, 3, 4, 5], heures: [['09:00', '17:00']] } };
+const IDF = ['jour-an', 'paques', 'travail', 'victoire', 'ascension', 'pentecote', 'nationale', 'assomption', 'toussaint', 'armistice', 'noel'];
+const PHOTO = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/, H = /^([01]\d|2[0-3]):(00|15|30|45)$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
+const memo = {}; export const feriesDe = an => memo[an] ||= feries(an).map((f, i) => ({ id: IDF[i], nom: f.titre, date: f.debut }));
+
+let nom = NOM; /* the current name, for e-mails, tickets and payment labels */
+export const marque = () => nom;
+export const logoDe = s => PHOTO.test(s.enseigne?.logo || '') ? s.enseigne.logo : LOGO;
+export const point = (s, b) => ({ actif: true, feries: [], surPlace: false, ...DEPART[b], ...(s.points?.[b] || {}) });
+export const visible = (s, b) => point(s, b).actif !== false;
+const v2 = (s, b) => s.v2?.boutiques?.[b] || {};
+export const ferme = (s, b, date) => (v2(s, b).fermetures || []).includes(date) || (f => f.length > 0 && feriesDe(+date.slice(0, 4)).some(x => x.date === date && f.includes(x.id)))(point(s, b).feries);
+/** Why this shop cannot take this kind of online order; '' = it can. The browser is never trusted for this. */
+export const refus = (s, b, mode) => !visible(s, b) ? 'Cette boutique ne prend pas de commandes en ligne.'
+  : mode === 'livraison' ? (v2(s, b).livraison?.suspendu ? 'La livraison est fermée pour cette boutique.' : '')
+  : mode === 'place' ? (point(s, b).surPlace ? '' : 'La commande sur place est fermée pour cette boutique.')
+  : v2(s, b).retrait === false ? 'Le retrait est fermé pour cette boutique.' : '';
+
+const FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hFr = h => +h.slice(0, 2) + 'h' + (h.slice(3) === '00' ? '' : h.slice(3)), hEn = h => { const n = +h.slice(0, 2); return (n % 12 || 12) + (h.slice(3) === '00' ? '' : ':' + h.slice(3)) + (n < 12 ? 'am' : 'pm'); };
+export function texteHoraires(jours, heures, en = false) {
+  const l = [1, 2, 3, 4, 5, 6, 0].filter(j => jours.includes(j)), o = l.map(j => (j + 6) % 7), suite = o.every((x, i) => !i || x === o[i - 1] + 1), N = en ? EN : FR, et = en ? ' and ' : ' et ', joint = x => x.length < 2 ? x.join('') : x.slice(0, -1).join(', ') + et + x.at(-1);
+  const d = l.length === 7 ? (en ? 'Every day' : 'Tous les jours') : l.length > 2 && suite ? (en ? `${N[l[0]]} to ${N[l.at(-1)]}` : `Du ${N[l[0]]} au ${N[l.at(-1)]}`) : (t => t[0].toUpperCase() + t.slice(1))(joint(l.map(j => N[j])));
+  return `${d}, ${joint(heures.map(([a, b]) => en ? `${hEn(a)} to ${hEn(b)}` : `${hFr(a)} à ${hFr(b)}`))}`; }
+/** Every module holds the same HEURES / JOURS / BOUTIQUES objects: they are updated in place each time the settings are read. */
+export function appliquer(s, { HEURES, JOURS, BOUTIQUES }) {
+  nom = s.enseigne?.nom || NOM;
+  for (const b of Object.keys(DEPART)) { const p = point(s, b); HEURES[b] = p.heures; JOURS[b] = p.jours; BOUTIQUES[b].horaires = texteHoraires(p.jours, p.heures); }
+  return s; }
+/** Is the shop open right now, Paris time? The next opening is given in words when it is closed. */
+export function maintenant(s, b, t = Date.now()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])), auj = `${p.year}-${p.month}-${p.day}`, h = `${p.hour}:${p.minute}`, P = point(s, b), libre = d => P.jours.includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !ferme(s, b, d);
+  if (libre(auj) && P.heures.some(([a, z]) => h >= a && h < z)) return { ouvert: true, fr: 'actuellement ouvert', en: 'open now' };
+  for (let n = 0; n < 60; n++) { const d = new Date(Date.parse(auj + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), x = libre(d) && P.heures.find(([a]) => n > 0 || a > h); if (!x) continue; const j = new Date(d + 'T12:00:00Z').getUTCDay(), loin = n > 6;
+    return { ouvert: false, fr: `fermé, ouvre ${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : loin ? 'le ' + d.split('-').reverse().slice(0, 2).join('/') : FR[j]} à ${hFr(x[0])}`, en: `closed, opens ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : loin ? 'on ' + d.split('-').reverse().slice(0, 2).join('/') : 'on ' + EN[j]} at ${hEn(x[0])}` }; }
+  return { ouvert: false, fr: 'fermé pour le moment', en: 'closed for now' }; }
+/** What the public pages need, sent with /api/ui.js so that the first picture is already the right one. */
+export const publique = s => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b); return [b, { actif: visible(s, b), etat: maintenant(s, b), jours: p.jours, heures: p.heures, horaires: texteHoraires(p.jours, p.heures), horairesEn: texteHoraires(p.jours, p.heures, true), retrait: !refus(s, b, 'retrait'), surPlace: !refus(s, b, 'place'), livraison: !refus(s, b, 'livraison') }]; })) });
+export const etat = (s, BOUTIQUES) => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), logoPerso: logoDe(s) !== LOGO, points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b), V = v2(s, b); return [b, { nom: BOUTIQUES[b].nom, adresse: BOUTIQUES[b].adresse, actif: visible(s, b), jours: p.jours, heures: p.heures, feries: p.feries, fermetures: V.fermetures || [], retrait: V.retrait !== false, surPlace: !!p.surPlace, livraison: !V.livraison?.suspendu, texte: texteHoraires(p.jours, p.heures) }]; })), feries: (an => [...feriesDe(an), ...feriesDe(an + 1)])(new Date().getUTCFullYear()) });
+
+/** Admin: name and logo. An empty logo goes back to the official one delivered with the site. */
+export function lireEnseigne(b, Err) {
+  const n = typeof b.nom === 'string' ? b.nom.replace(/\s+/g, ' ').trim() : ''; if (n.length < 2 || n.length > 40 || /[<>"`|]/.test(n)) throw new Err(400, 'Nom de l’enseigne : entre 2 et 40 signes.');
+  if (b.logo && !PHOTO.test(b.logo)) throw new Err(400, 'Logo invalide : choisissez un fichier JPG, PNG ou WebP.');
+  return { nom: n, logo: b.logo || '' }; }
+/** Admin: one shop. Everything is checked before anything is written. */
+export function ecrirePoint(x, b, d, Err) {
+  const ko = t => { throw new Err(400, t); }; if (!Object.hasOwn(DEPART, b || '')) ko('Boutique inconnue.');
+  const jours = [...new Set(Array.isArray(d.jours) ? d.jours : [])], heures = Array.isArray(d.heures) ? d.heures : [], fermes = [...new Set((Array.isArray(d.feries) ? d.feries : []))], dates = [...new Set((Array.isArray(d.fermetures) ? d.fermetures : []).filter(Boolean))].sort();
+  if (!jours.length || jours.some(j => !Number.isInteger(j) || j < 0 || j > 6)) ko('Choisissez au moins un jour d’ouverture. Pour tout fermer, masquez la boutique.');
+  if (!heures.length || heures.length > 3 || heures.some(h => !Array.isArray(h) || h.length !== 2 || !h.every(y => H.test(y)))) ko('Horaires : entre 1 et 3 plages, au quart d’heure (10:30, 15:00…).');
+  if (heures.some(([a, z], i) => a >= z || (i && a <= heures[i - 1][1]))) ko('Horaires : chaque plage finit après son début, dans l’ordre, sans se chevaucher.');
+  if (fermes.some(f => !IDF.includes(f))) ko('Jour férié inconnu.');
+  if (dates.length > 60 || dates.some(y => typeof y !== 'string' || !DATE.test(y) || Number.isNaN(Date.parse(y)) || new Date(y + 'T12:00:00Z').toISOString().slice(0, 10) !== y)) ko('Fermetures exceptionnelles : dates valides, 60 au plus.');
+  for (const c of ['actif', 'retrait', 'surPlace', 'livraison']) if (typeof d[c] !== 'boolean') ko('Réglages incomplets.');
+  if (!d.actif && !Object.keys(DEPART).some(y => y !== b && visible(x, y))) ko('Gardez au moins une boutique visible. Pour arrêter toutes les commandes, fermez la vente en ligne dans Paiements.');
+  x.points = { ...(x.points || {}), [b]: { actif: d.actif, jours, heures, feries: fermes, surPlace: d.surPlace } };
+  x.v2 ||= {}; x.v2.boutiques ||= {}; const V = x.v2.boutiques[b] || {}; x.v2.boutiques[b] = { ...V, retrait: d.retrait, fermetures: dates, livraison: { ...(V.livraison || {}), suspendu: !d.livraison } }; }

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { envoyerCourriel, courrielActif } from './courriel.mjs';
+import { marque } from './enseigne.mjs';
 
 const DUREE = 180 * 86400; // seconds
 export const motDePasseOk = m => typeof m === 'string' && m.length >= 6 && m.length <= 200;
@@ -69,8 +70,8 @@ export function creerComptes(C) {
       const c = lire().find(x => x.email === email);
       if (c) { const jeton = crypto.randomBytes(32).toString('base64url'); changer(c.id, x => { x.reinit = { h: empreinte(jeton), exp: Date.now() + 36e5 }; });
         const lien = `${SECURE ? 'https' : 'http'}://${String(req.headers.host || '').replace(/[^\w.:-]/g, '')}/index.html#reinit=${jeton}`, en = c.langue === 'en';
-        const txt = en ? `Hello ${c.prenom},\n\nTo choose a new password for your MamaBoon account, open this link (valid for 1 hour):\n\n${lien}\n\nIf you did not ask for this, ignore this e-mail: your password stays the same.\n\nMamaBoon Gourmet`
-          : `Bonjour ${c.prenom},\n\nPour choisir un nouveau mot de passe pour votre compte MamaBoon, ouvrez ce lien (valable 1 heure) :\n\n${lien}\n\nSi vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.\n\nMamaBoon Gourmet`;
+        const txt = en ? `Hello ${c.prenom},\n\nTo choose a new password for your MamaBoon account, open this link (valid for 1 hour):\n\n${lien}\n\nIf you did not ask for this, ignore this e-mail: your password stays the same.\n\n${marque()}`
+          : `Bonjour ${c.prenom},\n\nPour choisir un nouveau mot de passe pour votre compte MamaBoon, ouvrez ce lien (valable 1 heure) :\n\n${lien}\n\nSi vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.\n\n${marque()}`;
         try { await envoyerCourriel(email, en ? 'MamaBoon: reset your password' : 'MamaBoon : réinitialiser votre mot de passe', txt); } catch (e) { console.error('reset e-mail:', e.message); throw new Err(502, 'L’e-mail n’a pas pu partir. Réessayez ou appelez la boutique.'); } }
       return envoyer({ ok: true });
     }

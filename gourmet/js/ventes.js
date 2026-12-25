@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet — admin "Ventes": what sells, what does not, by channel, shop, hour, day and origin.
+/* MamaBoon — admin "Ventes": what sells, what does not, by channel, shop, hour, day and origin.
    Data: the site's own orders + CSV files exported from the till or delivery platforms, or clearly labelled demo data.
    The AI analyst receives only the totals shown here (never a customer's name, e-mail or phone). */
 (() => {

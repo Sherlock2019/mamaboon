@@ -558,3 +558,10 @@ main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"
 /* stacked calendar rows on phones: the column titles ran together */@media(max-width:640px){#b-cal thead{display:none}}
 /* sales by hour: scrolls inside its card on phones */#cal-v{overflow-x:auto;max-width:100%}
 #g-vj td button{min-height:44px;padding:0 16px;border:2px solid #033217;border-radius:99px;background:#fff;color:#033217;font:inherit;font-weight:700;cursor:pointer}#g-vj h3{margin:18px 0 6px}
+
+/* Points de vente et marque (25 Dec 2026) */
+.pv h3{margin:22px 0 8px}.pv label:not(.rang){display:inline-flex;align-items:center;gap:10px;margin:6px 14px 6px 0;flex-wrap:wrap}
+.pv input:not([type=checkbox]):not([type=file]){min-height:42px;padding:6px 12px;border:1.5px solid #9db59f;border-radius:10px;background:#fff}
+.pv input[type=checkbox]{width:20px;height:20px;flex:none}.pv label.rang{align-items:flex-start;gap:8px;margin:6px 0;min-height:28px}.pv label.rang small{display:block;font-weight:400}
+.pv .grille{gap:4px 18px;margin:0;grid-auto-rows:auto}.pv ul{margin:10px 0;padding-left:20px}.pv-fin{margin-top:20px}.pv-fin button{background:var(--lime,#b9d90b)}
+.pv label:not(.rang) input{margin-left:10px}

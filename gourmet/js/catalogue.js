@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet — all the content lives here.
+/* MamaBoon — all the content lives here.
    CARTE (trattoria): dishes, prices and allergens from the Antibes Zelty page (read 29 Nov 2026),
    plus dishes shown only on mamaboon.fr or the MamaBoon demo site (section "Aussi chez MamaBoon").
    PRODUITS (épicerie): DEMO catalogue. Names are generic, prices are placeholders to validate (ramen: 2.50 € given by MamaBoon).

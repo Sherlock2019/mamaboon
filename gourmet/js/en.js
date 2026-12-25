@@ -905,6 +905,7 @@ Moyens de paiement acceptés=>Accepted payment methods
 Réglez au retrait, en boutique, en Ticket Restaurant.=>Pay at pickup, in the shop, with Ticket Restaurant (meal voucher).
 J’accepte les=>I accept the
 conditions de vente=>terms of sale
+Commander avec obligation de paiement=>Order with obligation to pay
 Payer et commander=>Pay and order
 Paiement sécurisé sur la page du prestataire : aucun numéro de carte ne passe par notre site.=>Secure payment on the provider’s page: no card number passes through our site.
 Un article du panier n’est pas encore en vente. Retirez-le pour commander.=>An item in your basket is not on sale yet. Remove it to order.
@@ -1106,7 +1107,7 @@ Touchez « Ajouter la page à », puis « Écran d’accueil ».=>Tap “Add pag
 Touchez le menu ⋮ du navigateur.=>Tap the browser menu ⋮.
 Touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ».=>Tap “Install app” or “Add to Home screen”.
 Avec Chrome ou Edge : ouvrez le menu du navigateur.=>With Chrome or Edge: open the browser menu.
-Choisissez « Installer MamaBoon Gourmet » ou « Installer cette page ».=>Choose “Install MamaBoon Gourmet” or “Install this page”.
+Choisissez « Installer MamaBoon » ou « Installer cette page ».=>Choose “Install MamaBoon” or “Install this page”.
 Sur votre téléphone : ouvrez ce site et touchez App.=>On your phone: open this site and tap App.
 Fermer=>Close
 Raccourcis=>Shortcuts
@@ -1253,7 +1254,7 @@ Ce site=>This site`;
     [/^Panier, (\d+) articles?$/, 'Basket, $1 item(s)'],
     [/^Retirer un (.+)$/, 'Remove one $1'], [/^Ajouter un (.+)$/, 'Add one $1'],
     [/^Allergènes : (.+)$/, (m, l) => 'Allergens: ' + l.split(', ').map(x => ui[x] || x).join(', ')],
-    [/^(.+) \| MamaBoon Gourmet$/, (m, t) => (tr(t)) + ' | MamaBoon Gourmet']
+    [/^(.+) \| ([^|]+)$/, (m, t, n) => (tr(t)) + ' | ' + n]
   ];
   function tr(s) {
     if (ui[s]) return ui[s];

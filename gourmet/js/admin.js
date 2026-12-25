@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet — admin page */
+/* MamaBoon — admin page */
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -120,12 +120,12 @@
   /* grouped menu (owner, 20 Dec 2026: « the backend is too complicated, regroup… »): Boon Brain = the manager's overview; orders and sales together;
      central kitchen and stock; accounting; everything about customers; the website; its statistics; payments; the team. No screen removed.
      MENU is the flat list (rights, addresses admin.<key>.html, guide order); GROUPES draws the top bar, the open group's tabs show under it. */
-  const MENU = [['pilotage', 'Boon Brain'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['croisiere', 'Menus'], ['catalogue', 'Boon Market'], ['club', 'Tableau de bord'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['compta', 'Comptabilité'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['stats', 'Statistiques du site'], ['franchise', 'Franchise'], ['boutique', 'Ma boutique'], ['equipe', 'Équipe'], ['utilisateurs', 'Utilisateurs'], ['architecture', 'Architecture'], ['guide', 'Mode d’emploi']];
+  const MENU = [['pilotage', 'Boon Brain'], ['commandes', 'Commandes'], ['enligne', 'Commandes en ligne'], ['ventes', 'Ventes'], ['atelier', 'Atelier'], ['stock', 'Stock'], ['croisiere', 'Menus'], ['catalogue', 'Boon Market'], ['club', 'Tableau de bord'], ['inscrits', 'Inscrits'], ['avis', 'Avis clients'], ['compta', 'Comptabilité'], ['paiements', 'Paiements'], ['zelty', 'Caisse & plateformes'], ['site', 'Site'], ['v2', 'Version du site'], ['bascule', 'Website Switch'], ['stats', 'Statistiques du site'], ['franchise', 'Franchise'], ['points', 'Points de vente et marque'], ['boutique', 'Ma boutique'], ['equipe', 'Équipe'], ['utilisateurs', 'Utilisateurs'], ['architecture', 'Architecture'], ['guide', 'Mode d’emploi']];
   /* 7 groups agreed on the call (owner, 20 Dec 2026): Boon Brain stays the overview; payments sit with accounting; the site's figures inside Site web */
-  const GROUPES = [['Boon Brain', ['pilotage']], ['Commandes', ['commandes', 'enligne', 'ventes']], ['Cuisine & stock', ['atelier', 'stock', 'croisiere', 'catalogue']], ['MamaBoon Club', ['club', 'inscrits', 'avis']], ['Finances', ['compta', 'paiements', 'zelty']], ['Site web', ['site', 'v2', 'bascule', 'stats', 'franchise']], ['Réglages', ['boutique', 'equipe', 'utilisateurs']], ['Architecture', ['architecture']]];
+  const GROUPES = [['Boon Brain', ['pilotage']], ['Commandes', ['commandes', 'enligne', 'ventes']], ['Cuisine & stock', ['atelier', 'stock', 'croisiere', 'catalogue']], ['MamaBoon Club', ['club', 'inscrits', 'avis']], ['Finances', ['compta', 'paiements', 'zelty']], ['Site web', ['site', 'v2', 'bascule', 'stats', 'franchise']], ['Réglages', ['points', 'boutique', 'equipe', 'utilisateurs']], ['Architecture', ['architecture']]];
   const moi = () => (etat && etat.moi) || { role: 'admin', sections: [] };
   /* « Commandes en ligne » (owner, 19 Dec 2026) is opened with the same right as « Commandes » */
-  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'stats' && (k = 'v2'), k === 'club' && (k = 'inscrits'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'architecture' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
+  const permis = k => (k === 'enligne' && (k = 'commandes'), k === 'stats' && (k = 'v2'), k === 'club' && (k = 'inscrits'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'points' || k === 'architecture' || k === 'v2' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
   const CACHES = []; /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
   const groupesVisibles = () => GROUPES.map(([g, l]) => [g, l.filter(k => permis(k) && !CACHES.includes(k))]).filter(([, l]) => l.length);
   const nomOnglet = k => (MENU.find(x => x[0] === k) || [k, k])[1];
@@ -192,7 +192,7 @@
     return `<details class="carte guide-tab" open><summary><b>📘 Mode d’emploi · ${t}</b> <small>${pb}</small></summary><dl><dt>Ce que c’est</dt><dd>${quoi}</dd><dt>Le problème réglé</dt><dd>${pb}</dd><dt>Comment s’en servir</dt><dd>${etapesHtml(etapes)}</dd></dl>${schema === 'flux6' ? FLUX6() : ''}</details>`; };
   const cadre = contenu => {
     if (!permis(onglet)) onglet = (MENU.find(([k]) => k !== '|' && k !== 'guide' && permis(k)) || ['guide'])[0];
-    $('#app').innerHTML = `<header><a href="index.html"><img src="assets/logo-fr.webp" width="200" alt="MamaBoon Gourmet"></a><nav aria-label="Menu">${groupesVisibles().map(([g, l]) => `<button data-o="${l.includes(onglet) ? onglet : l[0]}" class="grp"${l.includes(onglet) ? ' aria-current="page"' : ''}>${g}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="guide"${onglet === 'guide' ? ' aria-current="page"' : ''}>Mode d’emploi</button><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
+    $('#app').innerHTML = `<header><a href="index.html"><img src="/api/logo" width="200" alt="MamaBoon"></a><nav aria-label="Menu">${groupesVisibles().map(([g, l]) => `<button data-o="${l.includes(onglet) ? onglet : l[0]}" class="grp"${l.includes(onglet) ? ' aria-current="page"' : ''}>${g}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="guide"${onglet === 'guide' ? ' aria-current="page"' : ''}>Mode d’emploi</button><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
       <main>${sousMenu()}${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
     $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
@@ -265,6 +265,7 @@
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
     architecture() { window.mbArchitecture({ cadre, sante: async () => { const r = await fetch('/api/admin/sante', { cache: 'no-store', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(r.status); return r.json(); } }); },
     bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
+    points() { window.mbAdminPoints({ $, $$, esc, api, cadre, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
     /* « Statistiques du site » (owner, 20 Dec 2026): the site's figures; today the « Ventes et parcours » block of Version du site */
     stats() { vues.v2(); let n = 0; const viser = () => { if (onglet !== 'stats') return; const h = $$('main h2').find(x => /Ventes et parcours/.test(x.textContent)); if (!h) return ++n < 40 && setTimeout(viser, 150); const s = h.closest('section') || h; s.classList.add('cible'); s.scrollIntoView({ block: 'start' }); }; viser(); },

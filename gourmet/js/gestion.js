@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet — back office (owner, 2 Dec 2026): Pilotage, Stock, Équipe, Comptabilité.
+/* MamaBoon — back office (owner, 2 Dec 2026): Pilotage, Stock, Équipe, Comptabilité.
    Stock: recipes with shared preparations and usable weight, "I want to make X", "what can I make now" (safety margin),
    when to buy (days of cover vs supplier lead time), weekly batches and purchase orders by supplier, food cost per dish.
    Équipe: staff, weekly hours, payroll estimate, recruitment pipeline. Comptabilité: revenue from sales, purchases,

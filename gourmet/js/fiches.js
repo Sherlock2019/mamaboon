@@ -1,4 +1,4 @@
-/* MamaBoon Gourmet: baseline dish sheets (owner, 3 Dec 2026).
+/* MamaBoon: baseline dish sheets (owner, 3 Dec 2026).
    Quantities = the owner's "Menu Gourmet" starting points (per portion, × 10 here), to be TESTED by the Sophia kitchen.
    Ready-to-serve weights (cooked rice, cooked noodles, hydrated vermicelli) are turned into what is bought through bases whose
    conversion ratios are ASSUMPTIONS to check (named "à vérifier"). Ingredient ids reuse the back office's ids; new ones get price 0.
