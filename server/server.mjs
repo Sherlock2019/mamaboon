@@ -24,7 +24,7 @@ import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine, nomCourt } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
 import { creerSante } from './sante.mjs';
-import * as ENS from './enseigne.mjs'; import * as LEGAL from './legal.mjs';
+import * as ENS from './enseigne.mjs'; import * as LEGAL from './legal.mjs'; import * as TARIFS from './tarifs.mjs';
 
 const env = process.env;
 const PORT = Number(env.PORT || 8993);
@@ -55,10 +55,11 @@ const HEURES = {}, JOURS = {}; for (const [b, p] of Object.entries(ENS.DEPART)) 
 
 /** The shop's products: the catalogue file overlaid with the admin's changes (s.produits[id]). */
 const PHOTO = /^[0-9a-f]{24}\.(webp|jpg|png)$/;
-function produits(s) {
+function produits(s, b = '', mode = 'retrait') { /* b: with this shop's own prices, on site or click & collect */
   const l = BASE_PRODUITS.map(p => ({ ...p, base: true, ...(s.produits[p.id] || {}), id: p.id }));
   for (const [id, p] of Object.entries(s.produits)) if (p.nouveau) l.push({ dessin: 'sachet', couleur: '#f7c934', ...p, id });
   for (const p of l) if (Number.isFinite(s.prix[p.id])) p.prix = s.prix[p.id];
+  if (b) TARIFS.appliquer(l, s, b, mode);
   for (const p of l) { const e = equipeDe(p.id); if (!e) continue; const c = e.ids.map(id => l.find(x => x.id === id)); p.masque = c.some(x => !x || x.masque); p.prix = PRIX_EXTRA(e, c.reduce((t, x) => t + (x ? x.prix : 0), 0), remise(s)); }
   return l;
 }
@@ -83,7 +84,7 @@ const fichier = id => { if (!ID.test(id || '')) throw new Err(404, 'Commande int
 const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(404, 'Commande introuvable'); } };
 /* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
 let apresCmd = () => {};
-const ecrireCmd = o => { ecrire(fichier(o.id), o); apresCmd(o); };
+const ecrireCmd = o => { TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -341,13 +342,13 @@ const texte = (v, max, nom, oblig = true) => { const t = typeof v === 'string' ?
 function validerPanier(b, s, promo = false) {
   if (!b.items || typeof b.items !== 'object' || Array.isArray(b.items)) throw new Err(400, 'Votre panier est vide.');
   const entrees = Object.entries(b.items); if (!entrees.length || entrees.length > 60) throw new Err(400, 'Votre panier est vide.');
-  const liste = produits(s);
+  const mode = TARIFS.modeDe(b), bt = Object.hasOwn(JOURS, b.boutique || '') ? b.boutique : '', liste = produits(s, bt, mode), tva = p => TARIFS.tvaLigne(s, bt, (equipeDe(p.id)?.ids || [p.id]).map(id => liste.find(x => x.id === id) || p), mode);
   const lignes = entrees.map(([id, q]) => {
-    if (/^lm-/.test(id)) { if (!promo) throw new Err(409, 'Les plats Last Minute Promotion ne se commandent pas ici. Retirez-les du panier.'); const l = PROMOS.ligne(id, q, b.boutique); return LEGAL.alcool(s, l.id, l.nom) ? { ...l, alcool: true } : l; }
+    if (/^lm-/.test(id)) { if (!promo) throw new Err(409, 'Les plats Last Minute Promotion ne se commandent pas ici. Retirez-les du panier.'); const l = PROMOS.ligne(id, q, b.boutique); return { ...l, ...tva(liste.find(x => x.id === l.id) || l), ...(LEGAL.alcool(s, l.id, l.nom) ? { alcool: true } : {}) }; }
     const p = liste.find(x => x.id === id);
     if (!p || p.masque || !venteOk(id, s)) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
     if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
-    return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix), ...(LEGAL.alcool(s, id, p.nom) ? { alcool: true } : {}) };
+    return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix), ...tva(p), ...(LEGAL.alcool(s, id, p.nom) ? { alcool: true } : {}) };
   });
   if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
   if (!EQUIPE_OK(NB_EQUIPE(b.items))) throw new Err(409, 'Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.');
@@ -723,7 +724,7 @@ async function route(req, res, u) {
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
   const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
-  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, tarifs: TARIFS.publique(s), vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   /* one address for the current logo: apps, admin, link previews */
   if (m === 'GET' && p === '/api/logo') { res.writeHead(302, { location: ENS.logoDe(s), 'cache-control': 'no-cache' }); return res.end(); }
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
@@ -903,6 +904,11 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
     if (m === 'POST' && p === '/api/admin/v2/barre') { const b = await lireJson(req), l = boutiqueDe(moi), n = lireBarre(b.boutique, b.liste); if (!n) throw new Err(400, 'Liste de boutons invalide.'); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); sauver(x => { x.barre = { ...(x.barre || {}), [b.boutique]: n }; }); return envoyer({ ok: true, barre: n }); }
     /* name, logo, shops (founder's request, 25 Dec 2026): full administrators only, by droitsRoute's default */
+    if (p.startsWith('/api/admin/v2/tarifs')) { const C = { produits, venteOk, boutiques: Object.keys(JOURS), sous: RAYONS.find(r => r.id === 'trattoria').sous, allergenes: id => (CARTE.flatMap(x => x.plats).find(x => x.id === id)?.allergenes || '').split(',').map(x => x.trim()).filter(Boolean) }, d = m === 'POST' ? await lireJson(req, 400000) : {}, bt = m === 'POST' ? d.boutique : u.searchParams.get('b'), k = p.slice('/api/admin/v2/tarifs'.length);
+      if (m === 'GET' && k === '/tva') { const de = u.searchParams.get('de') || '', a = u.searchParams.get('a') || ''; if (![de, a].every(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) || de > a) throw new Err(400, 'Choisissez deux dates dans l’ordre.'); const L = TARIFS.journalTva(toutes(), de, a, jourParis); return envoyer({ lignes: L.length, csv: TARIFS.csvTva(L) }); }
+      if (!Object.hasOwn(JOURS, bt || '')) throw new Err(400, 'Choisissez une boutique.');
+      if (m === 'GET' && !k) return envoyer(TARIFS.etat(s, bt, C)); if (m === 'GET' && k === '/export') return envoyer({ csv: TARIFS.exporter(s, bt, C) });
+      if (m === 'POST' && !k) return envoyer(TARIFS.etat(sauver(x => TARIFS.ecrire(x, bt, d.plats, C, Err)), bt, C)); if (m === 'POST' && k === '/apercu') return envoyer(TARIFS.apercu(s, bt, d.csv, C, Err)); if (m === 'POST' && k === '/publier') return envoyer(TARIFS.etat(sauver(x => TARIFS.publier(x, bt, d.lignes, C, Err)), bt, C)); }
     if (p === '/api/admin/v2/fiches') { if (m === 'POST') { const d = await lireJson(req); return envoyer(LEGAL.etat(sauver(x => LEGAL.ecrire(x, d, CARTE, PLATS, Err)), CARTE, PLATS)); } return envoyer(LEGAL.etat(s, CARTE, PLATS)); }
     if (p === '/api/admin/v2/enseigne') { if (m === 'POST') { const n = ENS.lireEnseigne(await lireJson(req), Err); return envoyer(ENS.etat(sauver(x => { x.enseigne = n; }), BOUTIQUES)); } return envoyer(ENS.etat(s, BOUTIQUES)); }
     if (m === 'POST' && p === '/api/admin/v2/point') { const b = await lireJson(req); return envoyer(ENS.etat(sauver(x => ENS.ecrirePoint(x, b.boutique, b, Err)), BOUTIQUES)); }
@@ -1177,7 +1183,7 @@ async function route(req, res, u) {
       const b = await lireJson(req), liste = produits(s), actuel = b.id ? liste.find(q => q.id === b.id) : null;
       if (b.id && !actuel) throw new Err(404, 'Produit introuvable');
       if (b.supprimer === true) { if (!actuel || actuel.base) throw new Err(400, 'Ce produit se masque, il ne se supprime pas.'); return envoyer(etatAdmin(sauver(x => { delete x.produits[b.id]; delete x.prix[b.id]; x.vendables = x.vendables.filter(i => i !== b.id); }))); }
-      if (actuel?.plat) { b.rayon = actuel.rayon; b.sous = actuel.sous; } else if (b.rayon === 'trattoria') throw new Err(400, 'Les plats MamaBoon Traiteur ne se créent pas ici : choisissez un rayon d’épicerie.');
+      if (actuel?.plat || (actuel?.rayon === 'trattoria' && !actuel.base)) { b.rayon = actuel.rayon; b.sous = actuel.sous; } else if (b.rayon === 'trattoria') throw new Err(400, 'Les plats MamaBoon Traiteur ne se créent pas ici : choisissez un rayon d’épicerie.');
       const ry = RAYONS.find(q => q.id === b.rayon); if (!ry || !Object.hasOwn(ry.sous, b.sous)) throw new Err(400, 'Choisissez un rayon.');
       if (!Number.isFinite(b.prix) || b.prix < .1 || b.prix > 999) throw new Err(400, 'Prix : entre 0,10 et 999 €.');
       const photo = typeof b.photo === 'string' ? b.photo : '';

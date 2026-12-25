@@ -87,13 +87,13 @@ export function creerPromos(C) {
     boutiqueOk(b); const s = reglages(), n = paris(), d = lire(), V = ventes(); if (!JOUR.test(date || '')) date = n.date; const R = C.V2().restes(s, b);
     return { boutique: b, boutiqueNom: BOUTIQUES[b].nom, date, maintenant: n, ouvert: jourOuvert(b, date, s), heures: HEURES[b], livraison: cadre(b, s).livraison, reglages: regle(d, b), publier: !!moi.publie, trajet: TRAJET,
       listes: Object.fromEntries(Object.keys(SERVICES).map(k => { const l = d.listes.find(x => x.boutique === b && x.date === date && x.service === k); return [k, l ? vueListe(l, V, s, n) : null]; })),
-      carte: produits(s).filter(p => p.rayon === 'trattoria' && !p.masque && p.prix > 0 && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id)).map(p => ({ id: p.id, nom: p.nom, cents: Math.round(p.prix * 100), stock: Number.isInteger(R[p.id]) ? R[p.id] : null })),
+      carte: produits(s, b).filter(p => p.rayon === 'trattoria' && !p.masque && p.prix > 0 && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id)).map(p => ({ id: p.id, nom: p.nom, cents: Math.round(p.prix * 100), stock: Number.isInteger(R[p.id]) ? R[p.id] : null })),
       rembourser: toutes().filter(o => !o.test && o.boutique === b && o.statut === 'annulee' && o.payeLe && !o.rembourseLe && (o.lignes || []).some(l => l.promo)).map(o => ({ id: o.id, nom: o.client.nom, tel: o.client.tel, total: o.total })) };
   }
   const heureOu = (v, nom) => { if (v === '' || v === undefined || v === null) return ''; if (!H.test(v)) throw new Err(400, `${nom} : heure invalide.`); return v; };
   /* only what the editor may set; the reference price is today's menu price, read here */
-  function lireLignes(L, vieille, s) {
-    if (!Array.isArray(L) || L.length > 40) throw new Err(400, 'Entre 1 et 40 plats.'); const cat = produits(s), V = ventes(), vus = new Set();
+  function lireLignes(L, vieille, s, b) {
+    if (!Array.isArray(L) || L.length > 40) throw new Err(400, 'Entre 1 et 40 plats.'); const cat = produits(s, b), V = ventes(), vus = new Set();
     const out = L.map(x => { const p = cat.find(y => y.id === x?.plat && y.rayon === 'trattoria' && !y.masque && y.prix > 0); if (!p || !venteOk(p.id, s)) throw new Err(400, 'Plat inconnu ou plus en vente.');
       const n = (v, nom) => { if (!Number.isInteger(v) || v < 0 || v > 999) throw new Err(400, `${p.nom} : ${nom} entre 0 et 999.`); return v; }, dispo = n(x.dispo, 'portions disponibles'), q = n(x.q, 'quantité en promotion');
       if (!Number.isInteger(x.bps) || x.bps < 2000 || x.bps > 3000) throw new Err(400, `${p.nom} : la remise va de 20 % à 30 %.`); if (q > dispo) throw new Err(400, `${p.nom} : ${q} portions proposées, ${dispo} disponibles.`);
@@ -126,7 +126,7 @@ export function creerPromos(C) {
     let l = d.listes.find(x => x.boutique === bt && x.date === b.date && x.service === b.service); if (l && b.version !== l.version) throw new Err(409, 'Cette liste a changé sur un autre écran. Rechargez-la avant de continuer.');
     if (b.action === 'enregistrer' || b.action === 'publier') {
       if (b.action === 'publier') chef(); if (l && !['brouillon', 'suspendue'].includes(l.etat)) throw new Err(409, 'Suspendez la liste avant de la modifier.');
-      const x = b.liste || {}, neuf = { debut: heureOu(x.debut, 'Début'), fin: heureOu(x.fin, 'Fin des commandes'), dernierRetrait: heureOu(x.dernierRetrait, 'Dernier retrait'), derniereLivraison: heureOu(x.derniereLivraison, 'Dernier départ'), lignes: lireLignes(x.lignes, l, s) }, empreinte = y => JSON.stringify([y.debut, y.fin, y.dernierRetrait, y.derniereLivraison, y.lignes.map(z => [z.plat, z.lot, z.dispo, z.q, z.bps, z.retrait, z.livraison, z.limite])]);
+      const x = b.liste || {}, neuf = { debut: heureOu(x.debut, 'Début'), fin: heureOu(x.fin, 'Fin des commandes'), dernierRetrait: heureOu(x.dernierRetrait, 'Dernier retrait'), derniereLivraison: heureOu(x.derniereLivraison, 'Dernier départ'), lignes: lireLignes(x.lignes, l, s, b.boutique) }, empreinte = y => JSON.stringify([y.debut, y.fin, y.dernierRetrait, y.derniereLivraison, y.lignes.map(z => [z.plat, z.lot, z.dispo, z.q, z.bps, z.retrait, z.livraison, z.limite])]);
       const pareil = l && empreinte(l) === empreinte(neuf); if (!l) { l = { id: alea(12), boutique: bt, date: b.date, service: b.service, etat: 'brouillon', version: 0, valide: null, journal: [] }; d.listes.push(l); }
       Object.assign(l, neuf); l.valide = b.cuisine === true ? { par: moi.nom, le: new Date().toISOString() } : pareil ? l.valide : null;
       if (b.action === 'enregistrer') return finir(l, 'Brouillon enregistré' + (b.cuisine === true ? ', portions confirmées par la cuisine' : ''));

@@ -30,7 +30,7 @@ for f in "$ICI"/server/test*.mjs; do node "$f" > "$TL/$(basename "$f").log" 2>&1
 KO=0; for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
 tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; echo "TESTS FAILED, nothing deployed ($TL)"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
+tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-tarifs.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
 $SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
 set -e
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)

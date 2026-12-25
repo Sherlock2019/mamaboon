@@ -374,7 +374,7 @@
   const intl = n => '33' + n.replace(/\D/g, '').replace(/^0/, ''), waLien = n => 'https://wa.me/' + intl(n);
   const appelOuWa = n => TACTILE() ? 'tel:+' + intl(n) : waLien(n);
   const photoPlat = p => {
-    if (p.photo) return p.photo;
+    if (p.photo || p.nouveau) return p.photo || '';
     const [s, i] = p.id.split('-');
     if (s !== 'aussi') return 'assets/carte/' + p.id + '.webp';
     const f = PHOTOS_AUSSI[i]; return f ? 'assets/' + (f.includes('.') ? f : f + '.webp') : '';
@@ -1102,7 +1102,7 @@
   const SERVICES = () => [...(POINT(boutique).retrait === false ? [] : ['emporter']), ...(POINT(boutique).surPlace ? ['place'] : [])];
   const formulaire = () => !SERVICES().length && !coursiers().length ? '<p class="petit">Cette boutique ne prend pas de commandes en ligne pour le moment.</p>' : Object.keys(panier).some(id => !enVente(id)) ? '<p class="petit">Un article du panier n’est pas encore en vente. Retirez-le pour commander.</p>' : `<form id="caisse"><div class="pc-carte"><h2 class="liv" id="livraison">Mode de réception</h2>
     ${SERVICES().length ? `<label class="choix"><input type="radio" name="recep" value="retrait"${coursiers().includes(saisie.recep) ? '' : ' checked'}> <span><b>${SERVICES().includes('emporter') ? 'Retrait en boutique' : 'Sur place'}</b><small>${esc(shop().adresse)}</small></span></label>` : ''}${coursiers().map((k, i) => `<label class="choix"><input type="radio" name="recep" value="${k}"${saisie.recep === k || (!i && !SERVICES().length) ? ' checked' : ''}> <span><b>Livraison par <span class="notranslate" translate="no">${COURSIERS[k][0]}</span></b><br><small>${COURSIERS[k][1]}</small></span></label>`).join('')}
-    ${SERVICES().length > 1 ? `<p class="c-ret">${SERVICES().map(k => `<label class="choix"><input type="radio" name="service" value="${k}"${(saisie.service || 'emporter') === k ? ' checked' : ''}> <span>${k === 'place' ? 'Manger sur place' : 'À emporter'}</span></label>`).join('')}</p>` : SERVICES().length ? `<input type="hidden" name="service" value="${SERVICES()[0]}">` : ''}
+    ${SERVICES().length > 1 ? `<p class="c-ret">${SERVICES().map(k => `<label class="choix"><input type="radio" name="service" value="${k}"${(saisie.service || lire('service', '') || 'emporter') === k ? ' checked' : ''}> <span>${k === 'place' ? 'Manger sur place' : 'À emporter'}</span></label>`).join('')}</p>` : SERVICES().length ? `<input type="hidden" name="service" value="${SERVICES()[0]}">` : ''}
     <p class="pc-plan c-ret"><a data-plan href="${plan()}" target="_blank" rel="noopener">Voir sur le plan</a> · ${esc(shop().horaires)}</p>
     <div class="c-cou"><label>Adresse de livraison<input name="livadr" maxlength="200" autocomplete="street-address" placeholder="Numéro, rue, ville" value="${esc(saisie.livadr || '')}"></label><label>Bâtiment, étage, accueil (facultatif)<input name="acces" maxlength="300" value="${esc(saisie.acces || '')}"></label><p class="petit">Vous commandez ici, une seule fois. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.</p></div>
     </div><div class="pc-carte"><h2>Créneau</h2>
@@ -1576,6 +1576,7 @@
       if (m.rayon === 'trattoria') {
         const cible = CARTE.flatMap(s => s.plats).find(x => x.id === id) || TRAITEUR.find(x => x.id === id) || [MENU_BANH_BAO, AJOUT].find(x => x.id === id);
         if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo && !(CONFIG.imagesPlats !== 'dessins' && m.photo === 'assets/carte/' + id + '.webp' && PHOTOS_REELLES.includes(id))) cible.photo = m.photo; /* a saved drawing path is not a custom photo */ if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } }
+        else if (m.nouveau) { const z = CARTE.find(x => x.id === m.sous) || CARTE.find(x => x.id === 'aussi'); if (z) z.plats.push({ id, nom: LANGUE === 'en' && nomEn ? nomEn : m.nom, desc: LANGUE === 'en' && descEn ? descEn : m.desc, prix: m.prix, allergenes: '', vegetal: !!m.vegetal, photo: m.photo || '', nouveau: true, masque: m.masque }); } /* a dish created in the back office */
         continue;
       }
       if (!rayon(m.rayon) || !Object.hasOwn(rayon(m.rayon).sous, m.sous)) continue;
@@ -1584,6 +1585,9 @@
       if (LANGUE === 'en') { q.nom = nomEn || (avant ? avant.nom : m.nom); q.desc = descEn || (avant ? avant.desc : m.desc); q.format = EN.tr(m.format); q.fr = m.nom + ' ' + m.desc; }
       if (!p) PRODUITS.push(q);
     }
+    /* this shop's own prices, on site or click & collect; the server works out every total again */
+    { const Z = (CONFIG.tarifs || {})[boutique], P0 = POINT(boutique), md = P0.surPlace && (P0.retrait === false || lire('service', '') === 'place') ? 'place' : 'retrait'; if (Z) { [...CARTE.flatMap(s => s.plats), ...TRAITEUR, MENU_BANH_BAO, AJOUT].forEach(p => { const v = Object.hasOwn(Z, p.id || '') ? Z[p.id] : null; if (!v) return; if (v[md] === null) p.masque = true; else if (Number.isFinite(v[md])) p.prix = v[md]; });
+        if (P0.surPlace && P0.retrait !== false) document.addEventListener('change', e => { if (e.target.name === 'service') { ecrire('service', e.target.value); if (Object.values(Z).some(v => v.place !== v.retrait)) location.reload(); } }); } }
     for (let i = PRODUITS.length - 1; i >= 0; i--) if (PRODUITS[i].masque) PRODUITS.splice(i, 1);
     CARTE.forEach(s => { s.plats = s.plats.filter(p => !p.masque); });
     for (let i = TRAITEUR.length - 1; i >= 0; i--) if (TRAITEUR[i].masque) TRAITEUR.splice(i, 1);
