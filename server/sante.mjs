@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { execFile } from 'node:child_process';
-import { ferme } from './enseigne.mjs';
+import { ferme, heuresLe } from './enseigne.mjs';
 
 export const APPLIS = { caisse: 'Caisse', cuisine: 'Cuisine', retrait: 'Écran de retrait', borne: 'Borne de commande' };
 const SILENCE = 12e4, EN_SERVICE = 15, JOUR = 864e5; // 2 min of silence; « in service » = at least 15 minutes of use in the last 7 days
@@ -23,7 +23,7 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
     if (t - ecrit > 2e4) { ecrit = t; try { const d = lire(F); for (const [q, x] of Object.entries(d.vu || {})) if (!(V.vu[q] >= x)) V.vu[q] = x; ecrire(F, V); } catch (e) { console.error('santé', e.message); } }
   }
   const enService = k => Object.values(V.minutes[k] || {}).reduce((a, x) => a + x, 0) >= EN_SERVICE;
-  function ouverte(b, t = maintenant()) { const { date, heure } = ici(t), R = reglages(); return (JOURS[b] || []).includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !ferme(R, b, date) && (HEURES[b] || []).some(([d, a]) => heure >= d && heure < a); }
+  function ouverte(b, t = maintenant()) { const { date, heure } = ici(t), R = reglages(); return (JOURS[b] || []).includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !ferme(R, b, date) && (heuresLe(HEURES, b, date) || []).some(([d, a]) => heure >= d && heure < a); }
   const depuis = ms => ms < 9e4 ? 'à l’instant' : ms < 54e5 ? `il y a ${Math.round(ms / 6e4)} min` : ms < 2 * JOUR ? `il y a ${Math.round(ms / 36e5)} h` : `il y a ${Math.round(ms / JOUR)} jours`;
 
   function appli(a, b) {
@@ -106,7 +106,7 @@ export function creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, I
   async function matin(force = '') {
     const t = maintenant(), a = reglages().alerteMail, { date, heure } = ici(t); if (!envoyer || !a) return; const min = h => +h.slice(0, 2) * 60 + +h.slice(3), R = reglages();
     for (const b of Object.keys(BOUTIQUES)) {
-      const o = HEURES[b]?.[0]?.[0]; if (!o || force !== b && (!(JOURS[b] || []).includes(new Date(date + 'T12:00:00Z').getUTCDay()) || ferme(R, b, date) || min(heure) < min(o) - 60 || min(heure) >= min(o) || V.matin?.[b] === date)) continue;
+      const o = heuresLe(HEURES, b, date)?.[0]?.[0]; if (!o || force !== b && (!(JOURS[b] || []).includes(new Date(date + 'T12:00:00Z').getUTCDay()) || ferme(R, b, date) || min(heure) < min(o) - 60 || min(heure) >= min(o) || V.matin?.[b] === date)) continue;
       (V.matin ||= {})[b] = date; const nom = BOUTIQUES[b].nom, e = etat();
       /* before opening, « off » is normal: what was really in use and is off now has to be switched on */
       for (const x of e.elements) { const y = x.boutiques?.find(z => z.id === b); if (!y || y.niveau === 'ok') continue;

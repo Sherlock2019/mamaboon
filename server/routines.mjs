@@ -3,7 +3,7 @@
 // Kept one file per month in DATA/routines. Temperature limits: usual French food-safety values, to be confirmed with the shop's own hygiene plan.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ferme } from './enseigne.mjs';
+import { ferme, heuresLe } from './enseigne.mjs';
 
 const FROID = [0, 4], GEL = [-40, -18];
 /* [group, [id, text, { temp, sante }]…] ; sante = id of the health diagram, its live state is shown beside the line */
@@ -50,7 +50,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   const debutSemaine = (b, d) => { const l = recule(d, (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7); for (let n = 0; n < 7; n++) { const x = recule(l, -n); if (jourOuvert(b, x)) return x; } return ''; };
   const faitSemaine = (b, d) => { const s = debutSemaine(b, d); if (!s) return null; for (let n = 0; n < 7; n++) { const x = recule(s, -n); if (x > d) break; const r = trouver(x, b, 'cuisine', 'semaine'); if (r) return r; } return null; };
   const points = (a, m, b) => m !== 'semaine' ? plate(a, m) : [{ id: 'froid', groupe: 'Rangement', t: 'Frigos, congélateurs et réserve rangés : le plus ancien devant' }, { id: 'sol', groupe: 'Rangement', t: 'Rien au sol, tout est fermé et étiqueté' }, ...ingredients(b).filter(i => i.stock > 0).map(i => ({ id: 'i-' + i.id, groupe: 'Ingrédients : date et aspect', t: i.nom, info: `En stock : ${String(Math.round(i.stock * 100) / 100).replace('.', ',')} ${i.unite}`.trim() }))];
-  const bornes = b => [min(HEURES[b][0][0]), min(HEURES[b].at(-1)[1])];
+  const bornes = (b, d) => { const H = heuresLe(HEURES, b, d); return [min(H[0][0]), min(H.at(-1)[1])]; };
 
   /** What the app must show now: { moment: ouverture|fermeture|'' , plein, ferme, reste, faits, total } ; light, sent with every refresh of the app.
       faits / total feed the always-visible routines button and its badge (owner, 21 Dec 2026) */
@@ -58,7 +58,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
     return { ...r, faits: { ouverture: !!trouver(r.date, b, a, 'ouverture'), fermeture: !!trouver(r.date, b, a, 'fermeture') }, total: { ouverture: plate(a, 'ouverture').length, fermeture: plate(a, 'fermeture').length } }; }
   function ou0(a, b) {
     if (!NOM[a] || !Object.hasOwn(BOUTIQUES, b || '')) return null; const { date, heure } = ici(), h = min(heure); if (!jourOuvert(b, date)) return { date, moment: '' };
-    const [o, f] = bornes(b); if (trouver(date, b, a, 'fermeture')) return { date, moment: '', ferme: true };
+    const [o, f] = bornes(b, date); if (trouver(date, b, a, 'fermeture')) return { date, moment: '', ferme: true };
     if (h >= o - AVANT && h < f - BANDEAU && !trouver(date, b, a, 'ouverture')) return { date, moment: 'ouverture', plein: true };
     const deb = debutSemaine(b, date); return h >= f - BANDEAU ? { date, moment: 'fermeture', plein: h >= f, reste: Math.max(0, f - h) } : { date, moment: '', ...(a === 'cuisine' && h >= o - AVANT && deb && date >= deb && !faitSemaine(b, date) ? { semaine: true } : {}) };
   }
@@ -93,7 +93,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   let verif = 0;
   function passage(force = false) {
     const t = maintenant(); if (!reglages().alerteMail || !force && t - verif < 6e4) return; verif = t; const { date, heure } = ici(t), h = min(heure), f = path.join(DIR, 'rappels.json'); let R = null;
-    for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, date)) continue; const [o, fin] = bornes(b);
+    for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, date)) continue; const [o, fin] = bornes(b, date);
       if (h >= fin + RETARD && !faitSemaine(b, date) && (!SANTE || SANTE.enService(`cuisine:${b}`))) { R ||= lire(f, {}); const k = b + ':semaine', s = debutSemaine(b, date); if (R[k] !== s) { R[k] = s; fs.mkdirSync(DIR, { recursive: true }); ecrire(f, R); mail(`MamaBoon ${BOUTIQUES[b].nom} : contrôle du stock de la semaine pas fait`, [`Le contrôle des dates et de l’aspect du stock n’a pas été fait à ${BOUTIQUES[b].nom}. Il reste proposé dans l’appli Cuisine.`]); } }
       for (const a of Object.keys(NOM)) { const m = h >= fin + RETARD ? 'fermeture' : h >= o && h < o + 120 ? 'ouverture' : ''; if (!m || SANTE && !SANTE.enService(`${a}:${b}`) || trouver(date, b, a, m)) continue;
         R ||= lire(f, {}); const k = `${b}:${a}:${m}`; if (R[k] === date) continue; R[k] = date; fs.mkdirSync(DIR, { recursive: true }); ecrire(f, R);
@@ -102,7 +102,7 @@ export function creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages
   /** Last 7 days. court = how a name is shortened for the team feed (first name and initial, no note) ; nothing = the back office, everything */
   function bilan(court = null) { const noms = !court;
     const { date, heure } = ici(), h = min(heure), J = [], T = [recule(date, 31).slice(0, 7), date.slice(0, 7)].flatMap((m, i, l) => l.indexOf(m) === i ? duMois(m) : []), debut = (a, b) => T.find(x => x.app === a && x.boutique === b)?.date || (SANTE?.enService(`${a}:${b}`) ? date : '9999'); for (let n = 0; n < 7; n++) { const d = recule(date, n);
-      for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, d)) continue; const [o, f] = bornes(b);
+      for (const b of Object.keys(BOUTIQUES)) { if (!jourOuvert(b, d)) continue; const [o, f] = bornes(b, d);
         for (const a of Object.keys(NOM)) for (const m of Object.keys(MOMENT)) { if (m === 'semaine' && (a !== 'cuisine' || d !== debutSemaine(b, d) && !trouver(d, b, a, m))) continue; const r = m === 'semaine' && d === debutSemaine(b, d) ? trouver(d, b, a, m) || (faitSemaine(b, date < recule(d, -6) ? date : recule(d, -6)) ? 'plus tard' : null) : trouver(d, b, a, m); if (r === 'plus tard') continue; const ligne = { date: d, boutique: BOUTIQUES[b].nom, app: NOM[a], moment: MOMENT[m] };
           if (!r) { if (n && d < debut(a, b)) continue; const attendu = n || h >= (m === 'ouverture' ? o : f + RETARD); J.push({ ...ligne, etat: attendu && d >= debut(a, b) ? 'manque' : 'avenir' }); continue; }
           const P = m === 'semaine' ? Object.entries(r.noms || {}).map(([id, t]) => ({ id, t })) : plate(a, m), pb = P.filter(p => r.points[p.id]?.ok === false).map(p => `${p.t}${noms && r.points[p.id].note ? ` : ${r.points[p.id].note}` : ''}`);

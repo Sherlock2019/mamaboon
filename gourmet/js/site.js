@@ -1085,7 +1085,9 @@
     const ids = Object.keys(panier), absents = ids.filter(id => !surZelty(id)), noms = absents.map(id => produit(id).nom).join(', ');
     return `${lienZelty('Commander en ligne', 'btn lime')}<p class="petit">La commande en ligne s’ouvre dans un nouvel onglet : choisissez-y les mêmes plats, puis payez. Gardez cette page comme liste.</p>${absents.length ? `<p class="petit absents">Pas disponible en commande en ligne d’après la carte du 29 novembre : <b>${noms}</b></p>` : ''}`;
   };
-  const heures = (b = boutique) => (POINT(b).heures || [['11:30', '15:00']]).flatMap(([a, b]) => { const m = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), l = []; for (let x = m(a); x <= m(b); x += 15) l.push(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); return l; });
+  const heures = (b = boutique, date = '') => ((date && POINT(b).parJour?.[new Date(date + 'T12:00:00Z').getUTCDay()]) || POINT(b).heures || [['11:30', '15:00']]).flatMap(([a, b]) => { const m = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), l = []; for (let x = m(a); x <= m(b); x += 15) l.push(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); return l; });
+  /* some days have their own hours: the list of times follows the date */
+  document.addEventListener('change', e => { const i = e.target, f = i.name === 'date' && i.type === 'date' && i.closest('#caisse,#eq'); if (!f || f.heure?.tagName !== 'SELECT') return; const b = f.id === 'eq' ? EQUIPE.boutique : boutique; if (!POINT(b).parJour) return; const v = f.heure.value, l = heures(b, i.value); f.heure.innerHTML = '<option value="">Choisir</option>' + l.map(h => `<option${h === v ? ' selected' : ''}>${h}</option>`).join(''); });
   /* pickup paid here, or delivery ordered on Zelty */
   /* private preview of the order form while sales are closed: shows everything, sends nothing */
   const apercuCmd = document.body.dataset.page === 'panier' && params.get('apercu') === 'commande';
@@ -1107,7 +1109,7 @@
     <div class="c-cou"><label>Adresse de livraison<input name="livadr" maxlength="200" autocomplete="street-address" placeholder="Numéro, rue, ville" value="${esc(saisie.livadr || '')}"></label><label>Bâtiment, étage, accueil (facultatif)<input name="acces" maxlength="300" value="${esc(saisie.acces || '')}"></label><p class="petit">Vous commandez ici, une seule fois. La boutique vous appelle pour confirmer le prix de la livraison et le paiement.</p></div>
     </div><div class="pc-carte"><h2>Créneau</h2>
     <label><span class="c-ret">Jour de retrait</span><span class="c-cou">Jour de livraison</span><input name="date" type="date" required min="${jour(1)}" max="${jour(21)}" value="${esc(saisie.date || '')}"></label>
-    <label><span class="c-ret">Heure de retrait</span><span class="c-cou">Heure de départ de la boutique</span><select name="heure" required><option value="">Choisir</option>${heures().map(h => `<option${saisie.heure === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
+    <label><span class="c-ret">Heure de retrait</span><span class="c-cou">Heure de départ de la boutique</span><select name="heure" required><option value="">Choisir</option>${heures(boutique, saisie.date).map(h => `<option${saisie.heure === h ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
     </div><div class="pc-carte"><h2>Vos coordonnées</h2>
     <label>Nom<input name="nom" required maxlength="80" autocomplete="name" value="${esc(saisie.nom || '')}"></label>
     <label>E-mail<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(saisie.email || '')}"></label>

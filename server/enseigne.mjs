@@ -11,6 +11,11 @@ const PHOTO = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/, H = /^([01]\d|2[0
 const memo = {}; export const feriesDe = an => memo[an] ||= feries(an).map((f, i) => ({ id: IDF[i], nom: f.titre, date: f.debut }));
 
 let nom = NOM; /* the current name, for e-mails, tickets and payment labels */
+/* hours that differ on some days (Jeff, 25 Dec 2026): s.points[shop].parJour = { 6: [['10:00','14:00']] }; the other days keep the common hours */
+let parJour = {};
+/** Opening hours of a shop on one date. HEURES = the shared common hours. */
+export const heuresLe = (HEURES, b, date) => parJour[b]?.[new Date(date + 'T12:00:00Z').getUTCDay()] || HEURES[b];
+const heuresPoint = (p, date) => p.parJour?.[new Date(date + 'T12:00:00Z').getUTCDay()] || p.heures;
 export const marque = () => nom;
 export const logoDe = s => PHOTO.test(s.enseigne?.logo || '') ? s.enseigne.logo : LOGO;
 /* logo customisation (Jeff, 25 Dec 2026): background, margin, corners, size in the headers, and the icons of the site and of the Caisse and
@@ -36,21 +41,24 @@ export function texteHoraires(jours, heures, en = false) {
   const l = [1, 2, 3, 4, 5, 6, 0].filter(j => jours.includes(j)), o = l.map(j => (j + 6) % 7), suite = o.every((x, i) => !i || x === o[i - 1] + 1), N = en ? EN : FR, et = en ? ' and ' : ' et ', joint = x => x.length < 2 ? x.join('') : x.slice(0, -1).join(', ') + et + x.at(-1);
   const d = l.length === 7 ? (en ? 'Every day' : 'Tous les jours') : l.length > 2 && suite ? (en ? `${N[l[0]]} to ${N[l.at(-1)]}` : `Du ${N[l[0]]} au ${N[l.at(-1)]}`) : (t => t[0].toUpperCase() + t.slice(1))(joint(l.map(j => N[j])));
   return `${d}, ${joint(heures.map(([a, b]) => en ? `${hEn(a)} to ${hEn(b)}` : `${hFr(a)} à ${hFr(b)}`))}`; }
+/** The whole week in words: the days with the same hours together. */
+export function texteSemaine(p, en = false) { const G = new Map(); for (const j of [1, 2, 3, 4, 5, 6, 0]) if (p.jours.includes(j)) { const h = p.parJour?.[j] || p.heures, k = JSON.stringify(h); G.set(k, [...(G.get(k) || []), j]); }
+  return [...G].map(([k, l], i) => { const t = texteHoraires(l, JSON.parse(k), en); return i && !en ? t[0].toLowerCase() + t.slice(1) : t; }).join(en ? '; ' : ' ; '); }
 /** Every module holds the same HEURES / JOURS / BOUTIQUES objects: they are updated in place each time the settings are read. */
 export function appliquer(s, { HEURES, JOURS, BOUTIQUES }) {
-  nom = s.enseigne?.nom || NOM;
-  for (const b of Object.keys(DEPART)) { const p = point(s, b); HEURES[b] = p.heures; JOURS[b] = p.jours; BOUTIQUES[b].horaires = texteHoraires(p.jours, p.heures); }
+  nom = s.enseigne?.nom || NOM; parJour = {};
+  for (const b of Object.keys(DEPART)) { const p = point(s, b); HEURES[b] = p.heures; JOURS[b] = p.jours; if (p.parJour) parJour[b] = p.parJour; BOUTIQUES[b].horaires = texteSemaine(p); }
   return s; }
 /** Is the shop open right now, Paris time? The next opening is given in words when it is closed. */
 export function maintenant(s, b, t = Date.now()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])), auj = `${p.year}-${p.month}-${p.day}`, h = `${p.hour}:${p.minute}`, P = point(s, b), libre = d => P.jours.includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !ferme(s, b, d);
-  if (libre(auj) && P.heures.some(([a, z]) => h >= a && h < z)) return { ouvert: true, fr: 'actuellement ouvert', en: 'open now' };
-  for (let n = 0; n < 60; n++) { const d = new Date(Date.parse(auj + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), x = libre(d) && P.heures.find(([a]) => n > 0 || a > h); if (!x) continue; const j = new Date(d + 'T12:00:00Z').getUTCDay(), loin = n > 6;
+  if (libre(auj) && heuresPoint(P, auj).some(([a, z]) => h >= a && h < z)) return { ouvert: true, fr: 'actuellement ouvert', en: 'open now' };
+  for (let n = 0; n < 60; n++) { const d = new Date(Date.parse(auj + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), x = libre(d) && heuresPoint(P, d).find(([a]) => n > 0 || a > h); if (!x) continue; const j = new Date(d + 'T12:00:00Z').getUTCDay(), loin = n > 6;
     return { ouvert: false, fr: `fermé, ouvre ${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : loin ? 'le ' + d.split('-').reverse().slice(0, 2).join('/') : FR[j]} à ${hFr(x[0])}`, en: `closed, opens ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : loin ? 'on ' + d.split('-').reverse().slice(0, 2).join('/') : 'on ' + EN[j]} at ${hEn(x[0])}` }; }
   return { ouvert: false, fr: 'fermé pour le moment', en: 'closed for now' }; }
 /** What the public pages need, sent with /api/ui.js so that the first picture is already the right one. */
-export const publique = s => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), taille: tailleDe(s), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b); return [b, { actif: visible(s, b), etat: maintenant(s, b), jours: p.jours, heures: p.heures, horaires: texteHoraires(p.jours, p.heures), horairesEn: texteHoraires(p.jours, p.heures, true), retrait: !refus(s, b, 'retrait'), surPlace: !refus(s, b, 'place'), livraison: !refus(s, b, 'livraison') }]; })) });
-export const etat = (s, BOUTIQUES) => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), logoPerso: logoDe(s) !== LOGO || !!s.enseigne?.icones || tailleDe(s) !== 100, source: s.enseigne?.source || '', iconeSource: s.enseigne?.iconeSource || '', style: { ...STYLE, ...(s.enseigne?.style || {}) }, taille: tailleDe(s), icones: Object.fromEntries(ICONES.map(k => [k, iconeDe(s, k, '512')])), garde: (({ source, iconeSource, style, icones }) => ({ source, iconeSource, style, icones }))(s.enseigne || {}), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b), V = v2(s, b); return [b, { nom: BOUTIQUES[b].nom, adresse: BOUTIQUES[b].adresse, actif: visible(s, b), jours: p.jours, heures: p.heures, feries: p.feries, fermetures: V.fermetures || [], retrait: V.retrait !== false, surPlace: !!p.surPlace, livraison: !V.livraison?.suspendu, texte: texteHoraires(p.jours, p.heures) }]; })), feries: (an => [...feriesDe(an), ...feriesDe(an + 1)])(new Date().getUTCFullYear()) });
+export const publique = s => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), taille: tailleDe(s), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b); return [b, { actif: visible(s, b), etat: maintenant(s, b), jours: p.jours, heures: p.heures, ...(p.parJour ? { parJour: p.parJour } : {}), horaires: texteSemaine(p), horairesEn: texteSemaine(p, true), retrait: !refus(s, b, 'retrait'), surPlace: !refus(s, b, 'place'), livraison: !refus(s, b, 'livraison') }]; })) });
+export const etat = (s, BOUTIQUES) => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), logoPerso: logoDe(s) !== LOGO || !!s.enseigne?.icones || tailleDe(s) !== 100, source: s.enseigne?.source || '', iconeSource: s.enseigne?.iconeSource || '', style: { ...STYLE, ...(s.enseigne?.style || {}) }, taille: tailleDe(s), icones: Object.fromEntries(ICONES.map(k => [k, iconeDe(s, k, '512')])), garde: (({ source, iconeSource, style, icones }) => ({ source, iconeSource, style, icones }))(s.enseigne || {}), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b), V = v2(s, b); return [b, { nom: BOUTIQUES[b].nom, adresse: BOUTIQUES[b].adresse, actif: visible(s, b), jours: p.jours, heures: p.heures, parJour: p.parJour || {}, feries: p.feries, fermetures: V.fermetures || [], retrait: V.retrait !== false, surPlace: !!p.surPlace, livraison: !V.livraison?.suspendu, texte: texteSemaine(p) }]; })), feries: (an => [...feriesDe(an), ...feriesDe(an + 1)])(new Date().getUTCFullYear()) });
 
 /** Admin: name and logo. An empty logo goes back to the official one delivered with the site. */
 export function lireEnseigne(b, Err) {
@@ -68,11 +76,13 @@ export function ecrirePoint(x, b, d, Err) {
   const ko = t => { throw new Err(400, t); }; if (!Object.hasOwn(DEPART, b || '')) ko('Boutique inconnue.');
   const jours = [...new Set(Array.isArray(d.jours) ? d.jours : [])], heures = Array.isArray(d.heures) ? d.heures : [], fermes = [...new Set((Array.isArray(d.feries) ? d.feries : []))], dates = [...new Set((Array.isArray(d.fermetures) ? d.fermetures : []).filter(Boolean))].sort();
   if (!jours.length || jours.some(j => !Number.isInteger(j) || j < 0 || j > 6)) ko('Choisissez au moins un jour d’ouverture. Pour tout fermer, masquez la boutique.');
-  if (!heures.length || heures.length > 3 || heures.some(h => !Array.isArray(h) || h.length !== 2 || !h.every(y => H.test(y)))) ko('Horaires : entre 1 et 3 plages, au quart d’heure (10:30, 15:00…).');
-  if (heures.some(([a, z], i) => a >= z || (i && a <= heures[i - 1][1]))) ko('Horaires : chaque plage finit après son début, dans l’ordre, sans se chevaucher.');
+  const plages = (l, ou = '') => { if (!Array.isArray(l) || !l.length || l.length > 3 || l.some(h => !Array.isArray(h) || h.length !== 2 || !h.every(y => H.test(y)))) ko(`Horaires${ou} : entre 1 et 3 plages, au quart d’heure (10:30, 15:00…).`);
+    if (l.some(([a, z], i) => a >= z || (i && a <= l[i - 1][1]))) ko(`Horaires${ou} : chaque plage finit après son début, dans l’ordre, sans se chevaucher.`); return l; };
+  plages(heures); const PJ = d.parJour === undefined ? {} : d.parJour, propres = {}; if (!PJ || typeof PJ !== 'object' || Array.isArray(PJ)) ko('Horaires par jour invalides.');
+  for (const [j, l] of Object.entries(PJ)) { if (!/^[0-6]$/.test(j)) ko('Horaires par jour invalides.'); if (!jours.includes(+j)) ko(`Cochez d’abord le ${FR[j]} dans les jours d’ouverture.`); plages(l, ` du ${FR[j]}`); if (JSON.stringify(l) !== JSON.stringify(heures)) propres[j] = l; }
   if (fermes.some(f => !IDF.includes(f))) ko('Jour férié inconnu.');
   if (dates.length > 60 || dates.some(y => typeof y !== 'string' || !DATE.test(y) || Number.isNaN(Date.parse(y)) || new Date(y + 'T12:00:00Z').toISOString().slice(0, 10) !== y)) ko('Fermetures exceptionnelles : dates valides, 60 au plus.');
   for (const c of ['actif', 'retrait', 'surPlace', 'livraison']) if (typeof d[c] !== 'boolean') ko('Réglages incomplets.');
   if (!d.actif && !Object.keys(DEPART).some(y => y !== b && visible(x, y))) ko('Gardez au moins une boutique visible. Pour arrêter toutes les commandes, fermez la vente en ligne dans Paiements.');
-  x.points = { ...(x.points || {}), [b]: { actif: d.actif, jours, heures, feries: fermes, surPlace: d.surPlace } };
+  x.points = { ...(x.points || {}), [b]: { actif: d.actif, jours, heures, ...(Object.keys(propres).length ? { parJour: propres } : {}), feries: fermes, surPlace: d.surPlace } };
   x.v2 ||= {}; x.v2.boutiques ||= {}; const V = x.v2.boutiques[b] || {}; x.v2.boutiques[b] = { ...V, retrait: d.retrait, fermetures: dates, livraison: { ...(V.livraison || {}), suspendu: !d.livraison } }; }

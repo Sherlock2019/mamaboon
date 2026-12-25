@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { CIBLES, adresse, etatBascule, ligne, script, verifierBascule } from './bascule.mjs';
-import { ferme, publique, refus, visible } from './enseigne.mjs';
+import { ferme, publique, refus, visible, heuresLe } from './enseigne.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const POINTS = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; // [lon, lat], French national address base
@@ -131,7 +131,7 @@ export function creerV2(C) {
   const ouvert = (b, date, h, s) => { const ici = paris().date;
     if (date < ici || date > plusJours(ici, JOURS_MAX)) return `Retrait possible d’aujourd’hui à J+${JOURS_MAX}.`;
     if (!JOURS[b].includes(jourSem(date)) || ferme(s, b, date)) return 'La boutique est fermée ce jour-là.';
-    if (h && !HEURES[b].some(([de, a]) => enMin(h) >= enMin(de) && enMin(h) <= enMin(a))) return `Hors des horaires d’ouverture (${HEURES[b].map(([de, a]) => de + '–' + a).join(', ')}).`;
+    const H = heuresLe(HEURES, b, date); if (h && !H.some(([de, a]) => enMin(h) >= enMin(de) && enMin(h) <= enMin(a))) return `Hors des horaires d’ouverture (${H.map(([de, a]) => de + '–' + a).join(', ')}).`;
     return ''; };
   /* stock per shop (owner, 20 Dec 2026: « ruptures de stock synchronisées »). Out of stock = v2.boutiques[b].indispo (site, counter, kiosk);
      portions left = s.stock[b][id], kept apart from the V2 settings so saving them never resets a count. Taken in the same synchronous step
@@ -171,7 +171,7 @@ export function creerV2(C) {
     for (let n = 0; n <= JOURS_MAX; n++) {
       const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || ferme(s, b, date) || (liv && !L.jours.includes(js))) continue;
       const libres = [], pleins = [];
-      for (const [de, a] of liv ? [[L.de, L.a]] : HEURES[b]) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
+      for (const [de, a] of liv ? [[L.de, L.a]] : heuresLe(HEURES, b, date)) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
         if (n * 1440 + m < la.min + delai) continue;
         const h = enH(m), x = pris.get(date + ' ' + h) || [0, 0];
         /* one big order may take an empty slot; otherwise both limits hold */

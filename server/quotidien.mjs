@@ -3,7 +3,7 @@
 // server asks for one every minute, so it also runs with no app open.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ferme } from './enseigne.mjs';
+import { ferme, heuresLe } from './enseigne.mjs';
 
 const MOY = { carte: 'Carte', especes: 'Espèces', ticket: 'Ticket Restaurant', ligne: 'Carte en ligne', facture: 'Sur facture', autre: 'Autre' }, CANAL = { site: 'Site', borne: 'Borne', caisse: 'Comptoir' }, APRES = 60;
 const min = h => +h.slice(0, 2) * 60 + +h.slice(3), H = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -53,7 +53,7 @@ export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
   async function passage(force = false) {
     const t = maintenant(), a = reglages().alerteMail; if (!a || occupe || !force && t - verif < 6e4) return; verif = t; occupe = true;
     try { const { date, heure } = ici(t), h = min(heure);
-      for (const b of Object.keys(BOUTIQUES)) { const fin = min(HEURES[b].at(-1)[1]) + APRES, d = lire(); if (h < fin || d.ventes?.[b] === date) continue; const v = ventes(date, b); if (!ouvert(b, date) && !v.nb) continue;
+      for (const b of Object.keys(BOUTIQUES)) { const fin = min(heuresLe(HEURES, b, date).at(-1)[1]) + APRES, d = lire(); if (h < fin || d.ventes?.[b] === date) continue; const v = ventes(date, b); if (!ouvert(b, date) && !v.nb) continue;
         try { const m = mailVentes(v); await envoyer(a, m.sujet, m.corps, m.html); const n = lire(); (n.ventes ||= {})[b] = date; ecrire(F, n); noter('ventes:' + b, true, `${euro(v.total)}, ${v.nb} commande(s)`); } catch (e) { console.error('ventes du jour', e.message); noter('ventes:' + b, false, 'E-mail non parti, nouvel essai dans une minute'); } }
       if (jourSem(date) === 1 && h >= 450 && lire().semaine !== date) { try { const m = mailSemaine(date); await envoyer(a, m.sujet, m.corps, m.html); const n = lire(); n.semaine = date; ecrire(F, n); noter('semaine', true, m.sujet.split(' : ')[1]); } catch (e) { console.error('bilan de la semaine', e.message); noter('semaine', false, 'E-mail non parti, nouvel essai dans une minute'); } }
     } catch (e) { console.error('quotidien', e.message); } finally { occupe = false; }
@@ -62,7 +62,7 @@ export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
   function routines() {
     const d = lire().routines || {}, S = SANTE.suivi(), hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, L = [], un = (nom, quand, x) => L.push({ nom, quand, le: x?.le || null, ok: x ? x.ok !== false : null, texte: x?.texte || 'pas encore passée' });
     un('Surveillance des pannes', 'chaque minute', S.verif ? { le: new Date(S.verif).toISOString(), texte: S.niveau === 'panne' ? 'panne en cours' : 'contrôle fait' } : null);
-    for (const b of Object.keys(BOUTIQUES)) { const n = BOUTIQUES[b].nom, o = min(HEURES[b][0][0]), f = min(HEURES[b].at(-1)[1]); un(`Contrôle avant ouverture, ${n}`, `${hm(o - 60)}, jours d’ouverture`, S.matin[b] ? { le: S.matin[b], texte: 'e-mail envoyé' } : null); un(`Ventes du jour, ${n}`, `${hm(f + APRES)}, jours d’ouverture`, d['ventes:' + b]); }
+    for (const b of Object.keys(BOUTIQUES)) { const n = BOUTIQUES[b].nom, H = heuresLe(HEURES, b, ici(maintenant()).date), o = min(H[0][0]), f = min(H.at(-1)[1]); un(`Contrôle avant ouverture, ${n}`, `${hm(o - 60)}, jours d’ouverture`, S.matin[b] ? { le: S.matin[b], texte: 'e-mail envoyé' } : null); un(`Ventes du jour, ${n}`, `${hm(f + APRES)}, jours d’ouverture`, d['ventes:' + b]); }
     un('Pannes de la semaine', 'lundi à 07:30', d.semaine); un('Certificats des adresses', 'deux fois par jour', S.certificats); un('Copie complète à Paris', 'chaque jour', S.paris); return L;
   }
   return { ventes, mois, mailVentes, mailSemaine, passage, routines };

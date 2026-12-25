@@ -4,7 +4,7 @@
    portions back by itself. The kitchen confirms the portions before anything can be published; nothing is carried over to the next day. */
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 import { reglagesV2 } from './v2.mjs';
-import { ferme } from './enseigne.mjs';
+import { ferme, heuresLe } from './enseigne.mjs';
 
 export const NOM = 'Last Minute Promotion', SERVICES = { AFTER_LUNCH: 'Après le déjeuner', FROM_17H: 'Dès 17 h' };
 export const TRAJET = 30; /* minutes kept for the courier before the kitchen's limit */
@@ -30,7 +30,7 @@ export function creerPromos(C) {
   const lire = () => { try { const d = JSON.parse(fs.readFileSync(F, 'utf8')); return { listes: d.listes || [], reglages: d.reglages || {} }; } catch (e) { if (e.code === 'ENOENT') return { listes: [], reglages: {} }; throw e; } };
   const regle = (d, b) => ({ lunch: '', attente: 5, portClient: true, ...(d.reglages[b] || {}) });
   const boutiqueOk = b => { if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return b; };
-  const cadre = (b, s) => ({ heures: HEURES[b], prep: reglagesV2(s).boutiques[b].prep || 0, livraison: C.V2().livraisonOuverte(s, b) });
+  const cadre = (b, s, date) => ({ heures: heuresLe(HEURES, b, date), prep: reglagesV2(s).boutiques[b].prep || 0, livraison: C.V2().livraisonOuverte(s, b) });
   const jourOuvert = (b, date, s) => JOURS[b].includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !ferme(s, b, date);
 
   /* ── sold and reserved, from the orders themselves ── */
@@ -65,7 +65,7 @@ export function creerPromos(C) {
     return jours.filter(j => L.every(([l]) => l.date === j.date)).map(j => { const ok = h => L.every(([l, x]) => possible(l, x, mode, min(h))); return { ...j, libres: j.libres.filter(ok), pleins: j.pleins.filter(ok) }; }).filter(j => j.libres.length || j.pleins.length); }
 
   /* ── what customers see ── */
-  function vuePub(l, x, V, s, n = paris()) { const reste = Math.max(0, x.q - (V[x.id]?.q || 0)), K = cadre(l.boutique, s), P = passages(l, x, n, K), J = passages(l, x, { date: l.date, heure: '00:00' }, K), tard = Math.max(J.retrait.at(-1) ?? 0, J.livraison.at(-1) ?? 0) - K.prep /* after this no handover is possible: the customer sees the real end */, h = m => m.length ? `${String(Math.floor(m.at(-1) / 60)).padStart(2, '0')}:${String(m.at(-1) % 60).padStart(2, '0')}` : null;
+  function vuePub(l, x, V, s, n = paris()) { const reste = Math.max(0, x.q - (V[x.id]?.q || 0)), K = cadre(l.boutique, s, l.date), P = passages(l, x, n, K), J = passages(l, x, { date: l.date, heure: '00:00' }, K), tard = Math.max(J.retrait.at(-1) ?? 0, J.livraison.at(-1) ?? 0) - K.prep /* after this no handover is possible: the customer sees the real end */, h = m => m.length ? `${String(Math.floor(m.at(-1) / 60)).padStart(2, '0')}:${String(m.at(-1) % 60).padStart(2, '0')}` : null;
     return { id: x.id, plat: x.plat, nom: x.nom, ref: x.ref, cents: x.cents, bps: x.bps, reste, etat: reste ? '' : (V[x.id].payees >= x.q ? 'epuise' : 'reserve'), service: l.service, date: l.date, debut: l.debut, fin: tard > 0 && tard < min(l.fin) ? h([tard]) : l.fin, retrait: h(P.retrait), livraison: h(P.livraison), boutique: l.boutique, boutiqueNom: BOUTIQUES[l.boutique].nom }; }
   function offres(b) { const d = lire(), n = paris(), l = d.listes.filter(x => (!b || x.boutique === b) && phase(x, n) === 'encours'); if (!l.length) return []; const V = ventes(), s = reglages();
     return l.flatMap(y => y.lignes.filter(x => venteOk(x.plat, s)).map(x => vuePub(y, x, V, s, n))).filter(x => x.retrait || x.livraison).sort((a, z) => a.fin.localeCompare(z.fin) || a.nom.localeCompare(z.nom)); }
@@ -85,7 +85,7 @@ export function creerPromos(C) {
     return { ...l, phase: phase(l, n), lignes: ls, bilan: { proposees: som('q'), vendues: som('vendues'), payees: som('payees'), restantes: som('reste'), jetees: som('jetees'), ca: som('ca'), remise: som('remiseTotale'), possible: ls.reduce((t, x) => t + x.q * x.cents, 0) } }; };
   function etat(b, date, moi) {
     boutiqueOk(b); const s = reglages(), n = paris(), d = lire(), V = ventes(); if (!JOUR.test(date || '')) date = n.date; const R = C.V2().restes(s, b);
-    return { boutique: b, boutiqueNom: BOUTIQUES[b].nom, date, maintenant: n, ouvert: jourOuvert(b, date, s), heures: HEURES[b], livraison: cadre(b, s).livraison, reglages: regle(d, b), publier: !!moi.publie, trajet: TRAJET,
+    return { boutique: b, boutiqueNom: BOUTIQUES[b].nom, date, maintenant: n, ouvert: jourOuvert(b, date, s), heures: heuresLe(HEURES, b, date), livraison: cadre(b, s, date).livraison, reglages: regle(d, b), publier: !!moi.publie, trajet: TRAJET,
       listes: Object.fromEntries(Object.keys(SERVICES).map(k => { const l = d.listes.find(x => x.boutique === b && x.date === date && x.service === k); return [k, l ? vueListe(l, V, s, n) : null]; })),
       carte: produits(s, b).filter(p => p.rayon === 'trattoria' && !p.masque && p.prix > 0 && venteOk(p.id, s) && !/^e[a-z]-/.test(p.id)).map(p => ({ id: p.id, nom: p.nom, cents: Math.round(p.prix * 100), stock: Number.isInteger(R[p.id]) ? R[p.id] : null })),
       rembourser: toutes().filter(o => !o.test && o.boutique === b && o.statut === 'annulee' && o.payeLe && !o.rembourseLe && (o.lignes || []).some(l => l.promo)).map(o => ({ id: o.id, nom: o.client.nom, tel: o.client.tel, total: o.total })) };
@@ -108,9 +108,9 @@ export function creerPromos(C) {
     if (l.date < n.date) ko('Cette date est passée.'); if (!jourOuvert(b, l.date, s)) ko(`MamaBoon ${nomB} est fermé ce jour-là.`); if (!l.lignes.length) ko('Ajoutez un plat.');
     if (l.service === 'AFTER_LUNCH') { const f = regle(d, b).lunch; if (!f) ko(`Indiquez d’abord l’heure de fin du déjeuner de ${nomB}.`); if (l.debut < f) ko(`Après le déjeuner : pas avant ${f}.`); } else if (l.debut < '17:00') ko('Dès 17 h : pas avant 17:00.');
     if (!l.debut || !l.fin || l.fin <= l.debut) ko('La fin des commandes doit être après le début.'); if (l.date === n.date && l.fin <= n.heure) ko('La fin des commandes est déjà passée.');
-    if (!l.valide) ko('La cuisine doit d’abord confirmer les portions.'); const K = cadre(b, s);
+    if (!l.valide) ko('La cuisine doit d’abord confirmer les portions.'); const K = cadre(b, s, l.date);
     for (const x of l.lignes) { if (!x.q) ko(`${x.nom} : indiquez la quantité.`); if (!x.lot) ko(`${x.nom} : indiquez le lot.`); if (!x.limite) ko(`${x.nom} : indiquez l’heure limite de remise.`); if (!x.retrait && !x.livraison) ko(`${x.nom} : choisissez retrait, livraison ou les deux.`);
-      const P = passages(l, x, n, K); if (!P.retrait.length && !P.livraison.length) ko(`${x.nom} : aucun retrait ni livraison possible avant les limites, dans les horaires de ${nomB} (${HEURES[b].map(h => h.join('–')).join(', ')}).`);
+      const P = passages(l, x, n, K); if (!P.retrait.length && !P.livraison.length) ko(`${x.nom} : aucun retrait ni livraison possible avant les limites, dans les horaires de ${nomB} (${heuresLe(HEURES, b, l.date).map(h => h.join('–')).join(', ')}).`);
       const autre = d.listes.find(y => y.id !== l.id && y.boutique === b && y.date === l.date && ['publiee', 'suspendue'].includes(y.etat) && y.lignes.some(z => z.plat === x.plat && z.lot.toLowerCase() === x.lot.toLowerCase())); if (autre) ko(`${x.nom}, lot ${x.lot} : déjà proposé dans « ${SERVICES[autre.service]} ». Une portion ne se vend qu’une fois.`);
       besoin[x.plat] = (besoin[x.plat] || 0) + x.q - (x.prise || 0); }
     for (const [id, q] of Object.entries(besoin)) if (Number.isInteger(R[id]) && q > R[id]) ko(`${l.lignes.find(x => x.plat === id).nom} : il reste ${R[id]} portions en stock.`);
