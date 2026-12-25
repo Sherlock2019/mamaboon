@@ -1,6 +1,7 @@
 // MamaBoon V2 (owner, 13 Dec 2026): the version switch, two-step checkout, delivery zones, time slots, tracking, funnel.
 // Everything that decides money or delivery is computed here; the browser only shows it.
 // V1 keeps its own routes in server.mjs, untouched.
+import { exigerMajeur } from './legal.mjs';
 import { totalDe } from './bonus.mjs';
 import { tarifDe, tarifer, rayon, permis, lireTarif, etiquettesDe } from './livraison.mjs';
 import { groupeDe, offreDe, TYPES } from './groupes.mjs';
@@ -256,7 +257,7 @@ export function creerV2(C) {
     if (!visible(s, bt)) throw new Err(409, refus(s, bt, 'retrait'));
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
     const cou = b.mode === 'coursier', auto = b.mode === 'auto', mode = cou || auto ? 'livraison' : b.mode; if (!['retrait', 'livraison', 'entreprise'].includes(mode)) throw new Err(400, 'Choisissez retrait ou livraison.');
-    const lignes = validerPanier(b, s, true), std = lignes.filter(l => !l.promo), hors = std.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
+    const lignes = validerPanier(b, s, true); exigerMajeur(lignes, b, Err); const std = lignes.filter(l => !l.promo), hors = std.filter(l => V.indispo.some(id => id === l.id || C.composants(l.id).includes(id)));
     if (hors.length) throw new Err(409, `Indisponible à ${BOUTIQUES[bt].nom} : ${hors.map(l => l.nom).join(', ')}. Retirez-le du panier.`);
     const sousTotal = lignes.reduce((t, l) => t + l.cents * l.q, 0), sousStd = std.reduce((t, l) => t + l.cents * l.q, 0) /* promotions count for no discount and no delivery step */;
     if (std.length < lignes.length && !(mode === 'retrait' || auto)) throw new Err(409, 'Les plats Last Minute Promotion se commandent en retrait ou avec la livraison de la V3.');

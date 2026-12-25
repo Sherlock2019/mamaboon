@@ -1687,3 +1687,4 @@ body[data-livraison=non] [data-iv=livraison],body[data-livraison=non] [data-v2-m
 body[data-livraison=non] .iv-modes,body[data-livraison=non] .v2-modes,body[data-livraison=non] .v3-modes{display:inline-flex!important;width:auto!important;min-width:0;flex:0 0 auto}
 body[data-livraison=non] :is([data-iv=retrait],[data-v2-mode=retrait]){padding-left:22px!important;padding-right:22px!important;white-space:nowrap}
 .ouvert.ferme::before{background:#f7c934!important}
+body:not([data-alcool=oui]) .cas-alcool{display:none!important}

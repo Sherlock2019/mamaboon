@@ -2,6 +2,7 @@
    A group is a delivery object (DATA/groupes/<id>.json), never a sale: at closing each basket becomes ONE ordinary order, so the kitchen,
    the stock and the revenue see it once. Money and states are decided here; the browser only shows them.
    OPEN → PAYMENT_PENDING → CONFIRMED → PREPARING → READY → DISPATCHED → DELIVERED, or REVIEW (a person decides), CANCELLED, EXPIRED. */
+import { exigerMajeur } from './legal.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -187,7 +188,7 @@ export function creerGroupes(C) {
     if (g.etat !== 'OPEN' || maintenant() >= Date.parse(g.cloture)) throw new Err(409, 'Les commandes sont closes pour ce déjeuner. Votre panier est gardé.');
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
     if (b.boutique !== g.boutique) throw new Err(409, `Ce groupe commande chez MamaBoon ${BOUTIQUES[g.boutique].nom}. Votre panier est gardé.`);
-    /* a team menu is welcome (owner, 24 Dec 2026): one person pays for it, one share */ const lignes = validerPanier(b, s, true), promo = promoDe(lignes);
+    /* a team menu is welcome (owner, 24 Dec 2026): one person pays for it, one share */ const lignes = validerPanier(b, s, true), promo = promoDe(lignes); exigerMajeur(lignes, b, Err);
     V2.prendre(g.boutique, lignes, s, true, quandDe(g, liv, { strict: true, ferme: parisDe(Date.parse(g.cloture) + (g.avance || !V2.enLigne(s, g.boutique, !!g.test).length ? 0 : groupeDe(s, g.boutique).paiementMin * 6e4)), sauf: { commande: p.commande, cle: g.id + p.id } })); const brut = lignes.reduce((t, l) => t + l.cents * l.q, 0), client = C.clientDe(req), remise = brut > promo ? C.BONUS.remise(client, brut - promo) : null, prix = brut - (remise?.cents || 0);
     if (b.total !== prix) throw new Err(409, 'Un prix a changé. Vérifiez votre panier.'); if (prix < 50 || prix > 100000) throw new Err(400, 'Montant de commande non accepté.');
     const nom = texte(b.nom, 80, 'Nom'), email = texte(b.email, 120, 'E-mail').toLowerCase(), tel = texte(b.tel, 25, 'Téléphone'); if (!EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (!/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.');
