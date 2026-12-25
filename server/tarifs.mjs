@@ -11,7 +11,7 @@ const lu = (o, k) => o && Object.hasOwn(o, k) ? o[k] : undefined, tarif = (s, b,
 /** Puts one shop's prices on a product list, in place, before the team menus are worked out. */
 export function appliquer(liste, s, b, mode) { if (!lu(s.tarifs, b)) return liste;
   for (const p of liste) { const t = tarif(s, b, p.id); if (!t) continue; if (t.vendu === false || t[mode] === null) p.masque = true; else if (Number.isFinite(t[mode])) p.prix = t[mode]; } return liste; }
-const defaut = (s, p, mode) => alcool(s, p.id, p.nom) ? 20 : p.rayon !== 'trattoria' ? 5.5 : p.sous === 'boissons' && mode === 'retrait' ? 5.5 : 10;
+const defaut = (s, p, mode) => alcool(s, p.id, p.nom) ? 20 : p.rayon !== 'trattoria' ? 5.5 : p.sous === 'boissons' ? 5.5 : 10; /* bottles and cans: 5.5 % on site too (service-public F22399); glass or cup: 10 % */
 export const tva = (s, b, p, mode) => { const v = tarif(s, b, p.id)?.tva?.[mode]; return TAUX.includes(v) ? { taux: v, sur: true } : { taux: defaut(s, p, mode), sur: false }; };
 /** One basket line: a menu made of several dishes takes the highest rate of its parts. */
 export const tvaLigne = (s, b, parts, mode) => { const l = parts.map(p => tva(s, b, p, mode)); return { tva: Math.max(...l.map(x => x.taux)), ...(l.every(x => x.sur) ? {} : { tvaP: 1 }) }; };

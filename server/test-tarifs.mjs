@@ -3,6 +3,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { ventiler, poserTva, lireCsv, journalTva } from './tarifs.mjs'; import { feriesDe } from './enseigne.mjs';
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbta-')), PORT = 18977, U = `http://127.0.0.1:${PORT}`;
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)?.slice(0, 700)); };
+{ const { tva } = await import('./tarifs.mjs'), T = (sous, m, nom = 'x') => tva({}, 'sophia', { id: 'x', nom, rayon: 'trattoria', sous }, m); t('VAT proposed: sealed water 5.5 on site too, dish 10, glass 10, beer 20', T('boissons', 'place', 'Eau minérale').taux === 5.5 && T('boissons', 'retrait').taux === 5.5 && T('boons', 'place').taux === 10 && T('aussi', 'retrait', 'Virgin Mojito').taux === 10 && T('boissons', 'place', 'Bière blonde').taux === 20 && !T('boons', 'place').sur); }
 /* VAT, the founder's own example: 16.90 (10 %) + 3.00 (5.5 %) + 6.50 (20 %) */
 const L = (...x) => x.map(([cents, q, tva]) => ({ cents, q, tva })), som = (v, k) => v.reduce((a, x) => a + x[k], 0);
 { const v = ventiler({ total: 2640, lignes: L([1690, 1, 10], [300, 1, 5.5], [650, 1, 20]) }); t('VAT: 26.40 = 23.62 + 2.78', som(v, 'ttc') === 2640 && som(v, 'ht') === 2362 && som(v, 'tva') === 278, v); }
