@@ -3,7 +3,6 @@
 window.mbAdminPoints = async A => {
   const { $, $$, esc, api, cadre, dire, action } = A, J = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven'], [6, 'Sam'], [0, 'Dim']];
   let E = await api('v2/enseigne').catch(x => { cadre('<h1>Points de vente et marque</h1>'); dire(x.message, false); return null; }); if (!E) return;
-  let logo = E.logoPerso ? E.logo : '';
   const auj = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }), fr = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
   const prochains = E.feries.filter(f => f.date >= auj).slice(0, 11), coche = (k, v, t, aide = '') => `<label class="rang"><input type="checkbox" data-k="${k}"${v ? ' checked' : ''}> <span>${t}${aide ? ` <small>${aide}</small>` : ''}</span></label>`;
   const plage = ([a, z] = ['', '']) => `<div class="rang" data-plage><label>De<input type="time" step="900" required value="${a}"></label><label>À<input type="time" step="900" required value="${z}"></label><button type="button" data-moins>Retirer</button></div>`;
@@ -15,22 +14,53 @@ window.mbAdminPoints = async A => {
       <h3>Fermetures exceptionnelles</h3><div class="rang"><input type="date" data-date min="${auj}" aria-label="Date de fermeture"><button type="button" data-ferme>Ajouter</button></div><ul data-fermes>${p.fermetures.map(ligne).join('')}</ul>
       <div class="rang pv-fin"><button>Enregistrer ${esc(p.nom)}</button></div></form>`;
   function ligne(d) { return `<li data-d="${esc(d)}">${fr(d)} <button type="button" class="lien" data-oter>Retirer</button></li>`; }
+  /* logo studio: everything is drawn here, the server only keeps the pictures and the choices */
+  const OFF = '/assets/logo-mamaboon.png', OFF_I = '/assets/app-512.png', ouvrir = async x => createImageBitmap(typeof x === 'string' ? await (await fetch(x)).blob() : x), toile = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  const enPng = c => new Promise((ok, non) => c.toBlob(x => x ? ok(x) : non(new Error('Image illisible.')), 'image/png'));
+  const reduit = (im, max) => { const r = Math.min(1, max / Math.max(im.width, im.height)), [c, g] = toile(Math.max(1, Math.round(im.width * r)), Math.max(1, Math.round(im.height * r))); g.drawImage(im, 0, 0, c.width, c.height); return c; };
+  /* the white that touches the edge becomes transparent, then the empty border is cut */
+  function detourer(c) { const g = c.getContext('2d'), w = c.width, h = c.height, D = g.getImageData(0, 0, w, h), d = D.data, vu = new Uint8Array(w * h), P = []; const va = k => { if (vu[k]) return; const o = k * 4; if (d[o + 3] < 20 || (d[o] > 232 && d[o + 1] > 232 && d[o + 2] > 232)) { vu[k] = 1; P.push(k); } };
+    for (let x = 0; x < w; x++) { va(x); va((h - 1) * w + x); } for (let y = 0; y < h; y++) { va(y * w); va(y * w + w - 1); } while (P.length) { const k = P.pop(), x = k % w; d[k * 4 + 3] = 0; if (x) va(k - 1); if (x < w - 1) va(k + 1); if (k >= w) va(k - w); if (k < w * (h - 1)) va(k + w); } g.putImageData(D, 0, 0);
+    let a = w, b = h, y2 = 0, x2 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 20) { a = Math.min(a, x); x2 = Math.max(x2, x); b = Math.min(b, y); y2 = Math.max(y2, y); } if (x2 <= a || y2 <= b) return c; const [n, m] = toile(x2 - a + 1, y2 - b + 1); m.drawImage(c, -a, -b); return n; }
+  const faireLogo = (im, y) => { let c = reduit(im, 900); if (y.detoure) c = detourer(c); const m = Math.round(Math.max(c.width, c.height) * y.marge / 100), [o, g] = toile(c.width + 2 * m, c.height + 2 * m); g.beginPath(); g.roundRect(0, 0, o.width, o.height, Math.round(Math.min(o.width, o.height) * y.coin / 100)); g.clip(); if (y.fond !== 'aucun') { g.fillStyle = y.fond === 'blanc' ? '#ffffff' : y.fond; g.fillRect(0, 0, o.width, o.height); } g.drawImage(c, m, m); return o; };
+  /* a square icon, full background: phones cut the corners themselves; the word is for the two staff apps */
+  const faireIcone = (im, fond, mot, n) => { const [o, g] = toile(n), c = detourer(reduit(im, 900)), W = n * .7, H = n * (mot ? .5 : .7), r = Math.min(W / c.width, H / c.height), w = c.width * r, h = c.height * r; g.fillStyle = fond; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; const v = parseInt(fond.slice(1), 16), noir = (v >> 16) * .3 + (v >> 8 & 255) * .59 + (v & 255) * .11 > 120; g.drawImage(c, (n - w) / 2, mot ? n * .14 + (H - h) / 2 : (n - h) / 2, w, h);
+    if (mot) { g.fillStyle = noir ? '#032F17' : '#ffffff'; g.font = `900 ${Math.round(n * .115)}px "Nunito Sans", Arial, sans-serif`; g.textAlign = 'center'; g.fillText(mot, n / 2, n * .81); } return o; };
+  function marque() { const y = { ...E.style }, N = { src: E.source || OFF, ic: E.iconeSource || (E.source ? '' : OFF_I) }; let nf = null, ni = null, touche = false, tour = 0, L = null, I = null, tE = E.taille;
+    const lire = () => { y.fond = $('#ens-fond').value === 'couleur' ? $('#ens-c').value : $('#ens-fond').value; y.detoure = $('#ens-d').checked; y.marge = +$('#ens-m').value; y.coin = +$('#ens-r').value; y.iconeFond = $('#ens-ic').value; y.appliFond = $('#ens-ac').value; tE = +$('#ens-t').value; };
+    const dire2 = () => { $('#ens-cl').hidden = $('#ens-fond').value !== 'couleur'; $('#ens-mo').textContent = y.marge + ' %'; $('#ens-ro').textContent = y.coin + ' %'; $('#ens-to').textContent = tE + ' %'; $$('#ens [data-v=logo]').forEach(i => { i.style.height = 84 * tE / 100 + 'px'; }); };
+    $('#ens-fond').value = y.fond[0] === '#' ? 'couleur' : y.fond; $('#ens-c').value = y.fond[0] === '#' ? y.fond : '#fcefd0'; $('#ens-d').checked = y.detoure; $('#ens-m').value = y.marge; $('#ens-r').value = y.coin; $('#ens-ic').value = y.iconeFond; $('#ens-ac').value = y.appliFond; $('#ens-t').value = tE; dire2();
+    $$('#ens [data-v=logo]').forEach(i => { i.src = E.logo; }); for (const k of ['app', 'caisse', 'cuisine']) $(`#ens [data-v=${k}]`).src = E.icones[k];
+    const img = async () => { L ||= await ouvrir(nf || N.src); I ||= ni || N.ic ? await ouvrir(ni || N.ic) : L; }, tout = n => ({ app: faireIcone(I, y.iconeFond, '', n), caisse: faireIcone(I, y.appliFond, 'CAISSE', n), cuisine: faireIcone(I, y.appliFond, 'CUISINE', n) });
+    const apercu = action(async () => { lire(); dire2(); const t = ++tour; await img(); if (t !== tour) return; const u = faireLogo(L, y).toDataURL(); $$('#ens [data-v=logo]').forEach(i => { i.src = u; }); for (const [k, c] of Object.entries(tout(256))) $(`#ens [data-v=${k}]`).src = c.toDataURL(); });
+    const choisir = f => { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error('Choisissez une image JPG, PNG ou WebP.'); touche = true; };
+    $('#ens-f').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; choisir(f); nf = f; L = null; if (!ni && !E.iconeSource) { N.ic = ''; I = null; } await apercu(); });
+    $('#ens-if').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; choisir(f); ni = f; I = null; await apercu(); });
+    for (const i of ['fond', 'c', 'd', 'm', 'r', 'ic', 'ac']) $('#ens-' + i).oninput = () => { touche = true; apercu(); }; $('#ens-t').oninput = () => { lire(); dire2(); };
+    if ($('#ens-o')) $('#ens-o').onclick = action(async () => { if (!confirm('Remettre le logo et les icônes officiels MamaBoon partout ?')) return; E = await api('v2/enseigne', { nom: E.nom, logo: '' }); dessiner(); dire('Logo officiel remis.'); });
+    const envoyer = async c => { const r = await fetch('/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/png', 'x-mb': '1' }, body: await enPng(c) }), b = await r.json(); if (!r.ok) { const x = new Error(b.erreur); x.code = r.status; throw x; } return b.photo; };
+    $('#ens').onsubmit = action(async e => { e.preventDefault(); lire(); const nomE = e.target.nom.value, d = { nom: nomE, taille: tE };
+      if (!touche) Object.assign(d, E.garde || {}, { logo: E.logo === OFF ? '' : E.logo }); /* only the name or the size changed */
+      else { dire('Enregistrement du logo et des icônes…'); await img(); d.logo = await envoyer(faireLogo(L, y)); d.style = y; if (nf) d.source = await envoyer(reduit(L, 1200)); else if (E.source) d.source = E.source; if (ni) d.iconeSource = await envoyer(reduit(I, 900)); else if (E.iconeSource) d.iconeSource = E.iconeSource; const g = tout(512), p = tout(192); d.icones = {}; for (const k of ['app', 'caisse', 'cuisine']) d.icones[k] = [await envoyer(p[k]), await envoyer(g[k])]; }
+      E = await api('v2/enseigne', d); dessiner(); dire('Marque enregistrée. Le site change tout de suite.'); }); }
   const dessiner = () => {
     cadre(`<h1>Points de vente et marque</h1>
-      <form class="carte pv" id="ens"><h2>Marque</h2><label>Nom de l’enseigne<input name="nom" required minlength="2" maxlength="40" value="${esc(E.nom)}"></label>
-        <p>Logo actuel, visible sur le site, les applis et l’administration :</p><p><img id="ens-l" src="${esc(logo || E.logo)}" alt="Logo" style="max-width:260px;max-height:170px;background:#032F17;padding:12px;border-radius:12px"></p>
-        <label>Choisir un autre logo (JPG, PNG ou WebP)<input type="file" id="ens-f" accept="image/jpeg,image/png,image/webp"></label>
-        <label class="rang"><input type="checkbox" id="ens-b" checked> <span>Poser le logo sur un fond blanc arrondi <small>conseillé quand le logo a des lettres foncées : l’en-tête du site est vert foncé</small></span></label>
+      <form class="carte pv" id="ens"><h2>Marque et logo</h2><label>Nom de l’enseigne<input name="nom" required minlength="2" maxlength="40" value="${esc(E.nom)}"></label>
+        <div class="ens-g"><div><h3>Le logo</h3>
+          <label>Choisir un autre logo (JPG, PNG ou WebP)<input type="file" id="ens-f" accept="image/jpeg,image/png,image/webp"></label>
+          <label>Fond du logo<select id="ens-fond"><option value="blanc">Blanc</option><option value="aucun">Aucun (transparent)</option><option value="couleur">Une couleur</option></select></label><label id="ens-cl">Couleur du fond<input type="color" id="ens-c"></label>
+          <label class="rang"><input type="checkbox" id="ens-d"> <span>Enlever le blanc autour du dessin <small>pour un fichier livré sur fond blanc</small></span></label>
+          <label>Marge autour du logo <output id="ens-mo"></output><input type="range" id="ens-m" min="0" max="25"></label><label>Coins arrondis <output id="ens-ro"></output><input type="range" id="ens-r" min="0" max="50"></label>
+          <label>Taille dans l’en-tête du site <output id="ens-to"></output><input type="range" id="ens-t" min="70" max="130" step="5"></label></div>
+        <div><h3>Les icônes des applis</h3>
+          <label>Image carrée pour les icônes (facultatif)<input type="file" id="ens-if" accept="image/jpeg,image/png,image/webp"></label><p class="aide">Sans image, l’icône reprend votre logo.</p>
+          <label>Fond de l’icône du site<input type="color" id="ens-ic"></label><label>Fond des icônes Caisse et Cuisine<input type="color" id="ens-ac"></label></div></div>
+        <h3>Aperçu</h3><div class="ens-v"><figure class="ens-s"><img alt="Logo sur fond vert" data-v="logo"><figcaption>En-tête du site</figcaption></figure><figure class="ens-w"><img alt="Logo sur fond clair" data-v="logo"><figcaption>Sur fond clair</figcaption></figure>
+          ${['app', 'caisse', 'cuisine'].map(k => `<figure><img class="ens-i" alt="Icône ${k}" data-v="${k}"><figcaption>${{ app: 'Site', caisse: 'Caisse', cuisine: 'Cuisine' }[k]}</figcaption></figure>`).join('')}</div>
+        <p class="aide">Un téléphone ou une tablette où l’appli est déjà installée peut garder l’ancienne icône quelques jours. Pour la changer tout de suite, retirez l’appli de l’écran d’accueil et ajoutez-la de nouveau. Les applis Android téléchargées (APK) gardent leur icône jusqu’à leur prochaine version.</p>
         <div class="rang"><button>Enregistrer la marque</button>${E.logoPerso ? '<button type="button" id="ens-o">Revenir au logo officiel</button>' : ''}</div></form>
       ${Object.entries(E.points).map(carte).join('')}`);
-    let fichier = null;
-    const preparer = async () => { const im = await createImageBitmap(fichier), fond = $('#ens-b').checked, r = Math.min(1, 900 / Math.max(im.width, im.height)), w = Math.round(im.width * r), h = Math.round(im.height * r), m = fond ? Math.round(Math.max(w, h) * .05) : 0, c = document.createElement('canvas'); c.width = w + 2 * m; c.height = h + 2 * m; const g = c.getContext('2d');
-      if (fond) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, c.width, c.height, Math.round(c.height * .07)); g.fill(); } g.drawImage(im, m, m, w, h); return new Promise((ok, non) => c.toBlob(x => x ? ok(x) : non(new Error('Image illisible.')), 'image/png')); };
-    const apercu = action(async () => { if (fichier) $('#ens-l').src = URL.createObjectURL(await preparer()); });
-    $('#ens-f').onchange = action(async e => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error('Choisissez une image JPG, PNG ou WebP.'); fichier = f; await apercu(); }); $('#ens-b').onchange = apercu;
-    if ($('#ens-o')) $('#ens-o').onclick = action(async () => { if (!confirm('Remettre le logo officiel MamaBoon sur tout le site ?')) return; E = await api('v2/enseigne', { nom: E.nom, logo: '' }); logo = ''; dessiner(); dire('Logo officiel remis.'); });
-    $('#ens').onsubmit = action(async e => { e.preventDefault(); let l = logo; if (fichier) { const r = await fetch('/api/admin/photo', { method: 'POST', headers: { 'content-type': 'image/png', 'x-mb': '1' }, body: await preparer() }), b = await r.json(); if (!r.ok) { const x = new Error(b.erreur); x.code = r.status; throw x; } l = b.photo; }
-      E = await api('v2/enseigne', { nom: e.target.nom.value, logo: l }); logo = E.logoPerso ? E.logo : ''; dessiner(); dire('Marque enregistrée. Le site change tout de suite.'); });
+    marque();
     $$('[data-point]').forEach(f => { const b = f.dataset.point, q = s => [...f.querySelectorAll(s)];
       f.addEventListener('click', e => { const x = e.target; if (x.matches('[data-plus]')) { if (q('[data-plage]').length < 3) f.querySelector('[data-plages]').insertAdjacentHTML('beforeend', plage()); else dire('Trois plages au maximum.', false); }
         if (x.matches('[data-moins]')) { if (q('[data-plage]').length > 1) x.closest('[data-plage]').remove(); else dire('Gardez au moins une plage.', false); } if (x.matches('[data-tous]')) q('[data-f]').forEach(i => { i.checked = !!x.dataset.tous; }); if (x.matches('[data-oter]')) x.closest('li').remove();

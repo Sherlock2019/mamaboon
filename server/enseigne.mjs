@@ -13,6 +13,13 @@ const memo = {}; export const feriesDe = an => memo[an] ||= feries(an).map((f, i
 let nom = NOM; /* the current name, for e-mails, tickets and payment labels */
 export const marque = () => nom;
 export const logoDe = s => PHOTO.test(s.enseigne?.logo || '') ? s.enseigne.logo : LOGO;
+/* logo customisation (Jeff, 25 Dec 2026): background, margin, corners, size in the headers, and the icons of the site and of the Caisse and
+   Cuisine apps. The pictures are drawn by the admin page; s.enseigne keeps their addresses and the choices, so they can be changed again. */
+const ICONES = ['app', 'caisse', 'cuisine'], COULEUR = /^#[0-9a-f]{6}$/i, tailleDe = s => Number.isInteger(s.enseigne?.taille) ? s.enseigne.taille : 100;
+export const STYLE = { fond: 'blanc', detoure: false, marge: 5, coin: 7, iconeFond: '#ffffff', appliFond: '#b9d80b' };
+/** Address of an app icon: the owner's, else the one delivered with the site. `quoi` = app, caisse, cuisine or fav (the browser tab). */
+export function iconeDe(s, quoi, n) { const l = s.enseigne?.icones?.[quoi === 'fav' ? 'app' : quoi]; if (Array.isArray(l) && l.every(x => PHOTO.test(x))) return l[n === '512' || n === 'masque' ? 1 : 0];
+  return quoi === 'fav' ? '/assets/embleme.png' : quoi === 'app' && n === 'masque' ? '/assets/app-masque-512.png' : `/assets/${quoi}-${n === 'masque' ? '512' : n}.png`; }
 export const point = (s, b) => ({ actif: true, feries: [], surPlace: false, ...DEPART[b], ...(s.points?.[b] || {}) });
 export const visible = (s, b) => point(s, b).actif !== false;
 const v2 = (s, b) => s.v2?.boutiques?.[b] || {};
@@ -42,14 +49,20 @@ export function maintenant(s, b, t = Date.now()) {
     return { ouvert: false, fr: `fermé, ouvre ${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : loin ? 'le ' + d.split('-').reverse().slice(0, 2).join('/') : FR[j]} à ${hFr(x[0])}`, en: `closed, opens ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : loin ? 'on ' + d.split('-').reverse().slice(0, 2).join('/') : 'on ' + EN[j]} at ${hEn(x[0])}` }; }
   return { ouvert: false, fr: 'fermé pour le moment', en: 'closed for now' }; }
 /** What the public pages need, sent with /api/ui.js so that the first picture is already the right one. */
-export const publique = s => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b); return [b, { actif: visible(s, b), etat: maintenant(s, b), jours: p.jours, heures: p.heures, horaires: texteHoraires(p.jours, p.heures), horairesEn: texteHoraires(p.jours, p.heures, true), retrait: !refus(s, b, 'retrait'), surPlace: !refus(s, b, 'place'), livraison: !refus(s, b, 'livraison') }]; })) });
-export const etat = (s, BOUTIQUES) => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), logoPerso: logoDe(s) !== LOGO, points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b), V = v2(s, b); return [b, { nom: BOUTIQUES[b].nom, adresse: BOUTIQUES[b].adresse, actif: visible(s, b), jours: p.jours, heures: p.heures, feries: p.feries, fermetures: V.fermetures || [], retrait: V.retrait !== false, surPlace: !!p.surPlace, livraison: !V.livraison?.suspendu, texte: texteHoraires(p.jours, p.heures) }]; })), feries: (an => [...feriesDe(an), ...feriesDe(an + 1)])(new Date().getUTCFullYear()) });
+export const publique = s => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), taille: tailleDe(s), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b); return [b, { actif: visible(s, b), etat: maintenant(s, b), jours: p.jours, heures: p.heures, horaires: texteHoraires(p.jours, p.heures), horairesEn: texteHoraires(p.jours, p.heures, true), retrait: !refus(s, b, 'retrait'), surPlace: !refus(s, b, 'place'), livraison: !refus(s, b, 'livraison') }]; })) });
+export const etat = (s, BOUTIQUES) => ({ nom: s.enseigne?.nom || NOM, logo: logoDe(s), logoPerso: logoDe(s) !== LOGO || !!s.enseigne?.icones || tailleDe(s) !== 100, source: s.enseigne?.source || '', iconeSource: s.enseigne?.iconeSource || '', style: { ...STYLE, ...(s.enseigne?.style || {}) }, taille: tailleDe(s), icones: Object.fromEntries(ICONES.map(k => [k, iconeDe(s, k, '512')])), garde: (({ source, iconeSource, style, icones }) => ({ source, iconeSource, style, icones }))(s.enseigne || {}), points: Object.fromEntries(Object.keys(DEPART).map(b => { const p = point(s, b), V = v2(s, b); return [b, { nom: BOUTIQUES[b].nom, adresse: BOUTIQUES[b].adresse, actif: visible(s, b), jours: p.jours, heures: p.heures, feries: p.feries, fermetures: V.fermetures || [], retrait: V.retrait !== false, surPlace: !!p.surPlace, livraison: !V.livraison?.suspendu, texte: texteHoraires(p.jours, p.heures) }]; })), feries: (an => [...feriesDe(an), ...feriesDe(an + 1)])(new Date().getUTCFullYear()) });
 
 /** Admin: name and logo. An empty logo goes back to the official one delivered with the site. */
 export function lireEnseigne(b, Err) {
   const n = typeof b.nom === 'string' ? b.nom.replace(/\s+/g, ' ').trim() : ''; if (n.length < 2 || n.length > 40 || /[<>"`|]/.test(n)) throw new Err(400, 'Nom de l’enseigne : entre 2 et 40 signes.');
   if (b.logo && !PHOTO.test(b.logo)) throw new Err(400, 'Logo invalide : choisissez un fichier JPG, PNG ou WebP.');
-  return { nom: n, logo: b.logo || '' }; }
+  const ko = t => { throw new Err(400, t); }, out = { nom: n, logo: b.logo || '' };
+  for (const c of ['source', 'iconeSource']) if (b[c]) { if (!PHOTO.test(b[c])) ko('Image invalide : choisissez un fichier JPG, PNG ou WebP.'); out[c] = b[c]; }
+  if (b.taille !== undefined) { if (!Number.isInteger(b.taille) || b.taille < 70 || b.taille > 130) ko('Taille du logo : entre 70 et 130 %.'); if (b.taille !== 100) out.taille = b.taille; }
+  if (b.style !== undefined) { const y = b.style; if (!y || typeof y !== 'object' || !(['blanc', 'aucun'].includes(y.fond) || COULEUR.test(y.fond)) || typeof y.detoure !== 'boolean' || !Number.isInteger(y.marge) || y.marge < 0 || y.marge > 25 || !Number.isInteger(y.coin) || y.coin < 0 || y.coin > 50 || !COULEUR.test(y.iconeFond) || !COULEUR.test(y.appliFond)) ko('Réglages du logo invalides.');
+    out.style = { fond: y.fond, detoure: y.detoure, marge: y.marge, coin: y.coin, iconeFond: y.iconeFond, appliFond: y.appliFond }; }
+  if (b.icones) { if (typeof b.icones !== 'object' || ICONES.some(k => !Array.isArray(b.icones[k]) || b.icones[k].length !== 2 || !b.icones[k].every(x => typeof x === 'string' && PHOTO.test(x)))) ko('Icônes invalides.'); out.icones = Object.fromEntries(ICONES.map(k => [k, [...b.icones[k]]])); }
+  return out; }
 /** Admin: one shop. Everything is checked before anything is written. */
 export function ecrirePoint(x, b, d, Err) {
   const ko = t => { throw new Err(400, t); }; if (!Object.hasOwn(DEPART, b || '')) ko('Boutique inconnue.');

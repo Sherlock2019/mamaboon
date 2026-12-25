@@ -72,7 +72,7 @@
   const mem = {};
   const lire = (k, d) => { try { return JSON.parse(localStorage.getItem('mbg-' + k)) ?? d; } catch { return mem[k] ?? d; } };
   /* name, logo and shops from the back office, sent by /api/ui.js before the page is drawn (25 Dec 2026) */
-  const ENS = window.MB_ENSEIGNE ||= { nom: 'MamaBoon', logo: '/assets/logo-mamaboon.png', points: {} }, MARQUE = ENS.nom, LOGO = `<img class="logo-m" src="${esc(ENS.logo)}" alt="${esc(MARQUE)}">`;
+  const ENS = window.MB_ENSEIGNE ||= { nom: 'MamaBoon', logo: '/assets/logo-mamaboon.png', points: {} }, MARQUE = ENS.nom, LK = ENS.taille && ENS.taille !== 100 && document.documentElement.style.setProperty('--lk', ENS.taille / 100), LOGO = `<img class="logo-m" src="${esc(ENS.logo)}" alt="${esc(MARQUE)}">`;
   /* open or closed right now, worked out by the server from the shop's hours (it used to be a fixed sentence) */
   const ETAT = () => POINT(boutique).etat || {}, ETAT_TXT = () => ETAT().fr ? `${esc(MARQUE)} ${esc(shop().nom)}${LANGUE === 'en' ? ': ' + esc(ETAT().en) : ' : ' + esc(ETAT().fr)}` : esc(shop().horaires);
   const POINT = k => ENS.points[k] || {}, VISIBLES = () => Object.entries(BOUTIQUES).filter(([k]) => POINT(k).actif !== false);

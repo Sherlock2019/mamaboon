@@ -10,7 +10,7 @@ html[data-ui=v2] #toast{bottom:96px;z-index:95}
 .v2-apercu{background:#f7c934;color:var(--vert);font-weight:700;font-size:14px;text-align:center;padding:5px 12px}
 .v2-barre{display:flex;align-items:center;gap:6px;max-width:1280px;margin:auto;padding:6px 10px;min-height:58px}
 .v2-ic{display:grid;place-items:center;position:relative;width:44px;height:44px;flex:none;border:0;background:none;color:var(--vert);border-radius:12px;cursor:pointer}
-.v2-logo{flex:1 1 84px;min-width:64px}.v2-logo img{height:38px;width:auto;max-width:100%;object-fit:contain;object-position:left}
+.v2-logo{flex:1 1 84px;min-width:64px}.v2-logo img{height:calc(38px*var(--lk,1));width:auto;max-width:100%;object-fit:contain;object-position:left}
 .v2-btq,.v2-lang{position:relative;display:flex;align-items:center;gap:2px;color:var(--vert);font-weight:800;min-height:44px}
 .v2-btq svg{width:18px;height:18px;flex:none}
 .v2-btq select{border:0;background:none;font:800 15px var(--texte);color:var(--vert);min-height:44px;max-width:124px;text-overflow:ellipsis}
@@ -97,9 +97,9 @@ html[data-ui=v2] body[data-vue=business] .v2-bas{display:none}html[data-ui=v2] b
 .v2-no{color:var(--gris);font-weight:700}.v2-etapes{list-style:none;display:grid;gap:0;margin:16px 0}.v2-etapes li{display:flex;align-items:center;gap:12px;min-height:48px;color:var(--gris)}.v2-etapes i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid #b9c4b4;background:#fff}.v2-etapes svg{width:18px;height:18px}.v2-etapes .fait{color:var(--vert)}.v2-etapes .fait i{background:var(--lime);border-color:var(--lime)}.v2-etapes [aria-current]{font-weight:800}
 .v2-hist li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--filet)}.v2-hist a:first-child{display:grid;color:var(--vert)}
 
-@media(max-width:374px){.v2-barre{gap:3px}.v2-logo img{height:30px}.v2-btq select{max-width:98px}.v2-img img,.v2-sansphoto{width:70px;height:70px}}
+@media(max-width:374px){.v2-barre{gap:3px}.v2-logo img{height:calc(30px*var(--lk,1))}.v2-btq select{max-width:98px}.v2-img img,.v2-sansphoto{width:70px;height:70px}}
 @media(min-width:700px){.v2-plats{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-go{display:flex;flex-wrap:wrap}.v2-types{grid-template-columns:repeat(3,1fr)}.v2-champs{grid-template-columns:repeat(3,1fr)}.v2-champs>:last-child{grid-column:auto}.v2-duo{grid-template-columns:1fr 1fr}.v2-outils{grid-template-columns:1fr auto}.v2-bas,.v2-idee{left:auto;right:24px;width:380px}.v2-dlg{margin:auto;border-radius:22px}.v2-total{margin:0;border-radius:18px 18px 0 0}}
-@media(min-width:1000px){html[data-ui=v2]{scroll-padding-top:130px}.v2-barre{gap:14px;min-height:72px;padding:8px 24px}.v2-logo{flex:0 0 auto}.v2-logo img{height:50px}.v2-btq select{max-width:170px}.v2-cats{top:72px}.v2-plats{grid-template-columns:repeat(3,minmax(0,1fr))}.v2-une{display:grid;justify-items:start}
+@media(min-width:1000px){html[data-ui=v2]{scroll-padding-top:130px}.v2-barre{gap:14px;min-height:72px;padding:8px 24px}.v2-logo{flex:0 0 auto}.v2-logo img{height:calc(50px*var(--lk,1))}.v2-btq select{max-width:170px}.v2-cats{top:72px}.v2-plats{grid-template-columns:repeat(3,minmax(0,1fr))}.v2-une{display:grid;justify-items:start}
   .v2-tiroir{position:absolute;left:24px;width:320px;background:#fff;border:1px solid var(--filet);border-radius:0 0 16px 16px}
   .v2-caisse{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 28px;align-items:start}.v2-caisse .v2-col:first-child{position:sticky;top:90px}.v2-payer{grid-column:2;margin:18px 0 0;border:1px solid var(--filet);border-radius:18px 18px 0 0}}
 @media(prefers-reduced-motion:reduce){html[data-ui=v2]{scroll-behavior:auto}}
@@ -435,5 +435,5 @@ html[data-p3] :is(.onglets,.v2-appl){display:none}
 @media(min-width:1000px){html[data-v3]:not([data-kiosque]) .tc-tete:has(.tc-menus){gap:8px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class]){display:contents}html[data-v3]:not([data-kiosque]) #la-carte .tc-tete:has(.tc-menus) h2{font-size:25px;margin-right:4px!important;white-space:nowrap}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>*{padding-inline:10px;gap:6px;font-size:15.5px}}
 @media(min-width:1000px) and (max-width:1199px){html[data-v3]:not([data-kiosque]) #la-carte .tc-tete:has(.tc-menus) h2{font-size:22px;gap:8px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>*{padding-inline:9px;font-size:14.5px}html[data-v3]:not([data-kiosque]) .tc-menus:has([class])>* svg{display:none}}
 /* the official logo is taller than the old one (25 Dec 2026) */
-.v3-logo.logo-m{height:clamp(84px,20vw,112px)}.v2-bv-logo.logo-m{height:clamp(120px,34vw,190px);width:auto!important;max-width:78vw}
+.v3-logo.logo-m{height:calc(clamp(84px,20vw,112px)*var(--lk,1))}.v2-bv-logo.logo-m{height:calc(clamp(120px,34vw,190px)*var(--lk,1));width:auto!important;max-width:78vw}
 body:not([data-alcool=oui]) .cas-alcool{display:none!important}

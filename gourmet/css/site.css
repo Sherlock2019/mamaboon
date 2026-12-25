@@ -1678,11 +1678,11 @@ html[data-dans] body>*:not(#contenu):not(dialog){display:none!important}html[dat
 /* short pickup number on the order page (owner, 20 Dec 2026) */
 .num-retrait{display:grid;justify-items:center;gap:8px;max-width:440px;margin:16px auto;padding:22px 18px;border-radius:22px;background:#FCEFD0;color:#032F17;font-weight:700;text-align:center}.num-retrait>b{font:900 clamp(64px,20vw,92px)/1 var(--titre,inherit);letter-spacing:2px}.num-retrait strong{font-size:26px;line-height:1.2}.num-retrait div{display:grid;gap:4px;font-weight:600}.num-retrait em{font-style:normal;background:#032F17;color:#fff;border-radius:99px;padding:4px 16px}.num-retrait small{font-size:15px;font-weight:500}
 /* the logo keeps its own proportions, whatever file the owner uploads (25 Dec 2026) */
-img.logo-m{display:block;width:auto!important;max-width:290px;object-fit:contain}
-.logo img.logo-m,.tete .logo img.logo-m{height:84px;width:auto!important}
-#pied img.logo-m{height:110px}
-.iv-logo.logo-m{height:clamp(84px,20vw,112px)}
-@media(max-width:1270px){.logo img.logo-m,.tete .logo img.logo-m{height:58px}}
+img.logo-m{display:block;width:auto!important;max-width:calc(290px*var(--lk,1));object-fit:contain}
+.logo img.logo-m,.tete .logo img.logo-m{height:calc(84px*var(--lk,1));width:auto!important}
+#pied img.logo-m{height:calc(110px*var(--lk,1))}
+.iv-logo.logo-m{height:calc(clamp(84px,20vw,112px)*var(--lk,1))}
+@media(max-width:1270px){.logo img.logo-m,.tete .logo img.logo-m{height:calc(58px*var(--lk,1))}}
 body[data-livraison=non] [data-iv=livraison],body[data-livraison=non] [data-v2-mode=livraison],body[data-livraison=non] .liv-ent{display:none!important}
 body[data-livraison=non] .iv-modes,body[data-livraison=non] .v2-modes,body[data-livraison=non] .v3-modes{display:inline-flex!important;width:auto!important;min-width:0;flex:0 0 auto}
 body[data-livraison=non] :is([data-iv=retrait],[data-v2-mode=retrait]){padding-left:22px!important;padding-right:22px!important;white-space:nowrap}
