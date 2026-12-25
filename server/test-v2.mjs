@@ -23,7 +23,7 @@ let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', ipn = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' };
 const post = async (p, b, adm = false) => { const r = await fetch(U + p, { method: 'POST', headers: { ...J, 'x-real-ip': '10.0.' + (++ipn >> 8) + '.' + (ipn & 255), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; };
 const get = async (p, adm = false) => { const r = await fetch(U + p, { headers: adm ? { cookie } : {}, redirect: 'manual' }); return { s: r.status, b: r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text() }; };
-const reglage = fn => { const f = D + '/settings.json', s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fn(s); fs.writeFileSync(f, JSON.stringify(s)); };
+const reglage = fn => { const f = D + '/settings.json', s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fn(s); (fs.writeFileSync(f + '.t', JSON.stringify(s)), fs.renameSync(f + '.t', f)); };
 const cmd = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`)); const nbCmd = () => fs.readdirSync(D + '/orders').length; let nc = 0;
 const creneau = async (b, m = 'retrait', i = 0) => { const j = (await get(`/api/v2/creneaux?b=${b}&mode=${m}`)).b.jours.find(x => x.libres.length > 3); return { date: j.date, heure: j.libres[i] }; };
 const base = async (o = {}) => { const b = { boutique: 'sophia', mode: 'retrait', nom: 'Test Client', email: 'test@example.com', tel: '0600000000', cgv: true, methode: 'ticket', cle: 'cle-de-test-0000' + ++nc, items: { 'coms-0': 2 }, total: 3100, ...o }; return { ...(await creneau(b.boutique, b.mode, 2)), ...b }; };

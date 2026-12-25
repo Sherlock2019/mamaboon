@@ -2,6 +2,7 @@
 // E-mails: the customer gets a confirmation when the order is firm (paid, or to pay at the shop) and a message when it is cancelled; the shop gets a copy
 // with the customer's details. What was sent is kept in DATA/mails/<order>.json, apart from the order, so nothing is sent twice.
 // Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
+import { lettreDe, OFFICIELLES } from './enseigne.mjs';
 import { partsMixte } from './v2.mjs';
 import { totalDe, pctTxt } from './bonus.mjs';
 import fs from 'node:fs';
@@ -131,13 +132,13 @@ export function creerCuisine(C) {
   /* ── short service number (Boon OS spec 3.1, owner 20 Dec 2026): A042 at Antibes, S042 at Sophia, E042 for test orders.
      One count per shop and pickup day for web AND counter orders, so two active orders never share a number. Given once, when the
      order first reaches the kitchen; kept in DATA/numeros.json by order id too, so a later save of an older copy keeps the same number. ── */
-  const FN = path.join(DATA, 'numeros.json'), LETTRE = { antibes: 'A', sophia: 'S' };
+  const FN = path.join(DATA, 'numeros.json');
   const visible = o => o.statut !== 'attente' && !o.groupe?.attente /* a paid share waits until the whole group is confirmed */ && o.acompte?.statut !== 'attente';
   function numeroter(o) {
     if (o.num || !visible(o) || !o.date || !o.boutique) return false;
     let d; try { d = JSON.parse(fs.readFileSync(FN, 'utf8')); } catch { d = {}; } d.n ||= {}; d.ids ||= {};
     if (d.ids[o.id]) { o.num = d.ids[o.id][0]; return true; }
-    const L = o.test ? 'E' : LETTRE[o.boutique] || o.boutique[0].toUpperCase(), k = `${L}|${o.boutique}|${o.date}`, n = (d.n[k] || 0) + 1, vieux = paris(Date.now() - 7 * 864e5).date;
+    const L = o.test ? 'E' : lettreDe(reglages(), o.boutique), k = `${L}|${o.boutique}|${o.date}`, n = (d.n[k] || 0) + 1, vieux = paris(Date.now() - 7 * 864e5).date;
     for (const x of Object.keys(d.n)) if (x.split('|')[2] < vieux) delete d.n[x];
     for (const [x, [, j]] of Object.entries(d.ids)) if (j < vieux) delete d.ids[x];
     o.num = L + String(n).padStart(3, '0'); d.n[k] = n; d.ids[o.id] = [o.num, o.date]; ecrire(FN, d); return true;
@@ -309,7 +310,7 @@ export function creerCuisine(C) {
   async function routeAdmin(req, s, envoyer) {
     let fichier;
     if (req.method === 'POST') { const b = await lireJson(req), mails = {};
-      if (b.action) ({ s, fichier } = await IMP.admin(b, s)); else { for (const k of Object.keys(BOUTIQUES)) { const e = texte(b[k], 120, 'E-mail ' + BOUTIQUES[k].nom).toLowerCase(); if (!EMAIL.test(e)) throw new Err(400, `E-mail ${BOUTIQUES[k].nom} invalide.`); mails[k] = e; } s = sauver(x => { x.cuisine = { ...(x.cuisine || {}), mails }; }); } }
+      if (b.action) ({ s, fichier } = await IMP.admin(b, s)); else { for (const k of Object.keys(BOUTIQUES)) { if (b[k] === undefined && !OFFICIELLES.includes(k)) { if (s.cuisine?.mails?.[k]) mails[k] = s.cuisine.mails[k]; continue; } const e = texte(b[k], 120, 'E-mail ' + BOUTIQUES[k].nom).toLowerCase(); if (!EMAIL.test(e)) throw new Err(400, `E-mail ${BOUTIQUES[k].nom} invalide.`); mails[k] = e; } s = sauver(x => { x.cuisine = { ...(x.cuisine || {}), mails }; }); } }
     return envoyer({ ...(fichier ? { fichier } : {}), imprimantes: IMP.vueAdmin(s), cuisine: adresseCuisine(BASE), caisse: adresseCaisse(BASE), mails: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, mailBoutique(s, k)])) });
   }
   return { route, routeAdmin, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };

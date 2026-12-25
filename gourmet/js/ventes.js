@@ -16,7 +16,7 @@
   const prep = x => { if (x.j) return x; x.j = fJ.format(new Date(x.d)); x.h = Number(fH.format(new Date(x.d))) % 24; x.w = (new Date(x.j + 'T12:00:00Z').getUTCDay() + 6) % 7; return x; };
   /* channels, neutral for any client (owner, 3 Dec 2026): any till or delivery platform; old 'zelty' imports keep their name */
   const CANAUX = { site: 'Site web', zelty: 'Zelty', lightspeed: 'Lightspeed', sumup: 'SumUp / Tiller', square: 'Square', innovorder: 'Innovorder', caisse: 'Autre caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', autre: 'Autre' };
-  const BOUT = { antibes: 'Antibes', sophia: 'Sophia Antipolis' };
+  const BOUT = window.MB_BTQ ||= { antibes: 'Antibes', sophia: 'Sophia Antipolis' }; /* filled by admin.js with the shops of the back office */
   const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   const PERIODES = [['1', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['trimestre', 'Ce trimestre'], ['annee', 'Cette année'], ['debut', 'Depuis le début'], ['3', '3 jours'], ['7', '7 jours'], ['30', '30 jours'], ['perso', 'Dates']];
   /* the shop summary table: these periods side by side */

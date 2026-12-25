@@ -4,7 +4,7 @@
 # The signing key is in ~/.mamaboon-android (never in the repo). Keep a copy: without it, installed apps cannot be updated.
 # New app version: raise VERSION. Page changes need no new app, the app shows the live site.
 set -euo pipefail
-VERSION=2
+VERSION=3
 ICI="$(cd "$(dirname "$0")" && pwd)"; SDK="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"; BT="$SDK/build-tools/36.0.0"; JAR="$SDK/platforms/android-36/android.jar"
 DOMAINE="${MB_DOMAINE:-fr.com.15-237-116-247.sslip.io}"; SORTIE="$ICI/../gourmet/applis"; CLES="$HOME/.mamaboon-android"
 [ -f "$JAR" ] && [ -x "$BT/aapt2" ] || { echo "Android SDK not found in $SDK (platform 36, build-tools 36.0.0)"; exit 1; }

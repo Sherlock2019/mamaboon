@@ -9,10 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { CIBLES, adresse, etatBascule, ligne, script, verifierBascule } from './bascule.mjs';
-import { ferme, publique, refus, visible, heuresLe } from './enseigne.mjs';
+import { ferme, publique, refus, visible, heuresLe, DEPART, COORD } from './enseigne.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
-const POINTS = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; // [lon, lat], French national address base
 const JOUR_MS = 864e5;
 
 /* Example delivery prices from the owner's V2 brief. They stay "example" (delivery closed to customers) until approved in the admin. */
@@ -74,9 +73,9 @@ const ID_AVIS = {
 const LIEN_AVIS = Object.fromEntries(CITATIONS.filter(c => ID_AVIS[c.nom]).map(c => [c.texte, `https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1s${ID_AVIS[c.nom]}!2m1!1s0x12cdd5a7fdd295ef:0xc86a3caa83b3a35c!3m1!1s2`]));
 const BTQ = b => ({
   retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS,
-  livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'sophia' ? [1, 2, 3, 4, 5] : [2, 3, 4, 5, 6], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, deliveroo: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
+  livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'antibes' ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, deliveroo: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
 });
-const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: { antibes: BTQ('antibes'), sophia: BTQ('sophia') } });
+const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: Object.fromEntries(Object.keys(DEPART).map(b => [b, BTQ(b)])) });
 export const reglagesV2 = s => {
   const d = DEF(), v = s.v2 || {};
   const boutiques = Object.fromEntries(Object.keys(d.boutiques).map(b => { const x = (v.boutiques || {})[b] || {}, D = d.boutiques[b], l = x.livraison || {};
@@ -98,9 +97,9 @@ export const partsMixte = o => { const k = Math.min(o.mixte.ticket, o.total); re
 export const BOUTONS = ['croisiere', 'entreprise', 'tickets', 'equipe', 'groupe', 'livraison', 'devis', 'promo'];
 /* entreprise = one button that opens Menu Ticket Resto and Menu d'équipe (owner, same day) */
 const BARRE = { sophia: ['entreprise', 'groupe', 'livraison', 'devis', 'promo'], antibes: ['croisiere', 'tickets', 'groupe', 'devis', 'promo'] };
-export const barreDe = (s, b) => Array.isArray(s.barre?.[b]) ? s.barre[b].filter(k => BOUTONS.includes(k)) : BARRE[b];
+export const barreDe = (s, b) => Array.isArray(s.barre?.[b]) ? s.barre[b].filter(k => BOUTONS.includes(k)) : BARRE[b] || BARRE.sophia; /* a shop added in the admin starts with Sophia's buttons */
 /** The list sent by the admin, or null when it is not valid. The cruise menu is only made at Antibes. */
-export const lireBarre = (b, l) => Object.hasOwn(BARRE, b || '') && Array.isArray(l) && new Set(l).size === l.length && l.every(k => BOUTONS.includes(k) && (k !== 'croisiere' || b === 'antibes')) ? [...l] : null;
+export const lireBarre = (b, l) => Object.hasOwn(DEPART, b || '') && Array.isArray(l) && new Set(l).size === l.length && l.every(k => BOUTONS.includes(k) && (k !== 'croisiere' || b === 'antibes')) ? [...l] : null;
 /* the group baskets live on V3: the other versions send people there (owner, 24 Dec 2026) */
 const SITE_V3 = (l => l.find(x => /^https:\/\/website-v3\./.test(x)) || l.find(x => /^https:\/\/new-mamaboon-v3\.fr\.com\./.test(x)) || '')(String(process.env.MB_ORIGINS || '').split(/[\s,]+/).map(x => x.replace(/\/$/, '')).filter(x => /^https:\/\/[a-z0-9.-]+$/i.test(x)));
 const HOTE_V2 = /^(new-mamaboon-v2|website-v2)\./, HOTE_V3 = /^(new-mamaboon-v3|website-v3|kiosk)\./, uiDe = (req, s) => HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '') ? 'v2' : uiActive(s);
@@ -186,7 +185,7 @@ export function creerV2(C) {
   const geo = new Map();
   async function localiser(adresse, b) {
     const c = adresse.toLowerCase().replace(/\s+/g, ' ').trim(); if (geo.has(c)) return geo.get(c);
-    const [lon, lat] = POINTS[b]; let f = null;
+    const [lon, lat] = COORD[b] || COORD.sophia; let f = null;
     try { const r = await fetch(GEO + '?' + new URLSearchParams({ q: adresse, limit: '1', lon, lat }), { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('HTTP ' + r.status); f = ((await r.json()).features || [])[0] || null; } catch (e) { console.error('geocodage', e.message); return { panne: true }; }
     const p = f && f.properties, x = p && p.score >= .5 && ['housenumber', 'street', 'locality'].includes(p.type) ? { label: p.label, code: p.postcode, ville: p.city, rue: p.name, point: f.geometry.coordinates } : { inconnue: true };
     if (geo.size > 3000) geo.clear(); geo.set(c, x); return x;
@@ -195,11 +194,12 @@ export function creerV2(C) {
   async function devisLivraison(b, mode, adresse, sousTotal, s) {
     const V = reglagesV2(s).boutiques[b], L = V.livraison, non = (raison, message) => ({ ok: false, raison, message });
     if (L.suspendu) return non('suspendu', 'La livraison est suspendue pour le moment. Le retrait en boutique reste possible.');
+    if (!COORD[b]) return non('suspendu', 'La livraison est suspendue pour le moment. Le retrait en boutique reste possible.');
     const g = await localiser(adresse, b);
     if (g.inconnue) return non('adresse', 'Adresse introuvable. Indiquez le numéro, la rue et la ville.');
     const code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
     if (g.panne) return non('panne', 'Nous ne pouvons pas vérifier cette adresse pour le moment. Réessayez, ou choisissez le retrait.');
-    const d = Math.round(km(POINTS[b], g.point) * 10) / 10;
+    const d = Math.round(km(COORD[b], g.point) * 10) / 10;
     const E = L.entreprise, z = mode === 'entreprise' ? (E.actif && d <= E.km ? { nom: 'Livraison entreprise', min: E.min, frais: E.frais } : null) : [...L.zones].sort((x, y) => x.km - y.km).find(x => d <= x.km);
     if (!z || (L.codes.length && !L.codes.includes(code))) return { ...non('zone', `Cette adresse est hors de notre zone de livraison (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`), km: d };
     const min = Math.round(z.min * 100), gratuit = L.gratuitDes && sousTotal >= L.gratuitDes * 100;
@@ -207,12 +207,12 @@ export function creerV2(C) {
   }
 
   /* ── courier chosen by the customer: the address is checked, the price comes from the courier and is confirmed by the shop ── */
-  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return V.payRetrait && s.methodes.boutique && !V.livraison.suspendu && visible(s, b) ? COURSIERS.filter(c => permis(c, b)) : []; }; /* CycloSophia: Sophia only (owner, 24 Dec 2026) */
+  const coursiersOuverts = (s, b) => { const V = reglagesV2(s).boutiques[b]; return COORD[b] && V.payRetrait && s.methodes.boutique && !V.livraison.suspendu && visible(s, b) ? COURSIERS.filter(c => permis(c, b)) : []; }; /* CycloSophia: Sophia only (owner, 24 Dec 2026) */
   async function adresseCoursier(b, adresse) {
     const g = await localiser(adresse, b), code = g.code || (adresse.match(/\b\d{5}\b/) || [])[0] || '';
     if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
     if (g.panne) return { ok: true, coursier: true, adresse, rue: adresse, code, ville: '', km: null }; /* address service down: the shop checks it on the phone */
-    const d = Math.round(km(POINTS[b], g.point) * 10) / 10;
+    const d = Math.round(km(COORD[b], g.point) * 10) / 10;
     if (d > KM_COURSIER) return { ok: false, raison: 'zone', message: `Cette adresse est trop loin de la boutique (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`, km: d };
     return { ok: true, coursier: true, adresse: g.label, rue: g.rue, code, ville: g.ville, km: d };
   }
@@ -233,7 +233,7 @@ export function creerV2(C) {
     const g = await localiser(adresse, b);
     if (g.inconnue) return { ok: false, raison: 'adresse', message: 'Adresse introuvable. Indiquez le numéro, la rue et la ville.' };
     if (g.panne) return { ok: false, raison: 'panne', message: 'Nous ne pouvons pas vérifier cette adresse pour le moment. Réessayez, ou choisissez le retrait.' };
-    const d = Math.round(km(POINTS[b], g.point) * 10) / 10, t = tarifer(tarifDe(s, b), b, d, panier);
+    const d = Math.round(km(COORD[b], g.point) * 10) / 10, t = tarifer(tarifDe(s, b), b, d, panier);
     if (!t) return { ok: false, raison: 'zone', message: `Cette adresse est hors de notre zone de livraison (${String(d).replace('.', ',')} km). Choisissez le retrait en boutique.`, km: d };
     /* only promotions: the customer pays the whole trip, no step and no free delivery (owner, 24 Dec 2026) */
     if (promoSeul && C.PROMO().portClient(b)) Object.assign(t, { frais: t.cout, aide: 0, prochain: null, offert: null });
@@ -244,7 +244,7 @@ export function creerV2(C) {
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai && !V.livraison.suspendu || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
   const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
-    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: !refus(s, b, 'retrait'), mangerSurPlace: !refus(s, b, 'place'), payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b === 'sophia' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
+    boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: !refus(s, b, 'retrait'), mangerSurPlace: !refus(s, b, 'place'), payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b !== 'antibes' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: visible(s, b) && livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 
   /* ── orders ── */
@@ -447,7 +447,7 @@ export function creerV2(C) {
     return false;
   }
   process.on('SIGTERM', () => { try { viderStats(); } catch { /* counters only */ } });
-  return { livraisonOuverte: autoOuvert, creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(POINTS[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
+  return { livraisonOuverte: autoOuvert, creneaux, localiser, devisAuto, kmDe: (b, pt) => Math.round(km(COORD[b], pt) * 10) / 10, rendre, enLigne: (s, b, essai) => enLigne(s, reglagesV2(s).boutiques[b], essai), brancherGroupes: f => { groupesOuverts = f; }, compter: (ev, g) => { if (!g.test) compter(ev, g.boutique, 'mobile'); }, route, routeAdmin, coursierDe, champsCoursier, coursiersOuverts, ouvert, prendre, regleStock, restes, JOURS_MAX };
 }
 
 /* the simulator behaves like a real provider: it is asked, it never tells */

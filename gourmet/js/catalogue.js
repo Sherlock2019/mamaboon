@@ -589,3 +589,5 @@ const RECRUTEMENT = [
   ['equipier', 'Équipier ou équipière de restauration', 'Antibes', 'Accueil, service, préparation des Boons et bánh mì, encaissement.'],
   ['croisiere', 'Livreur ou livreuse Menu Croisière', 'Antibes, poste saisonnier', 'Livraison des Menus Croisière à bord, aux ports d’Antibes et de Juan-les-Pins.']
 ];
+/* shops added, and addresses changed, in Admin › Points de vente (25 Dec 2026). The server runs this file without a page: nothing to add there. */
+if (typeof window !== 'undefined') for (const [k, p] of Object.entries(window.MB_ENSEIGNE?.points || {})) if (p.adresse) BOUTIQUES[k] = { horaires: p.horaires, zelty: 'index.html?boutique=' + k + '#la-carte', ...(BOUTIQUES[k] || {}), ...(p.nom ? { nom: p.nom } : {}), adresse: p.adresse, tel: p.tel };

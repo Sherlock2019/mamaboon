@@ -30,7 +30,7 @@ const PORT = await new Promise(r => { const x = http.createServer().listen(0, '1
 const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_MAIL_DIR: M, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_GEO_API: F + '/geo', MB_STRIPE_API: F } }); let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', n = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' };
 const post = async (p, b, adm) => { const r = await fetch(U + p, { method: 'POST', headers: { ...J, 'x-real-ip': '10.3.0.' + (++n % 250), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; }, get = async (p, adm) => (await fetch(U + p, { headers: adm ? { cookie } : {} })).json();
-const reglage = fn => { const f = D + '/settings.json', s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fn(s); fs.writeFileSync(f, JSON.stringify(s)); }, cmd = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`));
+const reglage = fn => { const f = D + '/settings.json', s = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fn(s); (fs.writeFileSync(f + '.t', JSON.stringify(s)), fs.renameSync(f + '.t', f)); }, cmd = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`));
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   reglage(s => { s.vente = true; s.ui = 'v3'; s.methodes = { boutique: true }; s.vendables = ['coms-0', 'boissons-0', 'desserts-1']; });

@@ -404,8 +404,8 @@ const peut = (u, sec) => !!u && (u.role === 'admin' || (u.sections || []).includ
 const peutUn = (u, l) => l.some(x => peut(u, x));
 const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut, boutique: boutiqueDe(u) });
 /* a store manager = a user tied to one shop (owner, 5 Dec 2026): sees and changes only that shop's team, counts, losses, requests and sales */
-const BTQ_U = ['sophia', 'antibes'], boutiqueDe = u => u && u.role !== 'admin' && BTQ_U.includes(u.boutique) ? u.boutique : '';
-const btqChoix = (v, role, avant = '') => role === 'admin' ? '' : typeof v === 'string' ? (BTQ_U.includes(v) ? v : '') : avant;
+const estBtq = b => Object.hasOwn(JOURS, b || ''), boutiqueDe = u => u && u.role !== 'admin' && estBtq(u.boutique) ? u.boutique : '';
+const btqChoix = (v, role, avant = '') => role === 'admin' ? '' : typeof v === 'string' ? (estBtq(v) ? v : '') : avant;
 /* rows that belong to the shop b; emps = ids of that shop's employees (and the ones working in both shops) */
 const empsDe = (g, b) => new Set((g.employes || []).filter(e => e.boutique === b || e.boutique === 'deux').map(e => e.id));
 const A_MOI = { employes: (x, b) => x.boutique === b || x.boutique === 'deux', heures: (x, b, E) => E.has(x.emp), pointages: (x, b, E) => E.has(x.emp), caisses: (x, b) => x.boutique === b,
@@ -459,7 +459,7 @@ const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
    A record only: no route takes money until its contract is signed and its connector is coded. */
 const TR_ROUTES = ['passerelle', 'conecs', 'lyra', 'edenred', 'clickeat'], TR_ETATS = ['etudier', 'demande', 'contrat', 'identifiants', 'abandon'];
 const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', paieBoutique: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
-const etatAdmin = s => ({ hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+const etatAdmin = s => ({ boutiques: Object.fromEntries(Object.keys(JOURS).map(b => [b, BOUTIQUES[b].nom])), hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   croisiere: s.croisiere, titresResto: s.titresResto || {}, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), paieBoutique: s.paieBoutique !== false, produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -535,7 +535,7 @@ function deduireStock() {
   const g = gestion(); if (!g || !g.reglages?.auto || !g.reglages.depuis) return null;
   const depuis = g.reglages.depuis, debut = g.reglages.debut, maintenant = new Date().toISOString(), v = ventesImportees();
   const nouveauxImports = new Set(v.imports.filter(i => i.le > depuis).map(i => i.id));
-  const lignes = [...lignesSite().filter(l => l.d > depuis && l.d <= maintenant), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut)];
+  const lignes = [...lignesSite().filter(l => l.d > depuis && l.d <= maintenant), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut)].filter(l => !estBtq(l.b) || ENS.OFFICIELLES.includes(l.b)); /* Boon Brain's stock covers Sophia and Antibes; a shop added later takes nothing from it */
   g.reglages.depuis = maintenant;
   if (!lignes.length) { ecrire(FG, g); return { lignes: 0 }; }
   const recs = (g.recettes || []).map(r => ({ r, mots: (r.mots || '').split(',').map(x => gNorm(x).trim()).filter(Boolean) })).filter(x => x.mots.length && (x.r.lignes || []).length);
@@ -788,12 +788,14 @@ async function route(req, res, u) {
     if (/[<>]/.test(prenom)) throw new Err(400, 'Prénom invalide.');
     if (rappel && !email) throw new Err(400, 'Indiquez votre e-mail pour que nous puissions vous répondre.');
     const page = texte(b.page, 200, 'Page', false);
-    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: ['antibes', 'sophia'].includes(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
+    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: estBtq(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
     const vieux = new Date(Date.now() - 730 * 864e5).toISOString(); // kept 2 years at most (privacy page)
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
   }
   /* self-order kiosk: one sign of life every 30 s (the other apps already call the server all the time) */
+  /* names of the shops for the pickup screen; a shop not opened yet is only named to the screen that asks for it */
+  if (m === 'GET' && p === '/api/boutiques') { limite('btq' + ip, 600, 36e5); const q = u.searchParams.get('b'); return envoyer(Object.fromEntries(Object.keys(JOURS).filter(b => b === q || ENS.OFFICIELLES.includes(b) || ENS.visible(s, b)).map(b => [b, BOUTIQUES[b].nom]))); }
   if (m === 'GET' && p === '/api/sante/borne') { limite('borne' + ip, 400, 36e5); const b = u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); SANTE.battre('borne:' + b); return envoyer({ ok: true }); }
   { const r = EQUIPE.route(m, p, req, u, ip, { ...SANTE, etat: () => ({ ...SANTE.etat(), controles: ROUTINES.bilan(nomEquipe), routines: QUOTIDIEN.routines() }) }); if (r) return envoyer(r); } /* the team app's read-only feed (equipe.mjs) */
   /* the owner's WhatsApp alert (owner, 10 Dec 2026): a job on the owner's PC asks for feedback newer than its last one and
@@ -912,6 +914,19 @@ async function route(req, res, u) {
       if (m === 'POST' && !k) return envoyer(TARIFS.etat(sauver(x => TARIFS.ecrire(x, bt, d.plats, C, Err)), bt, C)); if (m === 'POST' && k === '/apercu') return envoyer(TARIFS.apercu(s, bt, d.csv, C, Err)); if (m === 'POST' && k === '/publier') return envoyer(TARIFS.etat(sauver(x => TARIFS.publier(x, bt, d.lignes, C, Err)), bt, C)); }
     if (p === '/api/admin/v2/fiches') { if (m === 'POST') { const d = await lireJson(req); return envoyer(LEGAL.etat(sauver(x => LEGAL.ecrire(x, d, CARTE, PLATS, Err)), CARTE, PLATS)); } return envoyer(LEGAL.etat(s, CARTE, PLATS)); }
     if (p === '/api/admin/v2/enseigne') { if (m === 'POST') { const n = ENS.lireEnseigne(await lireJson(req), Err); return envoyer(ENS.etat(sauver(x => { x.enseigne = n; }), BOUTIQUES)); } return envoyer(ENS.etat(s, BOUTIQUES)); }
+    /* add, change or remove a shop (Jeff, 25 Dec 2026). The address is looked up on the national address base for the delivery distances. */
+    if (m === 'POST' && p === '/api/admin/v2/boutique') { const d = await lireJson(req), b = d.boutique || '', lieu = async a => (await V2.localiser(a, 'sophia')).point || null; let id = b;
+      if (d.action === 'ajouter') { const c = ENS.lireCoordonnees(d, Err), pt = await lieu(c.adresse); sauver(x => { id = ENS.ajouterBoutique(x, c, pt, BOUTIQUES, Err); }); }
+      else if (!estBtq(b)) throw new Err(400, 'Boutique inconnue.');
+      else if (d.action === 'modifier') { const offi = ENS.OFFICIELLES.includes(b), c = ENS.lireCoordonnees(d, Err, !offi), meme = c.adresse === BOUTIQUES[b].adresse && ENS.COORD[b], pt = meme || await lieu(c.adresse) || null;
+        if (!offi && Object.entries(BOUTIQUES).some(([k, y]) => k !== b && y.nom.toLowerCase() === c.nom.toLowerCase())) throw new Err(409, 'Une boutique porte déjà ce nom.');
+        if (offi && !pt) throw new Err(400, 'Adresse introuvable sur la carte. Vérifiez le numéro, la rue, le code postal et la ville.'); sauver(x => ENS.modifierBoutique(x, b, c, pt)); }
+      else if (d.action === 'retirer') { if (ENS.OFFICIELLES.includes(b)) throw new Err(400, 'Cette boutique ne peut pas être retirée. Masquez-la.');
+        if (toutes().some(o => o.boutique === b) || ventesImportees().lignes.some(l => l.b === b)) throw new Err(409, 'Cette boutique a déjà des commandes ou des ventes : elles doivent être gardées. Masquez-la plutôt.');
+        if ((s.utilisateurs || []).some(u => u.boutique === b)) throw new Err(409, 'Un compte est rattaché à cette boutique. Changez-le d’abord dans Utilisateurs.');
+        if ((s.menus || []).some(mn => mn.boutique === b)) throw new Err(409, 'Un menu est rattaché à cette boutique. Changez-le d’abord dans Menus.'); sauver(x => ENS.retirerBoutique(x, b)); }
+      else throw new Err(400, 'Action inconnue.');
+      return envoyer({ ...ENS.etat(reglages(), BOUTIQUES), id }); }
     if (m === 'POST' && p === '/api/admin/v2/point') { const b = await lireJson(req); return envoyer(ENS.etat(sauver(x => ENS.ecrirePoint(x, b.boutique, b, Err)), BOUTIQUES)); }
     if (m === 'POST' && p === '/api/admin/v2/groupes') return envoyer({ ok: true, reglages: GROUPES.regler(await lireJson(req)) });
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
@@ -1021,7 +1036,7 @@ async function route(req, res, u) {
       const PRIX = v => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10000);
       const IMG = v => v === undefined || v === '' || IMG_UP.test(String(v)) || /^assets\/[\w/-]{1,120}\.(webp|jpg|png)$/.test(String(v));
       if (b.menus !== undefined) { const l = b.menus;
-        if (!Array.isArray(l) || l.length > 20 || new Set(l.map(x => x && x.id)).size !== l.length || l.some(mn => !mn || typeof mn !== 'object' || !/^m-[a-z0-9]{4,20}$/.test(mn.id) || !TXT(mn.titre, 80, true) || !TXT(mn.accroche, 400) || !['antibes', 'sophia', 'deux'].includes(mn.boutique) || typeof mn.publie !== 'boolean' || !IMG(mn.photo)
+        if (!Array.isArray(l) || l.length > 20 || new Set(l.map(x => x && x.id)).size !== l.length || l.some(mn => !mn || typeof mn !== 'object' || !/^m-[a-z0-9]{4,20}$/.test(mn.id) || !TXT(mn.titre, 80, true) || !TXT(mn.accroche, 400) || !(mn.boutique === 'deux' || estBtq(mn.boutique)) || typeof mn.publie !== 'boolean' || !IMG(mn.photo)
           || !Array.isArray(mn.groupes) || mn.groupes.length > 12 || mn.groupes.some(g => !g || !TXT(g.titre, 80, true) || !Array.isArray(g.plats) || g.plats.length > 40 || g.plats.some(d => !d || !TXT(d.nom, 100, true) || !TXT(d.desc, 600) || !PRIX(d.prix) || !IMG(d.photo)))))
           throw new Err(400, 'Menu invalide : vérifiez les titres, les noms de plats et les prix.'); }
       if (b.croisiere?.plats !== undefined) { const o = b.croisiere.plats;

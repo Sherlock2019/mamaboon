@@ -4,14 +4,16 @@
    short name only (first name + initial): no phone, amount or allergy ever comes to this page.
    A new ready order: a big call-out for a few seconds, a chime and a spoken announcement (after one touch: browsers block sound until then).
    A red band when the connection is lost; it catches up by itself when it is back. */
-(() => {
+(async () => {
   const $ = s => document.querySelector(s), esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const q = new URLSearchParams(location.search), essai = q.get('essai') === '1';
   let b = q.get('b') || localStorage.getItem('mb-retrait-b') || '', vus = null, neufs = new Map(), dernierOk = 0, ctx = null, D = null, minuteur = 0, appel = null, appels = [], finAppel = 0;
   let voix = localStorage.getItem('mb-retrait-voix') !== '0';
-  const BTQ = { antibes: 'Antibes', sophia: 'Sophia Antipolis' };
+  /* the shops come from the back office; the last list is kept for a screen that starts without network */
+  let BTQ = { antibes: 'Antibes', sophia: 'Sophia Antipolis' }; try { BTQ = { ...BTQ, ...JSON.parse(localStorage.getItem('mb-retrait-btq') || '{}') }; } catch {}
+  try { const r = await fetch('/api/boutiques?b=' + encodeURIComponent(b), { cache: 'no-store', signal: AbortSignal.timeout(4000) }); if (r.ok) { BTQ = await r.json(); localStorage.setItem('mb-retrait-btq', JSON.stringify(BTQ)); } } catch {}
 
-  if (!BTQ[b]) { $('#ecran').innerHTML = `<div class="choix"><h1>Écran de retrait : quelle boutique ?</h1>${Object.entries(BTQ).map(([k, n]) => `<a href="?b=${k}">${n}</a>`).join('')}${window.MBInstaller?.bouton('r-inst') || ''}</div>`; return; }
+  if (!BTQ[b]) { $('#ecran').innerHTML = `<div class="choix"><h1>Écran de retrait : quelle boutique ?</h1>${Object.entries(BTQ).map(([k, n]) => `<a href="?b=${k}">${esc(n)}</a>`).join('')}${window.MBInstaller?.bouton('r-inst') || ''}</div>`; return; }
   localStorage.setItem('mb-retrait-b', b);
 
   const sonner = () => { if (!ctx || ctx.state !== 'running') return; [[784, 0], [1047, .18], [1319, .36]].forEach(([f, t]) => { const o = ctx.createOscillator(), g = ctx.createGain(), d = ctx.currentTime + t; o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(.0001, d); g.gain.exponentialRampToValueAtTime(.45, d + .03); g.gain.exponentialRampToValueAtTime(.0001, d + .8); o.start(d); o.stop(d + .85); }); };

@@ -70,7 +70,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     /* exactly Boon Brain's sales lines (server /api/admin/ventes): paid site orders (no tests, no counter: those go through the real till) + imported till sales */
     const g = gestion() || {}, R = g.reglages || {}, V = [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d);
     const demo = !V.length && (!g.ingredients || !!R.demo), ps = (R.partSophia ?? 60) / 100, caisseJour = {}, htJour = {};
-    if (V.length) for (const l of V) { const j = jourDe(l.d); if (j < de) continue; const k = `${j}|${l.b === 'antibes' ? 'antibes' : 'sophia'}`, t = (l.m || 0) / 100; caisseJour[k] = (caisseJour[k] || 0) + t; htJour[k] = (htJour[k] || 0) + t / (1 + tvaVente(l) / 100); }
+    if (V.length) for (const l of V) { const j = jourDe(l.d); if (j < de) continue; const k = `${j}|${Object.hasOwn(BOUTIQUES, l.b || '') ? l.b : 'sophia'}`, t = (l.m || 0) / 100; caisseJour[k] = (caisseJour[k] || 0) + t; htJour[k] = (htJour[k] || 0) + t / (1 + tvaVente(l) / 100); }
     else if (demo) for (let j = de; j <= auj; j = plus(j, 1)) { const t = caDemoJour(j, g.recettes || []); for (const [b, part] of [['sophia', ps], ['antibes', 1 - ps]]) { const x = OUVERT[b].includes(jw(j)) ? t * part : 0; caisseJour[`${j}|${b}`] = x; htJour[`${j}|${b}`] = x / 1.1; } }
     const ventes = Object.entries(caisseJour).map(([k, v]) => { const [jour, boutique] = k.split('|'); return { jour, boutique, ca: r2(v), ht: r2(htJour[k]) }; }).sort((a, b) => a.jour.localeCompare(b.jour) || a.boutique.localeCompare(b.boutique));
     /* 3. the month in Boon Brain's terms: sales, purchases, wages (entered or estimated from hours), other costs, result */

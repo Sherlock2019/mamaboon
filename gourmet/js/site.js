@@ -77,6 +77,8 @@
   const ETAT = () => POINT(boutique).etat || {}, ETAT_TXT = () => ETAT().fr ? `${esc(MARQUE)} ${esc(shop().nom)}${LANGUE === 'en' ? ': ' + esc(ETAT().en) : ' : ' + esc(ETAT().fr)}` : esc(shop().horaires);
   const POINT = k => ENS.points[k] || {}, VISIBLES = () => Object.entries(BOUTIQUES).filter(([k]) => POINT(k).actif !== false);
   for (const [k, p] of Object.entries(ENS.points)) if (BOUTIQUES[k] && p.horaires) BOUTIQUES[k].horaires = LANGUE === 'en' ? p.horairesEn : p.horaires;
+  /* what is only for a shop added in the admin (its own menus) is hidden at the others, like site.css does for Sophia and Antibes */
+  { const l = Object.keys(BOUTIQUES).filter(k => k !== 'sophia' && k !== 'antibes'); if (l.length) { const st = document.createElement('style'); st.textContent = l.map(k => `body[data-boutique]:not([data-boutique=${k}]) [data-pour=${k}]{display:none!important}`).join(''); document.head.append(st); } }
   if (MARQUE !== 'MamaBoon') document.title = document.title.replace(/\| MamaBoon$/, () => '| ' + MARQUE);
   /* « Last Minute Promotion » (V3 only): the offers of js/promos.js, kept here so a basket with one always has a name and a price */
   window.MB_PROMOS = window.MB_V3 ? lire('lm', {}) || {} : {};
@@ -88,6 +90,7 @@
     const u = new URL(location.href); ['gb', 'gp', 'ui'].forEach(k => u.searchParams.delete(k)); history.replaceState(history.state, '', u); }
   /* only shops shown in Admin › Points de vente can be chosen */
   const PREMIERE = (VISIBLES().find(([k]) => k === 'antibes') || VISIBLES()[0] || ['antibes'])[0];
+  if (Object.hasOwn(BOUTIQUES, params.get('boutique') || '') && POINT(params.get('boutique')).actif !== false) ecrire('boutique', params.get('boutique')); /* a link to one shop */
   let boutique = lire('boutique', PREMIERE);
   if (!Object.hasOwn(BOUTIQUES, boutique) || POINT(boutique).actif === false) boutique = PREMIERE;
   if (POINT(boutique).livraison === false) { document.body.dataset.livraison = 'non'; if (lire('v2-mode', '') === 'livraison') ecrire('v2-mode', 'retrait'); }
@@ -163,7 +166,7 @@
   /* saison=false: webcam only, no "De mai à septembre" pill (franchise page, owner 8 Dec 2026) */
   const blocWebcam = (saison = true) => (saison ? '<p class="yt-saison-info">' + (YACHT_BIENTOT ? '<span class="yt-annee">Saison 2027</span>' : '') /* the season pill here, left of "De mai à septembre" (owner 10 Dec 2026) */ + '<span class="yt-soleil" aria-hidden="true"><svg viewBox="0 0 64 64" width="34" height="34" focusable="false"><g fill="none" stroke="#b4540a" stroke-width="4" stroke-linecap="round"><path d="M32 4v8M32 52v8M4 32h8M52 32h8M12.2 12.2l5.7 5.7M46.1 46.1l5.7 5.7M51.8 12.2l-5.7 5.7M17.9 46.1l-5.7 5.7"/></g><circle cx="32" cy="32" r="13" fill="#ffd04d" stroke="#b4540a" stroke-width="4"/></svg></span> <b>De mai à septembre</b> <span class="yt-sep" aria-hidden="true">·</span> <a href="mailto:' + CONTACT.email + '?subject=' + encodeURIComponent('Commande hors saison – Menu Croisière') + '">Contactez-nous pour vos commandes hors saison</a></p>' : '') + '<iframe class="yt-photo-port yt-cam" src="https://pv.viewsurf.com/1722/CCI-Nice-Port-Vauban?i=NjY5ODp1bmRlZmluZWQ" title="Webcam en direct du port Vauban d’Antibes" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
   /* data-radio = the station it opens on; the band itself shows at both shops (owner 8 Dec 2026) */
-  const blocRadio = (pour = 'antibes') => `<div class="radio radio-band" id="radio" data-radio="${pour}" aria-label="Radio" role="region"><button type="button" class="radio-play" id="radio-play" aria-label="Écouter la radio">▶</button><div class="radio-nom"><b id="radio-station">${RADIO_DEF[pour].nom}</b><small id="radio-etat" role="status">Touchez ▶ pour écouter</small></div>
+  const blocRadio = (pour = 'antibes') => `<div class="radio radio-band" id="radio" data-radio="${pour}" aria-label="Radio" role="region"><button type="button" class="radio-play" id="radio-play" aria-label="Écouter la radio">▶</button><div class="radio-nom"><b id="radio-station">${(RADIO_DEF[pour] || RADIO_DEF.antibes).nom}</b><small id="radio-etat" role="status">Touchez ▶ pour écouter</small></div>
     <form class="radio-r" role="search"><label><span class="hors-ecran">Chercher une radio</span><input type="search" id="radio-q" placeholder="Chercher une radio" maxlength="40" autocomplete="off"></label></form>
     <label class="radio-p"><span class="hors-ecran">Pays</span><select id="radio-pays"></select></label><label class="radio-l"><span class="hors-ecran">Stations</span><select id="radio-liste"><option value="">Chargement…</option></select></label><label class="radio-vol"><span class="hors-ecran">Volume</span><input type="range" id="radio-vol" min="0" max="1" step="0.05" value="0.8"></label><audio id="radio-audio" preload="none"></audio></div>`;
   function lancerRadio() {
@@ -433,7 +436,7 @@
       devis: `<button type="button" class="tc-gc" data-devis>${sv('<path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7.500M10 7.500h4M4 20h16"/>')}${T('Grande Commande', 'Large order')}</button>`,
       /* always there, last, at every shop (owner, 24 Dec 2026); with nothing on sale its panel says so and shows examples */
       promo: kiosque ? '' : (h => window.MB_V3 ? `<button type="button" class="tc-lm" aria-haspopup="dialog">${h}</button>` : `<a class="tc-lm" data-vers-groupe="promo" href="${lienGroupe('promo')}">${h}</a>`)(sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '<span>Last Minute Promotion</span>') };
-    return `<nav class="tc-menus" aria-label="${T('Nos autres menus', 'Our other menus')}" data-brut>${ici === 'carte' ? '' : F.carte}${((CONFIG.barre || {})[boutique] || BARRE[boutique]).filter(k => ici === 'carte' || !['entreprise', 'tickets', 'equipe'].includes(k)).sort((a, b) => ici === 'carte' ? 0 : (b === 'promo') - (a === 'promo')).map(k => F[k] || '').join('')}</nav>`; };
+    return `<nav class="tc-menus" aria-label="${T('Nos autres menus', 'Our other menus')}" data-brut>${ici === 'carte' ? '' : F.carte}${((CONFIG.barre || {})[boutique] || BARRE[boutique] || BARRE.sophia).filter(k => ici === 'carte' || !['entreprise', 'tickets', 'equipe'].includes(k)).sort((a, b) => ici === 'carte' ? 0 : (b === 'promo') - (a === 'promo')).map(k => F[k] || '').join('')}</nav>`; };
   /* ── everything opens under the bar (owner, 24 Dec 2026: « make all menus show under this bar »), on every version ──
      The dish menus are the site's own pages (business.html, croisiere.html) in a frame of the same address, without header (?dans=1): same basket, no second code.
      The panels (group, promotion, large order) are their usual dialogs, shown in the page instead of over it; without a bar on the page they stay pop-ups. */
@@ -1001,7 +1004,7 @@
        links show after EVERY rating (asking only happy customers to post on Google breaks Google's rules). */
     $('#pied-avis').onclick = () => {
       let d = $('#davis'); if (!d) { d = document.createElement('dialog'); d.id = 'davis'; d.setAttribute('aria-labelledby', 'davis-titre'); document.body.append(d); }
-      const bq = ['antibes', 'sophia'].includes(boutique) ? boutique : 'site';
+      const bq = Object.hasOwn(BOUTIQUES, boutique) ? boutique : 'site';
       d.innerHTML = `<form id="favis" novalidate><h2 id="davis-titre">Votre avis compte</h2><p>Dites-nous ce qui vous a plu, ce que nous pouvons améliorer, et les plats ou idées que vous aimeriez.</p>
         <fieldset class="avis-etoiles"><legend>Votre note (facultatif)</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="note" value="${n}"><span aria-hidden="true">★</span><b class="vh">${n} sur 5</b></label>`).join('')}</fieldset>
         <label>Boutique<select name="boutique">${VISIBLES().map(([k, b]) => `<option value="${k}"${bq === k ? ' selected' : ''}>MamaBoon ${esc(b.nom)}</option>`).join('')}<option value="site"${bq === 'site' ? ' selected' : ''}>Le site internet</option></select></label>

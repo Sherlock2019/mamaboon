@@ -89,7 +89,7 @@
     const [g, v] = await Promise.all([A().api('gestion'), A().api(`ventes?de=${plus(auj(), -400)}&a=${auj()}`).catch(() => ({ lignes: [] }))]); poser(g, v); };
   const poser = (g, v) => {
     G.demo = !!g.vide || !!g.reglages?.demo; G.d = g.vide ? DEMO() : { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 }, ...g }; G.d.demandes = G.d.demandes || [];
-    G.ventes = (v.lignes || []).map(l => ({ ...l, j: fJ.format(new Date(l.d)) })); G.caisseAuto = v.caisseAuto || null; G.urlCaisse = v.url || '';
+    G.ventes = (v.lignes || []).filter(l => !l.b || l.b === 'antibes' || l.b === 'sophia' || !(window.MB_BTQ || {})[l.b]) /* Boon Brain covers Sophia and Antibes; another shop is in « Ventes » */.map(l => ({ ...l, j: fJ.format(new Date(l.d)) })); G.caisseAuto = v.caisseAuto || null; G.urlCaisse = v.url || '';
     /* Atelier / Hub: the two real shops as starting distribution points (saved with the first change) */
     if (!(G.d.destinations || []).length) G.d.destinations = [{ id: 'sophia', nom: 'Sophia Antipolis', type: 'bistro', boutique: 'sophia', actif: true }, { id: 'antibes', nom: 'Antibes', type: 'bistro', boutique: 'antibes', actif: true }];
     G.d.besoins = G.d.besoins || []; G.d.lots = G.d.lots || []; G.d.ecarts = G.d.ecarts || []; G.d.pics = G.d.pics || [];
