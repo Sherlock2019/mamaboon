@@ -1700,3 +1700,8 @@ body:not([data-alcool=oui]) .cas-alcool{display:none!important}
 /* phones: a slim strip under the radio */
 .dc-petit{display:flex;justify-content:center;padding:8px 14px 0}html[data-ui=v2] .dc-petit{padding-bottom:8px;background:#075e45}.dc-petit .dc{position:relative;width:min(100%,340px);min-height:0;padding:4px 74px 4px 5px;border-width:1.500px;border-radius:12px;background:#032F17;box-shadow:none}
 .dc-petit .dc img{width:36px;height:36px;border-radius:8px}.dc-petit .dc-l{gap:9px}.dc-petit .dc p{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dc-petit .dc p>span:last-child,.dc-petit .dc b{display:inline}.dc-petit .dc b{font-size:13.500px}.dc-petit .dc small{top:50%;bottom:auto;right:7px;transform:translateY(-50%)}
+/* light snow and its stop button, home page (js/neige.js; owner, 26 Dec 2026): over the page, under the header, the windows and Mama */
+.ng{position:fixed;top:0;left:0;z-index:43;pointer-events:none;transition:opacity .5s}.ng-fin{opacity:0}
+.ng-b{position:fixed;left:16px;bottom:16px;z-index:44;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px 0 12px;border:2px solid #a5cdea;border-radius:99px;background:#032F17;color:#FCEFD0;font:800 15px/1 var(--titre);cursor:pointer}.ng-b:hover{background:#075e45}.ng-b:focus-visible{outline:3px solid #f7c934;outline-offset:2px}.ng-b span:first-child{color:#bfe0f7;font-size:20px}
+body:has(.v2-bas:not([hidden])) .ng-b{bottom:148px}
+@media(max-width:999px){.ng-b{left:10px;bottom:calc(76px + env(safe-area-inset-bottom));min-height:44px;padding:0 13px 0 9px;font-size:13.500px}body:has(.v2-bas:not([hidden])) .ng-b{bottom:calc(150px + env(safe-area-inset-bottom))}}@media print{.ng,.ng-b{display:none}}
