@@ -152,20 +152,22 @@ window.mbAdminV2 = (() => {
         <h3>Quelle page s’ouvre ?</h3><div class="defile"><table><thead><tr><th>Page de mamaboon.fr</th><th>Page du nouveau site</th></tr></thead><tbody>${[['Accueil et toutes les autres pages', 'Accueil'], ['Menu', 'La carte'], ['Contact', 'Où nous trouver'], ['Notre équipe, Missions et valeurs', 'Notre histoire'], ['Carrière', 'MamaBoon recrute'], ['CGV, mentions légales, confidentialité, cookies', 'Les mêmes pages'], ['Blog, Le Banh Mi, Le Bo Bun', 'Restent sur l’ancien site']].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="carte"><h2>Étape 3, plus tard : garder l’adresse mamaboon.fr</h2>
         <p>Avec l’interrupteur, l’adresse affichée devient celle du nouveau site. Pour que vos clients voient toujours <b>mamaboon.fr</b>, il faut déplacer le domaine, quand tout fonctionne depuis quelques jours.</p>
+        <form id="bas-ip"><label>Adresse IP de l’ancien site (o2switch)<input name="ip" required inputmode="decimal" autocomplete="off" maxlength="15" value="${esc(E.ipAncienne)}"></label><button class="tab-b plein">Enregistrer</button><p class="aide">Elle s’affiche dans les instructions 5 et 10 ci-dessous. L’enregistrer ici ne change rien chez o2switch.</p></form>
         ${guide('Instructions, étape par étape', [
           'Réservez d’abord une adresse IP fixe pour le serveur : l’adresse actuelle change si le serveur est arrêté, et mamaboon.fr ne répondrait plus.',
           'Onglet <b>Version du site</b> : mettez en ligne la version que mamaboon.fr doit montrer.',
           'Sauvegardez WordPress (fichiers et base de données) : après le déplacement, l’ancien site, son blog et son administration ne s’ouvrent plus à cette adresse.',
           `Connectez-vous au cPanel d’o2switch › <b>Zone Editor</b> › mamaboon.fr › <b>Gérer</b>.`,
-          'Modifiez seulement la ligne <b>A</b> de <b>mamaboon.fr</b> : remplacez <code>109.234.165.111</code> par l’adresse IP fixe du serveur. <b>www</b> suit tout seul.',
+          `Modifiez seulement la ligne <b>A</b> de <b>mamaboon.fr</b> : remplacez <code class="bas-ipa">${esc(E.ipAncienne)}</code> par l’adresse IP fixe du serveur. <b>www</b> suit tout seul.`,
           '<b>Ne touchez pas</b> aux lignes MX, TXT et <b>mail</b> : ce sont vos e-mails.',
           'Faites pareil pour mamaboon.com.',
           'Attendez jusqu’à 4 heures. Le serveur installe ensuite le HTTPS tout seul.',
           'Demandez au développeur de passer l’adresse principale du serveur sur https://mamaboon.fr (retours de paiement et liens de suivi).',
-          'Pour revenir en arrière : remettez <code>109.234.165.111</code>.'])}</section>`);
+          `Pour revenir en arrière : remettez <code class="bas-ipa">${esc(E.ipAncienne)}</code>.`])}</section>`);
     const cible = () => $('[name=bas-cible]:checked').value, enregistrer = async (actif, msg) => { await api('v2/bascule', { actif, cible: cible() }); await bascule(A); dire(msg); };
     $('#bas-go').onclick = action(async () => { const v = cible().toUpperCase(); if (!confirm(E.actif ? 'Remettre l’ancien site pour tous les visiteurs de mamaboon.fr ?' : `Envoyer tous les visiteurs de mamaboon.fr vers le nouveau site (${v}) ?`)) return; await enregistrer(!E.actif, E.actif ? 'Interrupteur éteint : mamaboon.fr montre l’ancien site.' : `Interrupteur allumé : mamaboon.fr envoie vers la ${v}, si la ligne est installée.`); });
     $$('[name=bas-cible]').forEach(x => { x.onchange = action(() => enregistrer(E.actif, `Version choisie : ${x.value.toUpperCase()}.`)); });
+    $('#bas-ip').onsubmit = action(async e => { e.preventDefault(); const f = $('#bas-ip'), r = await api('v2/bascule', { ipAncienne: f.ip.value.trim() }); f.ip.value = r.ipAncienne; $$('.bas-ipa').forEach(x => { x.textContent = r.ipAncienne; }); dire('Adresse IP enregistrée.'); });
     $('#bas-copier').onclick = async () => { try { await navigator.clipboard.writeText(E.ligne); dire('Ligne copiée.'); } catch { dire('Copie bloquée par le navigateur : sélectionnez la ligne à la main.', false); } };
     $('#bas-verif').onclick = action(async () => { const z = $('#bas-res'); z.innerHTML = '<p>Vérification…</p>'; let r; try { r = await api('v2/bascule/verifier'); } catch (x) { z.innerHTML = ''; throw x; }
       z.innerHTML = r.domaineIci ? '<p class="ok">mamaboon.fr pointe déjà vers ce serveur : l’interrupteur n’est plus nécessaire.</p>' : r.erreur ? `<p class="ko">mamaboon.fr n’a pas pu être lu (${esc(r.erreur)}). Réessayez dans une minute.</p>` : r.ligne ? '<p class="ok">La ligne est bien installée sur mamaboon.fr. L’interrupteur fonctionne.</p>' : '<p class="ko">La ligne n’est pas encore sur la page d’accueil de mamaboon.fr. Vérifiez qu’elle est publiée sur « Tout le site », puis purgez le cache WP-Optimize.</p>'; });

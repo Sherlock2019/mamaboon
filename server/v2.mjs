@@ -8,7 +8,7 @@ import { groupeDe, offreDe, TYPES } from './groupes.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { CIBLES, adresse, etatBascule, ligne, script, verifierBascule } from './bascule.mjs';
+import { CIBLES, adresse, etatBascule, ipPublique, ligne, script, verifierBascule } from './bascule.mjs';
 import { ferme, publique, refus, visible, heuresLe, DEPART, COORD } from './enseigne.mjs';
 import * as THEMES from './themes.mjs';
 
@@ -425,7 +425,9 @@ export function creerV2(C) {
       envoyer({ ui: s.ui === 'v3' || s.ui === 'v4' ? s.ui : uiActive(s), uiLe: s.uiLe || null, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b)])), reglages: reglagesV2(s), tarifs: Object.fromEntries(Object.keys(JOURS).map(b => [b, tarifDe(s, b)])), groupes: Object.fromEntries(Object.keys(JOURS).map(b => [b, groupeDe(s, b)])), offres: Object.fromEntries(Object.keys(JOURS).map(b => [b, Object.fromEntries(TYPES.map(t => [t, { publiee: offreDe(s, b, t), brouillon: s.offres?.[b]?.[t]?.brouillon || null, historique: s.offres?.[b]?.[t]?.historique || [] }]))])), livreurs: LIVREURS, simulateur: true, enLigne: methodesActives(s).filter(x => x !== 'boutique'), vente: s.vente, boutiqueActive: !!s.methodes.boutique, entonnoir: ent, ventes: K, fideles: [...cl.values()].filter(n => n > 1).length, clients: cl.size, devis: devisL().reverse().slice(0, 100) }); return true;
     }
     if (p === '/api/admin/v2/bascule') {
-      if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); }
+      if (m === 'POST') { const b = await lireJson(req);
+        if (b.ipAncienne !== undefined) { const ip = String(b.ipAncienne).trim(); if (!ipPublique(ip)) throw new Err(400, 'Adresse IP non valide. Exemple : 109.234.165.111'); s = sauver(x => { x.bascule = { ...x.bascule, ipAncienne: ip }; }); }
+        else { if (typeof b.actif !== 'boolean' || !CIBLES.includes(b.cible)) throw new Err(400, 'Choix inconnu.'); s = sauver(x => { x.bascule = { ...x.bascule, actif: b.actif, cible: b.cible, le: new Date().toISOString() }; }); } }
       envoyer({ ...etatBascule(s), ligne: ligne(C.BASE), adresses: Object.fromEntries(CIBLES.map(c => [c, adresse(C.BASE, c)])), carte: methodesActives(s).some(x => x !== 'boutique') }); return true;
     }
     if (m === 'GET' && p === '/api/admin/v2/bascule/verifier') { envoyer(await verifierBascule(C.BASE)); return true; }

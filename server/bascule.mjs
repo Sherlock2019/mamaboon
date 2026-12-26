@@ -3,6 +3,7 @@
 //   OFF: nothing happens. ON: the visitor goes to the matching page here. Our server down: the old site simply stays.
 // ?nouveau=1 tries the new site for one browser while OFF; ?ancien=1 keeps the old site for one browser while ON.
 import dns from 'node:dns/promises';
+import { isIPv4 } from 'node:net';
 
 const ANCIEN = (process.env.MB_ANCIEN || 'https://mamaboon.fr').replace(/\/$/, '');
 export const CIBLES = ['v1', 'v2', 'v3'];
@@ -13,7 +14,10 @@ const RESTENT = ['blog', 'histoire-famille-marque', 'le-banh-mi', 'le-bobun'];
 
 /** Address of a version: new-mamaboon.x -> new-mamaboon-v3.x. Any other main address has one version only, itself. */
 export const adresse = (base, cible) => cible === 'v1' ? base : base.replace(/^(https?:\/\/new-mamaboon)\./, `$1-${cible}.`);
-export const etatBascule = s => ({ actif: s.bascule?.actif === true, cible: CIBLES.includes(s.bascule?.cible) ? s.bascule.cible : 'v3', le: s.bascule?.le || null });
+/* address of the old site at o2switch, shown in the instructions to move the domain and to go back; editable (Jeff, 26 Dec 2026) */
+const IP_ANCIENNE = '109.234.165.111';
+export const ipPublique = v => typeof v === 'string' && isIPv4(v) && !/^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|22[4-9]|2[3-5]\d)\./.test(v);
+export const etatBascule = s => ({ ipAncienne: ipPublique(s.bascule?.ipAncienne) ? s.bascule.ipAncienne : IP_ANCIENNE, actif: s.bascule?.actif === true, cible: CIBLES.includes(s.bascule?.cible) ? s.bascule.cible : 'v3', le: s.bascule?.le || null });
 export const ligne = base => `<script async src="${base}/api/bascule.js"></script>`;
 
 export function script(base, s) {
