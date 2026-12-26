@@ -29,7 +29,10 @@ html[data-theme=tet] .th-coin img:last-child{-webkit-mask-image:linear-gradient(
 .th-points .th-note{font-size:22px;border-right:1.5px solid #ffffff40;border-radius:0}.th-note[aria-pressed=true]{color:#f7c934}.th-note[aria-pressed=false]{text-decoration:line-through;text-decoration-thickness:2px}
 @media(max-width:699px){.th-points [data-p]{display:none}.th-points button{width:44px}.th-plein [data-d]{width:26px}.th-bas{padding-bottom:32px}}
 /* flight: above the page, under the header and the windows */
-.th-ciel{z-index:44}.th-vol{position:absolute;top:0;left:0;will-change:transform;transform-style:preserve-3d}
+/* tied to the screen, so that she leaves by its real edges */
+.th-ciel{position:fixed;inset:0;height:auto;z-index:44;transition:opacity .4s}.th-loin{opacity:0;visibility:hidden}
+.th-prise{position:absolute;inset:6% 3%;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.th-vol{position:absolute;top:0;left:0;will-change:transform;transform-style:preserve-3d}
 /* two sides: facing right, and facing left with the sign still readable */
 .th-face{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}.th-face+.th-face{position:absolute;inset:0;transform:rotateY(180deg)}
 .th-vol img{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 8px #0005);animation:th-flotte 1.1s ease-in-out infinite alternate}

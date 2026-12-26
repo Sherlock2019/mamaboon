@@ -1,6 +1,6 @@
 /* Seasonal theme on the public pages (Jeff, 26 Dec 2026). Loaded by /api/ui.js only when a theme is active (server/themes.mjs).
    Every desktop page: garland in the header. Home page: garlands and baubles beside the green panel, a carousel (the slides of
-   Admin › Site, then the ordering panel, untouched, always last; it also runs without a theme) and Mama flying round and round. Decorations never take a click.
+   Admin › Site, then the ordering panel, untouched, always last; it also runs without a theme) and Mama flying from edge to edge of the screen. Decorations never take a click, except Mama: she then goes like a rocket.
    Above the carousel: the video of the week (.ms-haut, js/chanson.js); garlands and flight then start from there. */
 (() => {
   const T = window.MB_THEME; if (!T) return;
@@ -102,44 +102,73 @@
     Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' });
   }
 
-  /* ── Mama flies round and round, along the loop drawn by Jeff: [share of the page width, share of the panel height]. Right along the top, a turn at
-     the right edge, back to the left over the dishes, out by the left edge (null = just outside) and in again, without end. ── */
-  const LIGNE = [[null, .752], [0, .703], [.072, .64], [.148, .585], [.21, .515], [.31, .467], [.435, .447], [.537, .388], [.677, .312], [.787, .287], [.891, .371], [.947, .45], [.973, .53], [.953, .636], [.9, .735], [.767, .819], [.643, .855], [.508, .893], [.373, .917], [.204, .884], [.1, .848], [0, .797]];
-  /* second drawing (Jeff, 26 Dec 2026): from the box on the left of the video, up and down over it, a turn at the right edge, back along the bottom.
-     This is the round that starts with slide 1. With the video of the week on top, she keeps this line, over it and the carousel; without it, the round ends
-     over the ordering panel, where the next rounds take the line above. Turns: right edge, left edge. */
-  const ONDE = [[.112, .668], [.171, .674], [.224, .688], [.291, .681], [.322, .634], [.331, .542], [.339, .462], [.364, .432], [.390, .458], [.415, .569], [.442, .681], [.470, .753], [.526, .771], [.576, .753], [.600, .668], [.606, .554], [.610, .428], [.620, .342], [.643, .330], [.678, .357], [.715, .408], [.747, .485], [.779, .551], [.814, .563], [.843, .535], [.852, .428], [.864, .317], [.895, .289], [.931, .312], [.968, .390], [1.000, .504], [1.016, .611], [1.007, .708], [.976, .769], [.917, .807], [.861, .828], [.738, .835], [.649, .870], [.531, .914], [.447, .883], [.336, .845], [.246, .819], [.179, .817], [.137, .775]], VIRAGES = [31, 43];
+  /* ── Mama crosses the screen, goes out by one edge and comes back by the opposite one, at the same place, for ever (owner, 26 Dec 2026, evening;
+     it replaces the closed loops drawn before). A click on her: she takes off like a rocket, with a burst of stars and a twinkling sound.
+     One line = one crossing: [side she faces when she comes in (1 right, -1 left), points as shares of the screen, edge she leaves by, place on that edge].
+     She comes in opposite the edge the line before went out by; the first line follows the last. ── */
+  const PASSAGES = [
+    [1, [[.15, .6], [.3, .46], [.42, .52], [.55, .7], [.7, .56], [.85, .38]], 'droite', .42],
+    [1, [[.16, .52], [.34, .64], [.5, .56]], 'haut', .68],
+    [1, [[.72, .74], [.8, .5]], 'droite', .34],
+    [1, [[.18, .34], [.38, .5], [.54, .66]], 'bas', .66],
+    [1, [[.7, .24], [.8, .44], [.86, .64], [.76, .78], [.58, .74], [.38, .56], [.18, .46]], 'gauche', .48],
+    [-1, [[.84, .58], [.62, .54], [.44, .4]], 'haut', .3],
+    [-1, [[.24, .76], [.13, .58], [.16, .4], [.32, .34], [.52, .5], [.76, .66]], 'droite', .62]];
   let minuteur = 0, tour = null, reste = 0, teinte = 0; /* reste = how far round she was (0 to 1) */
   function prevoir(ms) { if (!T.vol || CALME || !ACCUEIL) return; clearTimeout(minuteur); minuteur = setTimeout(voler, ms); }
-  const part = () => { const e = tour.an.effect.getComputedTiming(); return e.progress || 0; }, surOnde = () => vue !== P || !!dessus(), mesure = () => { const r = sommet().getBoundingClientRect(); return [H.clientWidth, Math.round(haut(r)), Math.round(r.height)]; };
+  const part = () => tour.an.effect.getComputedTiming().progress || 0, mesure = () => [H.clientWidth, innerHeight];
   function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); tour.ciel.remove(); tour = null; }
-  function trajet([W, y0, haute], v, ciel, onde) {
-    const l = Math.min(300, Math.max(165, W * .17)), h = l * .45, ht = Math.min(onde ? 1e4 : haute, Math.max(420, (innerHeight - (W < 700 ? 125 : 95) - y0) / .917)), /* the whole loop fits in the first screen */ P = (onde ? ONDE : LIGNE).map(([x, y]) => [x === null ? -l * .6 : x * W, y * ht]), n = P.length, K = [];
-    for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n];
-      for (let j = 0; j < 8; j++) { const t = j / 8, q = m => .5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t); K.push([q(0), q(1)]); } }
-    const N = K.length, L = [0]; for (let i = 1; i <= N; i++) L.push(L[i - 1] + Math.hypot(K[i % N][0] - K[i - 1][0], K[i % N][1] - K[i - 1][1]));
-    const [vd, vg] = VIRAGES.map(i => L[i * 8] / L[N]), borne = x => Math.max(-1, Math.min(1, x)), cap = s => borne(s < (vd + vg) / 2 ? (vd - s) / .018 : (s - .988) / .012); /* second line: she climbs steeply, so the side she shows depends on the turns only */
-    v.style.width = l + 'px'; ciel.style.height = y0 + ht + h + 'px';
-    /* steady speed; the nose follows the line; she turns round (rotateY) where the line changes direction, so the buffalo always leads */
-    const cles = L.map((d, i) => { const a = K[(i + N - 3) % N], b = K[(i + 3) % N], [x, y] = K[i % N], g = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / g, uy = (b[1] - a[1]) / g, f = onde ? cap(d / L[N]) : borne(ux / .4), pente = onde ? f * Math.asin(borne(uy)) * 22 : ux * uy * 24;
-      return { offset: i === N ? 1 : d / L[N], transform: `translate(${(x - l / 2).toFixed(1)}px,${(y0 + y - h / 2).toFixed(1)}px) perspective(900px) rotate(${pente.toFixed(1)}deg) rotateY(${(90 - 90 * f).toFixed(1)}deg)` }; });
-    const an = v.animate(cles, { duration: L[N] / Math.min(200, Math.max(85, W * .1)) * 1000, fill: 'forwards' }); an.onfinish = encore; an.ligne = { K, L }; return an; }
-  /* end of a round: the next one. From the second line to the first: at the nearest point, sliding over to it */
-  function encore() {
-    if (!tour) return; const avant = tour.an, [x, y] = avant.ligne.K[0], passe = tour.onde && !surOnde(); tour.onde = surOnde(); tour.an = trajet(tour.m, tour.v, tour.ciel, tour.onde); avant.cancel(); if (!passe) return;
-    const { K, L } = tour.an.ligne, n = K.length, loin = k => Math.hypot(k[0] - x, k[1] - y); let i = 0; for (let j = 1; j < n * .3; j++) if (loin(K[j]) < loin(K[i])) i = j;
-    tour.an.currentTime = L[i] / L[n] * tour.an.effect.getTiming().duration; tour.ciel.animate([{ transform: `translate(${x - K[i][0]}px,${y - K[i][1]}px)` }, { transform: 'none' }], { duration: 1500, easing: 'ease-in-out' }); }
+  function trajet([W, B], v) {
+    const l = Math.min(300, Math.max(165, W * .17)), h = l * .45, m = l * .62, PAS = 22, borne = (x, k = 1) => Math.max(-k, Math.min(k, x)); /* m: far enough out to be out of sight, even nose up */
+    const sortie = (bord, k) => ({ droite: [W + m, k * B], gauche: [-m, k * B], haut: [k * W, -m], bas: [k * W, B + m] })[bord], OPPOSE = { droite: 'gauche', gauche: 'droite', haut: 'bas', bas: 'haut' }, n = PASSAGES.length;
+    const lignes = PASSAGES.map(([, pts, bord, k], i) => { const [, , b, q] = PASSAGES[(i + n - 1) % n]; return [sortie(OPPOSE[b], q), ...pts.map(([x, y]) => [x * W, y * B]), sortie(bord, k)]; });
+    const vers = (p, a, b) => [p[0] + b[0] - a[0], p[1] + b[1] - a[1]], etapes = []; let total = 0;
+    lignes.forEach((L, i) => {
+      const avant = lignes[(i + n - 1) % n], apres = lignes[(i + 1) % n], P = [vers(avant[avant.length - 2], avant[avant.length - 1], L[0]), ...L, vers(apres[1], apres[0], L[L.length - 1])], fin = []; /* same slope out and in */
+      for (let j = 1; j < P.length - 2; j++) for (let s = 0; s < 16; s++) { const [a, b, c, d] = P.slice(j - 1, j + 3), t = s / 16; fin.push([0, 1].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t))); }
+      fin.push(L[L.length - 1]); const long = [0]; for (let j = 1; j < fin.length; j++) long.push(long[j - 1] + Math.hypot(fin[j][0] - fin[j - 1][0], fin[j][1] - fin[j - 1][1]));
+      const D0 = long[long.length - 1], N = Math.ceil(D0 / PAS), K = []; let j = 0; /* equal steps: steady speed */
+      for (let s = 0; s <= N; s++) { const x = D0 * s / N; while (j < fin.length - 2 && long[j + 1] < x) j++; const t = (x - long[j]) / (long[j + 1] - long[j] || 1); K.push([0, 1].map(q => fin[j][q] + (fin[j + 1][q] - fin[j][q]) * t)); }
+      /* the side she shows follows left and right; it stays the same while she climbs or dives, and turns softly */
+      let cote = PASSAGES[i][0]; const caps = K.map((k, s) => { const a = K[Math.max(0, s - 2)], b = K[Math.min(N, s + 2)], g = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / g; if (Math.abs(ux) > .3) cote = Math.sign(ux); return [cote, (b[1] - a[1]) / g]; }), R = Math.max(2, Math.round(l * .35 / PAS));
+      K.forEach(([x, y], s) => { let f = 0, u = 0; for (let q = -R; q <= R; q++) { const c = caps[Math.max(0, Math.min(N, s + q))]; f += c[0]; u += c[1]; } f /= 2 * R + 1; u /= 2 * R + 1;
+        etapes.push([total + D0 * s / N, `translate(${(x - l / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px) perspective(900px) rotate(${(f * borne(Math.asin(borne(u)) * 57.3, 58)).toFixed(1)}deg) rotateY(${(90 - 90 * f).toFixed(1)}deg)`]); });
+      total += D0; });
+    v.style.width = l + 'px'; /* two steps at the same moment, out by one edge and in by the other: she jumps, unseen */
+    return v.animate(etapes.map(([d, transform], i) => ({ offset: i === etapes.length - 1 ? 1 : Math.min(1, d / total), transform })), { duration: total / Math.min(200, Math.max(85, W * .1)) * 1000, iterations: Infinity }); }
+
+  /* stars: red and green in turn at Christmas (owner, 26 Dec 2026), all the colours of the rainbow for the other themes */
+  function etoile(x, y, t) { const e = el('i', 'th-eclat'); e.style.cssText = `left:${x - t / 2}px;top:${y - t / 2}px;width:${t}px;height:${t}px;--c:hsl(${T.id === 'noel' ? (teinte = teinte ? 0 : 1) ? '355 95% 50%' : '125 95% 44%' : `${teinte = (teinte + 25) % 360} 100% 52%`})`; e.onanimationend = () => e.remove(); tour.ciel.append(e); return e; }
+  /* the sound, made here: a breath of air for the rocket, then little bells, high and light. Only at a click, so the browser allows it */
+  let ondes = null, dernier = 0;
+  function tinter() {
+    try {
+      ondes ||= new (window.AudioContext || window.webkitAudioContext)(); if (ondes.state !== 'running') ondes.resume(); const t0 = ondes.currentTime + .03, sortie = ondes.createGain(); sortie.gain.value = .5; sortie.connect(ondes.destination);
+      const bruit = ondes.createBuffer(1, ondes.sampleRate * 1.6, ondes.sampleRate), d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const air = ondes.createBufferSource(), filtre = ondes.createBiquadFilter(), ga = ondes.createGain(); air.buffer = bruit; filtre.type = 'bandpass'; filtre.Q.value = 1.2; filtre.frequency.setValueAtTime(300, t0); filtre.frequency.exponentialRampToValueAtTime(3200, t0 + .5); filtre.frequency.exponentialRampToValueAtTime(500, t0 + 1.6);
+      ga.gain.setValueAtTime(.001, t0); ga.gain.exponentialRampToValueAtTime(.3, t0 + .25); ga.gain.exponentialRampToValueAtTime(.001, t0 + 1.55); air.connect(filtre).connect(ga).connect(sortie); air.start(t0);
+      const NOTES = [1568, 1760, 2093, 2349, 2637, 3136, 3520, 4186];
+      for (let i = 0; i < 26; i++) { const t = t0 + i * .085 + Math.random() * .05, f = NOTES[Math.floor(Math.random() * NOTES.length)], fort = .16 * (1 - i / 34);
+        for (const [k, g, duree] of [[1, fort, .55], [2.76, fort * .3, .22]]) { const o = ondes.createOscillator(), v = ondes.createGain(); o.frequency.value = f * k; v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(g, t + .008); v.gain.exponentialRampToValueAtTime(.0001, t + duree); o.connect(v).connect(sortie); o.start(t); o.stop(t + duree + .02); } }
+    } catch { /* no sound in this browser: she flies all the same */ } }
+  const DUREE_FUSEE = 2800;
+  function decoller() {
+    if (!tour) return; const t = performance.now(); tour.fusee = t + DUREE_FUSEE; tour.an.playbackRate = Math.max(3, tour.an.playbackRate); if (t - dernier < 400) return; dernier = t; tinter();
+    const q = tour.v.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+    for (let i = 0, n = H.clientWidth < 700 ? 26 : 46; i < n; i++) { const a = Math.random() * 6.283, r = 70 + Math.random() * 190; etoile(x, y, 10 + Math.random() * 20).animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(1.4)`, opacity: 1, offset: .55 }, { transform: `translate(${Math.cos(a) * r * 1.15}px,${Math.sin(a) * r * 1.15 + 40}px) scale(.3) rotate(120deg)`, opacity: 0 }], { duration: 1250, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }); } }
   function voler() {
     if (tour || !hero || CALME || !T.vol || !ACCUEIL) return;
-    const img = n => `<span class="th-face"><img alt="" src="${A}${n}.webp" width="760" height="342"></span>`, ciel = el('div', 'th-ciel', `<span class="th-vol">${img('vol')}${img('vol-g')}</span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); D.body.append(ciel);
-    const m = mesure(), onde = surOnde(); tour = { ciel, v, m, onde, an: trajet(m, v, ciel, onde) }; if (reste) tour.an.currentTime = reste * tour.an.effect.getTiming().duration;
-    tour.eclats = setInterval(() => { /* stars behind her: red and green in turn at Christmas (owner, 26 Dec 2026), all the colours of the rainbow for the other themes; everything rests while the panel is out of sight */
-      const c = hero && cadre().getBoundingClientRect(), vu = !!c && c.bottom > 0 && sommet().getBoundingClientRect().top < innerHeight && !D.hidden, { an } = tour; if (!vu) { if (an.playState === 'running') an.pause(); return; } if (an.playState === 'paused') an.play();
-      const q = v.getBoundingClientRect(), W = H.clientWidth; if (q.right < 0 || q.left > W || q.width < 40) return; const retour = tour.x !== undefined && q.left < tour.x; tour.x = q.left;
-      for (let i = W < 700 ? 1 : 0; i < 3; i++) { const e = el('i', 'th-eclat'), t = 9 + Math.random() * 13, dx = q.width * Math.random() * .3; e.style.cssText = `left:${retour ? q.right - dx : q.left + dx}px;top:${q.top + scrollY + q.height * (.55 + Math.random() * .4)}px;width:${t}px;height:${t}px;--c:hsl(${T.id === 'noel' ? (teinte = teinte ? 0 : 1) ? '355 95% 50%' : '125 95% 44%' : `${teinte = (teinte + 25) % 360} 100% 52%`})`; e.onanimationend = () => e.remove(); ciel.append(e); } }, 90);
+    const img = n => `<span class="th-face"><img alt="" src="${A}${n}.webp" width="760" height="342"></span>`, ciel = el('div', 'th-ciel', `<span class="th-vol">${img('vol')}${img('vol-g')}<span class="th-prise"></span></span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); D.body.append(ciel);
+    const m = mesure(); tour = { ciel, v, m, an: trajet(m, v), fusee: 0 }; if (reste) tour.an.currentTime = reste * tour.an.effect.getTiming().duration; v.lastChild.onclick = decoller;
+    tour.eclats = setInterval(() => { /* she flies while the videos or the panel are in sight; further down the page she fades out and waits */
+      const c = hero && cadre().getBoundingClientRect(), vu = !!c && c.bottom > 0 && sommet().getBoundingClientRect().top < innerHeight && !D.hidden, { an } = tour; ciel.classList.toggle('th-loin', !vu); if (!vu) { if (an.playState === 'running') an.pause(); tour.p = null; return; } if (an.playState === 'paused') an.play();
+      /* the rocket: six times faster, then back to her usual speed little by little */
+      const encore = tour.fusee - performance.now(), vise = encore > 0 ? 1 + 5 * Math.min(1, encore / 1000) : 1, allure = an.playbackRate + (vise - an.playbackRate) * .5; if (allure !== 1) an.playbackRate = Math.abs(allure - 1) < .03 ? 1 : allure;
+      const q = v.getBoundingClientRect(), W = H.clientWidth, x = q.left + q.width / 2, y = q.top + q.height / 2, p = tour.p; tour.p = [x, y]; if (!p) return; const dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy); if (d < .5 || d > Math.min(W, innerHeight) * .5 || q.right < 0 || q.left > W || q.bottom < 0 || q.top > innerHeight) return; /* still, just jumped to the other edge, or out of sight */
+      const l = v.offsetWidth, vite = an.playbackRate > 1.5, nb = (W < 700 ? 2 : 3) * (vite ? 4 : 1); for (let i = 0; i < nb; i++) { const k = l * (.24 + Math.random() * .24) + d * Math.random(), e = (Math.random() - .35) * l * .22; etoile(x - dx / d * k, y - dy / d * k + e, (9 + Math.random() * 13) * (vite ? 1.35 : 1)); } }, 90);
   }
-  /* the page moved or changed size: same place on the loop, new line */
-  function recaler() { if (!tour || !hero) return; const m = mesure(); if (m.every((x, i) => Math.abs(x - tour.m[i]) < 3)) return; const p = part(), pause = tour.an.playState === 'paused'; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v, tour.ciel, tour.onde); tour.an.currentTime = p * tour.an.effect.getTiming().duration; if (pause) tour.an.pause(); }
+  /* the window changed size: same place on the way, new line (a phone's address bar comes and goes: no change for so little) */
+  function recaler() { if (!tour || !hero) return; const m = mesure(), t = tour.m; if (Math.abs(m[0] - t[0]) < 3 && Math.abs(m[1] - t[1]) < (m[0] < 700 ? 130 : 3)) return; const p = part(), { playState, playbackRate } = tour.an; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v); tour.an.currentTime = p * tour.an.effect.getTiming().duration; tour.an.playbackRate = playbackRate; if (playState === 'paused') tour.an.pause(); }
 
   /* ── the home page is drawn again when the shop or the language changes: put everything back, before the picture is painted ── */
   const taille = window.ResizeObserver ? new ResizeObserver(() => placer()) : null;
