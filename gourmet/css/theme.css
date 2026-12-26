@@ -1,5 +1,6 @@
 /* Seasonal themes: garlands, carousel, Mama flying (js/theme.js). Loaded only when a theme is active. */
 .th-entete{position:absolute;z-index:1;aspect-ratio:839/104;pointer-events:none;background:center/100% 100% no-repeat url(../assets/themes/noel-entete.webp)}
+#entete .th-entete{z-index:32} /* V1 and V4: above the opening-hours row (31) */
 .th-entete[hidden],.th-cotes [hidden]{display:none}
 html[data-theme=nouvelan] .th-entete{background-image:url(../assets/themes/nouvelan-entete.webp)}
 html[data-theme=tet] .th-entete{background-image:url(../assets/themes/tet-entete.webp)}

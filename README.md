@@ -101,6 +101,7 @@ cannot reach a printer inside a shop, so it prepares the ticket and an app in th
 | `server/equipe.mjs` | Read-only data for the AI team |
 | `server/sante.mjs` | Live health of every app, printer and service; fault e-mails; check before opening |
 | `server/routines.mjs`, `gourmet/js/routines.js` | Opening, closing and weekly stock checklists of the kitchen and counter apps |
+| `server/themes.mjs`, `gourmet/js/theme.js`, `gourmet/assets/themes/` | Seasonal themes: dates, garlands, video carousel, flight, music ([details](docs/V2.md)) |
 | `server/quotidien.mjs` | Daily sales e-mail, weekly breakdown report, list of routines |
 | `ops/paris.sh` | Standby server in Paris: copy, rehearse, go live, go back |
 | `server/test*.mjs` | Tests; a failure blocks the release |
