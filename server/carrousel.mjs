@@ -1,5 +1,6 @@
 /* Home page carousel (Jeff, 26 Dec 2026): the slides shown before the ordering panel, edited in Admin › Site web › Site.
-   Setting: s.carrousel = [{ id, type: 'video' | 'photo', src, leger, affiche, titre, quand: 'toujours' | a theme id, duree, actif }]. Nothing saved = DEFAUT.
+   Setting: s.carrousel = [{ id, type: 'video' | 'photo', src, leger, affiche, titre, quand: 'toujours' | a theme id, duree, actif }]. Nothing saved = the ordering panel alone:
+   the Christmas video (DEFAUT) is in the carousel on top since 26 Dec 2026 (chanson.mjs).
    leger = lighter video for phones (built-in video only), affiche = cover picture, duree = seconds a photo stays, son = the video starts with its sound (default).
    Uploaded videos: <data>/videos/<24 hex>.mp4, sent in pieces (nginx accepts 4 MB a request) and read back with byte ranges (Safari needs them).
    A slide taken out of the list leaves its file on the disk. */
@@ -8,7 +9,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 export const MAX = 5, POIDS = 30e6, MORCEAU = 2e6;
 const TOTAL = 1.5e9, ID = /^[0-9a-f]{24}$/, VIDEO = /^\/api\/videos\/([0-9a-f]{24})\.mp4$/, PHOTO = /^\/api\/photos\/([0-9a-f]{24}\.(?:webp|jpg|png))$/;
 export const DEFAUT = [{ id: 'noel', type: 'video', src: 'assets/themes/noel-1280.mp4', leger: 'assets/themes/noel-854.mp4', affiche: 'assets/themes/noel-video.webp', titre: '', quand: 'noel', duree: 6, son: true, actif: true }];
-export const liste = s => Array.isArray(s.carrousel) ? s.carrousel : DEFAUT;
+export const liste = s => Array.isArray(s.carrousel) ? s.carrousel : [];
 /** Slides for a theme (null = no theme), in order, without what the page does not need. */
 export const diapos = (s, theme) => liste(s).filter(d => d.actif && (d.quand === 'toujours' || (theme && d.quand === theme))).map(({ type, src, leger, affiche, titre, duree, son }) => ({ type, src, leger, affiche, titre, duree, son: son !== false }));
 

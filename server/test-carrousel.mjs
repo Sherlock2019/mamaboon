@@ -5,7 +5,7 @@ const ICI = path.dirname(new URL(import.meta.url).pathname), D = fs.mkdtempSync(
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 /* a file with the shape of an MP4: ftyp, moov (codec name inside), mdat */
 const boite = (n, d) => { const h = Buffer.alloc(8); h.writeUInt32BE(8 + d.length); h.write(n, 4, 'latin1'); return Buffer.concat([h, d]); }, mp4 = (codec, n) => Buffer.concat([boite('ftyp', Buffer.from('isom0000')), boite('moov', Buffer.from('xxxx' + codec + 'yyyy')), boite('mdat', Buffer.alloc(n, 7))]);
-t('Christmas video by default, only with its theme', diapos({}, 'noel').length === 1 && diapos({}, 'tet').length === 0 && diapos({}, null).length === 0);
+t('nothing by default: the Christmas video is on top; put here, only with its theme', diapos({}, 'noel').length === 0 && diapos({ carrousel: DEFAUT }, 'noel').length === 1 && diapos({ carrousel: DEFAUT }, 'tet').length === 0);
 const srv = spawn(process.execPath, [path.join(ICI, 'server.mjs')], { env: { ...process.env, PORT, MB_DATA: D, MB_MAIL_DIR: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ZELTY: '0' } }); let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', ip = 0; const appel = async (m, p, body, h = {}) => { const r = await fetch(U + p, { method: m, headers: { 'x-mb': '1', 'x-real-ip': '10.3.0.' + (++ip % 250), ...(cookie ? { cookie } : {}), ...h }, body }), b = Buffer.from(await r.arrayBuffer()); let j = null; try { j = JSON.parse(b); } catch { /* not JSON */ } return { s: r.status, b: j, brut: b, h: r.headers }; };
 const J = { 'content-type': 'application/json' }, get = p => appel('GET', p), post = (p, o) => appel('POST', p, JSON.stringify(o), J), car = l => post('/api/admin/v2/carrousel', { liste: l });
@@ -14,7 +14,7 @@ try {
   for (let i = 0; i < 60; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   t('refused without sign-in', (await get('/api/admin/v2/carrousel')).s === 401 && (await car([])).s === 401 && (await envoyer(mp4('avc1', 100))).s === 401);
   { const c = 'Mot-de-passe-1234'; let r = await post('/api/admin/setup', { nom: 'test', motdepasse: c, mdp: c, password: c, code: '' }); if (r.s !== 200 || !r.h.get('set-cookie')) r = await post('/api/admin/login', { nom: 'admin', motdepasse: 'dzien', mdp: 'dzien' }); cookie = (r.h.get('set-cookie') || '').split(';')[0]; t('signed in', !!cookie, r.s); }
-  const e = await get('/api/admin/v2/carrousel'); t('state', e.s === 200 && e.b.liste[0].src === DEFAUT[0].src && e.b.themes.length === 3 && e.b.allume === true && e.b.max === 5, e.b);
+  const e = await get('/api/admin/v2/carrousel'); t('state', e.s === 200 && e.b.liste.length === 0 && e.b.themes.length === 3 && e.b.allume === true && e.b.max === 5, e.b);
   const film = mp4('avc1', 4.5e6), v = await envoyer(film); t('video sent in pieces', v.s === 200 && /^\/api\/videos\/[0-9a-f]{24}\.mp4$/.test(v.b.video) && v.b.recu === film.length, v.b);
   const lu = await get(v.b.video); t('read back whole', lu.s === 200 && lu.brut.equals(film) && lu.h.get('content-type') === 'video/mp4' && lu.h.get('accept-ranges') === 'bytes');
   const part = async r => { const x = await appel('GET', v.b.video, undefined, { range: r }); return [x.s, x.h.get('content-range'), x.brut]; };
@@ -25,7 +25,7 @@ try {
   const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(40)]), ph = (await appel('POST', '/api/admin/photo', png, { 'content-type': 'image/png' })).b.photo;
   const V = { id: 'a', type: 'video', src: v.b.video, affiche: ph, titre: ' Bonne <b>année</b> ', quand: 'toujours', actif: true }, P = { id: 'b', type: 'photo', src: ph, titre: '', quand: 'tet', duree: 8, actif: true };
   for (const [n, l] of [['not a list', 'x'], ['six slides', Array.from({ length: 6 }, (_, i) => ({ ...V, id: 'x' + i }))], ['same id', [V, V]], ['unknown type', [{ ...V, type: 'x' }]], ['unknown moment', [{ ...V, quand: 'paques' }]], ['other site', [{ ...V, src: 'https://evil.example/x.mp4' }]], ['missing file', [{ ...V, src: '/api/videos/' + 'a'.repeat(24) + '.mp4' }]], ['photo as video', [{ ...V, src: ph }]], ['long title', [{ ...V, titre: 'x'.repeat(81) }]], ['duration', [{ ...P, duree: 60 }]], ['switch', [{ ...V, actif: 'oui' }]], ['sound', [{ ...V, son: 'oui' }]], ['empty slide', [null]]]) t('refused: ' + n, (await car(l)).s === 400);
-  t('nothing changed by refusals', (await get('/api/admin/v2/carrousel')).b.liste[0].id === 'noel');
+  t('nothing changed by refusals', (await get('/api/admin/v2/carrousel')).b.liste.length === 0);
   const s = await car([P, V, { ...DEFAUT[0], actif: false }]); t('saved, in order', s.s === 200 && s.b.liste.map(d => d.id).join() === 'b,a,noel' && s.b.liste[1].titre === 'Bonne <b>année</b>' && s.b.liste[2].leger === DEFAUT[0].leger, s.b);
   const ui = (await get('/api/ui.js')).brut.toString(); t('pages receive it, safely', ui.includes(v.b.video) && !ui.includes('<b>') && (() => { try { new Function(ui); return true; } catch { return false; } })());
   const R = { carrousel: s.b.liste }; t('the right slides for each theme', diapos(R, 'tet').length === 2 && diapos(R, 'noel').length === 1 && diapos(R, null).length === 1);
