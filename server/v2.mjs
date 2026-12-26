@@ -358,7 +358,7 @@ export function creerV2(C) {
     }
     /* Website Switch: the line pasted in the current WordPress site asks here on every page */
     if (m === 'GET' && p === '/api/bascule.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' }); res.end(script(C.BASE, s)); return true; }
-    if (m === 'GET' && p === '/api/v2/dernieres') { envoyer(DERNIERES.pub(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
+    if (m === 'GET' && p === '/api/v2/dernieres') { envoyer(DERNIERES.pub(toutes, s, b => BOUTIQUES[b]?.nom, req.headers.host)); return true; }
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';

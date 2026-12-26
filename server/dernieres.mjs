@@ -1,5 +1,5 @@
-/* Last orders card of the home page (owner, 26 Dec 2026): mockup orders for now (gourmet/js/dernieres.js, each one labelled « Exemple »), real ones
-   once the owner turns the switch on: Admin › Site web › Site. Setting: s.dernieres = { reel, montre }; nothing saved = mockup, shown. montre false = no card at all.
+/* Last orders card of the home page (owner, 26 Dec 2026): mockup orders on the test addresses until the opening (gourmet/js/dernieres.js), real ones
+   on the real domain, always, or as soon as the owner turns the switch on: Admin › Site web › Site. Setting: s.dernieres = { reel, montre }; nothing saved = mockup, shown. montre false = no card at all.
    Real orders leave the server without anything about the customer: dish, shop, date and time (« just ordered » only within the hour). */
 const MAX = 12, JOURS_MAX = 7, HEURE = 36e5;
 export const reel = s => s.dernieres?.reel === true, montre = s => s.dernieres?.montre !== false;
@@ -15,8 +15,10 @@ export function liste(commandes, s, nomDe, maintenant = Date.now()) {
     const p = (o.lignes || []).filter(x => !x.alcool && x.nom && x.cents > 0).sort((a, b) => b.cents - a.cents)[0], ville = nomDe(o.boutique); if (!p || !ville) continue;
     const photo = s.produits?.[p.id]?.photo; l.push({ t, x: { id: String(p.id), plat: String(p.nom).slice(0, 60), ville, quand: quand(t, maintenant), le: new Date(t).toISOString().slice(0, 16) + 'Z', ...(typeof photo === 'string' && photo ? { photo } : {}) } }); }
   return l.sort((a, b) => b.t - a.t).slice(0, MAX).map(e => e.x); }
+/* test addresses: sslip.io and this computer. Any other name is the real site, open to customers: never an invented order there */
+export const essai = hote => /(^|\.)sslip\.io(:\d+)?$|^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hote || '');
 let garde = null; /* the order files are read at most every 20 seconds */
-export function pub(toutes, s, nomDe) {
-  if (!montre(s)) return { reel: false, cache: true }; if (!reel(s)) return { reel: false }; if (!garde || Date.now() - garde.t > 2e4) garde = { t: Date.now(), l: liste(toutes(), s, nomDe) }; return { reel: true, liste: garde.l }; }
+export function pub(toutes, s, nomDe, hote) {
+  if (!montre(s)) return { reel: false, cache: true }; if (!reel(s) && essai(hote)) return { reel: false }; if (!garde || Date.now() - garde.t > 2e4) garde = { t: Date.now(), l: liste(toutes(), s, nomDe) }; return { reel: true, liste: garde.l }; }
 export const etat = (toutes, s, nomDe) => { const l = liste(toutes(), s, nomDe); return { reel: reel(s), montre: montre(s), nb: l.length, liste: l, jours: JOURS_MAX }; };
 export function lire(b, Err) { const l = ['reel', 'montre'].filter(k => b?.[k] !== undefined); if (!l.length || l.some(k => typeof b[k] !== 'boolean')) throw new Err(400, 'Choix inconnu.'); garde = null; return Object.fromEntries(l.map(k => [k, b[k]])); }

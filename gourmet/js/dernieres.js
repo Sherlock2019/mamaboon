@@ -1,8 +1,8 @@
 /* « Justin vient de commander Boon Saïgon à Antibes » (owner, 26 Dec 2026, red box): a small card on the home page, on the left of the screen above
    the snow slider on computers (owner, same day, arrow: it was on the right), a slim strip under the radio on phones (owner, same day: small), one order after the other without end,
-   every 20 to 30 seconds at random, with its date and time (owner, same day). EXEMPLES are invented, so each card says « Exemple »: never show them as real orders
-   (misleading advertising). Admin › Site web › Site has the switch to the real orders
-   (server/dernieres.mjs): no label then, « Un client », their real date and time; no real order yet = no card.
+   every 20 to 30 seconds at random, with its date and time (owner, same day). EXEMPLES are invented, for the test addresses only, before the
+   opening (owner, 26 Dec 2026, evening: no « Exemple » label, real orders when the site goes live). On the real domain, or with the switch in Admin › Site web › Site,
+   the server sends the real orders (server/dernieres.mjs): « Un client », their real date and time; no real order yet = no card. Never invented orders for real customers (misleading advertising).
    The time of an example is inside the opening hours of its shop (window.MB_ENSEIGNE): now when the shop is open, « vient de commander »; else some time of its last opening, « a commandé ». */
 (() => {
   if (!/^\/(index\.html)?$/.test(location.pathname) || /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1') return;
@@ -11,8 +11,8 @@
     ['Thomas', ['le menu Midi Cơm', 'the Cơm lunch menu'], 'Sophia Antipolis', 'com-saigon'], ['Inès', 'Bánh mì Hoï An', 'Antibes', 'banhmi-hoian'], ['Hugo', 'Boon Hanoï', 'Cannes', 'boon-hanoi-photo'], ['Linh', 'Cơm Saïgon', 'Antibes', 'com-saigon'],
     ['Sarah', ['le menu Midi Boon', 'the Boon lunch menu'], 'Sophia Antipolis', 'boon-saigon-photo'], ['Nicolas', 'Bánh mì Saïgon', 'Cannes', 'banhmi-saigon'], ['Emma', 'Boon Hanoï', 'Antibes', 'boon-hanoi-photo'], ['Paul', 'Phở bò', 'Cannes', 'pho-bo']];
   const D = document, H = D.documentElement, ATTENTE = () => 20000 + Math.random() * 10000, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches, en = () => /^en/.test(H.lang);
-  const bande = D.createElement('div'); bande.className = 'dc-bande'; const carte = D.createElement('aside'); carte.className = 'dc'; carte.hidden = true; carte.innerHTML = '<div class="dc-l"><img alt="" width="72" height="72"><p><span></span> <b></b> <span></span> <time></time></p></div><small></small>';
-  const [img, qui, quoi, ou, heure, mot] = ['img', 'p span', 'p b', 'p span:last-of-type', 'time', 'small'].map(q => carte.querySelector(q)); let i = -1, main = false, LISTE = [], M = null, vus = [];
+  const bande = D.createElement('div'); bande.className = 'dc-bande'; const carte = D.createElement('aside'); carte.className = 'dc'; carte.hidden = true; carte.innerHTML = '<div class="dc-l"><img alt="" width="72" height="72"><p><span></span> <b></b> <span></span> <time></time></p></div>';
+  const [img, qui, quoi, ou, heure] = ['img', 'p span', 'p b', 'p span:last-of-type', 'time'].map(q => carte.querySelector(q)); let i = -1, main = false, LISTE = [], M = null, vus = [];
   /* real orders: the dish's own photo, or Mama */
   const photoDe = x => x.photo || (typeof PHOTOS_REELLES !== 'undefined' && PHOTOS_REELLES.includes(x.id) ? `assets/carte-photo/${x.id}.webp` : 'assets/app-mascotte.png'), VERBE = [['Un client a commandé', 'A customer ordered'], ['Un client vient de commander', 'A customer just ordered']];
   const vue = (x, e) => Array.isArray(x) ? { qui: `${x[0]} ${M?.instant ? e ? 'just ordered' : 'vient de commander' : e ? 'ordered' : 'a commandé'}`, plat: Array.isArray(x[1]) ? x[1][e ? 1 : 0] : x[1], ville: x[2], photo: `assets/traiteur/${x[3]}.webp` } : { qui: VERBE[+(x.quand === 'instant')][e ? 1 : 0], plat: x.plat, ville: x.ville, photo: photoDe(x) };
@@ -28,10 +28,10 @@
   function tirer() {
     if (!LISTE.length) return; if (charger.reel) { i = (i + 1) % LISTE.length; const t = Date.parse(LISTE[i].le); M = t ? paris(t) : null; return; }
     const S = LISTE.map(x => seance(CLE[x[2]])), tous = LISTE.map((_, n) => n), ouverts = tous.filter(n => S[n]?.instant), l = (ouverts.length > 2 ? ouverts : tous).filter(n => !vus.includes(n)); i = l[Math.floor(Math.random() * l.length)]; vus = [i, ...vus].slice(0, 2); M = S[i]; }
-  async function charger() { try { const r = await fetch('/api/v2/dernieres'); if (!r.ok) return; const d = await r.json(), l = d.cache ? [] : d.reel ? d.liste : EXEMPLES; if (d.reel !== charger.reel || JSON.stringify(l) !== JSON.stringify(LISTE)) { charger.reel = d.reel; LISTE = l; i = -1; vus = []; mot.hidden = d.reel; tirer(); ecrire(); placer(); } } catch { /* offline: as it was */ } }
+  async function charger() { try { const r = await fetch('/api/v2/dernieres'); if (!r.ok) return; const d = await r.json(), l = d.cache ? [] : d.reel ? d.liste : EXEMPLES; if (d.reel !== charger.reel || JSON.stringify(l) !== JSON.stringify(LISTE)) { charger.reel = d.reel; LISTE = l; i = -1; vus = []; tirer(); ecrire(); placer(); } } catch { /* offline: as it was */ } }
   function ecrire() {
-    if (!LISTE[i]) return; const e = en(), { qui: q, plat, ville, photo } = vue(LISTE[i], e), ex = !charger.reel; carte.setAttribute('aria-label', (e ? 'Recent orders' : 'Commandes récentes') + (ex ? e ? ' (examples)' : ' (exemples)' : '')); if (img.getAttribute('src') !== photo) img.src = photo;
-    qui.textContent = q; quoi.textContent = plat; ou.textContent = `${e ? 'in' : 'à'} ${ville}`; mot.textContent = e ? 'Example' : 'Exemple';
+    if (!LISTE[i]) return; const e = en(), { qui: q, plat, ville, photo } = vue(LISTE[i], e); carte.setAttribute('aria-label', e ? 'Recent orders' : 'Commandes récentes'); if (img.getAttribute('src') !== photo) img.src = photo;
+    qui.textContent = q; quoi.textContent = plat; ou.textContent = `${e ? 'in' : 'à'} ${ville}`;
     heure.hidden = !M; if (M) { heure.innerHTML = `<i>${new Intl.DateTimeFormat(e ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(M.jour + 'T12:00:00Z'))} · </i>${deMin(M.min)}`; heure.dateTime = `${M.jour}T${deMin(M.min)}`; } }
   async function suivante() {
     setTimeout(suivante, ATTENTE()); if (carte.hidden || main || D.hidden || LISTE.length < 2) return; tirer(); const p = new Image(); p.src = vue(LISTE[i]).photo; await p.decode().catch(() => { /* shown without waiting */ }); const l = carte.firstChild;

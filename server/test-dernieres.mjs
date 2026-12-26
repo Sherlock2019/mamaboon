@@ -1,11 +1,13 @@
 // node server/test-dernieres.mjs — last orders card: which orders, what leaves the server, the switch (own data, no network)
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
-import { liste, pub, reel } from './dernieres.mjs';
+import { essai, liste, pub, reel } from './dernieres.mjs';
 const ICI = path.dirname(new URL(import.meta.url).pathname), D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbder-')), PORT = 18991, U = `http://127.0.0.1:${PORT}`;
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const M = Date.parse('2027-03-10T12:00:00Z'), H = 36e5, nom = b => ({ antibes: 'Antibes', sophia: 'Sophia Antipolis' })[b], L = [{ id: 'boissons-0', nom: 'Eau', q: 1, cents: 250 }, { id: 'boons-1', nom: 'Boon Saïgon', q: 2, cents: 1390 }];
 const o = (h, x = {}) => ({ id: 'MB-270310-ABCDEF', creeLe: new Date(M - h * H).toISOString(), statut: 'payee', payeLe: 'x', methode: 'stripe', boutique: 'antibes', client: { nom: 'Secret Dupont', email: 'secret@example.com', tel: '0600000000' }, note: 'secret', total: 1640, lignes: L, ...x }), de = (...l) => liste(l, {}, nom, M);
-t('mockup by default', !reel({}) && !reel({ dernieres: { reel: 'oui' } }) && JSON.stringify(pub(() => { throw new Error('orders read for nothing'); }, {}, nom)) === '{"reel":false}');
+t('mockup by default', !reel({}) && !reel({ dernieres: { reel: 'oui' } }) && JSON.stringify(pub(() => { throw new Error('orders read for nothing'); }, {}, nom, 'website.mamaboon.15-237-116-247.sslip.io')) === '{"reel":false}');
+t('test addresses', ['new-mamaboon.fr.com.15-237-116-247.sslip.io', 'localhost:8990', '127.0.0.1:18991'].every(essai) && !['mamaboon.com', 'www.mamaboon.fr', 'commande.mamaboon.com', 'sslip.io.mamaboon.com', 'xsslip.io', '', undefined].some(essai));
+t('real domain: real orders only, even with the switch off', ['mamaboon.com', 'www.mamaboon.fr', undefined].every(h => JSON.stringify(pub(() => [], {}, nom, h)) === '{"reel":true,"liste":[]}'));
 t('main dish, shop, date and time, nothing else', JSON.stringify(de(o(.5))) === `[{"id":"boons-1","plat":"Boon Saïgon","ville":"Antibes","quand":"instant","le":"${new Date(M - 18e5).toISOString().slice(0, 16)}Z"}]`, de(o(.5)));
 t('how long ago', [.9, 3, 20, 70].map(h => de(o(h))[0].quand).join() === 'instant,jour,hier,semaine', [.9, 3, 20, 70].map(h => de(o(h))[0].quand)); t('older than 7 days: gone', de(o(169)).length === 0); t('in the future: refused', de(o(-1)).length === 0);
 for (const [n, x] of [['test', { test: true }], ['cancelled', { statut: 'annulee' }], ['online, not paid', { statut: 'attente', payeLe: undefined }], ['open basket at the till', { statut: 'panier', pos: true, payeLe: undefined }], ['refunded', { rembourseLe: 'x' }], ['till, not paid', { pos: true, methode: 'boutique', statut: 'a_payer', payeLe: undefined }], ['unknown shop', { boutique: 'paris' }], ['alcohol only', { lignes: [{ id: 'biere', nom: 'Bière', q: 1, cents: 500, alcool: true }] }], ['no line', { lignes: undefined }]]) t('not shown: ' + n, de(o(.5, x)).length === 0);
