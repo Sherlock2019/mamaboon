@@ -15,8 +15,8 @@
   const dessin = f => { const s = D.createElement('canvas'); s.width = s.height = 144; const k = s.getContext('2d'); k.translate(72, 72); k.scale(3, 3); f(k); return s; };
   const ETOILE = dessin(k => { k.lineCap = 'round'; for (const [l, x] of [[5.500, '#8dbfe2'], [2.400, '#fff']]) { k.lineWidth = l; k.strokeStyle = x; for (let i = 0; i < 6; i++) { k.beginPath(); k.moveTo(0, 0); k.lineTo(0, -20); k.moveTo(-5.500, -17); k.lineTo(0, -11.500); k.lineTo(5.500, -17); k.moveTo(-4, -10); k.lineTo(0, -6); k.lineTo(4, -10); k.stroke(); k.rotate(Math.PI / 3); } } });
   /* four times as big as at first: twice, then twice again (owner, 26 Dec 2026), so fewer of them in the strong snow and the storm; the big ones are near: they fall faster and the wind takes them further */
-  /* every flake is a star (owner, 26 Dec 2026, evening), from 13 to 76 pixels: many small ones far away, a few big ones near */
-  const un = y => { const k = Math.random() ** 1.9; return { x: Math.random() * W, y, t: 13 + k * 63, v: 20 + k * 36, p: .6 + k * .8, a: Math.random() * 6.28, o: 8 + Math.random() * 18, r: (Math.random() - .5) * .8, f: .7 + Math.random() * .3, s: ETOILE }; };
+  /* every flake is a star (owner, 26 Dec 2026, evening), from 10 to 61 pixels (20 % smaller, owner, same evening): many small ones far away, a few big ones near */
+  const un = y => { const k = Math.random() ** 1.9; return { x: Math.random() * W, y, t: 10.4 + k * 50.4, v: 20 + k * 36, p: .6 + k * .8, a: Math.random() * 6.28, o: 8 + Math.random() * 18, r: (Math.random() - .5) * .8, f: .7 + Math.random() * .3, s: ETOILE }; };
   const combien = () => { const F = FORCES[force]; return Math.max(F.min, Math.min(F.max, Math.round(W * B / F.aire))); };
   function mesurer() { const w = H.clientWidth, h = innerHeight, k = Math.min(1.5, devicePixelRatio || 1); if (w === W && Math.abs(h - B) < 130 && h <= B) return; W = w; B = h; c.width = W * k; c.height = B * k; c.style.width = W + 'px'; c.style.height = B + 'px'; g.setTransform(k, 0, 0, k, 0, 0); for (const x of flocons) if (x.x > W) x.x = Math.random() * W; }
   function tour(t) {
