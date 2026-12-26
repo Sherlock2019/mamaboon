@@ -45,7 +45,7 @@
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${sens}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
     if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
-    if (n === P) prevoir(1500); /* once through, then the panel stays (owner, 26 Dec 2026): the video on top starts, js/chanson.js */ else if (!tour || (!dessus() && change && (n === 1 || !tour.onde))) { arreter(true); voler(); } /* Mama starts with the video (Jeff, 26 Dec 2026) and flies on over the next slides */ D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
+    if (n === P) prevoir(600); /* once through, then the panel stays (owner, 26 Dec 2026): the video on top starts, js/chanson.js */ else arreter(true); /* Mama only flies once the Santa video is over, never over it (owner, 26 Dec 2026, evening) */ D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
   }
   /* videos start with their sound (Jeff, 26 Dec 2026). A browser may refuse sound before the first touch of the page: then the video starts muted and
      the sound comes at that first touch. « Couper le son » holds for the visit; never over the radio or the music.
