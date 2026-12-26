@@ -38,7 +38,12 @@ tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP
 mkdir -p $A; mv $T/gourmet $N; cp $T/server/*.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $N/js/gestion.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
 for k in $(grep -m1 'const MENU' $N/js/admin.js | grep -oP "\['\K[a-z0-9]+(?=', )"); do cp $N/admin.html $N/admin.$k.html; done  # one address per admin section: admin.ventes.html (owner, 20 Dec 2026)
 chown -R root:root $N $A; chmod -R a+rX $N $A
-[ -d /var/lib/mamaboon ] && { mkdir -p /root/mamaboon-backups; tar -C /var/lib -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon; ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --; }
+# videos have no weight limit (owner, 26 Dec 2026): one copy of each (hard link, no extra space), not one in every archive
+if [ -d /var/lib/mamaboon ]; then
+  mkdir -p /root/mamaboon-backups/videos; tar -C /var/lib --exclude=mamaboon/videos -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon
+  if [ -d /var/lib/mamaboon/videos ]; then find /var/lib/mamaboon/videos -maxdepth 1 -type f ! -name '*.part' -exec cp -al --update=none -t /root/mamaboon-backups/videos {} + || cp -aln /var/lib/mamaboon/videos/*.m* /root/mamaboon-backups/videos/ || echo "note: videos not all copied"; fi
+  ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --
+fi
 NOW=$(grep -oP 'server 127\.0\.0\.1:\K899[34]' $S | head -1 || true); NEW=$([ "$NOW" = 8993 ] && echo 8994 || echo 8993)
 ln -sfn $A /opt/mamaboon/slot-$NEW; systemctl restart mamaboon@$NEW; systemctl enable -q mamaboon@$NEW
 for i in $(seq 1 40); do curl -fs -m 2 http://127.0.0.1:$NEW/api/health >/dev/null && break; sleep .5; done
