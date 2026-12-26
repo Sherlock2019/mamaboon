@@ -135,7 +135,8 @@
         etapes.push([total + D0 * s / N, `translate(${(x - l / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px) perspective(900px) rotate(${(f * borne(Math.asin(borne(u)) * 57.3, 58)).toFixed(1)}deg) rotateY(${(90 - 90 * f).toFixed(1)}deg)`]); });
       total += D0; });
     v.style.width = l + 'px'; /* two steps at the same moment, out by one edge and in by the other: she jumps, unseen */
-    return v.animate(etapes.map(([d, transform], i) => ({ offset: i === etapes.length - 1 ? 1 : Math.min(1, d / total), transform })), { duration: total / Math.min(200, Math.max(85, W * .1)) * 1000, iterations: Infinity }); }
+    let fait = 0; /* never a step back, even by a rounding: the browser would refuse the whole flight */
+    return v.animate(etapes.map(([d, transform], i) => ({ offset: fait = i === etapes.length - 1 ? 1 : Math.min(1, Math.max(fait, d / total)), transform })), { duration: total / Math.min(200, Math.max(85, W * .1)) * 1000, iterations: Infinity }); }
 
   /* stars: red and green in turn at Christmas (owner, 26 Dec 2026), all the colours of the rainbow for the other themes */
   function etoile(x, y, t) { const e = el('i', 'th-eclat'); e.style.cssText = `left:${x - t / 2}px;top:${y - t / 2}px;width:${t}px;height:${t}px;--c:hsl(${T.id === 'noel' ? (teinte = teinte ? 0 : 1) ? '355 95% 50%' : '125 95% 44%' : `${teinte = (teinte + 25) % 360} 100% 52%`})`; e.onanimationend = () => e.remove(); tour.ciel.append(e); return e; }
