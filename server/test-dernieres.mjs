@@ -1,7 +1,7 @@
 // node server/test-dernieres.mjs — last orders card: which orders, what leaves the server, the switch (own data, no network)
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { liste, pub, reel } from './dernieres.mjs';
-const ICI = path.dirname(new URL(import.meta.url).pathname), D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbder-')), PORT = 18971, U = `http://127.0.0.1:${PORT}`;
+const ICI = path.dirname(new URL(import.meta.url).pathname), D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbder-')), PORT = 18991, U = `http://127.0.0.1:${PORT}`;
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const M = Date.parse('2027-03-10T12:00:00Z'), H = 36e5, nom = b => ({ antibes: 'Antibes', sophia: 'Sophia Antipolis' })[b], L = [{ id: 'boissons-0', nom: 'Eau', q: 1, cents: 250 }, { id: 'boons-1', nom: 'Boon Saïgon', q: 2, cents: 1390 }];
 const o = (h, x = {}) => ({ id: 'MB-270310-ABCDEF', creeLe: new Date(M - h * H).toISOString(), statut: 'payee', payeLe: 'x', methode: 'stripe', boutique: 'antibes', client: { nom: 'Secret Dupont', email: 'secret@example.com', tel: '0600000000' }, note: 'secret', total: 1640, lignes: L, ...x }), de = (...l) => liste(l, {}, nom, M);
