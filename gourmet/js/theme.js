@@ -44,8 +44,20 @@
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${sens}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
     if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
-    if (n === P) prevoir(1500); else arreter(true);
+    if (n === P) { prevoir(1500); tourner(16000); } else arreter(true);
   }
+  /* the carousel goes round without end (Jeff, 26 Dec 2026): after the ordering panel, slide 1 again, once Mama has finished her round. It stops for a
+     visitor who has clicked in the panel or has something in the basket, and waits while somebody moves, scrolls, or reads further down the page */
+  let pris = false, geste = 0; const PANIER = 'mbg-panier', auPanier = () => { try { const v = JSON.parse(localStorage.getItem(PANIER) || 'null'); return !!v && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; } catch { return false; } };
+  for (const e of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'scroll']) addEventListener(e, x => { if (e !== 'scroll' || x.target === D) geste = Date.now(); }, { passive: true, capture: true });
+  D.addEventListener('click', e => { if (vue === P && hero?.contains(e.target)) pris = true; }, true); D.addEventListener('input', e => { if (hero?.contains(e.target)) pris = true; }, true);
+  function tourner(ms) {
+    clearTimeout(garde); if (direct || CALME || pris) return;
+    garde = setTimeout(() => {
+      if (vue !== P || !hero || pris || auPanier()) return; const r = hero.getBoundingClientRect();
+      if (D.hidden || r.top < -60 || r.top > innerHeight * .8 || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return tourner(3000);
+      if (tour && !tour.fini) { const d = tour.an.effect.getTiming().duration; tour.fini = true; return tourner(Math.max(100, (1 - part()) * d)); }
+      aller(1); }, ms); }
   /* video blocked or too slow (no progress for 15 s): the next slide comes anyway */
   function veiller(v, avant) { garde = setTimeout(() => { if (video() !== v) return; if (v.currentTime - avant < .5) aller(vue + 1); else veiller(v, v.currentTime); }, 15000); }
   function monter(h) {
@@ -59,14 +71,14 @@
     h.before(...diapos); D.body.append(points); mots(); etatM();
     diapos.forEach(diapo => { const v = diapo.querySelector('video'), son = diapo.querySelector('.th-son');
     if (son) son.onclick = () => { v.muted = !v.muted; mots(); if (!v.muted) { chanter(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
-    diapo.querySelector('.th-cmd').onclick = () => { aller(P); const y = hero.getBoundingClientRect().top; if (y < 60) scrollBy(0, y - 150); };
+    diapo.querySelector('.th-cmd').onclick = () => { pris = true; aller(P); const y = hero.getBoundingClientRect().top; if (y < 60) scrollBy(0, y - 150); };
     let x0 = null; diapo.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); diapo.addEventListener('touchend', e => { const dx = x0 === null ? 0 : x0 - e.changedTouches[0].clientX; if (dx > 45) aller(vue + 1); else if (dx < -45 && vue > 1) aller(vue - 1); x0 = null; }, { passive: true }); });
     points.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.matches('.th-note')) { const on = !musique || musique.paused; noter(on ? '1' : '0'); chanter(on); } else aller(b.dataset.d ? +b.dataset.d : vue + (b.nextElementSibling ? -1 : 1)); };
     aller(vue, false);
   }
   /* a link to a place of the ordering panel shows that panel first */
-  D.addEventListener('click', e => { if (vue !== P && diapos.length && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) aller(P, false); }, true);
-  addEventListener('hashchange', () => { if (vue !== P) aller(P, false); });
+  D.addEventListener('click', e => { if (vue !== P && diapos.length && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) { pris = true; aller(P, false); } }, true);
+  addEventListener('hashchange', () => { pris = true; if (vue !== P) aller(P, false); });
 
   /* ── garlands ── */
   function placer() {
