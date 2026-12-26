@@ -3,7 +3,7 @@
 // - Cards are entered on the provider's own page (Stripe, PayPal, Mollie); no card number reaches this server.
 // - A payment counts only after this server has asked the provider itself (webhooks merely trigger that check).
 // - Provider keys are stored encrypted (AES-256-GCM); the admin page only ever sees the last 4 characters.
-import * as CARROUSEL from './carrousel.mjs'; import { THEMES, etat as etatThemes } from './themes.mjs';
+import * as CARROUSEL from './carrousel.mjs'; import * as CHANSON from './chanson.mjs'; import { THEMES, etat as etatThemes } from './themes.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -734,7 +734,8 @@ async function route(req, res, u) {
   /* one address for the current logo: apps, admin, link previews */
   { const r = m === 'GET' && p.match(/^\/api\/icone\/(app|caisse|cuisine|fav)-(180|192|512|masque)\.png$/); if (r) { res.writeHead(302, { location: ENS.iconeDe(s, r[1], r[2]), 'cache-control': 'no-cache' }); return res.end(); } }
   if (m === 'GET' && p === '/api/logo') { res.writeHead(302, { location: ENS.logoDe(s), 'cache-control': 'no-cache' }); return res.end(); }
-  if (m === 'GET' && (r = p.match(/^\/api\/videos\/([0-9a-f]{24})\.mp4$/))) return CARROUSEL.servir(req, res, r[1], DATA, Err); /* carousel videos (Jeff, 26 Dec 2026) */
+  if (m === 'GET' && (r = p.match(/^\/api\/videos\/([0-9a-f]{24})\.mp4$/))) return CARROUSEL.servir(req, res, r[1] + '.mp4', DATA, Err); /* carousel videos (Jeff, 26 Dec 2026) */
+  if (m === 'GET' && (r = p.match(CHANSON.SON))) return CARROUSEL.servir(req, res, r[1], DATA, Err); /* MamaBoon song */
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -912,6 +913,8 @@ async function route(req, res, u) {
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
     /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
     if (p === '/api/admin/v2/carrousel') { const n = m === 'POST' ? CARROUSEL.lire(await lireJson(req), Object.keys(THEMES), DATA, Err) : null, s2 = n ? sauver(x => { x.carrousel = n; }) : s, th = etatThemes(s2, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())); return envoyer({ liste: CARROUSEL.liste(s2), themes: Object.entries(THEMES).map(([id, t]) => ({ id, nom: t.nom })), theme: th.actif, allume: th.video, max: CARROUSEL.MAX, poids: CARROUSEL.POIDS, morceau: CARROUSEL.MORCEAU }); }
+    if (p === '/api/admin/v2/chanson') { const n = m === 'POST' ? await CHANSON.lire(await lireJson(req), s, DATA, Err) : null; return envoyer({ ...CHANSON.reglage(n ? sauver(x => { x.sons = n; }) : s), origine: CHANSON.DEFAUT.src, poids: CHANSON.POIDS }); }
+    if (m === 'POST' && p === '/api/admin/v2/son') return envoyer(await CARROUSEL.recevoir(u.searchParams, max => corps(req, max), DATA, Err, CHANSON.POIDS));
     if (m === 'POST' && p === '/api/admin/v2/video') return envoyer(await CARROUSEL.recevoir(u.searchParams, max => corps(req, max), DATA, Err));
     if (p === '/api/admin/v2/promos') { const l = boutiqueDe(moi), q = { nom: moi.nom, boutique: l, publie: true }; if (m === 'POST') return envoyer(PROMOS.agir(await lireJson(req), q)); const b = u.searchParams.get('b'); if (l && l !== b) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(PROMOS.etat(b, u.searchParams.get('date'), q)); }
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
@@ -1248,7 +1251,7 @@ async function route(req, res, u) {
 }
 
 /* local development only: also serve the site */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
 function statique(req, res, u) {
   /* admin.<section>.html = the admin page opened at that section (owner, 20 Dec 2026); on EC2 the deploy writes those copies */
   const p = /^\/admin\.[a-z0-9]+\.html$/.test(u.pathname) ? '/admin.html' : u.pathname;

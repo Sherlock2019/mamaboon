@@ -15,14 +15,14 @@
   /* ── music (Jeff, 26 Dec 2026): browsers allow no sound before the visitor touches the page, so it starts at the first touch, softly.
      ♪ stops it and the choice is remembered. Never two sounds at once: the radio or the video's sound stops the music, and the other way round. ── */
   let musique = null, essai = false; const COUPEE = 'mb-theme-musique', radio = () => D.querySelector('#radio-audio'), video = () => diapos[vue - 1]?.querySelector('video');
-  const autreSon = () => { const r = radio(), v = video(); return (r && !r.paused) || (v && !v.paused && !v.muted); }, noter = v => { try { localStorage.setItem(COUPEE, v); } catch { /* private window */ } };
+  const autreSon = () => { const r = radio(), v = video(); return (r && !r.paused) || (v && !v.paused && !v.muted) || window.MB_CHANSON?.joue(); }, noter = v => { try { localStorage.setItem(COUPEE, v); } catch { /* private window */ } };
   const etatM = () => points?.querySelector('.th-note')?.setAttribute('aria-pressed', String(!!musique && !musique.paused));
   function chanter(on) {
     if (on && !musique) { musique = new Audio(A + 'musique.mp3'); musique.loop = true; musique.volume = .35; musique.onplay = musique.onpause = etatM; }
-    if (!musique) return; if (!on) return musique.pause();
+    if (!musique) return; if (!on) return musique.pause(); window.MB_CHANSON?.taire(true);
     const r = radio(), v = video(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); if (v && !v.muted) { v.muted = true; mots(); } musique.play().catch(() => {}); }
   if (T.musique && ACCUEIL) {
-    const premier = e => { if (essai || attend || !hero || e.target.closest?.('.th-note,.th-son,.radio') || autreSon()) return; essai = true; let non = false; try { non = localStorage.getItem(COUPEE) === '0'; } catch { /* private window */ } if (!non) chanter(true); };
+    const premier = e => { if (essai || attend || !hero || window.MB_SONS?.auto || e.target.closest?.('.th-note,.th-son,.radio') || autreSon()) return; essai = true; let non = false; try { non = localStorage.getItem(COUPEE) === '0'; } catch { /* private window */ } if (!non) chanter(true); };
     D.addEventListener('click', premier, true);
     D.addEventListener('play', e => { if (musique && !musique.paused && (e.target === radio() || (e.target === video() && !e.target.muted))) chanter(false); }, true);
     let reprendre = false; D.addEventListener('visibilitychange', () => { if (D.hidden) { reprendre = !!musique && !musique.paused; chanter(false); } else if (reprendre && !autreSon()) chanter(true); }); }
@@ -36,7 +36,7 @@
 
   /* ── carousel ── */
   function aller(n, anime = true) {
-    if (!diapos.length) return; n = n < 1 ? P : n > P ? 1 : n; const change = n !== vue, sens = n > vue ? 100 : -100, avant = cadre().getBoundingClientRect(); vue = n; clearTimeout(garde);
+    if (!diapos.length) return; n = n < 1 ? P : n > P ? 1 : n; const change = n !== vue, sens = n > vue ? 100 : -100, avant = cadre().getBoundingClientRect(); vue = n; attend = false; clearTimeout(garde);
     diapos.forEach((d, i) => { d.classList.toggle('th-hors', i !== n - 1); if (i !== n - 1) d.querySelector('video')?.pause(); }); hero.classList.toggle('th-hors', n !== P);
     points.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-current', String(+b.dataset.d === n)));
     const v = video(); if (v) { if (change) { if (v.ended) v.load(); else try { v.currentTime = 0; } catch { /* not loaded yet */ } } jouer(v); veiller(v, -1); } else if (n !== P) garde = setTimeout(() => aller(n + 1), S[n - 1].duree * 1000);
@@ -44,7 +44,7 @@
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${sens}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
     if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
-    if (n === P) { prevoir(1500); tourner(16000); } else arreter(true);
+    if (n === P) { prevoir(1500); tourner(16000); } else arreter(true); D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
   }
   /* the carousel goes round without end (Jeff, 26 Dec 2026): after the ordering panel, slide 1 again, once Mama has finished her round. It stops for a
      visitor who has clicked in the panel or has something in the basket, and waits while somebody moves, scrolls, or reads further down the page */
@@ -61,7 +61,7 @@
   /* videos start with their sound (Jeff, 26 Dec 2026). A browser may refuse sound before the first touch of the page: then the video starts muted and
      the sound comes at that first touch. « Couper le son » is remembered; never over the radio or the music */
   let attend = false; const MUET = 'mb-video-son', coupe = () => { try { return localStorage.getItem(MUET) === '0'; } catch { return false; } };
-  const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
+  const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused) || !!window.MB_CHANSON?.joue(); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
   function jouer(v) {
     attend = false; v.muted = !sonVoulu(); mots(); const p = v.play(); if (p) p.catch(() => { if (v.muted || video() !== v) return; v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }
   for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
@@ -77,7 +77,7 @@
     points.setAttribute('role', 'group'); points.classList.toggle('th-plein', P > 3);
     h.before(...diapos); D.body.append(points); mots(); etatM();
     diapos.forEach(diapo => { const v = diapo.querySelector('video'), son = diapo.querySelector('.th-son');
-    if (son) son.onclick = () => { attend = false; v.muted = !v.muted; try { localStorage.setItem(MUET, v.muted ? '0' : '1'); } catch { /* private window */ } mots(); if (!v.muted) { chanter(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
+    if (son) son.onclick = () => { attend = false; v.muted = !v.muted; try { localStorage.setItem(MUET, v.muted ? '0' : '1'); } catch { /* private window */ } mots(); if (!v.muted) { chanter(false); window.MB_CHANSON?.taire(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
     diapo.querySelector('.th-cmd').onclick = () => { pris = true; aller(P); const y = hero.getBoundingClientRect().top; if (y < 60) scrollBy(0, y - 150); };
     let x0 = null; diapo.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); diapo.addEventListener('touchend', e => { const dx = x0 === null ? 0 : x0 - e.changedTouches[0].clientX; if (dx > 45) aller(vue + 1); else if (dx < -45 && vue > 1) aller(vue - 1); x0 = null; }, { passive: true }); });
     points.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.matches('.th-note')) { const on = !musique || musique.paused; noter(on ? '1' : '0'); chanter(on); } else aller(b.dataset.d ? +b.dataset.d : vue + (b.nextElementSibling ? -1 : 1)); };
@@ -146,5 +146,5 @@
     else if (T.id && !bande?.isConnected && H.clientWidth >= 1000) placer(); }
   const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
-  window.MB_THEME_API = { aller, voler, vue: () => vue, tour: () => tour };
+  window.MB_THEME_API = { aller, voler, panneau: () => vue === P, taire: () => chanter(false), vue: () => vue, tour: () => tour };
 })();

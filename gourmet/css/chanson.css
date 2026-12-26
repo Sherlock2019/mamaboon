@@ -1,0 +1,20 @@
+/* « Voir la vidéo » and « Chanson MamaBoon » beside the logo of the ordering panel (js/chanson.js) */
+.ms-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:0 0 12px}.ms-ligne>.logo-m{flex:none;margin:0}
+.ms{display:flex;flex:1 1 330px;gap:12px;min-width:0;max-width:500px;height:112px}
+.ms-video,.ms-chanson{box-sizing:border-box;height:100%;border:2px solid #f7c934;border-radius:14px;background:#032F17;color:#FCEFD0}
+.ms-video{position:relative;flex:0 0 172px;padding:0;overflow:hidden;cursor:pointer}.ms-video img{display:block;width:100%;height:100%;object-fit:cover}
+.ms-film{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .5s;pointer-events:none}.ms-vit .ms-film{opacity:1}
+.ms-film iframe{position:absolute;top:50%;left:50%;width:480px;height:270px;border:0;transform:translate(-50%,-50%) scale(.42);pointer-events:none}
+.ms-rond{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#f7c934;color:#032F17}
+.ms-video .ms-rond{position:absolute;top:calc(50% - 12px);left:50%;width:40px;height:40px;transform:translate(-50%,-50%);box-shadow:0 2px 8px #0008}
+.ms-mot{position:absolute;right:0;bottom:0;left:0;padding:14px 6px 6px;background:linear-gradient(transparent,#032F17e6 45%);color:#fff;font:800 14.500px/1.2 var(--titre);text-align:center}
+.ms-chanson{display:grid;grid-template:auto 1fr auto/44px minmax(0,1fr);gap:2px 12px;flex:1 1 0;min-width:0;align-items:center;padding:9px 14px 8px}.ms-chanson[hidden]{display:none}
+.ms-titre{grid-column:1/-1;overflow:hidden;font:800 16px/1.25 var(--titre);text-overflow:ellipsis;white-space:nowrap}.ms-jouer{cursor:pointer}
+.ms-onde{position:relative;display:flex;align-items:center;gap:2px;height:36px;overflow:hidden}.ms-onde i{flex:1 1 0;min-width:1px;border-radius:2px;background:#f7c934;opacity:.4}.ms-onde i.lu{opacity:1}
+.ms-onde input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.ms-onde:focus-within{outline:3px solid #fff;outline-offset:2px;border-radius:4px}.ms-temps{grid-column:2;font:600 12.500px/1.1 var(--texte);font-variant-numeric:tabular-nums}
+.ms button:focus-visible,.ms-fermer:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:699px){.ms{flex:1 0 100%;max-width:none;height:104px;gap:10px}.ms-video{flex-basis:136px}.ms-chanson{padding:8px 10px 7px;column-gap:10px}.ms-titre{font-size:clamp(11.500px,3.45vw,13.500px)}.ms-mot{font-size:13.500px}.ms-onde{gap:1px}}
+dialog.ms-grand{width:min(1100px,94vw);max-width:none;max-height:none;margin:auto;padding:0;border:0;background:none;color:#fff;overflow:visible}dialog.ms-grand::backdrop{background:#021c0ee6}
+.ms-grand iframe{display:block;width:100%;height:auto;max-height:78vh;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}.ms-grand p{margin:10px 0 0;text-align:center}.ms-grand a{display:inline-block;padding:10px;color:#fff;font-weight:700}
+.ms-fermer{display:grid;place-items:center;width:48px;height:48px;margin:0 0 10px auto;border:0;border-radius:50%;background:#f7c934;color:#032F17;font:800 20px/1 var(--titre);cursor:pointer}
+@media print{.ms{display:none}}
