@@ -10,7 +10,7 @@
    the Christmas music or the sound of a carousel video. The song makes way for a carousel video with its
    sound, and goes on when the ordering panel is back. */
 (() => {
-  const M = window.MB_SONS; if (!M) return; const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|lang|utm_.*|fbclid|gclid|nouveau|source)$/.test(k));
+  const M = window.MB_SONS; if (!M) return; const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|ciel|lang|utm_.*|fbclid|gclid|nouveau|source)$/.test(k));
   const LISTE = (M.videos || []).filter(v => !v.quand || (!direct && window.MB_THEME?.id === v.quand)), N = LISTE.length, X = () => LISTE[ici]; let ici = 0; /* top carousel: the video shown */
   const D = document, H = D.documentElement, dit = (fr, en) => /^en/.test(H.lang) ? en : fr, YT = 'https://www.youtube-nocookie.com';
   const lu = (z, k) => { try { return z.getItem(k); } catch { return null; } }, garder = (z, k, v) => { try { v === null ? z.removeItem(k) : z.setItem(k, v); } catch { /* private window */ } };

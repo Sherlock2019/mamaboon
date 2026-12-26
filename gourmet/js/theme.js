@@ -8,7 +8,7 @@
   const ACCUEIL = /^\/(index\.html)?$/.test(location.pathname), dit = (fr, en) => /^en/.test(H.lang) ? en : fr, el = (t, c, h = '') => { const e = D.createElement(t); e.className = c; e.innerHTML = h; return e; };
   const visible = e => !!e && e.getClientRects().length > 0, haut = r => r.top + scrollY;
   /* a link straight to a dish, a group or an order opens on the ordering panel, not on the video */
-  const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|lang|utm_.*|fbclid|gclid|nouveau|source)$/.test(k));
+  const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|ciel|lang|utm_.*|fbclid|gclid|nouveau|source)$/.test(k));
   const S = T.diapos || [], P = S.length + 1; /* P = place of the ordering panel */
   let hero = null, diapos = [], points = null, cotes = null, bande = null, vue = S.length && ACCUEIL && !direct && !CALME ? 1 : P, garde = 0, glisse = null;
   const trouver = () => ACCUEIL ? D.querySelector('#contenu .v2-page>.v2-une,#contenu>#intro-v3') : null, cadre = () => diapos[vue - 1] || hero, dessus = () => ACCUEIL ? D.querySelector('.ms-haut') : null, sommet = () => dessus() || cadre();
