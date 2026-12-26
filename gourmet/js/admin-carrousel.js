@@ -50,7 +50,7 @@ window.mbAdminCarrousel = async A => {
   const fini = m => { change = true; dessiner(); dire(m + ' Cliquez sur « Enregistrer le carrousel » pour la mettre en ligne.'); };
   const dessiner = () => {
     const y = scrollY; cadre(`<h1>Site</h1>${chanson()}
-      <section class="carte"><h2>Carrousel du bas : commande</h2><p>Sans diapositive, le panneau de commande est toujours affiché. Avec des diapositives, elles passent dans cet ordre, puis le panneau de commande, et le carrousel recommence. Il s’arrête sur le panneau dès que le client clique pour commander ou a un plat dans son panier. Le carrousel du haut reste au-dessus.</p>
+      <section class="carte"><h2>Carrousel du bas : commande</h2><p>Sans diapositive, le panneau de commande est toujours affiché. Avec des diapositives, elles passent une seule fois, dans cet ordre, puis le panneau de commande reste affiché. La vidéo du haut attend la fin de ces diapositives, puis démarre avec son son.</p>
         ${E.allume ? '' : '<p class="ko">Le carrousel est éteint : cochez « Carrousel d’accueil » dans l’onglet Thèmes et fêtes.</p>'}
         <ol class="car-l">${L.map(carte).join('')}<li class="car-fixe"><b>${L.length + 1}. Panneau de commande</b><small>Toujours en dernier, il ne se retire pas.</small></li></ol>
         <div class="car-b"><label class="tab-b${L.length >= E.max ? ' car-non' : ''}">+ Ajouter une vidéo<input type="file" class="vh" data-plus="video" accept="video/mp4,video/quicktime"${L.length >= E.max ? ' disabled' : ''}></label><label class="tab-b${L.length >= E.max ? ' car-non' : ''}">+ Ajouter une photo<input type="file" class="vh" data-plus="photo" accept="image/jpeg,image/png,image/webp"${L.length >= E.max ? ' disabled' : ''}></label></div>

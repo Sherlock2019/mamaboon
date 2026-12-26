@@ -45,20 +45,8 @@
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${sens}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
     if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
-    if (n === P) { prevoir(1500); const reste = tour?.onde ? (1 - part()) * tour.an.effect.getTiming().duration : 0; if (reste > 1e4) tour.fini = true; tourner(reste > 1e4 ? reste : 16000); /* the round begun over the video ends here, then the video again */ } else if (!tour || (!dessus() && change && (n === 1 || !tour.onde))) { arreter(true); voler(); } /* Mama starts with the video (Jeff, 26 Dec 2026) and flies on over the next slides */ D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
+    if (n === P) prevoir(1500); /* once through, then the panel stays (owner, 26 Dec 2026): the video on top starts, js/chanson.js */ else if (!tour || (!dessus() && change && (n === 1 || !tour.onde))) { arreter(true); voler(); } /* Mama starts with the video (Jeff, 26 Dec 2026) and flies on over the next slides */ D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
   }
-  /* the carousel goes round without end (Jeff, 26 Dec 2026): after the ordering panel, slide 1 again, once Mama has finished her round. It stops for a
-     visitor who has clicked in the panel or has something in the basket, and waits while somebody moves, scrolls, or reads further down the page */
-  let pris = false, geste = 0; const PANIER = 'mbg-panier', auPanier = () => { try { const v = JSON.parse(localStorage.getItem(PANIER) || 'null'); return !!v && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; } catch { return false; } };
-  for (const e of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'scroll']) addEventListener(e, x => { if (e !== 'scroll' || x.target === D) geste = Date.now(); }, { passive: true, capture: true });
-  D.addEventListener('click', e => { if (vue === P && hero?.contains(e.target) && !e.target.closest('.ms')) pris = true; }, true); D.addEventListener('input', e => { if (hero?.contains(e.target) && !e.target.closest('.ms')) pris = true; }, true);
-  function tourner(ms) {
-    clearTimeout(garde); if (direct || CALME || pris) return;
-    garde = setTimeout(() => {
-      if (vue !== P || !hero || pris || auPanier()) return; const r = hero.getBoundingClientRect();
-      if (D.hidden || r.top < -60 || r.top > innerHeight * .95 || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return tourner(3000);
-      if (tour && !tour.fini) { const d = tour.an.effect.getTiming().duration; tour.fini = true; return tourner(Math.max(100, (1 - part()) * d)); }
-      aller(1); }, ms); }
   /* videos start with their sound (Jeff, 26 Dec 2026). A browser may refuse sound before the first touch of the page: then the video starts muted and
      the sound comes at that first touch. « Couper le son » holds for the visit; never over the radio or the music.
      The video on top (js/chanson.js) or the MamaBoon song makes way for the clip each time it comes back, and goes on afterwards */
@@ -80,14 +68,14 @@
     h.before(...diapos); D.body.append(points); mots(); etatM();
     diapos.forEach(diapo => { const v = diapo.querySelector('video'), son = diapo.querySelector('.th-son');
     if (son) son.onclick = () => { attend = false; v.muted = !v.muted; try { sessionStorage.setItem(MUET, v.muted ? '0' : '1'); } catch { /* private window */ } mots(); if (!v.muted) { chanter(false); window.MB_CHANSON?.taire(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
-    diapo.querySelector('.th-cmd').onclick = () => { pris = true; aller(P); const q = (hero.querySelector('select') || hero).getBoundingClientRect(); if (q.top < 100 || q.bottom > innerHeight * .9) scrollBy({ top: q.top - innerHeight * .4, behavior: CALME ? 'auto' : 'smooth' }); };
+    diapo.querySelector('.th-cmd').onclick = () => { aller(P); const q = (hero.querySelector('select') || hero).getBoundingClientRect(); if (q.top < 100 || q.bottom > innerHeight * .9) scrollBy({ top: q.top - innerHeight * .4, behavior: CALME ? 'auto' : 'smooth' }); };
     let x0 = null; diapo.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); diapo.addEventListener('touchend', e => { const dx = x0 === null ? 0 : x0 - e.changedTouches[0].clientX; if (dx > 45) aller(vue + 1); else if (dx < -45 && vue > 1) aller(vue - 1); x0 = null; }, { passive: true }); });
     points.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.matches('.th-note')) { const on = !musique || musique.paused; noter(on ? '1' : '0'); chanter(on); } else aller(b.dataset.d ? +b.dataset.d : vue + (b.nextElementSibling ? -1 : 1)); };
     aller(vue, false);
   }
   /* a link to a place of the ordering panel shows that panel first */
-  D.addEventListener('click', e => { if (vue !== P && diapos.length && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) { pris = true; aller(P, false); } }, true);
-  addEventListener('hashchange', () => { pris = true; if (vue !== P) aller(P, false); });
+  D.addEventListener('click', e => { if (vue !== P && diapos.length && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) { aller(P, false); } }, true);
+  addEventListener('hashchange', () => { if (vue !== P) aller(P, false); });
 
   /* ── garlands ── */
   function placer() {

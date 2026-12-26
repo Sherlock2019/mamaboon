@@ -66,7 +66,7 @@
   let film = null, pret = false, voix = false, etat = -1, tps = 0; /* tps = where the YouTube preview is, in seconds */
   const dire = o => film?.contentWindow?.postMessage(JSON.stringify(o), YT), ordre = f => film?.tagName === 'VIDEO' ? { pauseVideo: () => film.pause(), playVideo: () => film.play().catch(() => {}), mute: () => { film.muted = true; }, unMute: () => { film.muted = false; } }[f]() : dire({ event: 'command', func: f, args: [] });
   function apercu() {
-    if (!N || sobre || !pret || !V.isConnected) return; if (pauseV || (!vuV && !voix) || D.querySelector('dialog.ms-grand')) return ordre('pauseVideo');
+    if (!N || sobre || !pret || !V.isConnected) return; if (pauseV || !panneau() || (!vuV && !voix) || D.querySelector('dialog.ms-grand')) return ordre('pauseVideo');
     if (film?.isConnected) return ordre('playVideo');
     const x = X(); if (x.src || x.film) { /* MP4 of the site: uploaded, or our copy of a YouTube clip */
       const f = film = D.createElement('video'); Object.assign(f, { muted: true, playsInline: true, loop: N === 1, poster: x.affiche || '', preload: 'auto', volume: .8, tabIndex: -1, src: innerWidth < 700 && x.leger || x.film || x.src }); f.onplaying = () => { if (f === film) { etat = 1; V.classList.add('ms-vit'); seule(); } }; f.onpause = () => { if (f === film && !f.ended) etat = 2; };
@@ -82,10 +82,10 @@
   function montrer(n) {
     const sens = n < ici ? -40 : 40; couper(); main = pauseV = false; film?.remove(); film = null; etat = -1; tps = 0; ici = (n + N) % N; V.classList.remove('ms-vit'); image(); mots(); if (!sobre) V.animate([{ transform: `translateX(${sens}px)`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)' });
     apercu(); seule(); rouler(); }
-  function rouler(ms) { clearTimeout(minute); if (N < 2 || sobre || !rangee) return; minute = setTimeout(() => { if (main || pauseV || !vuV || D.hidden || !V.isConnected || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return rouler(3000); montrer(ici + 1); }, ms || X().duree * 1000); }
+  function rouler(ms) { clearTimeout(minute); if (N < 2 || sobre || !rangee) return; minute = setTimeout(() => { if (main || pauseV || !panneau() || !vuV || D.hidden || !V.isConnected || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return rouler(3000); montrer(ici + 1); }, ms || X().duree * 1000); }
   const image = () => { V.querySelector('img').src = X().affiche || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };
   if (rangee && N > 1) {
-    boite.querySelector('.ms-av').onclick = () => montrer(ici - 1); boite.querySelector('.ms-ap').onclick = () => montrer(ici + 1); for (const e of ['pointermove', 'pointerdown', 'touchstart']) boite.addEventListener(e, () => { geste = Date.now(); }, { passive: true });
+    for (const [c, n] of [['.ms-av', -1], ['.ms-ap', 1]]) boite.querySelector(c).onclick = () => { if (!panneau()) window.MB_THEME_API.aller(0); montrer(ici + n); }; for (const e of ['pointermove', 'pointerdown', 'touchstart']) boite.addEventListener(e, () => { geste = Date.now(); }, { passive: true });
     let x0 = null; boite.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); boite.addEventListener('touchend', e => { const dx = x0 === null ? 0 : x0 - e.changedTouches[0].clientX; x0 = null; if (Math.abs(dx) > 45) montrer(ici + Math.sign(dx)); }, { passive: true }); }
   function couper() { if (!voix) return; voix = false; ordre('mute'); mots(); apercu(); }
   function parler(a) { /* a: by itself; without sound in the frame (some phones) the song comes instead */
@@ -94,14 +94,18 @@
     setTimeout(() => { if (f === film && etat !== 1 && etat !== 3 && !D.hidden) rate(); }, 7000); } /* sound refused in the frame (some phones) */
   /* what the sound button says: on = this video sounds, or will when its turn comes */
   const allume = () => voix || (veutV && permis() && !joue() && !radioJoue());
+  /* a clip of the lower carousel sounds: sound is allowed here, and this video has its turn after it. Both buttons then say « Couper le son » */
+  for (const e of ['playing', 'volumechange']) D.addEventListener(e, x => { const v = x.target; if (!rangee || v.tagName !== 'VIDEO' || !v.closest('.th-diapo') || v.muted || v.paused) return; libre = true; mots(); }, true);
+  /* this video waits for the end of the lower carousel (owner, 26 Dec 2026); a visitor who asks for it goes to the ordering panel, and it starts */
+  const venir = () => window.MB_THEME_API?.aller(0);
   function bouton() {
-    if (!film) return grand(); if (boite.querySelector('.ms-son').getAttribute('aria-pressed') === 'true') { veut = veutV = main = false; window.MB_THEME_API?.taire(); couper(); return mots(); }
-    veutV = main = true; pauseV = false; parler(); }
+    if (!film && panneau()) return grand(); if (boite.querySelector('.ms-son').getAttribute('aria-pressed') === 'true') { veut = veutV = main = false; window.MB_THEME_API?.taire(); couper(); return mots(); }
+    veutV = main = true; pauseV = false; if (panneau()) parler(); else venir(); }
   function lire() { pauseV = false; if (veutV) parler(); else { apercu(); mots(); } }
   function arreter() { pauseV = true; couper(); apercu(); mots(); }
   function debut() { if (!film) return grand(); if (film.tagName === 'VIDEO') film.currentTime = 0; else dire({ event: 'command', func: 'seekTo', args: [0, true] }); lire(); }
   if (rangee) {
-    const q = c => boite.querySelector(c); q('.ms-son').onclick = bouton; q('.ms-pause').onclick = () => !film ? grand() : pauseV ? lire() : arreter(); q('.ms-debut').onclick = debut; q('.ms-plein').onclick = () => grand(); }
+    const q = c => boite.querySelector(c); q('.ms-son').onclick = bouton; q('.ms-pause').onclick = () => !panneau() ? venir() : !film ? grand() : pauseV ? lire() : arreter(); q('.ms-debut').onclick = () => { if (!panneau()) venir(); debut(); }; q('.ms-plein').onclick = () => grand(); }
   D.addEventListener('play', e => { if (e.target === radio()) taire(true); }, true); D.addEventListener('visibilitychange', () => { if (!voix) return; if (D.hidden) ordre('pauseVideo'); else apercu(); });
   addEventListener('message', e => { if (e.origin !== YT || !film || e.source !== film.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } const s = m.event === 'onStateChange' ? m.info : m.info?.playerState; const avant = etat; if (Number.isInteger(s)) etat = s; if (m.info?.currentTime >= 0) tps = m.info.currentTime; if (s === 0 && N > 1) return montrer(ici + 1); if (s === 1) { if (avant !== 1) sansTitres(film); V.classList.add('ms-vit'); if (pauseV) { if (m.event === 'onStateChange') ordre('pauseVideo'); } else if (voix) { if (m.event === 'onStateChange') ordre('unMute'); } else if (avant !== 1) seule(); } else if (s === -1 && V.classList.contains('ms-vit')) { V.classList.remove('ms-vit'); setTimeout(relancer, 3000); } });
   /* YouTube stopped it on the way: the picture is back, and the video starts again (six times at most) */
@@ -119,8 +123,8 @@
   /* ── place: right of the logo; put back when the page is drawn again ── */
   function mots() { if (N) { const { nom, titre } = X(); boite?.querySelectorAll('.ms-pts i').forEach((x, i) => x.classList.toggle('ici', i === ici)); boite?.querySelector('.ms-av')?.setAttribute('aria-label', dit('Vidéo précédente', 'Previous video')); boite?.querySelector('.ms-ap')?.setAttribute('aria-label', dit('Vidéo suivante', 'Next video'));
     (rangee?.querySelector('.ms-nom') || $('.ms-mot')).textContent = rangee ? dit(nom, { 'Notre histoire en chanson': 'Our story in song', 'Joyeux Noël': 'Merry Christmas' }[nom] || nom) : dit('Voir la vidéo', 'Watch the video'); if (rangee) { const j = allume(), q = c => boite.querySelector(c), nomme = (c, m) => { q(c).title = m; q(c).setAttribute('aria-label', m); }; q('.ms-son').setAttribute('aria-pressed', String(j)); V.setAttribute('aria-label', `${dit('Voir en plein écran', 'Watch full screen')} : ${nom}`);
-      q('.ms-son').innerHTML = `<span aria-hidden=true>${j ? '🔇' : '🔊'}</span> ${j ? dit('Couper le son', 'Sound off') : veutV && !permis() ? dit('Son au 1er clic', 'Sound at 1st click') : dit('Activer le son', 'Sound on')}`; q('.ms-pause').innerHTML = pauseV ? TRI : PAUSE;
-      nomme('.ms-pause', pauseV ? dit('Reprendre la vidéo', 'Play the video') : dit('Mettre la vidéo en pause', 'Pause the video')); nomme('.ms-debut', dit('Revenir au début', 'Back to the start')); nomme('.ms-plein', dit('Plein écran', 'Full screen')); } V.title = titre || nom; } if (M.chanson) { $('.ms-titre').innerHTML = `<span aria-hidden="true">🎵</span> ${dit('Chanson MamaBoon', 'MamaBoon song')}`; $('.ms-chanson').setAttribute('aria-label', dit('Chanson MamaBoon', 'MamaBoon song')); $('input').setAttribute('aria-label', dit('Position dans la chanson', 'Position in the song')); dessin(); } }
+      q('.ms-son').innerHTML = `<span aria-hidden=true>${j ? '🔇' : '🔊'}</span> ${j ? dit('Couper le son', 'Sound off') : veutV && !permis() ? dit('Son au 1er clic', 'Sound at 1st click') : dit('Activer le son', 'Sound on')}`; const arret = pauseV || !panneau(); q('.ms-pause').innerHTML = arret ? TRI : PAUSE;
+      nomme('.ms-pause', arret ? dit('Reprendre la vidéo', 'Play the video') : dit('Mettre la vidéo en pause', 'Pause the video')); nomme('.ms-debut', dit('Revenir au début', 'Back to the start')); nomme('.ms-plein', dit('Plein écran', 'Full screen')); } V.title = titre || nom; } if (M.chanson) { $('.ms-titre').innerHTML = `<span aria-hidden="true">🎵</span> ${dit('Chanson MamaBoon', 'MamaBoon song')}`; $('.ms-chanson').setAttribute('aria-label', dit('Chanson MamaBoon', 'MamaBoon song')); $('input').setAttribute('aria-label', dit('Position dans la chanson', 'Position in the song')); dessin(); } }
   function poser() { const logo = D.querySelector('.v3-promesse>.v3-logo,.iv-a>.iv-logo'); if (!logo) return; const l = el('div', 'ms-ligne'); logo.before(l); l.append(logo, cartes); mots(); placer(); seule(); apercu(); }
   /* at the sides: where Jeff drew them under the top of the slide, sooner on a low screen, never on the baubles */
   const page = e => { let x = 0, y = 0; for (let k = e; k; k = k.offsetParent) { x += k.offsetLeft; y += k.offsetTop; } return [x, y]; }; /* where it is, without the carousel's movement */
@@ -137,7 +141,7 @@
       Object.assign(c.style, { left: Math.round(Math.max(a + 14, Math.min(centre - l / 2, z - 14 - l))) + 'px', top: Math.round(Math.max(sous, Math.min(y + dy, innerHeight - h - 14))) + 'px', width: l + 'px', height: h + 'px' }); };
     const lv = Math.min(240, marge - 28), hv = Math.round(lv * 2 / 3); pose(V, false, lv, hv, 420, (x + e.offsetWidth + W) / 2);
     bords.style.setProperty('--e', Math.max(lv / 480, hv / 270) * 1.02); }
-  D.addEventListener('mb-vue', () => { placer(); seule(); apercu(); }); for (const e of ['mb-place', 'resize', 'load']) addEventListener(e, placer);
+  D.addEventListener('mb-vue', () => { mots(); placer(); seule(); apercu(); }); for (const e of ['mb-place', 'resize', 'load']) addEventListener(e, placer);
   new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] });
   const partir = () => { new MutationObserver(poser).observe(D.body, { childList: true, subtree: true }); poser(); }, charge = () => setTimeout(() => { pret = true; apercu(); rouler(); }, 800);
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir); D.readyState === 'complete' ? charge() : addEventListener('load', charge);
