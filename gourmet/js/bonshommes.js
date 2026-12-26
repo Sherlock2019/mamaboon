@@ -1,8 +1,8 @@
-/* Two snowmen on the home page (owner, 26 Dec 2026, red boxes): one on each side of the garlands, on computers. With the Christmas and New Year themes;
+/* One snowman on the home page, left of the garlands, on computers (owner, 27 Dec 2026: the one on the right removed). With the Christmas and New Year themes;
    Admin › Thèmes et fêtes shows or hides them (server/themes.mjs). The owner's own pencil drawings (26 Dec 2026, evening), three pictures at one scale:
-   assets/themes/bonhomme-faim (his bowl is empty), -bol (it is full) and -joie (round belly, bowl in the air); the one on the right is mirrored, so both face the page. They take no click, and leave when there is no room.
-   Their story, for ever (owner, same evening): hungry and sad, they wait for MamaBoon; when her cart passes right by one of them (js/theme.js), and only then, his bowl is filled (owner: no throwing); he eats;
-   a big smile, then they are hungry again. No speech bubbles (owner, same evening). She does not fly (switched off, or less motion asked for): one holds his full bowl, the other has eaten. */
+   assets/themes/bonhomme-faim (his bowl is empty), -bol (it is full) and -joie (round belly, bowl in the air); he faces the page. He takes no click, and leaves when there is no room.
+   Their story, for ever (owner, same evening): hungry and sad, he waits for MamaBoon; when her cart passes right by him (js/theme.js), and only then, his bowl is filled (owner: no throwing); he eats;
+   a big smile, then he is hungry again. No speech bubbles (owner, same evening). She does not fly (switched off, or less motion asked for): he holds his full bowl. */
 (() => {
   const D = document, H = D.documentElement;
   /* p = prefix of the gradients' names: each drawing on the page needs its own */
@@ -28,20 +28,20 @@
     <g class="bn-d" transform="translate(${(n ? 200 - BOL[0] : BOL[0]) - 100} ${BOL[1] - 160})"></g></g></svg>`;
   if (!window.MB_THEME?.bonshommes || !/^\/(index\.html)?$/.test(location.pathname)) return;
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
-  c.innerHTML = [0, 1].map(n => `<div class="bn ${CONTE ? 'bn-faim' : n ? 'bn-joie' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(n, 'b' + n)}</div>`).join('');
-  const [g, d] = c.children; let prevu = 0;
+  c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div>`;
+  const [g] = c.children; let prevu = 0;
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
-    prevu = 0; const W = H.clientWidth, r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
-    const poser = (e, bijou, libre, droite, sur) => {
-      const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = W < 1000 || h < 125; if (e.hidden) return 0;
-      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;${droite ? 'right' : 'left'}:${Math.round(x)}px`; return bas + scrollY; };
-    c.style.height = Math.ceil(Math.max(poser(g, bg, bg ? bg.left : 0, false, carte), poser(d, bd, bd ? W - bd.right : 0, true)) + 30) + 'px'; }
+    prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
+    const poser = (e, bijou, libre, sur) => {
+      const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = H.clientWidth < 1000 || h < 125; if (e.hidden) return 0;
+      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; return bas + scrollY; };
+    c.style.height = Math.ceil(poser(g, bg, bg ? bg.left : 0, carte) + 30) + 'px'; }
   const bientot = () => { prevu ||= requestAnimationFrame(placer); };
 
   /* ── the story ── */
   const REPAS = 9000, ADIEU = 6000;
-  const J = [g, d].map((e, n) => ({ e, n, etat: 'faim', depuis: performance.now() })); let plat = Math.floor(Math.random() * PLATS.length);
+  const J = [g].map((e, n) => ({ e, n, etat: 'faim', depuis: performance.now() })); let plat = Math.floor(Math.random() * PLATS.length);
   function humeur(s, etat, t) { s.etat = etat; s.depuis = t; s.e.classList.remove('bn-faim', 'bn-mange', 'bn-joie', 'bn-vite'); s.e.classList.add('bn-' + etat); }
   function servir(s, t) { const x = PLATS[plat = (plat + 1) % PLATS.length]; s.e.querySelector('.bn-d').innerHTML = x.bol ? `<g transform="translate(0 24)">${vapeur}</g>` : x.d('b' + s.n); s.e.classList.toggle('bn-soupe', !!x.bol); humeur(s, 'mange', t); }
   /* gap between the cart and a snowman, in pixels: 0 = she is passing over him */
