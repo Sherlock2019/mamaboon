@@ -8,13 +8,13 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { DEFAUT as INTEGREE } from './carrousel.mjs'; import { THEMES } from './themes.mjs';
 
-export const MAX = 8, SEMAINE = 'Notre histoire en chanson', POIDS = 15e6, FILM = /^\/api\/videos\/([0-9a-f]{24})\.mp4$/, PHOTO = /^\/api\/photos\/([0-9a-f]{24}\.(?:webp|jpg|png))$/, SON = /^\/api\/sons\/([0-9a-f]{24}\.(?:m4a|mp3))$/;
+export const MAX = 8, SEMAINE = 'Notre Histoire', ANCIEN = 'Notre histoire en chanson' /* renamed by the owner, 26 Dec 2026: the old name, even saved, reads as the new one */, POIDS = 15e6, FILM = /^\/api\/videos\/([0-9a-f]{24})\.mp4$/, PHOTO = /^\/api\/photos\/([0-9a-f]{24}\.(?:webp|jpg|png))$/, SON = /^\/api\/sons\/([0-9a-f]{24}\.(?:m4a|mp3))$/;
 export const DEFAUT = { video: true, lien: 'https://www.youtube.com/watch?v=bkOJ0FdgdEY', titre: 'MamaBoon . faisons chanter Le meilleur de nos Saveurs', chanson: true, auto: true, src: 'assets/chanson/mamaboon.m4a', nom: 'Chanson MamaBoon' };
-/* our own copy of the MamaBoon clip, with big lyrics, for the frame (owner, 26 Dec 2026); YouTube opens in full screen */
-const COPIE = { bkOJ0FdgdEY: { film: 'assets/chanson/histoire-1280.mp4', leger: 'assets/chanson/histoire-854.mp4' } };
-const VIGNETTE = { bkOJ0FdgdEY: 'assets/chanson/histoire.webp', OpwhrOUI84U: 'assets/chanson/video.webp' }, YT = process.env.MB_YOUTUBE || 'https://www.youtube.com';
+/* our own copy of the MamaBoon clip, with big lyrics in a thin band, for the frame (owner, 26 Dec 2026); YouTube opens in full screen */
+const COPIE = { bkOJ0FdgdEY: { film: 'assets/chanson/histoire2-1280.mp4', leger: 'assets/chanson/histoire2-854.mp4' } };
+const VIGNETTE = { bkOJ0FdgdEY: 'assets/chanson/histoire2.webp', OpwhrOUI84U: 'assets/chanson/video.webp' }, YT = process.env.MB_YOUTUBE || 'https://www.youtube.com';
 const [NOEL] = INTEGREE, LONGUE = 270; /* the clip lasts 4 min 14 */
-export function videos(s) { const r = s.sons || {}; if (Array.isArray(r.videos)) return r.videos; const d = { ...DEFAUT, ...r }; return d.lien ? [{ id: 'noel', type: 'video', src: NOEL.src, titre: '', affiche: NOEL.affiche, nom: 'Joyeux Noël', quand: 'noel', duree: 30, actif: d.video }, { id: 'semaine', type: 'youtube', lien: d.lien, titre: d.titre, affiche: '', nom: SEMAINE, quand: 'toujours', duree: LONGUE, actif: d.video }] : []; }
+export function videos(s) { const r = s.sons || {}; if (Array.isArray(r.videos)) return r.videos.map(x => x.nom === ANCIEN ? { ...x, nom: SEMAINE } : x); const d = { ...DEFAUT, ...r }; return d.lien ? [{ id: 'noel', type: 'video', src: NOEL.src, titre: '', affiche: NOEL.affiche, nom: 'Joyeux Noël', quand: 'noel', duree: 30, actif: d.video }, { id: 'semaine', type: 'youtube', lien: d.lien, titre: d.titre, affiche: '', nom: SEMAINE, quand: 'toujours', duree: LONGUE, actif: d.video }] : []; }
 export const reglage = s => ({ ...DEFAUT, ...(s.sons || {}), videos: videos(s), maxi: MAX });
 
 /** The 11-character id in any YouTube address (watch, youtu.be, shorts, live, embed), or ''. */
