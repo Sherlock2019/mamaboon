@@ -19,4 +19,7 @@ dialog.ms-grand{width:min(1100px,94vw);max-width:none;max-height:none;margin:aut
 .ms-fermer{display:grid;place-items:center;width:48px;height:48px;margin:0 0 10px auto;border:0;border-radius:50%;background:#f7c934;color:#032F17;font:800 20px/1 var(--titre);cursor:pointer}
 /* at the sides of the panel, under the baubles */
 .ms-bords{position:absolute;top:0;left:0;z-index:4;width:0;height:0}.ms-bords>*{position:absolute;box-shadow:0 8px 22px #032f1740}.ms-bords .ms-chanson{grid-template:auto 1fr/36px minmax(0,1fr);gap:2px 8px;padding:7px 9px 7px 8px}.ms-bords .ms-jouer{grid-row:1/3;width:36px;height:36px}.ms-bords .ms-titre{grid-column:2;grid-row:1;font-size:clamp(10.500px,calc(5.500px + .32vw),13px)}.ms-bords .ms-onde{grid-column:2;grid-row:2;gap:1px;height:26px}.ms-bords .ms-temps{display:none}
+/* last place of the row of videos */
+.th-yt .ms-video{display:block;width:100%;height:100%;border-radius:20px}.th-yt .ms-video .ms-rond{top:50%;width:64px;height:64px}.th-yt .ms-rond svg{width:32px;height:32px}.th-yt .ms-mot{padding:26px 10px 14px;font-size:18px}
+@media(max-width:699px){.th-yt .ms-video{border-width:0;border-radius:0}}
 @media print{.ms,.ms-bords{display:none}}
