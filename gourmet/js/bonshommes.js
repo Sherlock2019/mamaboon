@@ -3,6 +3,7 @@
    Admin › Thèmes et fêtes shows or hides them (server/themes.mjs). The owner's own pencil drawings (26 Dec 2026, evening), three pictures at one scale:
    assets/themes/bonhomme-faim (his bowl is empty), -bol (it is full) and -joie (round belly, bowl in the air); he faces the page. He takes no click, and leaves when there is no room.
    Their story, for ever (owner, same evening): hungry and sad, he waits for MamaBoon; when her cart passes right by him (js/theme.js), and only then, his bowl is filled (owner: no throwing); he eats;
+   They stay on the screen while the page scrolls (owner, 27 Dec 2026): when the panel comes up beside them they shrink into the free margin, never over the dishes, and leave before the footer.
    a big smile, then he is hungry again. No speech bubbles (owner, same evening). She does not fly (switched off, or less motion asked for): he holds his full bowl. */
 (() => {
   const D = document, H = D.documentElement;
@@ -32,18 +33,24 @@
   if (!window.MB_THEME?.bonshommes || !/^\/(index\.html)?$/.test(location.pathname)) return;
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div><div class="bn bn-luge${CONTE ? ' bn-faim' : ''}" hidden>${enfants('b1')}</div>`;
-  const [g, d] = c.children; let prevu = 0;
+  const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
     const poser = (e, bijou, libre, sur) => {
-      const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = H.clientWidth < 1000 || h < 125; if (e.hidden) return 0;
-      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; return bas + scrollY; };
+      const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = H.clientWidth < 1000 || h < 125; if (e.hidden) return;
+      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); place[0] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; };
     /* the children: wider than high, at the same height as the snowman's feet */
     const glisser = (e, bijou) => {
-      const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, bas = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, l = bijou ? Math.min(290, libre - 20, (bas - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l < 120; if (e.hidden) return 0;
-      const h = l * 200 / LUGE; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;right:${Math.round(Math.max(6, Math.min(libre * .54, libre - l / 2 - 4) - l / 2))}px`; return bas + scrollY; };
-    c.style.height = Math.ceil(Math.max(poser(g, bg, bg ? bg.left : 0, carte), glisser(d, bd)) + 30) + 'px'; }
+      const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, bas = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, l = bijou ? Math.min(290, libre - 20, (bas - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l < 120; if (e.hidden) return;
+      const h = l * 200 / LUGE, x = Math.max(6, Math.min(libre * .54, libre - l / 2 - 4) - l / 2); place[1] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;right:${Math.round(x)}px`; };
+    poser(g, bg, bg ? bg.left : 0, carte); glisser(d, bd); ajuster(); }
+  /* while the page scrolls: x = distance to the edge of the screen, l = width, pied = their feet, as at the top of the page */
+  function ajuster() {
+    defile = 0; const W = H.clientWidth, une = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), fin = D.querySelector('#pied')?.getBoundingClientRect().top ?? 1e9, L = D.querySelector('#la-carte')?.getBoundingClientRect(), bord = [Math.min(une?.left ?? 1e9, L?.left ?? 1e9), W - Math.max(une?.right ?? 0, L?.right ?? 0)];
+    [g, d].forEach((e, i) => { if (e.hidden || !place[i]) return; const [x, l, pied] = place[i], pres = une && une.top < pied, s = pres ? Math.min(1, (bord[i] - 14) / l) : 1, vu = s > .4 && fin > pied - 30, dx = pres && x + l > bord[i] - 7 ? (bord[i] - l * s) / 2 - x : 0;
+      e.style.transform = s < 1 || dx ? `translateX(${((i ? -1 : 1) * dx).toFixed(1)}px) scale(${s.toFixed(3)})` : ''; e.style.opacity = vu ? '' : '0'; e.classList.toggle('bn-parti', !vu); }); }
+  addEventListener('scroll', () => { defile ||= requestAnimationFrame(ajuster); }, { passive: true });
   const bientot = () => { prevu ||= requestAnimationFrame(placer); };
 
   /* ── the story ── */
@@ -55,7 +62,7 @@
   const ecart = (q, r) => Math.hypot(Math.max(0, q.left - r.right, r.left - q.right), Math.max(0, q.top - r.bottom, r.top - q.bottom));
   function conter() {
     if (D.hidden) return; const t = performance.now(), T = window.MB_THEME_API?.tour?.(), q = T && !T.ciel.classList.contains('th-loin') ? T.v.getBoundingClientRect() : null;
-    for (const s of J) { if (s.e.hidden) continue; const age = t - s.depuis;
+    for (const s of J) { if (s.e.hidden || s.e.classList.contains('bn-parti')) continue; const age = t - s.depuis;
       if (s.etat === 'faim') { const r = s.e.getBoundingClientRect(), d = q && r.bottom > 120 && r.top < innerHeight - 80 ? ecart(q, r) : 1e9; s.e.classList.toggle('bn-vite', d < 260); /* he sees her coming */ if (d < 12 && age > 1500) servir(s, t); }
       else if (s.etat === 'mange' && age > REPAS) humeur(s, 'joie', t);
       else if (s.etat === 'joie' && age > ADIEU) humeur(s, 'faim', t); } }

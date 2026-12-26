@@ -40,3 +40,4 @@ html[data-theme=tet] .th-coin img:last-child{-webkit-mask-image:linear-gradient(
 .th-eclat{position:absolute;background:radial-gradient(circle,#fff 0 7%,var(--c,#ffd34d) 24% 58%,transparent 80%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:th-eclat 1.3s ease-out forwards}
 @keyframes th-eclat{0%{opacity:0;transform:scale(.3)}20%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:translateY(34px) scale(.5) rotate(90deg)}}
 @media print{.th-entete,.th-cotes,.th-ciel,.th-points,.th-diapo{display:none!important}}
+.th-suit .th-prise{pointer-events:none!important}
