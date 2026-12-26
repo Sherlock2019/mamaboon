@@ -437,9 +437,9 @@ export function creerV2(C) {
     /* V1 top section (owner, 15 Dec 2026): 'etapes' = « Régalez-vous » on the right, no review card (default); 'carte' = with the review card */
     if (m === 'POST' && p === '/api/admin/v2/v1haut') { const b = await lireJson(req); if (!['etapes', 'carte'].includes(b.v)) throw new Err(400, 'Choix inconnu.'); sauver(x => { x.v1Haut = b.v; }); envoyer({ v1Haut: b.v }); return true; }
     /* last orders card (owner, 26 Dec 2026): mockup or real orders, Admin › Site web › Site */
-    if (p === '/api/admin/v2/dernieres') { if (m === 'POST') { const n = DERNIERES.lire(await lireJson(req), Err); s = sauver(x => { x.dernieres = n; }); } envoyer(DERNIERES.etat(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
+    if (p === '/api/admin/v2/dernieres') { if (m === 'POST') { const n = DERNIERES.lire(await lireJson(req), Err); s = sauver(x => { x.dernieres = { ...x.dernieres, ...n }; }); } envoyer(DERNIERES.etat(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
     /* seasonal themes (Jeff, 26 Dec 2026): Admin › Thèmes et fêtes */
-    if (p === '/api/admin/v2/theme') { if (m === 'POST') { const n = THEMES.lire(await lireJson(req), Err); s = sauver(x => { x.theme = n; }); } envoyer(THEMES.etat(s, paris().date)); return true; }
+    if (p === '/api/admin/v2/theme') { if (m === 'POST') { const n = THEMES.lire(await lireJson(req), Err); s = sauver(x => { x.theme = { ...x.theme, ...n }; }); } envoyer(THEMES.etat(s, paris().date)); return true; }
     if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2', 'v3', 'v4'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
     if (m === 'POST' && p === '/api/admin/v2/reglages') {
       const b = await lireJson(req), n = {};

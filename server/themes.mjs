@@ -1,12 +1,13 @@
 /* Seasonal themes (Jeff, 26 Dec 2026): Christmas, New Year and Tet decorations on the public site, chosen in Admin › Thèmes et fêtes.
-   Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, video, musique }. Without a saved setting: automatic, everything on.
+   Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, video, musique, neige, force, curseur, bonshommes }. Without a saved setting: automatic, everything on, light snow.
+   Winter themes (hiver) carry the snow and the snowmen: neige = strength at the start (0 none, 1 light, 2 strong, 3 storm), curseur = the visitor's slider (js/neige.js, js/bonshommes.js).
    The active theme is sent with /api/ui.js; the drawing is in gourmet/js/theme.js, gourmet/css/theme.css and gourmet/assets/themes/<id>-*.
    To add an event: one line in THEMES, its dates in periodes(), and its pictures (gauche, droite, entete, vol). */
 import { diapos } from './carrousel.mjs';
 
 export const THEMES = {
-  noel: { nom: 'Noël', video: true, musique: true },
-  nouvelan: { nom: 'Nouvel An', video: false, musique: false },
+  noel: { nom: 'Noël', video: true, musique: true, hiver: true },
+  nouvelan: { nom: 'Nouvel An', video: false, musique: false, hiver: true },
   tet: { nom: 'Nouvel An chinois et Têt', video: false, musique: false }
 };
 const jour = d => d.toISOString().slice(0, 10), plus = (d, n) => jour(new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5));
@@ -22,9 +23,9 @@ const periodes = an => [['noel', `${an}-12-01`, `${an}-12-28`], ['nouvelan', `${
 export const auCalendrier = date => (periodes(+date.slice(0, 4)).find(([, de, a]) => date >= de && date <= a) || [null])[0];
 /** Current or next period of a theme. */
 export const prochaine = (id, date) => { const an = +date.slice(0, 4), [, du, au] = [...periodes(an), ...periodes(an + 1)].filter(([k, , a]) => k === id && a >= date).sort((x, y) => x[1] < y[1] ? -1 : 1)[0]; return { du, au }; };
-const reglage = s => ({ choix: 'auto', vol: true, video: true, musique: true, ...(s.theme || {}) });
+const reglage = s => ({ choix: 'auto', vol: true, video: true, musique: true, neige: true, force: 1, curseur: true, bonshommes: true, ...(s.theme || {}) });
 /* id null = no theme: the carousel alone. diapos = its slides (carrousel.mjs); the ♪ button sits on the carousel */
-const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l }; };
+const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l, ...(id && THEMES[id].hiver ? { neige: r.neige ? r.force : 0, curseur: r.neige && r.curseur, bonshommes: r.bonshommes } : {}) }; };
 /** The theme shown today, or null. */
 export function actif(s, date) { const r = reglage(s), id = r.choix === 'auto' ? auCalendrier(date) : r.choix; return Object.hasOwn(THEMES, id || '') ? vue(id, r, s) : null; }
 const seul = s => { const v = vue(null, reglage(s), s); return v.video ? v : null; };
@@ -37,4 +38,6 @@ export const etat = (s, date) => ({ ...reglage(s), actif: actif(s, date)?.id || 
 export function lire(b, Err) {
   if (!b || typeof b !== 'object' || !(['auto', 'aucun'].includes(b.choix) || (typeof b.choix === 'string' && Object.hasOwn(THEMES, b.choix)))) throw new Err(400, 'Thème inconnu.');
   if (['vol', 'video', 'musique'].some(k => typeof b[k] !== 'boolean')) throw new Err(400, 'Réglages incomplets.');
-  return { choix: b.choix, vol: b.vol, video: b.video, musique: b.musique }; }
+  /* the winter options may be missing (a page opened before them): the saved ones stay (route in v2.mjs) */
+  const hiver = ['neige', 'curseur', 'bonshommes'].filter(k => b[k] !== undefined); if (hiver.some(k => typeof b[k] !== 'boolean') || (b.force !== undefined && ![1, 2, 3].includes(b.force))) throw new Err(400, 'Réglages de la neige inconnus.');
+  return { choix: b.choix, vol: b.vol, video: b.video, musique: b.musique, ...Object.fromEntries(hiver.map(k => [k, b[k]])), ...(b.force !== undefined ? { force: b.force } : {}) }; }
