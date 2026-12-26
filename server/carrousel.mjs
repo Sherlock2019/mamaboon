@@ -1,16 +1,16 @@
 /* Home page carousel (Jeff, 26 Dec 2026): the slides shown before the ordering panel, edited in Admin › Site web › Site.
    Setting: s.carrousel = [{ id, type: 'video' | 'photo', src, leger, affiche, titre, quand: 'toujours' | a theme id, duree, actif }]. Nothing saved = DEFAUT.
-   leger = lighter video for phones (built-in video only), affiche = cover picture, duree = seconds a photo stays.
+   leger = lighter video for phones (built-in video only), affiche = cover picture, duree = seconds a photo stays, son = the video starts with its sound (default).
    Uploaded videos: <data>/videos/<24 hex>.mp4, sent in pieces (nginx accepts 4 MB a request) and read back with byte ranges (Safari needs them).
    A slide taken out of the list leaves its file on the disk. */
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 
 export const MAX = 5, POIDS = 30e6, MORCEAU = 2e6;
 const TOTAL = 1.5e9, ID = /^[0-9a-f]{24}$/, VIDEO = /^\/api\/videos\/([0-9a-f]{24})\.mp4$/, PHOTO = /^\/api\/photos\/([0-9a-f]{24}\.(?:webp|jpg|png))$/;
-export const DEFAUT = [{ id: 'noel', type: 'video', src: 'assets/themes/noel-1280.mp4', leger: 'assets/themes/noel-854.mp4', affiche: 'assets/themes/noel-video.webp', titre: '', quand: 'noel', duree: 6, actif: true }];
+export const DEFAUT = [{ id: 'noel', type: 'video', src: 'assets/themes/noel-1280.mp4', leger: 'assets/themes/noel-854.mp4', affiche: 'assets/themes/noel-video.webp', titre: '', quand: 'noel', duree: 6, son: true, actif: true }];
 export const liste = s => Array.isArray(s.carrousel) ? s.carrousel : DEFAUT;
 /** Slides for a theme (null = no theme), in order, without what the page does not need. */
-export const diapos = (s, theme) => liste(s).filter(d => d.actif && (d.quand === 'toujours' || (theme && d.quand === theme))).map(({ type, src, leger, affiche, titre, duree }) => ({ type, src, leger, affiche, titre, duree }));
+export const diapos = (s, theme) => liste(s).filter(d => d.actif && (d.quand === 'toujours' || (theme && d.quand === theme))).map(({ type, src, leger, affiche, titre, duree, son }) => ({ type, src, leger, affiche, titre, duree, son: son !== false }));
 
 export function lire(b, themes, DATA, Err) {
   const non = t => { throw new Err(400, t); }, la = (d, f) => fs.existsSync(path.join(DATA, d, f));
@@ -22,12 +22,13 @@ export function lire(b, themes, DATA, Err) {
     if (!['video', 'photo'].includes(d.type)) non(n + 'vidéo ou photo.');
     if (d.quand !== 'toujours' && !themes.includes(d.quand)) non(n + 'choisissez quand elle s’affiche.');
     if (typeof d.actif !== 'boolean') non(n + 'en ligne ou non.');
+    if (d.son !== undefined && typeof d.son !== 'boolean') non(n + 'son activé ou non.');
     if (typeof d.titre !== 'string' || d.titre.trim().length > 80) non(n + 'titre de 80 caractères au maximum.');
     const src = String(d.src || ''), origine = d.type === 'video' && src === DEFAUT[0].src, m = src.match(d.type === 'video' ? VIDEO : PHOTO);
     if (!origine && !(m && la(d.type === 'video' ? 'videos' : 'photos', d.type === 'video' ? m[1] + '.mp4' : m[1]))) non(n + (d.type === 'video' ? 'ajoutez une vidéo.' : 'ajoutez une photo.'));
     let affiche = d.type === 'photo' ? src : origine ? DEFAUT[0].affiche : String(d.affiche || ''); const a = affiche.match(PHOTO); if (!origine && affiche && !(a && la('photos', a[1]))) affiche = '';
     const duree = d.duree === undefined ? 6 : d.duree; if (!Number.isInteger(duree) || duree < 3 || duree > 20) non(n + 'durée entre 3 et 20 secondes.');
-    return { id: d.id, type: d.type, src, leger: origine ? DEFAUT[0].leger : '', affiche, titre: d.titre.trim(), quand: d.quand, duree, actif: d.actif }; });
+    return { id: d.id, type: d.type, src, leger: origine ? DEFAUT[0].leger : '', affiche, titre: d.titre.trim(), quand: d.quand, duree, son: d.son !== false, actif: d.actif }; });
 }
 
 /* a video every browser plays: an MP4 with H.264 pictures (iPhones often film in HEVC, which Chrome and Android may refuse) */

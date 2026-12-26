@@ -5,13 +5,14 @@ window.mbAdminCarrousel = async A => {
   let L = structuredClone(E.liste), change = false, occupe = false;
   const nomT = id => (E.themes.find(t => t.id === id) || {}).nom, nouveau = () => 'd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const etatDe = d => !d.actif ? ['', 'Éteinte'] : !E.allume ? ['', 'Carrousel éteint'] : d.quand === 'toujours' || d.quand === E.theme ? ['payee', 'En ligne aujourd’hui'] : ['', `Attend : ${nomT(d.quand)}`];
-  const lire = () => $$('.car-d').forEach(x => { const d = L.find(y => y.id === x.dataset.id), v = n => x.querySelector(`[name=${n}]`); d.titre = v('titre').value; d.quand = v('quand').value; d.actif = v('actif').checked; if (v('duree')) d.duree = Number(v('duree').value); });
+  const lire = () => $$('.car-d').forEach(x => { const d = L.find(y => y.id === x.dataset.id), v = n => x.querySelector(`[name=${n}]`); d.titre = v('titre').value; d.quand = v('quand').value; d.actif = v('actif').checked; if (v('duree')) d.duree = Number(v('duree').value); if (v('son')) d.son = v('son').checked; });
   const carte = (d, i) => { const [c, t] = change ? ['', 'À enregistrer'] : etatDe(d); return `<li class="car-d" data-id="${esc(d.id)}">
       <div class="car-v">${d.type === 'video' ? `<video controls muted playsinline preload="metadata" src="${esc(d.src)}"${d.affiche ? ` poster="${esc(d.affiche)}"` : ''}></video>` : `<img alt="" src="${esc(d.src)}">`}</div>
       <div class="car-c"><p><b>${i + 1}. ${d.type === 'video' ? 'Vidéo' : 'Photo'}</b> <span class="pastille ${c}">${esc(t)}</span></p>
         <label>Titre affiché (facultatif)<input type="text" name="titre" maxlength="80" value="${esc(d.titre)}"></label>
         <label>Quand l’afficher ?<select name="quand"><option value="toujours">Toujours</option>${E.themes.map(x => `<option value="${x.id}"${x.id === d.quand ? ' selected' : ''}>Pendant le thème ${esc(x.nom)}</option>`).join('')}</select></label>
         ${d.type === 'photo' ? `<label>Durée en secondes<input type="number" name="duree" min="3" max="20" value="${d.duree}"></label>` : ''}
+        ${d.type === 'video' ? `<label class="bascule"><input type="checkbox" name="son"${d.son === false ? '' : ' checked'}> Démarrer avec le son</label>` : ''}
         <label class="bascule"><input type="checkbox" name="actif"${d.actif ? ' checked' : ''}> Afficher cette diapositive</label>
         <div class="car-b"><label class="tab-b">${d.type === 'video' ? 'Changer la vidéo' : 'Changer la photo'}<input type="file" class="vh" data-rempl accept="${d.type === 'video' ? 'video/mp4,video/quicktime' : 'image/jpeg,image/png,image/webp'}"></label>
           <button type="button" class="tab-b" data-haut aria-label="Monter la diapositive ${i + 1}"${i ? '' : ' disabled'}>↑ Monter</button><button type="button" class="tab-b" data-bas aria-label="Descendre la diapositive ${i + 1}"${i < L.length - 1 ? '' : ' disabled'}>↓ Descendre</button><button type="button" class="tab-b" data-retirer>Retirer</button></div></div></li>`; };
@@ -30,7 +31,7 @@ window.mbAdminCarrousel = async A => {
         ${E.allume ? '' : '<p class="ko">Le carrousel est éteint : cochez « Carrousel d’accueil » dans l’onglet Thèmes et fêtes.</p>'}
         <ol class="car-l">${L.map(carte).join('')}<li class="car-fixe"><b>${L.length + 1}. Panneau de commande</b><small>Toujours en dernier, il ne se retire pas.</small></li></ol>
         <div class="car-b"><label class="tab-b${L.length >= E.max ? ' car-non' : ''}">+ Ajouter une vidéo<input type="file" class="vh" data-plus="video" accept="video/mp4,video/quicktime"${L.length >= E.max ? ' disabled' : ''}></label><label class="tab-b${L.length >= E.max ? ' car-non' : ''}">+ Ajouter une photo<input type="file" class="vh" data-plus="photo" accept="image/jpeg,image/png,image/webp"${L.length >= E.max ? ' disabled' : ''}></label></div>
-        <p class="aide">Vidéo MP4 (H.264), 30 Mo au maximum ; en largeur (16/9), autour de 10 secondes, c’est l’idéal. ${E.max} diapositives au maximum. La vidéo démarre sans le son, le visiteur l’active s’il veut.</p>
+        <p class="aide">Vidéo MP4 (H.264), 30 Mo au maximum ; en largeur (16/9), autour de 10 secondes, c’est l’idéal. ${E.max} diapositives au maximum. Le son démarre avec la vidéo ; si le navigateur le bloque, il arrive au premier clic du visiteur.</p>
         <p class="rang car-e"><button type="button" class="btn lime" id="car-ok">Enregistrer le carrousel</button>${change ? '<b>Modifications non enregistrées</b>' : ''} <a href="/" target="_blank" rel="noopener">Voir le site</a></p></section>`);
     scrollTo(0, y);
     const modifier = fn => e => { lire(); fn(e.target.closest('.car-d')?.dataset.id, e); };
