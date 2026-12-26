@@ -1,4 +1,5 @@
-/* One snowman on the home page, left of the garlands, on computers (owner, 27 Dec 2026: the one on the right removed). With the Christmas and New Year themes;
+/* Beside the garlands of the home page, on computers: a snowman on the left, two children on a sled on the right (owner, 27 Dec 2026: they replace the second snowman; his picture, assets/themes/enfants-luge).
+   MamaBoon serves the children too: their dish appears before the girl's mittens when the cart passes over them, and goes down while they eat (same story, same dishes). With the Christmas and New Year themes;
    Admin › Thèmes et fêtes shows or hides them (server/themes.mjs). The owner's own pencil drawings (26 Dec 2026, evening), three pictures at one scale:
    assets/themes/bonhomme-faim (his bowl is empty), -bol (it is full) and -joie (round belly, bowl in the air); he faces the page. He takes no click, and leaves when there is no room.
    Their story, for ever (owner, same evening): hungry and sad, he waits for MamaBoon; when her cart passes right by him (js/theme.js), and only then, his bowl is filled (owner: no throwing); he eats;
@@ -26,24 +27,30 @@
   /** One snowman: 0 = left, 1 = right, mirrored. Its mood is a class on a parent: bn-faim, bn-mange, bn-joie. */
   window.mbBonhomme = (n, p, cadre = '0 0 200 240') => `<svg viewBox="${cadre}" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><g${n ? ' transform="matrix(-1 0 0 1 200 0)"' : ''}>${IMG('faim', 28, 8.500, 148, 230.500)}${IMG('bol', 28, 8.500, 148, 230.500)}${IMG('joie', 1, 3, 197, 237.800)}</g>
     <g class="bn-d" transform="translate(${(n ? 200 - BOL[0] : BOL[0]) - 100} ${BOL[1] - 160})"></g></g></svg>`;
+  /* the children: 251.4 x 200 frame; the dish, drawn round (100, 160), sits before the girl's mittens */
+  const LUGE = 251.4, enfants = p => `<svg viewBox="0 0 ${LUGE} 200" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><image href="assets/themes/enfants-luge.webp" width="${LUGE}" height="200"/><g class="bn-d" transform="translate(-2 -7) scale(.8)"></g></g></svg>`;
   if (!window.MB_THEME?.bonshommes || !/^\/(index\.html)?$/.test(location.pathname)) return;
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
-  c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div>`;
-  const [g] = c.children; let prevu = 0;
+  c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div><div class="bn bn-luge${CONTE ? ' bn-faim' : ''}" hidden>${enfants('b1')}</div>`;
+  const [g, d] = c.children; let prevu = 0;
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
-    prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
+    prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
     const poser = (e, bijou, libre, sur) => {
       const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = H.clientWidth < 1000 || h < 125; if (e.hidden) return 0;
       const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; return bas + scrollY; };
-    c.style.height = Math.ceil(poser(g, bg, bg ? bg.left : 0, carte) + 30) + 'px'; }
+    /* the children: wider than high, at the same height as the snowman's feet */
+    const glisser = (e, bijou) => {
+      const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, bas = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, l = bijou ? Math.min(290, libre - 20, (bas - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l < 120; if (e.hidden) return 0;
+      const h = l * 200 / LUGE; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;right:${Math.round(Math.max(6, Math.min(libre * .54, libre - l / 2 - 4) - l / 2))}px`; return bas + scrollY; };
+    c.style.height = Math.ceil(Math.max(poser(g, bg, bg ? bg.left : 0, carte), glisser(d, bd)) + 30) + 'px'; }
   const bientot = () => { prevu ||= requestAnimationFrame(placer); };
 
   /* ── the story ── */
   const REPAS = 9000, ADIEU = 6000;
-  const J = [g].map((e, n) => ({ e, n, etat: 'faim', depuis: performance.now() })); let plat = Math.floor(Math.random() * PLATS.length);
+  const J = [g, d].map((e, n) => ({ e, n, etat: 'faim', depuis: performance.now() })); let plat = Math.floor(Math.random() * PLATS.length);
   function humeur(s, etat, t) { s.etat = etat; s.depuis = t; s.e.classList.remove('bn-faim', 'bn-mange', 'bn-joie', 'bn-vite'); s.e.classList.add('bn-' + etat); }
-  function servir(s, t) { const x = PLATS[plat = (plat + 1) % PLATS.length]; s.e.querySelector('.bn-d').innerHTML = x.bol ? `<g transform="translate(0 24)">${vapeur}</g>` : x.d('b' + s.n); s.e.classList.toggle('bn-soupe', !!x.bol); humeur(s, 'mange', t); }
+  function servir(s, t) { const x = PLATS[plat = (plat + 1) % PLATS.length], tenu = x.bol && s.e === g; /* the snowman's own bowl is in his picture */ s.e.querySelector('.bn-d').innerHTML = tenu ? `<g transform="translate(0 24)">${vapeur}</g>` : x.d('b' + s.n); s.e.classList.toggle('bn-soupe', !!tenu); humeur(s, 'mange', t); }
   /* gap between the cart and a snowman, in pixels: 0 = she is passing over him */
   const ecart = (q, r) => Math.hypot(Math.max(0, q.left - r.right, r.left - q.right), Math.max(0, q.top - r.bottom, r.top - q.bottom));
   function conter() {

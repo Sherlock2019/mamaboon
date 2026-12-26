@@ -51,7 +51,7 @@ window.MBV2 = (() => {
   /* phones (owner, 26 Dec 2026, red boxes): the location button, at the right end of the top bar, on every page */
   const choixTel = () => `<label class="v2-lieu-tel">${SVG(I.lieu)}<span class="hors-ecran">${T('Choisir ma boutique', 'Choose my shop')}</span><select id="v2-boutique-tel">${VISIBLES().map(([k, x]) => `<option value="${k}"${k === X.boutique() ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>`;
   const teinte = h => /^croisiere/.test(h) ? 'n-or' : /^market/.test(h) ? 'n-jaune' : /^franchise/.test(h) ? 'n-bleu' : '';
-  /* owner, 16 Dec 2026: « logo + App » (the mascot instead of the download arrow); on phones it is at the bottom of the page, above the footer (owner, 27 Dec 2026), and gone once the app is installed */
+  /* owner, 16 Dec 2026: « logo + App » (the mascot instead of the download arrow); on phones it leaves the crowded top bar for its own line just under it, and is gone once the app is installed (owner, 27 Dec 2026) */
   const appBtn = (cls = '') => `<button type="button" class="app-btn${cls}" data-app aria-label="${T('Installer l’app MamaBoon', 'Install the MamaBoon app')}"><img src="assets/app-mascotte.png" width="64" height="64" alt=""><span>${cls ? T('Installer l’app', 'Install the app') : 'App'}</span></button>`; /* on phones it says it in full (owner, 26 Dec 2026) */
   function entete() {
     const l = X.GT || X.LANGUE, ici = location.pathname.split('/').pop() || 'index.html', cur = h => h.split('?')[0] === ici ? ' aria-current="page"' : '';
@@ -66,7 +66,7 @@ window.MBV2 = (() => {
       ${appBtn()}
       <a class="v2-ic v2-pan" href="panier.html" id="v2-pan">${SVG(I.sac)}<b id="v2-nb" data-brut>0</b></a>${KIOSQUE ? '' : choixTel()}</div>
       <nav class="v2-tiroir" id="v2-tiroir" hidden aria-label="${T('Toutes les pages', 'All pages')}">${rangee.map(x => lien(x, 'fort')).join('')}<div class="v2-reste">${/* not in the row on computers, kept small: phones have no other way to them */ restants.map(([h, t]) => `<a href="${h}"${cur(h)}>${esc(t)}</a>`).join('')}${membre()}<a ${X.waBoutique()}>${T('Appeler la boutique', 'Call the shop')} · 04 93 00 13 56</a></div></nav></header><nav class="v2-nav" aria-label="${T('Menus', 'Menus')}"><div>${/* « Accès membre » out of the menu row (owner, 16 Dec 2026); still in the drawer */ ''}${rangee.map(lien).join('')}</div></nav>`); /* V2 menu row (owner, 16 Dec 2026): « Accueil » instead of Menu Gourmet; Menu Business and Menu Croisière taken out of the row (still in the drawer and the menu pills) */
-    ($('#pied') || $('#contenu'))?.insertAdjacentHTML('beforebegin', `<div class="v2-appl" id="v2-appl" data-app-ligne>${appBtn(' app-ligne')}</div>`);
+    $('#contenu')?.insertAdjacentHTML('beforebegin', `<div class="v2-appl" id="v2-appl" data-app-ligne>${appBtn(' app-ligne')}</div>`);
     document.body.insertAdjacentHTML('beforeend', `<div class="v2-idee" id="v2-idee" role="status" hidden></div>${['panier', 'commande'].includes(X.page) ? '' : '<a class="v2-bas" id="v2-bas" href="panier.html" hidden></a>'}<dialog class="v2-dlg" id="v2-dlg"></dialog>`);
     /* owner, 14 Dec 2026: V2 and V3 header = V1's Uber Eats, Deliveroo, CycloSophia and bank card badges too, the same elements with the same links */
     /* owner, 17 Dec 2026 (screenshot, arrow): Ticket Restaurant sits with the payment cards, after Cyclo Sophia and before CB */

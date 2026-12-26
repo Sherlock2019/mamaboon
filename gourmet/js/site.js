@@ -923,7 +923,7 @@
 
   /* ── installable app (owner, 27 Dec 2026): « Installer l'app » is gone everywhere once the app is installed, inside the app and in the browser. First visit
      on a phone: a small window at the bottom of the screen with one button (no browser installs without a tap); « Plus tard » = never shown again, the
-     button at the bottom of the page stays. It is not a <dialog>: the clip and the song go on (js/chanson.js waits for closed dialogs).
+     button under the top bar stays. It is not a <dialog>: the clip and the song go on (js/chanson.js waits for closed dialogs).
      Installed = we run inside the app, or the browser says so (appinstalled; getInstalledRelatedApps, Chrome on Android, from related_applications in the
      manifests), or the visitor does (« C'est fait »: Safari never tells). A new beforeinstallprompt means it was removed: the button is back.
      Computers (owner, 15 Dec 2026): the first tap opens the browser's own install window; refused or closed, not again for 7 days. ── */
@@ -947,7 +947,7 @@
       const o = document.createElement('section'); o.id = 'app-offre'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-labelledby', 'app-offre-t');
       o.innerHTML = `<img src="assets/app-mascotte.png" width="64" height="64" alt=""><div><h2 id="app-offre-t">${T('L’app MamaBoon', 'The MamaBoon app')}</h2><p>${T('Commandez en un geste depuis votre écran d’accueil.', 'Order in one tap from your home screen.')}</p></div><button type="button" class="app-oui" data-app>${T('Installer', 'Install')}</button><button type="button" class="app-non">${T('Plus tard', 'Later')}</button>`;
       o.querySelector('.app-non').onclick = () => { memo(VU, '1'); o.remove(); }; document.body.append(o); }, 2500));
-    /* the « App » button (top bar on computers, bottom of the page on phones) and « Installer »: the browser's install window when it allows one, else the steps for this phone */
+    /* the « App » button (top bar on computers, under it on phones) and « Installer »: the browser's install window when it allows one, else the steps for this phone */
     document.addEventListener('click', async e => { if (!e.target.closest('[data-app]')) return; e.preventDefault(); memo(VU, '1'); document.getElementById('app-offre')?.remove();
       if (invite) { const i = invite; invite = null; try { const r = await i.prompt(), c = r?.outcome || (await i.userChoice)?.outcome; if (c === 'accepted') { document.body.classList.add('app-ok'); toast(T('Installation en cours…', 'Installing…')); } return; } catch { /* show the steps */ } }
       const n = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), samsung = /SamsungBrowser/.test(n);

@@ -10,11 +10,11 @@ window.mbAdminThemes = async A => {
         <label class="bascule"><input type="checkbox" name="vol"${E.vol ? ' checked' : ''}> Mama survole la page d’accueil</label>
         <label class="bascule"><input type="checkbox" name="video"${E.video ? ' checked' : ''}> Carrousel d’accueil (ses vidéos et photos se changent dans l’onglet Site)</label>
         <label class="bascule"><input type="checkbox" name="musique"${E.musique ? ' checked' : ''}> Musique de Noël sur l’accueil : elle démarre au premier clic du visiteur, le bouton ♪ la coupe</label>
-        <fieldset class="tm-h"><legend>❄ Neige et bonhomme de neige</legend><p class="aide">Sur l’accueil, avec les thèmes Noël et Nouvel An.</p>
+        <fieldset class="tm-h"><legend>❄ Neige, bonhomme de neige et enfants en luge</legend><p class="aide">Sur l’accueil, avec les thèmes Noël et Nouvel An.</p>
           <label class="bascule"><input type="checkbox" name="neige"${E.neige ? ' checked' : ''}> Il neige sur l’accueil</label>
           <label>Force au départ<select name="force">${['Légère', 'Forte', 'Tempête'].map((n, i) => `<option value="${i + 1}"${E.force === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="bascule"><input type="checkbox" name="curseur"${E.curseur ? ' checked' : ''}> Curseur pour les visiteurs (thème Noël seulement) : aucune, légère, forte, tempête</label>
-          <label class="bascule"><input type="checkbox" name="bonshommes"${E.bonshommes ? ' checked' : ''}> Bonhomme de neige</label></fieldset>
+          <label class="bascule"><input type="checkbox" name="bonshommes"${E.bonshommes ? ' checked' : ''}> Bonhomme de neige et enfants en luge</label></fieldset>
         <label class="bascule"><input type="checkbox" name="ciel"${E.ciel ? ' checked' : ''}> Fond de l’accueil selon l’heure du visiteur : matin, jour, soir, nuit</label>
         <p class="aide">Voir : ${[['aube', 'matin'], ['jour', 'jour'], ['soir', 'soir'], ['nuit', 'nuit']].map(([c, n]) => `<a href="/?ciel=${c}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}</p>
         <p class="aide">La carte des dernières commandes se règle dans l’onglet Site.</p>
