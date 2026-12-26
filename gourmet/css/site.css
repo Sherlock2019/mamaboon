@@ -473,7 +473,7 @@ dl{border-top:2px solid var(--filet);padding-top:14px}dt{font-weight:800}dd{marg
 @media(max-width:620px){.rec-grille{grid-template-columns:minmax(0,1fr)}}
 #entete:has(.rec-liste:hover) #cadre-market,#entete:has(.rec-liste:focus-within) #cadre-market{z-index:30}
 /* phone: core features first */
-.conf-pied,.coeur{display:none}.app-ok [data-app]{display:none!important}.filtres>summary{display:none}
+.conf-pied,.coeur{display:none}.app-ok [data-app]:not(.app-ligne){display:none!important}.filtres>summary{display:none}
 #dapp .btn{display:block;width:100%;margin-top:10px;box-sizing:border-box}
 @media(min-width:621px){#menu li.mob{display:none}}
 @media(max-width:620px){
@@ -1563,7 +1563,7 @@ html:not([data-ui=v2]) .ouverture .inscription{display:none!important}
 @media(max-width:620px){.iv-liv:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) clamp(64px,24vw,96px);column-gap:12px;align-items:start}.iv-liv::after{display:none}.iv-liv>*{grid-column:1;min-width:0}.iv-liv>p:last-child{grid-column:1/-1}.iv-liv .iv-livimg{grid-column:2;grid-row:1/span 2;float:none;width:100%;margin:0}.iv-liv .iv-l>*{min-width:0;padding:8px 10px}.iv-liv .iv-cou b{overflow-wrap:anywhere}} /* phones: the picture gets its own column, so the delivery buttons can never run under it (owner, 16 Dec 2026) */
 /* « App » install button in the top bar, V1, V2 and V3 (owner, 16 Dec 2026); hidden inside the installed app */
 .app-btn{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:40px;padding:0 13px 0 10px;border:0;border-radius:99px;background:#f7c934;color:#032F17;font:800 15px/1 var(--titre,inherit);cursor:pointer}.app-btn svg{width:18px;height:18px}.app-btn:hover{background:#ffd84d}
-.app-ok .app-btn,body.app-ok [data-app]{display:none!important}
+.app-ok .app-btn:not(.app-ligne),body.app-ok [data-app]:not(.app-ligne){display:none!important} /* the phone's « Installer l’app » line always shows (owner, 26 Dec 2026) */
 @media(max-width:380px){.app-btn{gap:3px;padding:0 9px 0 7px;font-size:14px}}
 .app-btn img{width:30px;height:30px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff}.app-btn{padding-left:5px} /* « logo + App »: the mascot instead of the arrow (owner, 16 Dec 2026) */ /* 360 px phones: the App button fitted 2 px past the edge on V2/V3 Business and basket (16 Dec 2026) */
 .eqc .champs.pers-haut{display:block;margin:18px 0 0;max-width:220px}.eqc .champs.pers-haut select{min-height:46px;font-size:16px} /* « Personnes » above the budget (owner, 16 Dec 2026) */

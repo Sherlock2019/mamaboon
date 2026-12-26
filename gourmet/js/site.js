@@ -930,19 +930,20 @@
   let appLance = false;
   function lancerApp() {
     if (appLance) return; appLance = true;
-    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) { document.body.classList.add('app-ok'); return; }
+    const dedans = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone; if (dedans) document.body.classList.add('app-ok');
     const K = 'mbg-app-offre', recent = () => { try { return Date.now() - (+localStorage.getItem(K) || 0) < 7 * 864e5; } catch { return true; } };
-    document.addEventListener('click', async e => { if (e.target.closest('[data-app]') || !invite || recent()) return; const i = invite; invite = null;
+    document.addEventListener('click', async e => { if (dedans || e.target.closest('[data-app]') || !invite || recent()) return; const i = invite; invite = null;
       try { await i.prompt(); localStorage.setItem(K, String(Date.now())); } catch { /* the browser refused: try again on a later visit */ } }, true);
     /* owner, 16 Dec 2026: an « App » button in the top bar of V1, V2 and V3. The browser's install window when it allows one, else the steps for this phone */
     document.addEventListener('click', async e => { if (!e.target.closest('[data-app]')) return; e.preventDefault();
       if (invite) { const i = invite; invite = null; try { const r = await i.prompt(); if (r?.outcome !== 'dismissed') return; } catch { /* show the steps */ } }
       const n = navigator.userAgent, en = LANGUE === 'en', T = (f, x) => en ? x : f, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), samsung = /SamsungBrowser/.test(n);
-      const etapes = ios ? [T('Ouvrez ce site dans Safari.', 'Open this site in Safari.'), T('Touchez Partager (le carré avec une flèche).', 'Tap Share (the square with an arrow).'), T('Touchez « Sur l’écran d’accueil », puis Ajouter.', 'Tap “Add to Home Screen”, then Add.')]
+      const la = dedans || document.body.classList.contains('app-ok'); /* already installed: say so (owner wants the button there too, 26 Dec 2026) */
+      const etapes = la ? [] : ios ? [T('Ouvrez ce site dans Safari.', 'Open this site in Safari.'), T('Touchez Partager (le carré avec une flèche).', 'Tap Share (the square with an arrow).'), T('Touchez « Sur l’écran d’accueil », puis Ajouter.', 'Tap “Add to Home Screen”, then Add.')]
         : samsung ? [T('Touchez ☰ en bas à droite.', 'Tap ☰ at the bottom right.'), T('Touchez « Ajouter la page à », puis « Écran d’accueil ».', 'Tap “Add page to”, then “Home screen”.')]
         : [T('Touchez ⋮ en haut à droite de Chrome.', 'Tap ⋮ at the top right of Chrome.'), T('Touchez « Installer l’application » (ou « Ajouter à l’écran d’accueil »).', 'Tap “Install app” (or “Add to Home screen”).'), T('Confirmez : l’icône MamaBoon apparaît sur votre écran d’accueil.', 'Confirm: the MamaBoon icon appears on your home screen.')];
       let d = document.getElementById('dapp'); if (!d) { d = document.createElement('dialog'); d.id = 'dapp'; document.body.append(d); }
-      d.innerHTML = `<img src="assets/app-192.png" width="84" height="84" alt=""><h2>${T('L’app MamaBoon', 'The MamaBoon app')}</h2><ol>${etapes.map(x => `<li>${x}</li>`).join('')}</ol><button type="button" class="btn lime" data-fermer>${T('Compris', 'Got it')}</button>`;
+      d.innerHTML = `<img src="assets/app-192.png" width="84" height="84" alt=""><h2>${T('L’app MamaBoon', 'The MamaBoon app')}</h2>${la ? `<p>${T('L’app est déjà installée sur ce téléphone.', 'The app is already installed on this phone.')}</p>` : `<ol>${etapes.map(x => `<li>${x}</li>`).join('')}</ol>`}<button type="button" class="btn lime" data-fermer>${T('Compris', 'Got it')}</button>`;
       d.querySelector('[data-fermer]').onclick = () => d.close(); d.showModal(); });
   }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {});
