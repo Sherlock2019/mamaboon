@@ -5,8 +5,8 @@
 import fs from 'node:fs'; import path from 'node:path';
 
 export const POIDS = 15e6, SON = /^\/api\/sons\/([0-9a-f]{24}\.(?:m4a|mp3))$/;
-export const DEFAUT = { video: true, lien: 'https://www.youtube.com/watch?v=OpwhrOUI84U', titre: 'la Chanson de MamaBoon', chanson: true, auto: true, src: 'assets/chanson/mamaboon.m4a', nom: 'Chanson MamaBoon' };
-const VIGNETTE = { OpwhrOUI84U: 'assets/chanson/video.webp' }, YT = process.env.MB_YOUTUBE || 'https://www.youtube.com';
+export const DEFAUT = { video: true, lien: 'https://www.youtube.com/watch?v=bkOJ0FdgdEY', titre: 'MamaBoon . faisons chanter Le meilleur de nos Saveurs', chanson: true, auto: true, src: 'assets/chanson/mamaboon.m4a', nom: 'Chanson MamaBoon' };
+const VIGNETTE = { bkOJ0FdgdEY: 'assets/chanson/semaine.webp', OpwhrOUI84U: 'assets/chanson/video.webp' }, YT = process.env.MB_YOUTUBE || 'https://www.youtube.com';
 export const reglage = s => ({ ...DEFAUT, ...(s.sons || {}) });
 
 /** The 11-character id in any YouTube address (watch, youtu.be, shorts, live, embed), or ''. */
