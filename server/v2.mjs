@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { CIBLES, adresse, etatBascule, ipPublique, ligne, script, verifierBascule } from './bascule.mjs';
 import { ferme, publique, refus, visible, heuresLe, DEPART, COORD } from './enseigne.mjs';
-import * as THEMES from './themes.mjs'; import * as CHANSON from './chanson.mjs';
+import * as THEMES from './themes.mjs'; import * as CHANSON from './chanson.mjs'; import * as DERNIERES from './dernieres.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const JOUR_MS = 864e5;
@@ -358,6 +358,7 @@ export function creerV2(C) {
     }
     /* Website Switch: the line pasted in the current WordPress site asks here on every page */
     if (m === 'GET' && p === '/api/bascule.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' }); res.end(script(C.BASE, s)); return true; }
+    if (m === 'GET' && p === '/api/v2/dernieres') { envoyer(DERNIERES.pub(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
       limite('cr' + ip, 300, 6e5); const b = existe(u.searchParams.get('b')), mode = ['livraison', 'entreprise'].includes(u.searchParams.get('mode')) ? u.searchParams.get('mode') : 'retrait';
@@ -435,6 +436,8 @@ export function creerV2(C) {
     if (m === 'GET' && p === '/api/admin/v2/bascule/verifier') { envoyer(await verifierBascule(C.BASE)); return true; }
     /* V1 top section (owner, 15 Dec 2026): 'etapes' = « Régalez-vous » on the right, no review card (default); 'carte' = with the review card */
     if (m === 'POST' && p === '/api/admin/v2/v1haut') { const b = await lireJson(req); if (!['etapes', 'carte'].includes(b.v)) throw new Err(400, 'Choix inconnu.'); sauver(x => { x.v1Haut = b.v; }); envoyer({ v1Haut: b.v }); return true; }
+    /* last orders card (owner, 26 Dec 2026): mockup or real orders, Admin › Site web › Site */
+    if (p === '/api/admin/v2/dernieres') { if (m === 'POST') { const n = DERNIERES.lire(await lireJson(req), Err); s = sauver(x => { x.dernieres = n; }); } envoyer(DERNIERES.etat(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
     /* seasonal themes (Jeff, 26 Dec 2026): Admin › Thèmes et fêtes */
     if (p === '/api/admin/v2/theme') { if (m === 'POST') { const n = THEMES.lire(await lireJson(req), Err); s = sauver(x => { x.theme = n; }); } envoyer(THEMES.etat(s, paris().date)); return true; }
     if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2', 'v3', 'v4'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }

@@ -1,0 +1,22 @@
+/* Last orders card of the home page (owner, 26 Dec 2026): mockup orders for now (gourmet/js/dernieres.js, each one labelled « Exemple »), real ones
+   once the owner turns the switch on: Admin › Site web › Site. Setting: s.dernieres = { reel }; nothing saved = mockup.
+   Real orders leave the server without anything about the customer: dish, shop, and how long ago in words (never « just ordered » for an old one). */
+const MAX = 12, JOURS_MAX = 7, HEURE = 36e5;
+export const reel = s => s.dernieres?.reel === true;
+const jour = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+/* a real order: not a test, not cancelled nor refunded, paid, or placed to be paid at the shop or on invoice */
+const vraie = o => !o.test && !['annulee', 'attente', 'panier'].includes(o.statut) && !o.rembourseLe && !!(o.payeLe || (!o.pos && ['boutique', 'facture'].includes(o.methode)));
+const quand = (t, maintenant) => maintenant - t <= HEURE ? 'instant' : jour(t) === jour(maintenant) ? 'jour' : jour(t) === jour(maintenant - 24 * HEURE) ? 'hier' : 'semaine';
+/** The latest real orders, newest first: one dish each, the dearest one; never alcohol. */
+export function liste(commandes, s, nomDe, maintenant = Date.now()) {
+  const l = [];
+  for (const o of commandes) {
+    const t = Date.parse(o.creeLe); if (!(t <= maintenant + 6e4) || maintenant - t > JOURS_MAX * 24 * HEURE || !vraie(o)) continue;
+    const p = (o.lignes || []).filter(x => !x.alcool && x.nom && x.cents > 0).sort((a, b) => b.cents - a.cents)[0], ville = nomDe(o.boutique); if (!p || !ville) continue;
+    const photo = s.produits?.[p.id]?.photo; l.push({ t, x: { id: String(p.id), plat: String(p.nom).slice(0, 60), ville, quand: quand(t, maintenant), ...(typeof photo === 'string' && photo ? { photo } : {}) } }); }
+  return l.sort((a, b) => b.t - a.t).slice(0, MAX).map(e => e.x); }
+let garde = null; /* the order files are read at most every 20 seconds */
+export function pub(toutes, s, nomDe) {
+  if (!reel(s)) return { reel: false }; if (!garde || Date.now() - garde.t > 2e4) garde = { t: Date.now(), l: liste(toutes(), s, nomDe) }; return { reel: true, liste: garde.l }; }
+export const etat = (toutes, s, nomDe) => { const l = liste(toutes(), s, nomDe); return { reel: reel(s), nb: l.length, liste: l, jours: JOURS_MAX }; };
+export function lire(b, Err) { if (typeof b?.reel !== 'boolean') throw new Err(400, 'Choix inconnu.'); garde = null; return { reel: b.reel }; }
