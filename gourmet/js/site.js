@@ -941,7 +941,7 @@
     if (!mobile) document.addEventListener('click', async e => { if (DEDANS || e.target.closest('[data-app]') || !invite || recent()) return; const i = invite; invite = null;
       try { await i.prompt(); memo(K, String(Date.now())); } catch { /* the browser refused: try again on a later visit */ } }, true);
     /* first visit on a phone; not on the kiosk, in the basket, on an order, nor for a link straight to a dish or a group */
-    const VU = 'mbg-app-vu', direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|ciel|lang|utm_.*|fbclid|gclid|source)$/.test(k));
+    const VU = 'mbg-app-vu', direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|promo|offre|boutique|annule|id|k|b|d|m|r|q|rayon|sous|apercu|dans|kiosque|caisse)$/.test(k));
     if (mobile && !DEDANS && !KIOSK && !direct && self === top && !['panier', 'commande'].includes(document.body.dataset.page) && !memo(VU)) su.then(() => setTimeout(() => {
       if (document.body.classList.contains('app-ok') || document.documentElement.dataset.p3 || document.getElementById('app-offre')) return;
       const o = document.createElement('section'); o.id = 'app-offre'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-labelledby', 'app-offre-t');

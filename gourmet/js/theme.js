@@ -7,8 +7,8 @@
   const A = `assets/themes/${T.id}-`, D = document, H = D.documentElement, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ACCUEIL = /^\/(index\.html)?$/.test(location.pathname), dit = (fr, en) => /^en/.test(H.lang) ? en : fr, el = (t, c, h = '') => { const e = D.createElement(t); e.className = c; e.innerHTML = h; return e; };
   const visible = e => !!e && e.getClientRects().length > 0, haut = r => r.top + scrollY;
-  /* a link straight to a dish, a group or an order opens on the ordering panel, not on the video */
-  const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(ui|theme|ciel|lang|utm_.*|fbclid|gclid|nouveau|source)$/.test(k));
+  /* a link straight to a dish, a group or an order opens on the ordering panel, not on the video. Only these names count: chat apps and networks add their own to every link (zarsrc, fbclid, igshid...) */
+  const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|promo|offre|boutique|annule|id|k|b|d|m|r|q|rayon|sous|apercu|dans|kiosque|caisse)$/.test(k));
   const S = T.diapos || [], P = S.length + 1; /* P = place of the ordering panel */
   let hero = null, diapos = [], points = null, cotes = null, bande = null, vue = S.length && ACCUEIL && !direct && !CALME ? 1 : P, garde = 0, glisse = null;
   const trouver = () => ACCUEIL ? D.querySelector('#contenu .v2-page>.v2-une,#contenu>#intro-v3') : null, cadre = () => diapos[vue - 1] || hero, dessus = () => ACCUEIL ? D.querySelector('.ms-haut') : null, sommet = () => dessus() || cadre();
@@ -37,14 +37,14 @@
 
   /* ── carousel ── */
   function aller(n, anime = true) {
-    if (!diapos.length) return; n = n < 1 ? P : n > P ? 1 : n; const change = n !== vue, sens = n > vue ? 100 : -100, avant = cadre().getBoundingClientRect(); vue = n; attend = false; clearTimeout(garde);
+    if (!diapos.length) return; n = n < 1 ? P : n > P ? 1 : n; const change = n !== vue, sens = n > vue ? 100 : -100, avant = cadre().getBoundingClientRect(), repere = hero.nextElementSibling, y0 = repere?.getBoundingClientRect().top; vue = n; attend = false; clearTimeout(garde);
     diapos.forEach((d, i) => { d.classList.toggle('th-hors', i !== n - 1); if (i !== n - 1) d.querySelector('video')?.pause(); }); hero.classList.toggle('th-hors', n !== P);
     points.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-current', String(+b.dataset.d === n)));
     const v = video(); if (v) { if (change) { if (v.ended) v.load(); else try { v.currentTime = 0; } catch { /* not loaded yet */ } } jouer(v); veiller(v, -1); } else if (n !== P) garde = setTimeout(() => aller(n + 1), S[n - 1].duree * 1000);
     const suivante = n !== P && diapos[n]?.querySelector('video'); if (suivante) suivante.preload = 'auto'; /* the next one gets ready */
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${sens}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
-    if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
+    if (avant.bottom < 0) scrollBy({ top: repere ? repere.getBoundingClientRect().top - y0 : cadre().getBoundingClientRect().height - avant.height, behavior: 'instant' }); /* already reading further down: the page does not jump */
     if (n === P) prevoir(600); /* once through, then the panel stays (owner, 26 Dec 2026): the video on top starts, js/chanson.js */ else arreter(true); /* Mama only flies once the Santa video is over, never over it (owner, 26 Dec 2026, evening) */ D.dispatchEvent(new Event('mb-vue')); /* js/chanson.js */
   }
   /* videos start with their sound (Jeff, 26 Dec 2026). A browser may refuse sound before the first touch of the page: then the video starts muted and
