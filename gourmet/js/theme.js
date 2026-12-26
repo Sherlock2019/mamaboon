@@ -95,7 +95,7 @@
     if (!cotes) { cotes = el('div', 'th-cotes', '<img alt=""><img alt="">'); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
     const film = W < 700 ? null : dessus()?.querySelector('.ms-place'), r = (film || cadre()).getBoundingClientRect(), k = film ? Math.min(1, (r.height + 86) / 405) : 1, /* round the video on top, not lower than it */ y = haut(r), [g, d] = cotes.children, bordD = T.id === 'tet' ? 205 : 102, largD = T.id === 'tet' ? 470 : 473, m = Math.min(r.left, W - r.right), coin = m < 90;
     /* round the smaller video: whole branches; the others have a rectangle cut out, made for a panel that fills it (owner, 26 Dec 2026: no square) */
-    const entier = film && T.id !== 'tet' ? '-entier' : ''; for (const [i, c] of [[g, 'gauche'], [d, 'droite']]) { const s = `${A}${c}${entier}.webp`; if (i.getAttribute('src') !== s) i.src = s; }
+    const entier = film && T.id !== 'tet' ? '-entier' : ''; for (const [i, c] of [[g, 'gauche'], [d, 'droite']]) { const s = `${A}${c}${entier}${H.dataset.ciel === 'nuit' ? '-nuit' : ''}.webp`; /* -nuit: without the shadow made for a cream page */ if (i.getAttribute('src') !== s) i.src = s; }
     const sg = coin ? .42 : Math.min(k, r.left / 290), sd = W < 700 ? .27 : coin ? .42 : Math.min(k, (W - r.right) / (largD - bordD - 30));
     cotes.classList.toggle('th-coin', coin); cotes.style.height = y + 480 + 'px'; g.hidden = coin && W < 1000; d.hidden = W < 700 && vue !== P;
     Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });

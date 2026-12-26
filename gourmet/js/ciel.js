@@ -1,0 +1,22 @@
+/* The page's background follows the visitor's own clock (owner, 26 Dec 2026): morning, day, evening, night; dark with stars and a moon at night. Home page, every version.
+   Loaded in the head, before the page is drawn, so that it never flashes. Colours: css/site.css (.ci). Switch: Admin › Thèmes et fêtes (server/themes.mjs sends MB_CIEL = false).
+   To see one: ?ciel=aube, jour, soir or nuit. */
+(() => {
+  const D = document, H = D.documentElement, u = new URLSearchParams(location.search), voulu = u.get('ciel'), PHASES = ['aube', 'jour', 'soir', 'nuit'];
+  if (!/^\/(index\.html)?$/.test(location.pathname) || /(^|\.)kiosk\./i.test(location.hostname) || u.get('kiosque') === '1' || (window.MB_CIEL === false && !PHASES.includes(voulu))) return;
+  /* tick box under the clock (owner, same day, red box): unticked, the page keeps its day look; the choice is remembered */
+  const CLE = 'mb-ciel'; let suivi = true; try { suivi = localStorage.getItem(CLE) !== '0'; } catch { /* private window */ }
+  const phase = () => { if (!suivi || (window.MB_UI !== 'v2' && innerWidth < 1000)) return 'jour'; /* V1 in a narrow window writes everything straight on the page */ if (PHASES.includes(voulu)) return voulu; const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 6 || h >= 19.5 ? 'nuit' : h < 8.5 ? 'aube' : h < 17 ? 'jour' : 'soir'; };
+  const regler = () => { const p = phase(); if (H.dataset.ciel !== p) { H.dataset.ciel = p; dispatchEvent(new Event('resize')); /* js/theme.js: garlands of the night */ } }; regler(); setInterval(regler, 30000); D.addEventListener('visibilitychange', regler);
+  /* stars: always at the same places, in two groups that twinkle in turn */
+  const etoiles = (n, s) => { let l = '', a = s; const r = () => (a = (a * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const t = .5 + r() * r() * 1.500; l += `<circle cx="${(r() * 1600).toFixed(0)}" cy="${(r() * 900).toFixed(0)}" r="${t.toFixed(1)}" fill="${r() < .2 ? '#ffe9b0' : '#fff'}" opacity="${(.45 + r() * .55).toFixed(2)}"/>`; } return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">${l}</svg>`; };
+  const poser = () => { const c = D.createElement('div'); c.className = 'ci'; c.setAttribute('aria-hidden', 'true'); c.innerHTML = etoiles(110, 7) + etoiles(70, 99) + '<svg class="ci-l" viewBox="0 0 100 100"><defs><radialGradient id="ci-a" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fffbe6"/><stop offset="1" stop-color="#f3d88a"/></radialGradient></defs><path d="M62 8A44 44 0 1 0 92 66 36 36 0 0 1 62 8Z" fill="url(#ci-a)"/></svg>'; D.body.prepend(c); caser(); for (const e of ['resize', 'load', 'mb-place']) addEventListener(e, caser); setInterval(() => { if (!l.isConnected) caser(); }, 1000); new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] }); };
+  const l = D.createElement('label'); l.className = 'ci-c'; l.hidden = true; l.innerHTML = '<input type="checkbox"><span></span>'; const [k, mot] = l.children; k.checked = suivi;
+  const mots = () => { const en = /^en/.test(H.lang); mot.textContent = en ? 'Theme at your time' : 'Thème à votre heure'; l.title = en ? 'The background follows your local time: morning, day, evening, night' : 'Le fond suit votre heure locale : matin, jour, soir, nuit'; };
+  k.onchange = () => { suivi = k.checked; try { localStorage.setItem(CLE, suivi ? '1' : '0'); } catch { /* private window */ } regler(); };
+  /* in the menu bar, between the edge of the screen and the first link; computers only */
+  function caser() {
+    const n = [...D.querySelectorAll('.v2-nav,.menu,#menu')].find(e => e.getClientRects().length), premier = n && [...n.querySelectorAll('a')].find(a => a.getClientRects().length); l.hidden = !premier || H.clientWidth < 1000; if (l.hidden) return; mots(); if (l.parentNode !== n) n.append(l); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+    const a = n.getBoundingClientRect(), libre = premier.getBoundingClientRect().left - 14, w = l.offsetWidth; l.hidden = w + 6 > libre; if (l.hidden) return; const h = D.querySelector('.hl:not([hidden])')?.getBoundingClientRect(), x = h ? h.left + h.width / 2 - w / 2 : 16; l.style.left = Math.round(Math.max(6, Math.min(x, libre - w)) - a.left) + 'px'; l.style.top = Math.round((a.height - l.offsetHeight) / 2) + 'px'; }
+  D.body ? poser() : D.addEventListener('DOMContentLoaded', poser);
+})();

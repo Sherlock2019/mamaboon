@@ -15,9 +15,11 @@ window.mbAdminThemes = async A => {
           <label>Force au départ<select name="force">${['Légère', 'Forte', 'Tempête'].map((n, i) => `<option value="${i + 1}"${E.force === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="bascule"><input type="checkbox" name="curseur"${E.curseur ? ' checked' : ''}> Curseur pour les visiteurs : aucune, légère, forte, tempête</label>
           <label class="bascule"><input type="checkbox" name="bonshommes"${E.bonshommes ? ' checked' : ''}> Bonshommes de neige</label></fieldset>
+        <label class="bascule"><input type="checkbox" name="ciel"${E.ciel ? ' checked' : ''}> Fond de l’accueil selon l’heure du visiteur : matin, jour, soir, nuit</label>
+        <p class="aide">Voir : ${[['aube', 'matin'], ['jour', 'jour'], ['soir', 'soir'], ['nuit', 'nuit']].map(([c, n]) => `<a href="/?ciel=${c}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}</p>
         <p class="aide">La carte des dernières commandes se règle dans l’onglet Site.</p>
         <p class="rang"><button class="btn lime">Enregistrer</button></p></form>
         <p class="aide">Voir sans rien changer pour vos clients : ${E.liste.map(t => `<a href="/?theme=${t.id}" target="_blank" rel="noopener">${esc(t.nom)}</a>`).join(' · ')} · <a href="/?theme=off" target="_blank" rel="noopener">fin de l’aperçu</a></p></section>`);
-    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
+    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
   dessiner();
 };
