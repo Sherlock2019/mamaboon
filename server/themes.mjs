@@ -1,6 +1,6 @@
 /* Seasonal themes (Jeff, 26 Dec 2026): Christmas, New Year and Tet decorations on the public site, chosen in Admin › Thèmes et fêtes.
    Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, video, musique, neige, force, curseur, bonshommes, ciel }. Without a saved setting: automatic, everything on, light snow.
-   Winter themes (hiver) carry the snow and the snowmen: neige = strength at the start (0 none, 1 light, 2 strong, 3 storm), curseur = the visitor's slider (js/neige.js, js/bonshommes.js).
+   Winter themes (hiver) carry the snow and the snowmen: neige = strength at the start (0 none, 1 light, 2 strong, 3 storm), curseur = the visitor's slider, Christmas theme only (js/neige.js, js/bonshommes.js).
    The active theme is sent with /api/ui.js; the drawing is in gourmet/js/theme.js, gourmet/css/theme.css and gourmet/assets/themes/<id>-*.
    To add an event: one line in THEMES, its dates in periodes(), and its pictures (gauche, droite, entete, vol). */
 import { diapos } from './carrousel.mjs';
@@ -25,7 +25,7 @@ export const auCalendrier = date => (periodes(+date.slice(0, 4)).find(([, de, a]
 export const prochaine = (id, date) => { const an = +date.slice(0, 4), [, du, au] = [...periodes(an), ...periodes(an + 1)].filter(([k, , a]) => k === id && a >= date).sort((x, y) => x[1] < y[1] ? -1 : 1)[0]; return { du, au }; };
 const reglage = s => ({ choix: 'auto', vol: true, video: true, musique: true, neige: true, force: 1, curseur: true, bonshommes: true, ciel: true, ...(s.theme || {}) });
 /* id null = no theme: the carousel alone. diapos = its slides (carrousel.mjs); the ♪ button sits on the carousel */
-const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l, ...(id && THEMES[id].hiver ? { neige: r.neige ? r.force : 0, curseur: r.neige && r.curseur, bonshommes: r.bonshommes } : {}) }; };
+const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l, ...(id && THEMES[id].hiver ? { neige: r.neige ? r.force : 0, curseur: id === 'noel' && r.neige && r.curseur, bonshommes: r.bonshommes } : {}) }; };
 /** The theme shown today, or null. */
 export function actif(s, date) { const r = reglage(s), id = r.choix === 'auto' ? auCalendrier(date) : r.choix; return Object.hasOwn(THEMES, id || '') ? vue(id, r, s) : null; }
 const seul = s => { const v = vue(null, reglage(s), s); return v.video ? v : null; };
