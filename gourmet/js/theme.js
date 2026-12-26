@@ -93,7 +93,7 @@
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', `<img alt="" src="${A}gauche.webp"><img alt="" src="${A}droite.webp">`); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
-    const film = W < 700 ? null : dessus()?.querySelector('.ms-cadre'), r = (film || cadre()).getBoundingClientRect(), k = film ? Math.min(1, (r.height + 86) / 405) : 1, /* round the video on top, not lower than it */ y = haut(r), [g, d] = cotes.children, bordD = T.id === 'tet' ? 205 : 102, largD = T.id === 'tet' ? 470 : 473, m = Math.min(r.left, W - r.right), coin = m < 90;
+    const film = W < 700 ? null : dessus()?.querySelector('.ms-place'), r = (film || cadre()).getBoundingClientRect(), k = film ? Math.min(1, (r.height + 86) / 405) : 1, /* round the video on top, not lower than it */ y = haut(r), [g, d] = cotes.children, bordD = T.id === 'tet' ? 205 : 102, largD = T.id === 'tet' ? 470 : 473, m = Math.min(r.left, W - r.right), coin = m < 90;
     const sg = coin ? .42 : Math.min(k, r.left / 290), sd = W < 700 ? .27 : coin ? .42 : Math.min(k, (W - r.right) / (largD - bordD - 30));
     cotes.classList.toggle('th-coin', coin); cotes.style.height = y + 480 + 'px'; g.hidden = coin && W < 1000; d.hidden = W < 700 && vue !== P;
     Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
