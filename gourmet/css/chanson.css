@@ -18,8 +18,13 @@ dialog.ms-grand{width:min(1100px,94vw);max-width:none;max-height:none;margin:aut
 .ms-grand iframe{display:block;width:100%;height:auto;max-height:78vh;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}.ms-grand p{margin:10px 0 0;text-align:center}.ms-grand a{display:inline-block;padding:10px;color:#fff;font-weight:700}
 .ms-fermer{display:grid;place-items:center;width:48px;height:48px;margin:0 0 10px auto;border:0;border-radius:50%;background:#f7c934;color:#032F17;font:800 20px/1 var(--titre);cursor:pointer}
 /* at the sides of the panel, under the baubles */
-.ms-bords{position:absolute;top:0;left:0;z-index:4;width:0;height:0}.ms-bords>*{position:absolute;box-shadow:0 8px 22px #032f1740}.ms-bords .ms-chanson{grid-template:auto 1fr/36px minmax(0,1fr);gap:2px 8px;padding:7px 9px 7px 8px}.ms-bords .ms-jouer{grid-row:1/3;width:36px;height:36px}.ms-bords .ms-titre{grid-column:2;grid-row:1;font-size:clamp(10.500px,calc(5.500px + .32vw),13px)}.ms-bords .ms-onde{grid-column:2;grid-row:2;gap:1px;height:26px}.ms-bords .ms-temps{display:none}
-/* last place of the row of videos */
-.th-yt .ms-video{display:block;width:100%;height:100%;border-radius:20px}.th-yt .ms-video .ms-rond{top:50%;width:64px;height:64px}.th-yt .ms-rond svg{width:32px;height:32px}.th-yt .ms-mot{padding:26px 10px 14px;font-size:18px}
-@media(max-width:699px){.th-yt .ms-video{border-width:0;border-radius:0}}
-@media print{.ms,.ms-bords{display:none}}
+.ms-bords{position:absolute;top:0;left:0;z-index:4;width:0;height:0}.ms-bords>*{position:absolute;box-shadow:0 8px 22px #032f1740}
+/* the song alone, right of the logo: 246 x 69 px, where Jeff drew it */
+@media(min-width:700px){.ms:not(:has(.ms-video)){flex:0 1 246px;align-self:flex-start;height:69px;margin:11px 0 0 clamp(0px,calc(100% - 434px),147px)}.ms:not(:has(.ms-video)) .ms-chanson{grid-template:auto 1fr/40px minmax(0,1fr);gap:2px 9px;padding:7px 10px 7px 9px}.ms:not(:has(.ms-video)) .ms-jouer{grid-row:1/3;width:40px;height:40px}.ms:not(:has(.ms-video)) .ms-titre{grid-column:2;grid-row:1;font-size:13.500px}.ms:not(:has(.ms-video)) .ms-onde{grid-column:2;grid-row:2;gap:1px;height:28px}.ms:not(:has(.ms-video)) .ms-temps{display:none}}
+/* « Notre histoire en chanson » (video of the week) at the top, above the carousel */
+.ms-haut{display:flex;justify-content:center;margin-bottom:30px}.ms-haut~.v2-une,.ms-haut~#intro-v3,.ms-haut~.th-diapo{margin-top:0!important}
+.ms-haut .ms-video{display:block;flex:none;width:min(100%,max(380px,60vh));height:auto;border-radius:20px;text-align:left}.ms-haut img{height:auto;aspect-ratio:16/9}.ms-haut .ms-film{bottom:auto;aspect-ratio:16/9}.ms-haut .ms-film iframe{top:0;left:0;width:100%;height:100%;transform:none}
+.ms-haut .ms-rond{top:calc(50% - 25px);width:64px;height:64px}.ms-haut .ms-rond svg{width:32px;height:32px}.ms-haut .ms-vit .ms-rond,.ms-haut .ms-vit.ms-video .ms-rond{display:none}
+.ms-haut .ms-mot{position:static;display:flex;align-items:center;height:50px;padding:0 16px;background:none;font-size:clamp(14px,1.97vh,18px);text-align:left}.ms-voix{display:none}.ms-haut .ms-vit .ms-voix{position:absolute;right:8px;bottom:6px;display:flex;align-items:center;gap:6px;height:38px;padding:0 11px;border-radius:12px;background:#f7c934;color:#032F17;font:800 clamp(13px,1.58vh,14.500px)/1 var(--titre)}
+@media(max-width:699px){.ms-haut{margin-bottom:0}.ms-haut .ms-video{width:100%;border-width:0;border-radius:0}.ms-haut .ms-mot{padding:0 12px;font-size:clamp(13px,4.1vw,17px)}.ms-haut .ms-vit .ms-voix{padding:0 10px;font-size:13px}}
+@media print{.ms,.ms-haut,.ms-bords{display:none}}
