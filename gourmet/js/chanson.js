@@ -4,7 +4,8 @@
    Loaded by /api/ui.js (server/chanson.mjs); edited in Admin › Site web › Site.
    Both start by themselves. Sound (Jeff, 26 Dec 2026: on by itself for both videos): they take turns, the Christmas clip while it shows, the video
    on top the rest of the time, as soon as the browser allows sound; the song plays when it is asked for, or when the video cannot sound.
-   Under the video: pause, back to the start, full screen, sound.
+   Under the video: pause, back to the start, full screen, sound. A click on the picture, or the full screen button, opens it full screen with all the
+   controls of YouTube and its link, from the same place.
    A browser may refuse sound before the visitor's first touch: it then starts at that touch. One sound at a time: the song, the radio,
    the Christmas music or the sound of a carousel video. The song makes way for a carousel video with its
    sound, and goes on when the ordering panel is back. */
@@ -19,7 +20,7 @@
   const el = (t, c, h = '') => { const e = D.createElement(t); e.className = c; e.innerHTML = h; return e; }, TRI = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l13-7.500z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 4.500h4.500v15H6zM13.500 4.500H18v15h-4.500z"/></svg>';
   const cartes = el('div', 'ms', (N ? `<button type="button" class="ms-video"><img alt="" width="480" height="270"><span class="ms-film"></span><span class="ms-rond">${TRI}</span><span class="ms-mot"></span></button>` : '') + (M.chanson ? `<div class="ms-chanson" role="group"><b class="ms-titre"></b><button type="button" class="ms-rond ms-jouer">${TRI}</button><span class="ms-onde">${FORME.map(h => `<i style="height:${h}%"></i>`).join('')}<input type="range" min="0" max="1000" value="0"></span><small class="ms-temps">0:00</small></div>` : ''));
   const bords = el('div', 'ms-bords'), V = cartes.querySelector('.ms-video'), C = cartes.querySelector('.ms-chanson'); let vuV = true;
-  const rangee = V && !direct ? el('section', 'ms-haut', `<h2 class="ms-nom"></h2><div class="ms-cadre">${N > 1 ? `<button type="button" class="ms-f ms-av">‹</button><button type="button" class="ms-f ms-ap">›</button><span class="ms-pts" aria-hidden="true">${LISTE.map(() => '<i></i>').join('')}</span>` : ''}<div class="ms-barre"><button type="button" class="ms-c ms-pause"></button><button type="button" class="ms-c ms-debut"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 5h2.500v14H5zM19 5v14L8.500 12z"/></svg></button><button type="button" class="ms-c ms-plein"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.500" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button type="button" class="ms-son"></button></div></div>`) : null, boite = rangee?.lastChild;
+  const rangee = V && !direct ? el('section', 'ms-haut', `<div class="ms-cadre">${N > 1 ? `<button type="button" class="ms-f ms-av">‹</button><button type="button" class="ms-f ms-ap">›</button><span class="ms-pts" aria-hidden="true">${LISTE.map(() => '<i></i>').join('')}</span>` : ''}<div class="ms-barre"><button type="button" class="ms-c ms-pause"></button><button type="button" class="ms-c ms-debut"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 5h2.500v14H5zM19 5v14L8.500 12z"/></svg></button><button type="button" class="ms-c ms-plein"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.500" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><h2 class="ms-nom"></h2><button type="button" class="ms-son"></button></div></div>`) : null, boite = rangee?.lastChild;
   for (const x of [cartes, bords]) x.setAttribute('data-brut', ''); const $ = q => cartes.querySelector(q) || bords.querySelector(q) || (V?.matches(q) ? V : V?.querySelector(q));
 
   /* ── song ── */
@@ -38,7 +39,7 @@
   function seule() {
     if (voix || joue() || !panneau() || radioJoue() || D.hidden || D.querySelector('dialog[open]')) return;
     if (veutV && pauseV) return; if (veutV && permis()) { if (filme()) return parler(true); clearTimeout(secours); secours = setTimeout(() => { if (!voix && !filme() && !pauseV && panneau() && !radioJoue() && !D.hidden && !D.querySelector('dialog[open]') && veut && !finie && son?.paused) jouer(); }, 6000); return; }
-    if (veut && !finie && son?.paused) jouer(veutV); }
+    if (veutV && (X().src || X().film)) return; /* the video asks for the sound itself: never the song first */ if (veut && !finie && son?.paused) jouer(veutV); }
   if (M.chanson) {
     son = new Audio(); son.preload = 'metadata'; son.volume = .6; son.src = M.chanson; const t0 = Number(lu(sessionStorage, OU)); if (t0 > 0) son.addEventListener('loadedmetadata', () => { if (t0 < son.duration - 5 && son.currentTime < 1) son.currentTime = t0; }, { once: true });
     for (const e of ['play', 'pause', 'loadedmetadata']) son.addEventListener(e, dessin);
@@ -55,29 +56,33 @@
     D.addEventListener('play', e => { if (e.target === radio()) taire(true); }, true);
     D.addEventListener('visibilitychange', () => { if (D.hidden) { retour = joue(); if (retour) son.pause(); } else if (retour) { retour = false; if (!radioJoue()) jouer(); } }); }
 
-  /* ── video: it plays by itself, silently (the picture stays until YouTube really plays). On top, a click gives it its sound in its frame, another one
-     takes it away (Jeff, 26 Dec 2026); in the small card, or if the browser stops it, it opens large with its sound ── */
-  const HAUT = 'mb-video-haut', permis = () => navigator.userActivation?.hasBeenActive !== false, filme = () => !!film && V.classList.contains('ms-vit'); let secours = 0, main = false, pauseV = false;
-  veutV = !!rangee && M.auto && !sobre && lu(sessionStorage, HAUT) !== '0'; if (rangee && lu(sessionStorage, HAUT) === '0') veut = false;
-  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,.ms-bords,a,.radio,.th-son,.th-note')) return; if (rangee && V.getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
+  /* ── video: it plays by itself, silently (the picture stays until YouTube really plays). A click opens it full
+     screen with its sound (owner, 26 Dec 2026), in a large window where the browser has no full screen (iPhone) ── */
+  /* sound always on at each page load (owner, 26 Dec 2026): asked for at once, and at the first touch when the browser refuses; a cut lasts for this page only */
+  let libre = false; const permis = () => libre || navigator.userActivation?.hasBeenActive !== false, filme = () => !!film && V.classList.contains('ms-vit'); let secours = 0, main = false, pauseV = false;
+  veutV = !!rangee && M.auto && !sobre;
+  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,.ms-bords,a,.radio,.th-son,.th-note')) return; if (rangee && boite.querySelector('.ms-son').getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
   const adresse = (id, o) => `${YT}/embed/${id}?${new URLSearchParams({ playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, ...o })}`, cadre = (src, titre) => { const f = D.createElement('iframe'); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = titre; f.src = src; return f; };
-  let film = null, pret = false, voix = false, etat = -1;
+  let film = null, pret = false, voix = false, etat = -1, tps = 0; /* tps = where the YouTube preview is, in seconds */
   const dire = o => film?.contentWindow?.postMessage(JSON.stringify(o), YT), ordre = f => film?.tagName === 'VIDEO' ? { pauseVideo: () => film.pause(), playVideo: () => film.play().catch(() => {}), mute: () => { film.muted = true; }, unMute: () => { film.muted = false; } }[f]() : dire({ event: 'command', func: f, args: [] });
   function apercu() {
     if (!N || sobre || !pret || !V.isConnected) return; if (pauseV || (!vuV && !voix) || D.querySelector('dialog.ms-grand')) return ordre('pauseVideo');
     if (film?.isConnected) return ordre('playVideo');
-    const x = X(); if (x.src) { /* uploaded MP4 */
-      const f = film = D.createElement('video'); Object.assign(f, { muted: true, playsInline: true, loop: N === 1, preload: 'auto', volume: .8, tabIndex: -1, src: innerWidth < 700 && x.leger || x.src }); f.onplaying = () => { if (f === film) { etat = 1; V.classList.add('ms-vit'); seule(); } }; f.onpause = () => { if (f === film && !f.ended) etat = 2; };
-      f.onended = () => { if (f === film) montrer(ici + 1); }; f.onerror = () => { if (N > 1) setTimeout(() => { if (f === film) montrer(ici + 1); }, 3000); }; $('.ms-film').replaceChildren(f); return ordre('playVideo'); }
+    const x = X(); if (x.src || x.film) { /* MP4 of the site: uploaded, or our copy of a YouTube clip */
+      const f = film = D.createElement('video'); Object.assign(f, { muted: true, playsInline: true, loop: N === 1, poster: x.affiche || '', preload: 'auto', volume: .8, tabIndex: -1, src: innerWidth < 700 && x.leger || x.film || x.src }); f.onplaying = () => { if (f === film) { etat = 1; V.classList.add('ms-vit'); seule(); } }; f.onpause = () => { if (f === film && !f.ended) etat = 2; };
+      f.onended = () => { if (f === film) montrer(ici + 1); }; f.onerror = () => { if (N > 1) setTimeout(() => { if (f === film) montrer(ici + 1); }, 3000); }; $('.ms-film').replaceChildren(f); if (!veutV || permis() || !panneau() || radioJoue()) return ordre('playVideo');
+      f.muted = false; return f.play().then(() => { libre = true; if (f === film && !voix) parler(true); }, () => { if (f !== film || voix) return; f.muted = true; ordre('playVideo'); }); }
     film = cadre(adresse(x.yt, { autoplay: 1, mute: 1, controls: 0, ...(N === 1 ? { loop: 1, playlist: x.yt } : {}), disablekb: 1, fs: 0, iv_load_policy: 3 }), dit('Aperçu de la vidéo', 'Video preview')); film.tabIndex = -1; film.setAttribute('aria-hidden', 'true');
     film.onload = () => { V.classList.remove('ms-vit'); dire({ event: 'listening', id: 1, channel: 'widget' }); }; $('.ms-film').replaceChildren(film); }
   /* the top carousel goes round (Jeff, 26 Dec 2026): the next video at the end of this one or after its time; never while somebody listens to it
      (sound asked for, full screen) or has paused it, under somebody's hand, or out of sight */
+  /* no automatic subtitles from YouTube over the lyrics (owner, 26 Dec 2026); the visitor can still turn them on in full screen */
+  const sansTitres = f => { for (const args of [['captions'], ['cc']]) f?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'unloadModule', args }), YT); };
   let minute = 0, geste = 0;
   function montrer(n) {
-    const sens = n < ici ? -40 : 40; couper(); main = pauseV = false; film?.remove(); film = null; etat = -1; ici = (n + N) % N; V.classList.remove('ms-vit'); image(); mots(); if (!sobre) V.animate([{ transform: `translateX(${sens}px)`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    apercu(); rouler(); }
-  function rouler(ms) { clearTimeout(minute); if (N < 2 || sobre || !rangee) return; minute = setTimeout(() => { if (main || pauseV || plein() || !vuV || D.hidden || !V.isConnected || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return rouler(3000); montrer(ici + 1); }, ms || X().duree * 1000); }
+    const sens = n < ici ? -40 : 40; couper(); main = pauseV = false; film?.remove(); film = null; etat = -1; tps = 0; ici = (n + N) % N; V.classList.remove('ms-vit'); image(); mots(); if (!sobre) V.animate([{ transform: `translateX(${sens}px)`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    apercu(); seule(); rouler(); }
+  function rouler(ms) { clearTimeout(minute); if (N < 2 || sobre || !rangee) return; minute = setTimeout(() => { if (main || pauseV || !vuV || D.hidden || !V.isConnected || Date.now() - geste < 4000 || D.querySelector('dialog[open]')) return rouler(3000); montrer(ici + 1); }, ms || X().duree * 1000); }
   const image = () => { V.querySelector('img').src = X().affiche || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };
   if (rangee && N > 1) {
     boite.querySelector('.ms-av').onclick = () => montrer(ici - 1); boite.querySelector('.ms-ap').onclick = () => montrer(ici + 1); for (const e of ['pointermove', 'pointerdown', 'touchstart']) boite.addEventListener(e, () => { geste = Date.now(); }, { passive: true });
@@ -88,36 +93,34 @@
     const f = film; setTimeout(() => { if (f === film && etat === 2 && !D.hidden) rate(); }, 1500);
     setTimeout(() => { if (f === film && etat !== 1 && etat !== 3 && !D.hidden) rate(); }, 7000); } /* sound refused in the frame (some phones) */
   /* what the sound button says: on = this video sounds, or will when its turn comes */
-  const allume = () => voix || (veutV && permis() && !joue() && !radioJoue()), plein = () => !!boite && (D.fullscreenElement || D.webkitFullscreenElement) === boite;
+  const allume = () => voix || (veutV && permis() && !joue() && !radioJoue());
   function bouton() {
-    if (!film) return grand(); if (V.getAttribute('aria-pressed') === 'true') { veut = veutV = main = false; garder(sessionStorage, HAUT, '0'); window.MB_THEME_API?.taire(); couper(); return mots(); }
-    veutV = main = true; pauseV = false; garder(sessionStorage, HAUT, '1'); parler(); }
+    if (!film) return grand(); if (boite.querySelector('.ms-son').getAttribute('aria-pressed') === 'true') { veut = veutV = main = false; window.MB_THEME_API?.taire(); couper(); return mots(); }
+    veutV = main = true; pauseV = false; parler(); }
   function lire() { pauseV = false; if (veutV) parler(); else { apercu(); mots(); } }
   function arreter() { pauseV = true; couper(); apercu(); mots(); }
   function debut() { if (!film) return grand(); if (film.tagName === 'VIDEO') film.currentTime = 0; else dire({ event: 'command', func: 'seekTo', args: [0, true] }); lire(); }
-  function ecran() {
-    if (plein()) return (D.exitFullscreen || D.webkitExitFullscreen).call(D); if (!film) return grand(); const f = boite.requestFullscreen || boite.webkitRequestFullscreen; if (!f) return grand(); /* iPhone: the large window */
-    Promise.resolve(f.call(boite)).then(() => { if (lu(sessionStorage, HAUT) !== '0') { veutV = true; lire(); } }, () => grand()); }
   if (rangee) {
-    const q = c => boite.querySelector(c); q('.ms-son').onclick = bouton; q('.ms-pause').onclick = () => !film ? grand() : pauseV ? lire() : arreter(); q('.ms-debut').onclick = debut; q('.ms-plein').onclick = ecran;
-    for (const e of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(e, () => { mots(); if (!plein()) { rouler(); placer(); } }); }
+    const q = c => boite.querySelector(c); q('.ms-son').onclick = bouton; q('.ms-pause').onclick = () => !film ? grand() : pauseV ? lire() : arreter(); q('.ms-debut').onclick = debut; q('.ms-plein').onclick = () => grand(); }
   D.addEventListener('play', e => { if (e.target === radio()) taire(true); }, true); D.addEventListener('visibilitychange', () => { if (!voix) return; if (D.hidden) ordre('pauseVideo'); else apercu(); });
-  addEventListener('message', e => { if (e.origin !== YT || !film || e.source !== film.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } const s = m.event === 'onStateChange' ? m.info : m.info?.playerState; const avant = etat; if (Number.isInteger(s)) etat = s; if (s === 0 && N > 1) return montrer(ici + 1); if (s === 1) { V.classList.add('ms-vit'); if (pauseV) { if (m.event === 'onStateChange') ordre('pauseVideo'); } else if (voix) { if (m.event === 'onStateChange') ordre('unMute'); } else if (avant !== 1) seule(); } else if (s === -1 && V.classList.contains('ms-vit')) { V.classList.remove('ms-vit'); setTimeout(relancer, 3000); } });
+  addEventListener('message', e => { if (e.origin !== YT || !film || e.source !== film.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } const s = m.event === 'onStateChange' ? m.info : m.info?.playerState; const avant = etat; if (Number.isInteger(s)) etat = s; if (m.info?.currentTime >= 0) tps = m.info.currentTime; if (s === 0 && N > 1) return montrer(ici + 1); if (s === 1) { if (avant !== 1) sansTitres(film); V.classList.add('ms-vit'); if (pauseV) { if (m.event === 'onStateChange') ordre('pauseVideo'); } else if (voix) { if (m.event === 'onStateChange') ordre('unMute'); } else if (avant !== 1) seule(); } else if (s === -1 && V.classList.contains('ms-vit')) { V.classList.remove('ms-vit'); setTimeout(relancer, 3000); } });
   /* YouTube stopped it on the way: the picture is back, and the video starts again (six times at most) */
-  let relances = 0; function relancer() { if (etat !== -1 || !film || pauseV) return; if (N > 1) return montrer(ici + 1); if (++relances > 6) return; couper(); film.remove(); film = null; apercu(); }
+  let relances = 0; function relancer() { if (etat !== -1 || !film || pauseV) return; if (N > 1) return montrer(ici + 1); if (++relances > 6) return; couper(); film.remove(); film = null; tps = 0; apercu(); }
   let grand = null; if (N) { image(); if (window.IntersectionObserver) new IntersectionObserver(l => { vuV = l[l.length - 1].isIntersecting; apercu(); }, { threshold: .2 }).observe(V);
     grand = avant => {
-      const reprend = avant === true || joue(); taire(false); window.MB_THEME_API?.taire(); if (radioJoue()) D.querySelector('#radio-play')?.click();
+      const reprend = avant === true || joue(), t = film?.tagName === 'VIDEO' ? film.currentTime : film ? tps : 0; pauseV = false; taire(false); window.MB_THEME_API?.taire(); if (radioJoue()) D.querySelector('#radio-play')?.click();
       const d = el('dialog', 'ms-grand', `<div><button type="button" class="ms-fermer">✕</button><p><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${X().yt}"></a></p></div>`), x = X(), nom = x.titre || x.nom || dit('La vidéo de la semaine', 'Video of the week');
-      d.setAttribute('aria-label', nom); d.querySelector('button').setAttribute('aria-label', dit('Fermer la vidéo', 'Close the video')); d.querySelector('a').textContent = dit('Voir sur YouTube', 'Watch on YouTube'); d.querySelector('p').before(x.src ? Object.assign(D.createElement('video'), { src: x.src, controls: true, autoplay: true, playsInline: true }) : cadre(adresse(x.yt, { autoplay: 1 }), nom)); if (x.src) d.querySelector('p').remove();
-      d.onclick = e => { if (e.target === d || e.target.closest('.ms-fermer')) d.close(); }; d.onclose = () => { d.remove(); apercu(); if (veutV) seule(); else if (reprend) jouer(); }; D.body.append(d); d.showModal(); apercu(); };
-    V.onclick = () => !rangee ? grand() : pauseV ? lire() : bouton(); }
+      d.setAttribute('aria-label', nom); d.querySelector('button').setAttribute('aria-label', dit('Fermer la vidéo', 'Close the video')); d.querySelector('a').textContent = dit('Voir sur YouTube', 'Watch on YouTube'); d.querySelector('p').before(x.src ? Object.assign(D.createElement('video'), { src: x.src + (t > 1 ? '#t=' + t.toFixed(1) : ''), controls: true, autoplay: true, playsInline: true }) : cadre(adresse(x.yt, { autoplay: 1, ...(t > 1 ? { start: Math.floor(t) } : {}) }), nom)); if (x.src) d.querySelector('p').remove();
+      d.onclick = e => { if (e.target === d || e.target.closest('.ms-fermer')) d.close(); }; d.onclose = () => { d.remove(); mots(); apercu(); rouler(); if (veutV) seule(); else if (reprend) jouer(); }; D.body.append(d); d.showModal(); apercu(); const k = d.querySelector('iframe'); if (k) for (const ms of [1500, 3000, 5000]) setTimeout(() => sansTitres(k), ms);
+      const z = d.firstChild, f = z.requestFullscreen || z.webkitRequestFullscreen; if (f) { const sorti = () => { if (!(D.fullscreenElement || D.webkitFullscreenElement)) d.close(); }; /* leaving full screen closes it */
+        for (const e of ['fullscreenchange', 'webkitfullscreenchange']) z.addEventListener(e, sorti); Promise.resolve(f.call(z)).catch(() => {}); } };
+    V.onclick = () => grand(); }
 
   /* ── place: right of the logo; put back when the page is drawn again ── */
   function mots() { if (N) { const { nom, titre } = X(); boite?.querySelectorAll('.ms-pts i').forEach((x, i) => x.classList.toggle('ici', i === ici)); boite?.querySelector('.ms-av')?.setAttribute('aria-label', dit('Vidéo précédente', 'Previous video')); boite?.querySelector('.ms-ap')?.setAttribute('aria-label', dit('Vidéo suivante', 'Next video'));
-    (rangee?.firstChild || $('.ms-mot')).textContent = rangee ? dit(nom, { 'Notre histoire en chanson': 'Our story in song', 'Joyeux Noël': 'Merry Christmas' }[nom] || nom) : dit('Voir la vidéo', 'Watch the video'); if (rangee) { const j = allume(), q = c => boite.querySelector(c), nomme = (c, m) => { q(c).title = m; q(c).setAttribute('aria-label', m); }; V.setAttribute('aria-pressed', String(j));
-      q('.ms-son').innerHTML = `<span aria-hidden=true>${j ? '🔇' : '🔊'}</span> ${j ? dit('Couper le son', 'Sound off') : dit('Activer le son', 'Sound on')}`; q('.ms-pause').innerHTML = pauseV ? TRI : PAUSE;
-      nomme('.ms-pause', pauseV ? dit('Reprendre la vidéo', 'Play the video') : dit('Mettre la vidéo en pause', 'Pause the video')); nomme('.ms-debut', dit('Revenir au début', 'Back to the start')); nomme('.ms-plein', plein() ? dit('Quitter le plein écran', 'Exit full screen') : dit('Plein écran', 'Full screen')); } V.title = titre || nom; } if (M.chanson) { $('.ms-titre').innerHTML = `<span aria-hidden="true">🎵</span> ${dit('Chanson MamaBoon', 'MamaBoon song')}`; $('.ms-chanson').setAttribute('aria-label', dit('Chanson MamaBoon', 'MamaBoon song')); $('input').setAttribute('aria-label', dit('Position dans la chanson', 'Position in the song')); dessin(); } }
+    (rangee?.querySelector('.ms-nom') || $('.ms-mot')).textContent = rangee ? dit(nom, { 'Notre histoire en chanson': 'Our story in song', 'Joyeux Noël': 'Merry Christmas' }[nom] || nom) : dit('Voir la vidéo', 'Watch the video'); if (rangee) { const j = allume(), q = c => boite.querySelector(c), nomme = (c, m) => { q(c).title = m; q(c).setAttribute('aria-label', m); }; q('.ms-son').setAttribute('aria-pressed', String(j)); V.setAttribute('aria-label', `${dit('Voir en plein écran', 'Watch full screen')} : ${nom}`);
+      q('.ms-son').innerHTML = `<span aria-hidden=true>${j ? '🔇' : '🔊'}</span> ${j ? dit('Couper le son', 'Sound off') : veutV && !permis() ? dit('Son au 1er clic', 'Sound at 1st click') : dit('Activer le son', 'Sound on')}`; q('.ms-pause').innerHTML = pauseV ? TRI : PAUSE;
+      nomme('.ms-pause', pauseV ? dit('Reprendre la vidéo', 'Play the video') : dit('Mettre la vidéo en pause', 'Pause the video')); nomme('.ms-debut', dit('Revenir au début', 'Back to the start')); nomme('.ms-plein', dit('Plein écran', 'Full screen')); } V.title = titre || nom; } if (M.chanson) { $('.ms-titre').innerHTML = `<span aria-hidden="true">🎵</span> ${dit('Chanson MamaBoon', 'MamaBoon song')}`; $('.ms-chanson').setAttribute('aria-label', dit('Chanson MamaBoon', 'MamaBoon song')); $('input').setAttribute('aria-label', dit('Position dans la chanson', 'Position in the song')); dessin(); } }
   function poser() { const logo = D.querySelector('.v3-promesse>.v3-logo,.iv-a>.iv-logo'); if (!logo) return; const l = el('div', 'ms-ligne'); logo.before(l); l.append(logo, cartes); mots(); placer(); seule(); apercu(); }
   /* at the sides: where Jeff drew them under the top of the slide, sooner on a low screen, never on the baubles */
   const page = e => { let x = 0, y = 0; for (let k = e; k; k = k.offsetParent) { x += k.offsetLeft; y += k.offsetTop; } return [x, y]; }; /* where it is, without the carousel's movement */
@@ -138,5 +141,5 @@
   new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] });
   const partir = () => { new MutationObserver(poser).observe(D.body, { childList: true, subtree: true }); poser(); }, charge = () => setTimeout(() => { pret = true; apercu(); rouler(); }, 800);
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir); D.readyState === 'complete' ? charge() : addEventListener('load', charge);
-  window.MB_CHANSON = { joue: () => joue() || voix, voix: () => voix && plein(), taire }; /* voix: in full screen the clip below stays silent */
+  window.MB_CHANSON = { joue: () => joue() || voix, voix: () => !!D.querySelector('dialog.ms-grand'), taire }; /* voix: behind the full screen, everything else stays silent */
 })();
