@@ -64,7 +64,8 @@
   const colonnes = (vals, noms, coul) => { const max = Math.max(1, ...vals), pas = Math.ceil(vals.length / 16); return `<div class="vb-cols" style="--n:${vals.length}" role="img" aria-label="${esc(noms.map((x, i) => x + ' ' + vals[i]).join(', '))}">${vals.map((v, i) => `<div class="vb-col" title="${esc(noms[i] + ' : ' + v + ' visites')}"><span class="vb-v">${vals.length <= 14 && v ? v : ''}</span><i style="height:${(v / max * 100).toFixed(1)}%;background:${coul(v / max)}"></i><span class="vb-x">${i % pas ? '' : esc(noms[i])}</span></div>`).join('')}</div>`; };
 
   function vue() {
-    A().cadre(`<h1>Fréquentation du site</h1>
+    A().cadre(`<h1>Statistiques du site</h1>
+      ${A().admin?.() ? '<p><button type="button" class="tab-b" data-vers-ventes>Ventes et parcours des commandes ›</button></p>' : ''}
       <div class="v-filtres" role="group" aria-label="Filtres"><div class="v-per">${PER.map(([k, t]) => `<button type="button" data-fj="${k}" aria-pressed="${S.jours === k}">${t}</button>`).join('')}</div>
         <label class="bascule"><input type="checkbox" id="f-demo"${S.demo ? ' checked' : ''}> Données de démonstration</label></div>
       <p class="aide">Mesure interne sans cookie : l’adresse IP n’est pas enregistrée, l’identifiant de visiteur change chaque jour. Vos visites ne sont pas comptées quand vous êtes connecté à l’administration.</p>

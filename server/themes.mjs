@@ -2,6 +2,8 @@
    Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, video, musique }. Without a saved setting: automatic, everything on.
    The active theme is sent with /api/ui.js; the drawing is in gourmet/js/theme.js, gourmet/css/theme.css and gourmet/assets/themes/<id>-*.
    To add an event: one line in THEMES, its dates in periodes(), and its pictures (gauche, droite, entete, vol). */
+import { diapos } from './carrousel.mjs';
+
 export const THEMES = {
   noel: { nom: 'Noël', video: true, musique: true },
   nouvelan: { nom: 'Nouvel An', video: false, musique: false },
@@ -21,13 +23,16 @@ export const auCalendrier = date => (periodes(+date.slice(0, 4)).find(([, de, a]
 /** Current or next period of a theme. */
 export const prochaine = (id, date) => { const an = +date.slice(0, 4), [, du, au] = [...periodes(an), ...periodes(an + 1)].filter(([k, , a]) => k === id && a >= date).sort((x, y) => x[1] < y[1] ? -1 : 1)[0]; return { du, au }; };
 const reglage = s => ({ choix: 'auto', vol: true, video: true, musique: true, ...(s.theme || {}) });
-const vue = (id, r) => ({ id, vol: r.vol, video: r.video && THEMES[id].video, musique: r.musique && r.video && THEMES[id].musique }); // the ♪ button sits on the carousel
+/* id null = no theme: the carousel alone. diapos = its slides (carrousel.mjs); the ♪ button sits on the carousel */
+const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l }; };
 /** The theme shown today, or null. */
-export function actif(s, date) { const r = reglage(s), id = r.choix === 'auto' ? auCalendrier(date) : r.choix; return Object.hasOwn(THEMES, id || '') ? vue(id, r) : null; }
+export function actif(s, date) { const r = reglage(s), id = r.choix === 'auto' ? auCalendrier(date) : r.choix; return Object.hasOwn(THEMES, id || '') ? vue(id, r, s) : null; }
+const seul = s => { const v = vue(null, reglage(s), s); return v.video ? v : null; };
+const js = o => JSON.stringify(o).replace(/</g, '\\u003c');
 /** Added to /api/ui.js: loads the theme on the public pages. Preview for one browser: ?theme=tet, back: ?theme=off. Never on the kiosk. */
 export function script(s, date) {
-  const r = reglage(s), tous = Object.fromEntries(Object.keys(THEMES).map(id => [id, vue(id, r)]));
-  return `;(function(){var T=${JSON.stringify(actif(s, date))},L=${JSON.stringify(tous)};try{var u=new URLSearchParams(location.search),q=u.get('theme');if(q==='off')sessionStorage.removeItem('mb-theme');else if(L[q])sessionStorage.setItem('mb-theme',q);T=L[sessionStorage.getItem('mb-theme')]||T;if(u.get('kiosque')==='1')T=null}catch(e){}if(!T||/(^|\\.)kiosk\\./i.test(location.hostname))return;window.MB_THEME=T;document.documentElement.dataset.theme=T.id;var l=document.createElement('link');l.rel='stylesheet';l.href='css/theme.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/theme.js';document.head.appendChild(c)})();`; }
+  const r = reglage(s), tous = Object.fromEntries(Object.keys(THEMES).map(id => [id, vue(id, r, s)]));
+  return `;(function(){var T=${js(actif(s, date) || seul(s))},L=${js(tous)};try{var u=new URLSearchParams(location.search),q=u.get('theme');if(q==='off')sessionStorage.removeItem('mb-theme');else if(L[q])sessionStorage.setItem('mb-theme',q);T=L[sessionStorage.getItem('mb-theme')]||T;if(u.get('kiosque')==='1')T=null}catch(e){}if(!T||/(^|\\.)kiosk\\./i.test(location.hostname))return;window.MB_THEME=T;if(T.id)document.documentElement.dataset.theme=T.id;var l=document.createElement('link');l.rel='stylesheet';l.href='css/theme.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/theme.js';document.head.appendChild(c)})();`; }
 export const etat = (s, date) => ({ ...reglage(s), actif: actif(s, date)?.id || null, calendrier: auCalendrier(date), liste: Object.entries(THEMES).map(([id, t]) => ({ id, ...t, ...prochaine(id, date) })) });
 export function lire(b, Err) {
   if (!b || typeof b !== 'object' || !(['auto', 'aucun'].includes(b.choix) || (typeof b.choix === 'string' && Object.hasOwn(THEMES, b.choix)))) throw new Err(400, 'Thème inconnu.');

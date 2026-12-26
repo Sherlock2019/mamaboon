@@ -3,6 +3,7 @@
 // - Cards are entered on the provider's own page (Stripe, PayPal, Mollie); no card number reaches this server.
 // - A payment counts only after this server has asked the provider itself (webhooks merely trigger that check).
 // - Provider keys are stored encrypted (AES-256-GCM); the admin page only ever sees the last 4 characters.
+import * as CARROUSEL from './carrousel.mjs'; import { THEMES, etat as etatThemes } from './themes.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -733,6 +734,7 @@ async function route(req, res, u) {
   /* one address for the current logo: apps, admin, link previews */
   { const r = m === 'GET' && p.match(/^\/api\/icone\/(app|caisse|cuisine|fav)-(180|192|512|masque)\.png$/); if (r) { res.writeHead(302, { location: ENS.iconeDe(s, r[1], r[2]), 'cache-control': 'no-cache' }); return res.end(); } }
   if (m === 'GET' && p === '/api/logo') { res.writeHead(302, { location: ENS.logoDe(s), 'cache-control': 'no-cache' }); return res.end(); }
+  if (m === 'GET' && (r = p.match(/^\/api\/videos\/([0-9a-f]{24})\.mp4$/))) return CARROUSEL.servir(req, res, r[1], DATA, Err); /* carousel videos (Jeff, 26 Dec 2026) */
   if (m === 'GET' && (r = p.match(/^\/api\/photos\/([^/]+)$/))) {
     if (!PHOTO.test(r[1])) throw new Err(404, 'Introuvable');
     let d; try { d = fs.readFileSync(path.join(DATA, 'photos', r[1])); } catch { throw new Err(404, 'Introuvable'); }
@@ -908,6 +910,9 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : adresse enregistrée', 'Cette adresse recevra les ventes du jour, le contrôle avant ouverture, le bilan de la semaine et les listes non terminées. Les e-mails de panne sont arrêtés : les pannes s’affichent dans le back office, section Architecture.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
+    /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
+    if (p === '/api/admin/v2/carrousel') { const n = m === 'POST' ? CARROUSEL.lire(await lireJson(req), Object.keys(THEMES), DATA, Err) : null, s2 = n ? sauver(x => { x.carrousel = n; }) : s, th = etatThemes(s2, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())); return envoyer({ liste: CARROUSEL.liste(s2), themes: Object.entries(THEMES).map(([id, t]) => ({ id, nom: t.nom })), theme: th.actif, allume: th.video, max: CARROUSEL.MAX, poids: CARROUSEL.POIDS, morceau: CARROUSEL.MORCEAU }); }
+    if (m === 'POST' && p === '/api/admin/v2/video') return envoyer(await CARROUSEL.recevoir(u.searchParams, max => corps(req, max), DATA, Err));
     if (p === '/api/admin/v2/promos') { const l = boutiqueDe(moi), q = { nom: moi.nom, boutique: l, publie: true }; if (m === 'POST') return envoyer(PROMOS.agir(await lireJson(req), q)); const b = u.searchParams.get('b'); if (l && l !== b) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(PROMOS.etat(b, u.searchParams.get('date'), q)); }
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
     if (m === 'POST' && p === '/api/admin/v2/barre') { const b = await lireJson(req), l = boutiqueDe(moi), n = lireBarre(b.boutique, b.liste); if (!n) throw new Err(400, 'Liste de boutons invalide.'); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); sauver(x => { x.barre = { ...(x.barre || {}), [b.boutique]: n }; }); return envoyer({ ok: true, barre: n }); }

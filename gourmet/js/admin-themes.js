@@ -8,7 +8,7 @@ window.mbAdminThemes = async A => {
       <section class="carte"><p class="${E.actif ? 'ok' : ''}" role="status">${E.actif ? `En ligne maintenant : <b>${esc(nom(E.actif))}</b>${E.choix === 'auto' ? ' (automatique)' : ''}` : 'Aucune décoration en ligne aujourd’hui.'}</p>
         <form id="tm-f"><div class="tm-g">${carte('auto', 'Automatique', 'Chaque fête s’affiche à ses dates, puis s’enlève seule.')}${E.liste.map(t => carte(t.id, esc(t.nom), `En automatique : du ${fr(t.du)} au ${fr(t.au)}`, t.id)).join('')}${carte('aucun', 'Aucun thème', 'Le site sans décoration.')}</div>
         <label class="bascule"><input type="checkbox" name="vol"${E.vol ? ' checked' : ''}> Mama survole la page d’accueil</label>
-        <label class="bascule"><input type="checkbox" name="video"${E.video ? ' checked' : ''}> Carrousel d’accueil avec la vidéo en premier (thème Noël)</label>
+        <label class="bascule"><input type="checkbox" name="video"${E.video ? ' checked' : ''}> Carrousel d’accueil (ses vidéos et photos se changent dans l’onglet Site)</label>
         <label class="bascule"><input type="checkbox" name="musique"${E.musique ? ' checked' : ''}> Musique de Noël sur l’accueil : elle démarre au premier clic du visiteur, le bouton ♪ la coupe</label>
         <p class="rang"><button class="btn lime">Enregistrer</button></p></form>
         <p class="aide">Voir sans rien changer pour vos clients : ${E.liste.map(t => `<a href="/?theme=${t.id}" target="_blank" rel="noopener">${esc(t.nom)}</a>`).join(' · ')} · <a href="/?theme=off" target="_blank" rel="noopener">fin de l’aperçu</a></p></section>`);
