@@ -1,7 +1,7 @@
 // node server/test-bonus.mjs: member bonus on V1 and V2 orders, with a fake Stripe (no real money, no network)
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net'; import { spawn } from 'node:child_process';
 const libre = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbo-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbom-')), PORT = await libre(), U = 'http://127.0.0.1:' + PORT, ST = {}; let n = 0, ok = 0, ko = 0;
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbo-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbom-')), PORT = 18961, U = 'http://127.0.0.1:' + PORT, ST = {}; let n = 0, ok = 0, ko = 0;
 const t = (nom, c, x = '') => { c ? ok++ : (ko++, console.log('FAILED', nom, typeof x === 'string' ? x : JSON.stringify(x))); };
 const faux = http.createServer(async (q, r) => { const c = []; for await (const x of q) c.push(x); const p = q.url, rep = o => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
   if (p === '/v1/checkout/sessions') { const f = new URLSearchParams(Buffer.concat(c).toString()), id = 'cs_' + ++n; let s = 0; const l = []; for (let i = 0; f.get(`line_items[${i}][quantity]`); i++) { const u = +f.get(`line_items[${i}][price_data][unit_amount]`); l.push(u); s += u * +f.get(`line_items[${i}][quantity]`); } ST[id] = { id, url: 'https://pay.test/' + id, client_reference_id: f.get('client_reference_id'), amount_total: s, currency: 'eur', payment_status: 'unpaid', payment_intent: 'pi_' + id, l }; return rep(ST[id]); }

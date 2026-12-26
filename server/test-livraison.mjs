@@ -26,7 +26,7 @@ const faux = http.createServer(async (q, r) => { let b = ''; for await (const c 
   if (u.pathname === '/v1/checkout/sessions') { const f = new URLSearchParams(b), id = 'cs_' + ++E.n; let s = 0; for (let i = 0; f.get(`line_items[${i}][quantity]`); i++) s += +f.get(`line_items[${i}][quantity]`) * +f.get(`line_items[${i}][price_data][unit_amount]`); E.st[id] = { id, url: 'http://x/' + id, client_reference_id: f.get('client_reference_id'), amount_total: s, currency: 'eur', payment_status: 'unpaid' }; return rep(E.st[id]); }
   if (u.pathname.startsWith('/v1/checkout/sessions/')) return rep(E.st[u.pathname.split('/').pop()]); rep({}, 404); });
 await new Promise(r => faux.listen(0, '127.0.0.1', r)); const F = 'http://127.0.0.1:' + faux.address().port;
-const PORT = await new Promise(r => { const x = http.createServer().listen(0, '127.0.0.1', () => { const p = x.address().port; x.close(() => r(p)); }); }), U = 'http://127.0.0.1:' + PORT;
+const PORT = 18965, U = 'http://127.0.0.1:' + PORT;
 const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_MAIL_DIR: M, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_GEO_API: F + '/geo', MB_STRIPE_API: F } }); let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', n = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' };
 const post = async (p, b, adm) => { const r = await fetch(U + p, { method: 'POST', headers: { ...J, 'x-real-ip': '10.3.0.' + (++n % 250), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; }, get = async (p, adm) => (await fetch(U + p, { headers: adm ? { cookie } : {} })).json();

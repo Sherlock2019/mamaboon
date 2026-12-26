@@ -31,7 +31,7 @@ const faux = http.createServer(async (q, r) => { let b = ''; for await (const c 
   if (u.pathname.startsWith('/v1/checkout/sessions/')) return rep(E.st[u.pathname.split('/').pop()]); rep({}, 404); });
 await new Promise(r => faux.listen(0, '127.0.0.1', r)); const F = 'http://127.0.0.1:' + faux.address().port;
 const libre = () => new Promise(r => { const x = http.createServer().listen(0, '127.0.0.1', () => { const p = x.address().port; x.close(() => r(p)); }); });
-const PORT = await libre(), PORT2 = await libre(), U = 'http://127.0.0.1:' + PORT; let err = '';
+const PORT = 18963, PORT2 = 18964, U = 'http://127.0.0.1:' + PORT; let err = '';
 const lancer = (port, env = {}) => { const s = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: port, MB_DATA: D, MB_MAIL_DIR: M, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_GEO_API: F + '/geo', MB_STRIPE_API: F, MB_ESSAI_GROUPES: '1', ...env } }); s.stderr.on('data', x => { err += x; }); return s; };
 const pret = async port => { for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/api/health`); return; } catch { await new Promise(r => setTimeout(r, 100)); } } };
 let srv = lancer(PORT); let nip = 0; const J = { 'content-type': 'application/json', 'x-mb': '1' }, ip = () => `10.4.${Math.floor(nip / 250)}.${++nip % 250}`;

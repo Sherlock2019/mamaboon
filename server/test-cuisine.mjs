@@ -1,7 +1,7 @@
 // Kitchen app, counter (POS), order e-mails and ticket printer (19 Dec 2026). E-mails are written as files, the printer is a local TCP server.
 import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net';
 const libre = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcu-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcum-')), PORT = await libre(), U = 'http://127.0.0.1:' + PORT, ICI = path.dirname(new URL(import.meta.url).pathname);
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcu-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcum-')), PORT = 18962, U = 'http://127.0.0.1:' + PORT, ICI = path.dirname(new URL(import.meta.url).pathname);
 const env = { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_MAIL_DIR: MAIL, MB_SECRET: 'x'.repeat(40), MB_EQUIPE_JETON: 'e'.repeat(40), MB_BASE: U }; let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : (ko++, console.log('FAILED', n, typeof x === 'string' ? x : JSON.stringify(x))); };
 const vendables = ['coms-0', 'boons-1', 'entrees-1', 'boissons-0'];
 fs.writeFileSync(D + '/settings.json', JSON.stringify({ vente: true, methodes: { boutique: true }, vendables }));

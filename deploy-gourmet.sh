@@ -26,7 +26,7 @@ fi
 
 # every suite, side by side (own ports and data folders); one failure stops the deploy
 TL=$(mktemp -d); PIDS=()
-for f in "$ICI"/server/test*.mjs; do node "$f" > "$TL/$(basename "$f").log" 2>&1 & PIDS+=($!); done
+for f in "$ICI"/server/test*.mjs; do timeout 170 node "$f" > "$TL/$(basename "$f").log" 2>&1 & PIDS+=($!); done
 KO=0; for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
 tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; echo "TESTS FAILED, nothing deployed ($TL)"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
