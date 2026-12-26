@@ -207,6 +207,8 @@
   };
   const action = fn => async (...a) => { try { await fn(...a); } catch (x) { if (x.code === 401) return connexion(); dire(x.message, false); } };
 
+  /* api of one tab: when the answer comes after the tab was left, nothing more is drawn (Jeff, 26 Dec 2026) */
+  const apiOnglet = () => { const o = onglet, ici = () => onglet === o ? null : new Promise(() => {}); return async (...x) => { try { const r = await api(...x); await ici(); return r; } catch (e) { await ici(); throw e; } }; };
   const vues = {
     ventes() { window.mbVentes(); },
     pilotage() { window.mbGestion('pilotage'); },
@@ -272,12 +274,12 @@
     site() { window.mbSite(); },
     /* V1 / V2 switch and every V2 setting (owner, 13 Dec 2026), in admin-v2.js */
     architecture() { window.mbArchitecture({ cadre, sante: async () => { const r = await fetch('/api/admin/sante', { cache: 'no-store', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(r.status); return r.json(); } }); },
-    bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api, dire, action }); },
-    tarifs() { window.mbAdminTarifs({ $, $$, esc, api, cadre, dire, action, boutiques: Object.entries(BTQ_N).sort(([a], [b]) => (b === 'sophia') - (a === 'sophia')) }); },
-    fiches() { window.mbAdminFiches({ $, $$, esc, api, cadre, dire, action }); },
-    themes() { window.mbAdminThemes({ $, $$, esc, api, cadre, dire, action }); },
-    points() { window.mbAdminPoints({ $, $$, esc, api, cadre, dire, action }); },
-    v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api, cadre, dire, action, etat }); },
+    bascule() { window.mbAdminV2.bascule({ $, $$, esc, cadre, api: apiOnglet(), dire, action }); },
+    tarifs() { window.mbAdminTarifs({ $, $$, esc, api: apiOnglet(), cadre, dire, action, boutiques: Object.entries(BTQ_N).sort(([a], [b]) => (b === 'sophia') - (a === 'sophia')) }); },
+    fiches() { window.mbAdminFiches({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
+    themes() { window.mbAdminThemes({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
+    points() { window.mbAdminPoints({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
+    v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api: apiOnglet(), cadre, dire, action, etat }); },
     /* « Statistiques du site » (owner, 20 Dec 2026): the site's figures; today the « Ventes et parcours » block of Version du site */
     stats() { vues.v2(); let n = 0; const viser = () => { if (onglet !== 'stats') return; const h = $$('main h2').find(x => /Ventes et parcours/.test(x.textContent)); if (!h) return ++n < 40 && setTimeout(viser, 150); const s = h.closest('section') || h; s.classList.add('cible'); s.scrollIntoView({ block: 'start' }); }; viser(); },
     commandes() {
@@ -419,7 +421,7 @@
         $('#cl-plus').onclick = () => r.insertAdjacentHTML('beforeend', '<div class="rang cl-rl"><label>Statut <input data-rn maxlength="30"></label><label>Dès, en € sur 12 mois <input type="number" min="0" step="1" data-rs></label><button type="button" class="lien" data-rx>Retirer</button></div>');
         $('#cl-ok').onclick = async () => { const m = $('#cl-msg'); try { await api('club/regles', { statuts: [...r.querySelectorAll('.cl-rl')].map(d => ({ nom: d.querySelector('[data-rn]').value.trim(), seuil: parseFloat(d.querySelector('[data-rs]').value) })), pointsParEuro: parseFloat($('#cl-pt').value) }); await charger(); $('#cl-msg').textContent = 'Statuts enregistrés.'; } catch (x) { m.textContent = x.message; m.className = 'ko'; } }; };
       const charger = async () => { const p = PER.find(x => x[0] === per); $$('[data-per]').forEach(b => b.className = 'btn ' + (b.dataset.per === per ? 'vert' : 'contour-vert'));
-        try { D = await api(`club?de=${p[2]}&a=${jour(auj)}${bq ? '&b=' + bq : ''}`); if (onglet === 'club') dessiner(); } catch (x) { $('#cl-z').innerHTML = `<p class="ko">${esc(x.message)}</p>`; } };
+        try { D = await api(`club?de=${p[2]}&a=${jour(auj)}${bq ? '&b=' + bq : ''}`); if (onglet === 'club') dessiner(); } catch (x) { if ($('#cl-z')) $('#cl-z').innerHTML = `<p class="ko">${esc(x.message)}</p>`; } };
       $$('[data-per]').forEach(b => b.onclick = () => { per = b.dataset.per; charger(); });
       $('#cl-b').onchange = e => { bq = e.target.value; charger(); };
       charger();

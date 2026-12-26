@@ -153,6 +153,7 @@
     V.dernier = { de, a, r, p, mn, vendus, zero, cur };
     setTimeout(() => { if ($('#x-compta2')) { $('#x-compta2').onclick = () => exporter(true); $('#x-csv2').onclick = () => exporter(false); } });
     const vide = !cur.length;
+    if (!$('#v-corps')) return; /* tab left before the sales came */
     $('#v-corps').innerHTML = `${V.demo ? '<p class="v-demo">Données de démonstration : ventes inventées pour essayer la page. Rien de réel. Décochez la case pour voir vos vraies ventes.</p>' : ''}
       <p class="aide">Du ${new Date(de + 'T12:00:00Z').toLocaleDateString('fr-FR')} au ${new Date(a + 'T12:00:00Z').toLocaleDateString('fr-FR')}${V.bout ? ', ' + BOUT[V.bout] : ''}${V.canal ? ', ' + CANAUX[V.canal] : ''}. Montants TTC.</p>
       ${vide ? `<section class="carte"><h2>Aucune vente sur cette période</h2><p>${V.demo ? 'Essayez une autre période.' : 'Le site n’a pas encore de commande payée ou à payer en boutique sur cette période. Importez les ventes de votre caisse et des plateformes (Uber Eats, Deliveroo…) ci-dessous, ou cochez « Données de démonstration » pour voir la page remplie.'}</p></section>` : `
@@ -301,6 +302,7 @@
     const z = $('#v-ia'); if (!z) return;
     const pret = V.ia.fournisseur && V.ia.modele && V.ia.cles?.[V.ia.fournisseur]?.defini, f = V.fChoix || V.ia.fournisseur || 'openai', cl = V.ia.cles?.[f] || {};
     const nbRep = V.chat.filter(m => m.role === 'assistant').length;
+    if (!$('#ia-barre')) return;
     $('#ia-barre').innerHTML = pret ? `<form id="ia-q" class="ia-ligne"><b class="ia-titre">Analyste IA</b><label class="hors-ecran" for="ia-txt">Votre question</label><input id="ia-txt" type="text" maxlength="1000" autocomplete="off" placeholder="Une question sur ces ventes…" required><button class="btn lime"${V.envoi ? ' disabled' : ''}>Envoyer</button><button type="button" class="ia-ouvre" id="ia-ouvre" aria-expanded="${!!V.ouvert}" aria-controls="ia-panneau">${V.ouvert ? 'Fermer' : 'Conversation' + (nbRep ? ` (${nbRep})` : '')}</button></form>
       <div class="ia-panneau" id="ia-panneau"${V.ouvert ? '' : ' hidden'}><div class="v-chat" id="ia-log" role="log" aria-live="polite"></div><div class="v-sugg">${SUGG.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
         <p class="aide">${esc(V.ia.fournisseur === 'openai' ? 'OpenAI' : 'Anthropic')}, modèle ${esc(V.ia.modele)}. Des pistes à vérifier, pas des certitudes.${V.demo ? ' Attention : les données affichées sont fictives.' : ''} <button type="button" class="lien" id="ia-regl">Réglages</button>${V.chat.length ? ' · <button type="button" class="lien" id="ia-efface">Effacer la conversation</button>' : ''}</p></div>`

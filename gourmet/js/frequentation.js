@@ -78,7 +78,7 @@
   const charger = async () => { S.data = await A().api('suivi?jours=' + S.jours); };
 
   function dessiner() {
-    const d = S.demo ? demo() : S.data; if (!d) return;
+    const d = S.demo ? demo() : S.data; if (!d || !$('#f-corps')) return; /* tab left before the figures came (Jeff, 26 Dec 2026) */
     const n = Number(S.jours), jours = Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
     const pagesHeat = [...new Set([...(d.pages || []).map(p => p.k), '/index.html'])];
     if (!pagesHeat.includes(S.page)) S.page = pagesHeat[0];
