@@ -86,7 +86,7 @@
   /* ── Mama flies round and round, along the loop drawn by Jeff: [share of the page width, share of the panel height]. Right along the top, a turn at
      the right edge, back to the left over the dishes, out by the left edge (null = just outside) and in again, without end. ── */
   const LIGNE = [[null, .752], [0, .703], [.072, .64], [.148, .585], [.21, .515], [.31, .467], [.435, .447], [.537, .388], [.677, .312], [.787, .287], [.891, .371], [.947, .45], [.973, .53], [.953, .636], [.9, .735], [.767, .819], [.643, .855], [.508, .893], [.373, .917], [.204, .884], [.1, .848], [0, .797]];
-  let minuteur = 0, tour = null, reste = 0; /* reste = how far round she was (0 to 1) */
+  let minuteur = 0, tour = null, reste = 0, teinte = 0; /* reste = how far round she was (0 to 1) */
   function prevoir(ms) { if (!T.vol || CALME || !ACCUEIL) return; clearTimeout(minuteur); minuteur = setTimeout(voler, ms); }
   const part = () => { const e = tour.an.effect.getComputedTiming(); return e.progress || 0; }, mesure = () => { const r = cadre().getBoundingClientRect(); return [H.clientWidth, Math.round(haut(r)), Math.round(r.height)]; };
   function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); tour.ciel.remove(); tour = null; }
@@ -104,10 +104,10 @@
     if (tour || !hero || vue === 1 || CALME) return;
     const img = n => `<span class="th-face"><img alt="" src="${A}${n}.webp" width="760" height="342"></span>`, ciel = el('div', 'th-ciel', `<span class="th-vol">${img('vol')}${img('vol-g')}</span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); D.body.append(ciel);
     const m = mesure(); tour = { ciel, v, m, an: trajet(m, v, ciel) }; if (reste) tour.an.currentTime = reste * tour.an.effect.getTiming().duration;
-    tour.eclats = setInterval(() => { /* stars behind her; everything rests while the panel is out of sight */
+    tour.eclats = setInterval(() => { /* stars behind her, in all the colours of the rainbow one after the other; everything rests while the panel is out of sight */
       const c = hero?.getBoundingClientRect(), vu = !!c && c.bottom > 0 && c.top < innerHeight && !D.hidden, { an } = tour; if (!vu) { if (an.playState === 'running') an.pause(); return; } if (an.playState === 'paused') an.play();
       const q = v.getBoundingClientRect(), W = H.clientWidth; if (q.right < 0 || q.left > W || q.width < 40) return; const retour = tour.x !== undefined && q.left < tour.x; tour.x = q.left;
-      for (let i = 0; i < 2; i++) { const e = el('i', 'th-eclat'), t = 5 + Math.random() * 11, dx = q.width * Math.random() * .3; e.style.cssText = `left:${retour ? q.right - dx : q.left + dx}px;top:${q.top + scrollY + q.height * (.55 + Math.random() * .4)}px;width:${t}px;height:${t}px`; e.onanimationend = () => e.remove(); ciel.append(e); } }, 90);
+      for (let i = W < 700 ? 1 : 0; i < 3; i++) { const e = el('i', 'th-eclat'), t = 9 + Math.random() * 13, dx = q.width * Math.random() * .3; e.style.cssText = `left:${retour ? q.right - dx : q.left + dx}px;top:${q.top + scrollY + q.height * (.55 + Math.random() * .4)}px;width:${t}px;height:${t}px;--c:hsl(${teinte = (teinte + 25) % 360} 100% 52%)`; e.onanimationend = () => e.remove(); ciel.append(e); } }, 90);
   }
   /* the page moved or changed size: same place on the loop, new line */
   function recaler() { if (!tour || !hero) return; const m = mesure(); if (m.every((x, i) => Math.abs(x - tour.m[i]) < 3)) return; const p = part(), pause = tour.an.playState === 'paused'; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v, tour.ciel); tour.an.currentTime = p * tour.an.effect.getTiming().duration; if (pause) tour.an.pause(); }
