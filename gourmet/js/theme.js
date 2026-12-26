@@ -1,6 +1,6 @@
 /* Seasonal theme on the public pages (Jeff, 26 Dec 2026). Loaded by /api/ui.js only when a theme is active (server/themes.mjs).
    Every desktop page: garland in the header. Home page: garlands and baubles beside the green panel, a 2-slide carousel (1 = the theme's video,
-   2 = the ordering panel, untouched) and Mama flying across. Decorations never take a click. */
+   2 = the ordering panel, untouched) and Mama flying round and round. Decorations never take a click. */
 (() => {
   const T = window.MB_THEME; if (!T) return;
   const A = `assets/themes/${T.id}-`, D = document, H = D.documentElement, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -41,7 +41,7 @@
     glisse?.cancel(); placer(); /* measured before the slide moves */
     if (change && anime && !CALME) { glisse = cadre().animate([{ transform: `translateX(${n === 1 ? -100 : 100}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' }); glisse.onfinish = glisse.oncancel = () => { glisse = null; }; glisse.finished.then(placer, () => {}); }
     if (avant.bottom < 0) scrollBy(0, cadre().getBoundingClientRect().height - avant.height); /* already reading further down: the page does not jump */
-    if (n === 2) prevoir(1500);
+    if (n === 2) prevoir(1500); else arreter(true);
   }
   function monter(h) {
     const cs = getComputedStyle(h), marge = cs.margin, rayon = cs.borderRadius, petit = innerWidth < 700, src = `${A}${petit || (navigator.connection || {}).saveData ? 854 : 1280}.mp4`;
@@ -80,31 +80,44 @@
     Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
     Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' });
     if (points) { const tel = W < 700; points.style.top = y + (tel ? vue === 1 ? r.height : 28 : 0) + 'px'; points.style.left = r.left + (tel && vue === 2 ? 226 : r.width / 2) + 'px'; }
+    recaler();
   }
 
-  /* ── Mama flies across the page, along the line drawn by Jeff: [share of the width, pixels under the top of the panel] ── */
-  const LIGNE = [[-.2, 540], [.075, 500], [.158, 519], [.2135, 508], [.354, 531], [.39, 482], [.525, 500], [.64, 371], [.7226, 391], [.829, 428], [.93, 322], [1.2, 300]];
-  let minuteur = 0, enVol = false;
+  /* ── Mama flies round and round, along the loop drawn by Jeff: [share of the page width, share of the panel height]. Right along the top, a turn at
+     the right edge, back to the left over the dishes, out by the left edge (null = just outside) and in again, without end. ── */
+  const LIGNE = [[null, .752], [0, .703], [.072, .64], [.148, .585], [.21, .515], [.31, .467], [.435, .447], [.537, .388], [.677, .312], [.787, .287], [.891, .371], [.947, .45], [.973, .53], [.953, .636], [.9, .735], [.767, .819], [.643, .855], [.508, .893], [.373, .917], [.204, .884], [.1, .848], [0, .797]];
+  let minuteur = 0, tour = null, reste = 0; /* reste = how far round she was (0 to 1) */
   function prevoir(ms) { if (!T.vol || CALME || !ACCUEIL) return; clearTimeout(minuteur); minuteur = setTimeout(voler, ms); }
+  const part = () => { const e = tour.an.effect.getComputedTiming(); return e.progress || 0; }, mesure = () => { const r = cadre().getBoundingClientRect(); return [H.clientWidth, Math.round(haut(r)), Math.round(r.height)]; };
+  function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); tour.ciel.remove(); tour = null; }
+  function trajet([W, y0, haute], v, ciel) {
+    const l = Math.min(300, Math.max(165, W * .17)), h = l * .45, ht = Math.min(haute, Math.max(420, (innerHeight - (W < 700 ? 125 : 95) - y0) / .917)), /* the whole loop fits in the first screen */ P = LIGNE.map(([x, y]) => [x === null ? -l * .6 : x * W, y * ht]), n = P.length, K = [];
+    for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n];
+      for (let j = 0; j < 8; j++) { const t = j / 8, q = m => .5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t); K.push([q(0), q(1)]); } }
+    const N = K.length, L = [0]; for (let i = 1; i <= N; i++) L.push(L[i - 1] + Math.hypot(K[i % N][0] - K[i - 1][0], K[i % N][1] - K[i - 1][1]));
+    v.style.width = l + 'px'; ciel.style.height = y0 + ht + h + 'px';
+    /* steady speed; the nose follows the line; she turns round (rotateY) where the line changes direction, so the buffalo always leads */
+    const cles = L.map((d, i) => { const a = K[(i + N - 3) % N], b = K[(i + 3) % N], [x, y] = K[i % N], g = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / g, uy = (b[1] - a[1]) / g;
+      return { offset: i === N ? 1 : d / L[N], transform: `translate(${(x - l / 2).toFixed(1)}px,${(y0 + y - h / 2).toFixed(1)}px) perspective(900px) rotate(${(ux * uy * 24).toFixed(1)}deg) rotateY(${(90 - 90 * Math.max(-1, Math.min(1, ux / .4))).toFixed(1)}deg)` }; });
+    return v.animate(cles, { duration: L[N] / Math.min(200, Math.max(85, W * .1)) * 1000, iterations: Infinity }); }
   function voler() {
-    if (enVol || !hero) return; const r = cadre().getBoundingClientRect(), W = H.clientWidth, k = W < 700 ? .66 : 1;
-    if (D.hidden || vue === 1 || r.top + 300 * k < 60 || r.top + 300 * k > innerHeight) return prevoir(4000); /* only when it can be seen */
-    enVol = true; const y0 = haut(r), l = Math.min(300, Math.max(165, W * .17)), h = l * 500 / 1110, P = LIGNE.map(([x, y]) => [x * W + (x > 1 ? l * .4 : x < 0 ? -l * .4 : 0), y * k]);
-    const ciel = el('div', 'th-ciel', `<span class="th-vol"><img alt="" src="${A}vol.webp" width="760" height="342"></span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); ciel.style.height = y0 + 640 * k + 'px'; v.style.width = l + 'px'; D.body.append(ciel);
-    const K = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
-      for (let j = 0; j < 8; j++) { const t = j / 8, q = n => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); K.push([q(0), q(1)]); } }
-    K.push(P.at(-1)); const tot = K.at(-1)[0] - K[0][0], pente = i => { const a = K[Math.max(0, i - 3)], b = K[Math.min(K.length - 1, i + 3)]; return Math.max(-14, Math.min(9, Math.atan2(b[1] - a[1], b[0] - a[0]) * 28)); };
-    let der = 0; const cles = K.map(([x, y], i) => ({ offset: der = i === K.length - 1 ? 1 : Math.max(der, Math.min(1, (x - K[0][0]) / tot)), transform: `translate(${(x - l / 2).toFixed(1)}px,${(y0 + y - h / 2).toFixed(1)}px) rotate(${pente(i).toFixed(1)}deg)` }));
-    const eclats = setInterval(() => { const q = v.getBoundingClientRect(); if (q.right < 0 || q.left > W || D.hidden) return; for (let i = 0; i < 2; i++) { const e = el('i', 'th-eclat'), t = 5 + Math.random() * 11; e.style.cssText = `left:${q.left + q.width * Math.random() * .3}px;top:${q.top + scrollY + q.height * (.55 + Math.random() * .4)}px;width:${t}px;height:${t}px`; e.onanimationend = () => e.remove(); ciel.append(e); } }, 90);
-    const fin = () => { clearInterval(eclats); setTimeout(() => ciel.remove(), 1500); enVol = false; prevoir(40000); }, an = v.animate(cles, { duration: W < 700 ? 9000 : 14000, fill: 'both' }); an.onfinish = fin; an.oncancel = fin;
+    if (tour || !hero || vue === 1 || CALME) return;
+    const img = n => `<span class="th-face"><img alt="" src="${A}${n}.webp" width="760" height="342"></span>`, ciel = el('div', 'th-ciel', `<span class="th-vol">${img('vol')}${img('vol-g')}</span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); D.body.append(ciel);
+    const m = mesure(); tour = { ciel, v, m, an: trajet(m, v, ciel) }; if (reste) tour.an.currentTime = reste * tour.an.effect.getTiming().duration;
+    tour.eclats = setInterval(() => { /* stars behind her; everything rests while the panel is out of sight */
+      const c = hero?.getBoundingClientRect(), vu = !!c && c.bottom > 0 && c.top < innerHeight && !D.hidden, { an } = tour; if (!vu) { if (an.playState === 'running') an.pause(); return; } if (an.playState === 'paused') an.play();
+      const q = v.getBoundingClientRect(), W = H.clientWidth; if (q.right < 0 || q.left > W || q.width < 40) return; const retour = tour.x !== undefined && q.left < tour.x; tour.x = q.left;
+      for (let i = 0; i < 2; i++) { const e = el('i', 'th-eclat'), t = 5 + Math.random() * 11, dx = q.width * Math.random() * .3; e.style.cssText = `left:${retour ? q.right - dx : q.left + dx}px;top:${q.top + scrollY + q.height * (.55 + Math.random() * .4)}px;width:${t}px;height:${t}px`; e.onanimationend = () => e.remove(); ciel.append(e); } }, 90);
   }
+  /* the page moved or changed size: same place on the loop, new line */
+  function recaler() { if (!tour || !hero) return; const m = mesure(); if (m.every((x, i) => Math.abs(x - tour.m[i]) < 3)) return; const p = part(), pause = tour.an.playState === 'paused'; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v, tour.ciel); tour.an.currentTime = p * tour.an.effect.getTiming().duration; if (pause) tour.an.pause(); }
 
   /* ── the home page is drawn again when the shop or the language changes: put everything back, before the picture is painted ── */
   const taille = window.ResizeObserver ? new ResizeObserver(() => placer()) : null;
   function suivre() {
-    const h = trouver(); if (h !== hero) { diapo?.remove(); points?.remove(); diapo = points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (T.video) monter(h); else prevoir(2000); if (vue === 2) prevoir(2000); } else { cotes?.remove(); cotes = null; } placer(); }
+    const h = trouver(); if (h !== hero) { diapo?.remove(); points?.remove(); diapo = points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (T.video) monter(h); else prevoir(2000); if (vue === 2) prevoir(2000); } else { cotes?.remove(); cotes = null; arreter(); } placer(); }
     else if (!bande?.isConnected && H.clientWidth >= 1000) placer(); }
   const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
-  window.MB_THEME_API = { aller, voler, vue: () => vue };
+  window.MB_THEME_API = { aller, voler, vue: () => vue, tour: () => tour };
 })();
