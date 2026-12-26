@@ -60,12 +60,13 @@
       if (tour && !tour.fini) { const d = tour.an.effect.getTiming().duration; tour.fini = true; return tourner(Math.max(100, (1 - part()) * d)); }
       aller(1); }, ms); }
   /* videos start with their sound (Jeff, 26 Dec 2026). A browser may refuse sound before the first touch of the page: then the video starts muted and
-     the sound comes at that first touch. « Couper le son » is remembered; never over the radio or the music */
-  let attend = false; const MUET = 'mb-video-son', coupe = () => { try { return localStorage.getItem(MUET) === '0'; } catch { return false; } };
-  const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused) || !!window.MB_CHANSON?.joue(); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
+     the sound comes at that first touch. « Couper le son » holds for the visit; never over the radio or the music.
+     The MamaBoon song makes way for the clip each time it comes back, and goes on afterwards */
+  let attend = false; const MUET = 'mb-video-son', coupe = () => { try { return sessionStorage.getItem(MUET) === '0'; } catch { return false; } };
+  const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused) || !!window.MB_CHANSON?.voix?.(); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
   function jouer(v) {
-    attend = false; v.muted = !sonVoulu(); mots(); const p = v.play(); if (p) p.catch(() => { if (v.muted || video() !== v) return; v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }
-  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio,.ms-bords,.ms-video') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
+    attend = false; v.muted = !sonVoulu(); if (!v.muted) window.MB_CHANSON?.taire(false); mots(); const p = v.play(); if (p) p.catch(() => { if (v.muted || video() !== v) return; v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }
+  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio,.ms-bords,.ms-video') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; window.MB_CHANSON?.taire(false); mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
   /* video blocked or too slow (no progress for 15 s): the next slide comes anyway */
   function veiller(v, avant) { garde = setTimeout(() => { if (video() !== v) return; if (v.currentTime - avant < .5) aller(vue + 1); else veiller(v, v.currentTime); }, 15000); }
   function monter(h) {
@@ -78,7 +79,7 @@
     points.setAttribute('role', 'group'); points.classList.toggle('th-plein', P > 3);
     h.before(...diapos); D.body.append(points); mots(); etatM();
     diapos.forEach(diapo => { const v = diapo.querySelector('video'), son = diapo.querySelector('.th-son');
-    if (son) son.onclick = () => { attend = false; v.muted = !v.muted; try { localStorage.setItem(MUET, v.muted ? '0' : '1'); } catch { /* private window */ } mots(); if (!v.muted) { chanter(false); window.MB_CHANSON?.taire(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
+    if (son) son.onclick = () => { attend = false; v.muted = !v.muted; try { sessionStorage.setItem(MUET, v.muted ? '0' : '1'); } catch { /* private window */ } mots(); if (!v.muted) { chanter(false); window.MB_CHANSON?.taire(false); const r = radio(); if (r && !r.paused) D.querySelector('#radio-play')?.click(); } if (v.paused) v.play().catch(() => {}); };
     diapo.querySelector('.th-cmd').onclick = () => { pris = true; aller(P); const q = (hero.querySelector('select') || hero).getBoundingClientRect(); if (q.top < 100 || q.bottom > innerHeight * .9) scrollBy({ top: q.top - innerHeight * .4, behavior: CALME ? 'auto' : 'smooth' }); };
     let x0 = null; diapo.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); diapo.addEventListener('touchend', e => { const dx = x0 === null ? 0 : x0 - e.changedTouches[0].clientX; if (dx > 45) aller(vue + 1); else if (dx < -45 && vue > 1) aller(vue - 1); x0 = null; }, { passive: true }); });
     points.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.matches('.th-note')) { const on = !musique || musique.paused; noter(on ? '1' : '0'); chanter(on); } else aller(b.dataset.d ? +b.dataset.d : vue + (b.nextElementSibling ? -1 : 1)); };

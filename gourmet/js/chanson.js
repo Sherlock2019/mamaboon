@@ -4,7 +4,8 @@
    Loaded by /api/ui.js (server/chanson.mjs); edited in Admin › Site web › Site.
    Both start by themselves: the video small and silent (a click opens it large, with its sound), the song when the ordering panel shows.
    A browser may refuse sound before the visitor's first touch: the song then starts at that touch. One sound at a time: the song, the radio,
-   the Christmas music or the sound of a carousel video. Once started, the song goes on while the carousel turns. */
+   the Christmas music or the sound of a carousel video. The song makes way for a carousel video with its
+   sound, and goes on when the ordering panel is back. */
 (() => {
   const M = window.MB_SONS; if (!M) return;
   const D = document, H = D.documentElement, dit = (fr, en) => /^en/.test(H.lang) ? en : fr, YT = 'https://www.youtube-nocookie.com';
@@ -96,5 +97,5 @@
   new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] });
   const partir = () => { new MutationObserver(poser).observe(D.body, { childList: true, subtree: true }); poser(); }, charge = () => setTimeout(() => { pret = true; apercu(); }, 800);
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir); D.readyState === 'complete' ? charge() : addEventListener('load', charge);
-  window.MB_CHANSON = { joue: () => joue() || voix, taire };
+  window.MB_CHANSON = { joue: () => joue() || voix, voix: () => voix, taire };
 })();
