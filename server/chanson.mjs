@@ -27,10 +27,12 @@ export function idDe(lien) {
 export function pub(s) {
   const r = reglage(s), v = r.videos.filter(x => x.actif).map(x => { const yt = x.type === 'youtube' ? idDe(x.lien) : ''; return { ...(yt ? { yt, ...COPIE[yt] } : { src: x.src, ...(x.src === NOEL.src ? { leger: NOEL.leger } : {}) }), ...(x.quand && x.quand !== 'toujours' ? { quand: x.quand } : {}), nom: x.nom, titre: x.titre, affiche: yt ? VIGNETTE[yt] || `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : x.affiche, duree: x.duree }; });
   if (!v.length && !r.chanson) return null; return { videos: v, chanson: r.chanson ? r.src : '', auto: r.auto }; } /* auto = the video on top too: it keeps its sound when the song card is off (owner, 26 Dec 2026) */
-/** Added to /api/ui.js: home page only, never on the kiosk. */
+/** The same video on the page « Notre histoire » (owner, 27 Dec 2026): the one with that name, else the first one shown all year. */
+export function histoire(s) { const L = pub(s)?.videos.filter(x => !x.quand) || []; return L.find(x => x.nom === SEMAINE) || L[0] || null; }
+/** Added to /api/ui.js: home page and story page only, never on the kiosk. */
 export function script(s) {
-  const m = pub(s); if (!m) return '';
-  return `;(function(){if(!/^\\/(index\\.html)?$/.test(location.pathname)||/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1')return;window.MB_SONS=${JSON.stringify(m).replace(/</g, '\\u003c')};var l=document.createElement('link');l.rel='stylesheet';l.href='css/chanson.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/chanson.js';document.head.appendChild(c)})();`; }
+  const m = pub(s); if (!m) return ''; const h = histoire(s), sur = x => JSON.stringify(x).replace(/</g, '\\u003c');
+  return `${h ? `;(function(){if(/\\/culture(\\.html)?$/.test(location.pathname))window.MB_HISTOIRE=${sur(h)}})();` : ''};(function(){if(!/^\\/(index\\.html)?$/.test(location.pathname)||/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1')return;window.MB_SONS=${JSON.stringify(m).replace(/</g, '\\u003c')};var l=document.createElement('link');l.rel='stylesheet';l.href='css/chanson.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/chanson.js';document.head.appendChild(c)})();`; }
 
 /* the title, and whether YouTube lets other sites show the video. YouTube out of reach: accepted without a title */
 async function verifier(id, Err) {
