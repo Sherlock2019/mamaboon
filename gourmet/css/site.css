@@ -1742,6 +1742,5 @@ html[data-ciel=soir] :is(.v2-page .v2-bloc>.aide,.bande.traiteur>.note),html[dat
 /* the snowmen's story (js/bonshommes.js; owner, 26 Dec 2026): hungry (bn-faim), eating (bn-mange), happy (bn-joie) */
 .bn image{transition:opacity .45s}.bn-i-bol,.bn-i-joie,.bn-d{opacity:0}.bn-mange .bn-d{opacity:1}.bn-soupe.bn-mange .bn-i-bol{opacity:1;animation:bn-vide 9s linear forwards}.bn-fixe.bn-mange .bn-i-bol{animation:none}.bn-joie .bn-i-joie{opacity:1}.bn-joie .bn-i-faim{opacity:0}
 .bn-mange:not(.bn-fixe) .bn-s{animation:bn-croque .62s ease-in-out infinite alternate}.bn-joie:not(.bn-fixe) .bn-s{animation-duration:1.400s}.bn-vite svg{animation:bn-saut .5s ease-in-out infinite alternate}.bn-mange .bn-f{transform-origin:100px 162px;animation:bn-f 9s linear forwards}
-.bn-p{position:fixed;top:0;left:0;z-index:45;pointer-events:none;filter:drop-shadow(0 0 8px #ffd95acc) drop-shadow(0 6px 6px #0004)}.bn-p svg{display:block;width:100%}
 @keyframes bn-vide{0%,55%{opacity:1}100%{opacity:0}}@keyframes bn-croque{from{transform:rotate(-.8deg)}to{transform:rotate(1.600deg) translateY(1.500px)}}@keyframes bn-f{0%{transform:none;opacity:1}92%{transform:scale(.55,.18);opacity:1}100%{transform:scale(.3,.08);opacity:0}}@keyframes bn-saut{from{transform:none}to{transform:translateY(-7px)}}
-[data-neige="3"] .bn-vite svg{animation:none}@media print{.bn-p{display:none}}
+[data-neige="3"] .bn-vite svg{animation:none}
