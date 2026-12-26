@@ -64,7 +64,7 @@
   const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused) || !!window.MB_CHANSON?.joue(); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
   function jouer(v) {
     attend = false; v.muted = !sonVoulu(); mots(); const p = v.play(); if (p) p.catch(() => { if (v.muted || video() !== v) return; v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }
-  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
+  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio,.ms-bords') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
   /* video blocked or too slow (no progress for 15 s): the next slide comes anyway */
   function veiller(v, avant) { garde = setTimeout(() => { if (video() !== v) return; if (v.currentTime - avant < .5) aller(vue + 1); else veiller(v, v.currentTime); }, 15000); }
   function monter(h) {
@@ -99,7 +99,7 @@
     } else if (bande) { bande.remove(); bande = null; }
     if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
-    recaler();
+    recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', `<img alt="" src="${A}gauche.webp"><img alt="" src="${A}droite.webp">`); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
@@ -155,5 +155,5 @@
     else if (T.id && !bande?.isConnected && H.clientWidth >= 1000) placer(); }
   const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
-  window.MB_THEME_API = { aller, voler, panneau: () => vue === P, taire: () => chanter(false), vue: () => vue, tour: () => tour };
+  window.MB_THEME_API = { aller, voler, panneau: () => vue === P, taire: () => { chanter(false); attend = false; const v = video(); if (v && !v.muted) { v.muted = true; mots(); } }, vue: () => vue, tour: () => tour };
 })();
