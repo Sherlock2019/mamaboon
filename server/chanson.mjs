@@ -26,7 +26,7 @@ export function idDe(lien) {
 /** What the home page receives, or null when both are off. */
 export function pub(s) {
   const r = reglage(s), v = r.videos.filter(x => x.actif).map(x => { const yt = x.type === 'youtube' ? idDe(x.lien) : ''; return { ...(yt ? { yt, ...COPIE[yt] } : { src: x.src, ...(x.src === NOEL.src ? { leger: NOEL.leger } : {}) }), ...(x.quand && x.quand !== 'toujours' ? { quand: x.quand } : {}), nom: x.nom, titre: x.titre, affiche: yt ? VIGNETTE[yt] || `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : x.affiche, duree: x.duree }; });
-  if (!v.length && !r.chanson) return null; return { videos: v, chanson: r.chanson ? r.src : '', auto: r.chanson && r.auto }; }
+  if (!v.length && !r.chanson) return null; return { videos: v, chanson: r.chanson ? r.src : '', auto: r.auto }; } /* auto = the video on top too: it keeps its sound when the song card is off (owner, 26 Dec 2026) */
 /** Added to /api/ui.js: home page only, never on the kiosk. */
 export function script(s) {
   const m = pub(s); if (!m) return '';
