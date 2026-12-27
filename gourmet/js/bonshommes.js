@@ -4,7 +4,7 @@
    assets/themes/bonhomme-faim (his bowl is empty), -bol (it is full) and -joie (round belly, bowl in the air); he faces the page. He takes no click, and leaves when there is no room.
    Their story, for ever (owner, same evening): hungry and sad, he waits for MamaBoon; when her cart passes right by him (js/theme.js), and only then, his bowl is filled (owner: no throwing); he eats;
    They stay on the screen while the page scrolls (owner, 27 Dec 2026): when the panel comes up beside them they shrink into the free margin, never over the dishes, and leave before the footer.
-   a big smile, then he is hungry again. No speech bubbles (owner, same evening). She does not fly (switched off, or less motion asked for): he holds his full bowl. */
+   he smiles from the first bite (owner, 27 Dec 2026: bonhomme-sourire = only the mouth and eyebrows, laid over the two pictures that look worried); a big smile, then he is hungry again. No speech bubbles (owner, same evening). She does not fly (switched off, or less motion asked for): he holds his full bowl. */
 (() => {
   const D = document, H = D.documentElement;
   /* p = prefix of the gradients' names: each drawing on the page needs its own */
@@ -26,7 +26,7 @@
   /* BOL = middle of the bowl's opening in the hungry drawing, in the 200 x 240 frame; a plate is put there, a bowl of soup is already in the drawing */
   const BOL = [137, 131], IMG = (n, x, y, l, h) => `<image class="bn-i-${n}" href="assets/themes/bonhomme-${n}.webp" x="${x}" y="${y}" width="${l}" height="${h}"/>`;
   /** One snowman: 0 = left, 1 = right, mirrored. Its mood is a class on a parent: bn-faim, bn-mange, bn-joie. */
-  window.mbBonhomme = (n, p, cadre = '0 0 200 240') => `<svg viewBox="${cadre}" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><g${n ? ' transform="matrix(-1 0 0 1 200 0)"' : ''}>${IMG('faim', 28, 8.500, 148, 230.500)}${IMG('bol', 28, 8.500, 148, 230.500)}${IMG('joie', 1, 3, 197, 237.800)}</g>
+  window.mbBonhomme = (n, p, cadre = '0 0 200 240') => `<svg viewBox="${cadre}" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><g${n ? ' transform="matrix(-1 0 0 1 200 0)"' : ''}>${IMG('faim', 28, 8.500, 148, 230.500)}${IMG('bol', 28, 8.500, 148, 230.500)}${IMG('sourire', 28, 8.500, 148, 230.500)}${IMG('joie', 1, 3, 197, 237.800)}</g>
     <g class="bn-d" transform="translate(${(n ? 200 - BOL[0] : BOL[0]) - 100} ${BOL[1] - 160})"></g></g></svg>`;
   /* the children: 251.4 x 200 frame; the dish, drawn round (100, 160), sits before the girl's mittens */
   const LUGE = 251.4, enfants = p => `<svg viewBox="0 0 ${LUGE} 200" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><image href="assets/themes/enfants-luge.webp" width="${LUGE}" height="200"/><g class="bn-d" transform="translate(-2 -7) scale(.8)"></g></g></svg>`;
