@@ -1,6 +1,7 @@
-/* « Voir la vidéo » (video of the week, YouTube) and « Chanson MamaBoon » on the home page (Jeff, 26 Dec 2026): the song in the
-   ordering panel, right of the logo (Jeff's box), the video of the week, « Notre histoire en chanson », in its own place at the top, above the carousel (js/theme.js), with or without a theme; with several videos it is a carousel too. The kiosk and the
-   till have no video on top: it is then under the baubles on the right. Without room at the sides (phones): beside the logo.
+/* Video of the week (YouTube) and « Chanson MamaBoon » on the home page (Jeff, 26 Dec 2026): the song in the
+   ordering panel, right of the logo (Jeff's box), the video of the week, « Notre histoire en chanson », in its own place at the top, above the carousel (js/theme.js), with or without a theme; with several videos it is a carousel too. ONE place only,
+   whatever the link: the small « Voir la vidéo » picture in the corner came back twice and its code was removed (owner, 27 Dec 2026: « fix it for good »).
+   Do not add another place: server/test-accueil-video.mjs stops the deploy. The kiosk and the counter never load this file (server/chanson.mjs).
    Loaded by /api/ui.js (server/chanson.mjs); edited in Admin › Site web › Site.
    Phones (owner, 27 Dec 2026): the Christmas clip alone at the top, then this video takes its place (css/chanson.css, last lines).
    Both start by themselves. Sound (Jeff, 26 Dec 2026: on by itself for both videos): they take turns, the Christmas clip while it shows, the video
@@ -11,18 +12,18 @@
    the Christmas music or the sound of a carousel video. The song makes way for a carousel video with its
    sound, and goes on when the ordering panel is back. */
 (() => {
-  const M = window.MB_SONS; if (!M) return; const direct = [...new URLSearchParams(location.search).keys()].some(k => /^(dans|kiosque|caisse)$/.test(k)) || /(^|\.)kiosk\./i.test(location.hostname); /* only the kiosk, the till and a page shown inside another: everywhere else the video is on top, whatever the link (owner, 27 Dec 2026: « restore as it was ») */
-  const LISTE = (M.videos || []).filter(v => !v.quand || (!direct && window.MB_THEME?.id === v.quand)), N = LISTE.length, X = () => LISTE[ici]; let ici = 0; /* top carousel: the video shown */
+  const M = window.MB_SONS; if (!M) return;
+  const LISTE = (M.videos || []).filter(v => !v.quand || window.MB_THEME?.id === v.quand), N = LISTE.length, X = () => LISTE[ici]; let ici = 0; /* top carousel: the video shown */
   const D = document, H = D.documentElement, dit = (fr, en) => /^en/.test(H.lang) ? en : fr, YT = 'https://www.youtube-nocookie.com';
   const lu = (z, k) => { try { return z.getItem(k); } catch { return null; } }, garder = (z, k, v) => { try { v === null ? z.removeItem(k) : z.setItem(k, v); } catch { /* private window */ } };
   const COUPEE = 'mb-chanson', OU = 'mb-chanson-t', FORME = [52, 56, 53, 43, 38, 65, 74, 68, 85, 80, 95, 84, 86, 95, 78, 71, 79, 71, 67, 81, 88, 93, 86, 85, 63, 73, 70, 66, 76, 74, 88, 89, 76, 77, 80, 79, 83, 85, 85, 100, 88, 84, 82, 64]; /* loudness of the song */
   /* the song's turn: the ordering panel is the slide shown (always, without a carousel) */
   const panneau = () => !window.MB_THEME?.diapos?.length || !!window.MB_THEME_API?.panneau(), radio = () => D.querySelector('#radio-audio'), radioJoue = () => { const r = radio(); return !!r && !r.paused; };
   const el = (t, c, h = '') => { const e = D.createElement(t); e.className = c; e.innerHTML = h; return e; }, TRI = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4.500v15l13-7.500z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 4.500h4.500v15H6zM13.500 4.500H18v15h-4.500z"/></svg>';
-  const cartes = el('div', 'ms', (N ? `<button type="button" class="ms-video"><img alt="" width="480" height="270"><span class="ms-film"></span><span class="ms-rond">${TRI}</span><span class="ms-mot"></span></button>` : '') + (M.chanson ? `<div class="ms-chanson" role="group"><b class="ms-titre"></b><button type="button" class="ms-rond ms-jouer">${TRI}</button><span class="ms-onde">${FORME.map(h => `<i style="height:${h}%"></i>`).join('')}<input type="range" min="0" max="1000" value="0"></span><small class="ms-temps">0:00</small></div>` : ''));
-  const bords = el('div', 'ms-bords'), V = cartes.querySelector('.ms-video'), C = cartes.querySelector('.ms-chanson'); let vuV = true;
-  const rangee = V && !direct ? el('section', 'ms-haut', `<div class="ms-place"><div class="ms-cadre">${N > 1 ? `<button type="button" class="ms-f ms-av">‹</button><button type="button" class="ms-f ms-ap">›</button><span class="ms-pts" aria-hidden="true">${LISTE.map(() => '<i></i>').join('')}</span>` : ''}<div class="ms-barre"><button type="button" class="ms-c ms-pause"></button><button type="button" class="ms-c ms-debut"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 5h2.500v14H5zM19 5v14L8.500 12z"/></svg></button><button type="button" class="ms-c ms-plein"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.500" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><h2 class="ms-nom"></h2><button type="button" class="ms-son"></button></div></div></div>`) : null, boite = rangee?.querySelector('.ms-cadre');
-  for (const x of [cartes, bords]) x.setAttribute('data-brut', ''); const $ = q => cartes.querySelector(q) || bords.querySelector(q) || (V?.matches(q) ? V : V?.querySelector(q));
+  const cartes = el('div', 'ms', (N ? `<button type="button" class="ms-video"><img alt="" width="480" height="270"><span class="ms-film"></span><span class="ms-rond">${TRI}</span></button>` : '') + (M.chanson ? `<div class="ms-chanson" role="group"><b class="ms-titre"></b><button type="button" class="ms-rond ms-jouer">${TRI}</button><span class="ms-onde">${FORME.map(h => `<i style="height:${h}%"></i>`).join('')}<input type="range" min="0" max="1000" value="0"></span><small class="ms-temps">0:00</small></div>` : ''));
+  const V = cartes.querySelector('.ms-video'), C = cartes.querySelector('.ms-chanson'); let vuV = true;
+  const rangee = V ? el('section', 'ms-haut', `<div class="ms-place"><div class="ms-cadre">${N > 1 ? `<button type="button" class="ms-f ms-av">‹</button><button type="button" class="ms-f ms-ap">›</button><span class="ms-pts" aria-hidden="true">${LISTE.map(() => '<i></i>').join('')}</span>` : ''}<div class="ms-barre"><button type="button" class="ms-c ms-pause"></button><button type="button" class="ms-c ms-debut"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 5h2.500v14H5zM19 5v14L8.500 12z"/></svg></button><button type="button" class="ms-c ms-plein"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.500" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><h2 class="ms-nom"></h2><button type="button" class="ms-son"></button></div></div></div>`) : null, boite = rangee?.querySelector('.ms-cadre');
+  if (V) boite.prepend(V); cartes.setAttribute('data-brut', ''); const $ = q => cartes.querySelector(q) || (V?.matches(q) ? V : V?.querySelector(q));
 
   /* ── song ── */
   const sobre = matchMedia('(prefers-reduced-motion:reduce)').matches || !!navigator.connection?.saveData;
@@ -51,7 +52,7 @@
     $('input').oninput = e => { if (son.duration) { son.currentTime = e.target.value / 1000 * son.duration; dessin(); } };
     /* first touch: the refused song starts; on another slide, phones only need the player to be unlocked by a touch */
     for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => {
-      if (navigator.userActivation?.hasBeenActive === false || x.target.closest?.('.ms,.ms-haut button,.ms-video,.ms-bords,a,.radio,.th-son,.th-note')) return; if (panneau()) return;
+      if (navigator.userActivation?.hasBeenActive === false || x.target.closest?.('.ms,.ms-haut button,.ms-video,a,.radio,.th-son,.th-note')) return; if (panneau()) return;
       if (clef !== false || !veut || finie || !son.paused || !matchMedia('(pointer:coarse)').matches || son.dataset.ouvert) return; son.dataset.ouvert = '1'; clef = true; son.muted = true;
       son.play().then(() => { if (!clef) return; son.pause(); }, () => {}).then(() => { if (!clef) return; clef = false; son.muted = false; dessin(); if (panneau()) seule(); }); }, true);
     D.addEventListener('play', e => { if (e.target === radio()) taire(true); }, true);
@@ -62,7 +63,7 @@
   /* sound always on at each page load (owner, 26 Dec 2026): asked for at once, and at the first touch when the browser refuses; a cut lasts for this page only */
   let libre = false; const permis = () => libre || navigator.userActivation?.hasBeenActive !== false, filme = () => !!film && V.classList.contains('ms-vit'); let secours = 0, main = false, pauseV = false;
   veutV = !!rangee && M.auto && !sobre;
-  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,.ms-bords,a,.radio,.th-son,.th-note')) return; if (rangee && boite.querySelector('.ms-son').getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
+  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,a,.radio,.th-son,.th-note')) return; if (rangee && boite.querySelector('.ms-son').getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
   const adresse = (id, o) => `${YT}/embed/${id}?${new URLSearchParams({ playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, ...o })}`, cadre = (src, titre) => { const f = D.createElement('iframe'); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = titre; f.src = src; return f; };
   let film = null, pret = false, voix = false, etat = -1, tps = 0; /* tps = where the YouTube preview is, in seconds */
   const dire = o => film?.contentWindow?.postMessage(JSON.stringify(o), YT), ordre = f => film?.tagName === 'VIDEO' ? { pauseVideo: () => film.pause(), playVideo: () => film.play().catch(() => {}), mute: () => { film.muted = true; }, unMute: () => { film.muted = false; } }[f]() : dire({ event: 'command', func: f, args: [] });
@@ -123,25 +124,15 @@
 
   /* ── place: right of the logo; put back when the page is drawn again ── */
   function mots() { if (N) { const { nom, titre } = X(); boite?.querySelectorAll('.ms-pts i').forEach((x, i) => x.classList.toggle('ici', i === ici)); boite?.querySelector('.ms-av')?.setAttribute('aria-label', dit('Vidéo précédente', 'Previous video')); boite?.querySelector('.ms-ap')?.setAttribute('aria-label', dit('Vidéo suivante', 'Next video'));
-    (rangee?.querySelector('.ms-nom') || $('.ms-mot')).textContent = rangee ? dit(nom, { 'Notre Histoire': 'Our Story', 'Joyeux Noël': 'Merry Christmas' }[nom] || nom) : dit('Voir la vidéo', 'Watch the video'); if (rangee) { const j = allume(), q = c => boite.querySelector(c), nomme = (c, m) => { q(c).title = m; q(c).setAttribute('aria-label', m); }; q('.ms-son').setAttribute('aria-pressed', String(j)); V.setAttribute('aria-label', `${dit('Voir en plein écran', 'Watch full screen')} : ${nom}`);
+    rangee.querySelector('.ms-nom').textContent = dit(nom, { 'Notre Histoire': 'Our Story', 'Joyeux Noël': 'Merry Christmas' }[nom] || nom); { const j = allume(), q = c => boite.querySelector(c), nomme = (c, m) => { q(c).title = m; q(c).setAttribute('aria-label', m); }; q('.ms-son').setAttribute('aria-pressed', String(j)); V.setAttribute('aria-label', `${dit('Voir en plein écran', 'Watch full screen')} : ${nom}`);
       q('.ms-son').innerHTML = `<span aria-hidden=true>${j ? '🔇' : '🔊'}</span> ${j ? dit('Couper le son', 'Sound off') : veutV && !permis() ? dit('Son au 1er clic', 'Sound at 1st click') : dit('Activer le son', 'Sound on')}`; const arret = pauseV || !panneau(); q('.ms-pause').innerHTML = arret ? TRI : PAUSE;
       nomme('.ms-pause', arret ? dit('Reprendre la vidéo', 'Play the video') : dit('Mettre la vidéo en pause', 'Pause the video')); nomme('.ms-debut', dit('Revenir au début', 'Back to the start')); nomme('.ms-plein', dit('Plein écran', 'Full screen')); } V.title = titre || nom; } if (M.chanson) { $('.ms-titre').innerHTML = `<span aria-hidden="true">🎵</span> ${dit('Chanson MamaBoon', 'MamaBoon song')}`; $('.ms-chanson').setAttribute('aria-label', dit('Chanson MamaBoon', 'MamaBoon song')); $('input').setAttribute('aria-label', dit('Position dans la chanson', 'Position in the song')); dessin(); } }
   function poser() { const logo = D.querySelector('.v3-promesse>.v3-logo,.iv-a>.iv-logo'); if (!logo) return; const l = el('div', 'ms-ligne'); logo.before(l); l.append(logo, cartes); mots(); placer(); seule(); apercu(); }
-  /* at the sides: where Jeff drew them under the top of the slide, sooner on a low screen, never on the baubles */
-  const page = e => { let x = 0, y = 0; for (let k = e; k; k = k.offsetParent) { x += k.offsetLeft; y += k.offsetTop; } return [x, y]; }; /* where it is, without the carousel's movement */
   /* on top (Jeff, 26 Dec 2026): above the carousel, with the margins of the panel; put back when the page is drawn again */
   function dessus(une) {
     const z = une.parentNode, c = getComputedStyle(une.matches('.th-hors') && z.querySelector('.th-diapo:not(.th-hors)') || une); rangee.style.marginLeft = c.marginLeft; rangee.style.marginRight = c.marginRight; if (rangee.parentNode === z) return;
-    rangee.style.marginTop = c.marginTop; (z.querySelector('.th-diapo') || une).before(rangee); if (V.parentNode !== boite) { V.removeAttribute('style'); boite.prepend(V); mots(); } window.MB_THEME_API?.placer(); }
-  function placer() {
-    const une = cartes.closest('.v2-une,#intro-v3'); if (!une) return; if (rangee) dessus(une); const e = rangee || une, [x, y] = page(e), W = H.clientWidth, marge = Math.min(x, W - x - e.offsetWidth), bord = !!V && !rangee && marge >= 165;
-    const mettre = (c, z, avant) => { if (!c || c.parentNode === z) return false; if (z !== bords) c.removeAttribute('style'); avant ? z.prepend(c) : z.append(c); return true; };
-    if (!bord) bords.remove(); else if (!bords.isConnected) D.body.append(bords); if (mettre(V, boite || (bord ? bords : cartes), true)) mots();
-    if (!bord) return;
-    const pose = (c, g, l, h, dy, centre) => { if (!c) return; const b = D.querySelector(`.th-cotes img:${g ? 'first' : 'last'}-child`)?.getBoundingClientRect(), sous = b?.height > 60 ? b.bottom + scrollY + 14 : y, [a, z] = g ? [0, x] : [x + e.offsetWidth, W];
-      Object.assign(c.style, { left: Math.round(Math.max(a + 14, Math.min(centre - l / 2, z - 14 - l))) + 'px', top: Math.round(Math.max(sous, Math.min(y + dy, innerHeight - h - 14))) + 'px', width: l + 'px', height: h + 'px' }); };
-    const lv = Math.min(240, marge - 28), hv = Math.round(lv * 2 / 3); pose(V, false, lv, hv, 420, (x + e.offsetWidth + W) / 2);
-    bords.style.setProperty('--e', Math.max(lv / 480, hv / 270) * 1.02); }
+    rangee.style.marginTop = c.marginTop; (z.querySelector('.th-diapo') || une).before(rangee); window.MB_THEME_API?.placer(); }
+  function placer() { const une = cartes.closest('.v2-une,#intro-v3'); if (une && rangee) dessus(une); }
   D.addEventListener('mb-vue', () => { mots(); placer(); seule(); apercu(); }); for (const e of ['mb-place', 'resize', 'load']) addEventListener(e, placer);
   new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] });
   const partir = () => { new MutationObserver(poser).observe(D.body, { childList: true, subtree: true }); poser(); }, charge = () => setTimeout(() => { pret = true; apercu(); rouler(); }, 800);

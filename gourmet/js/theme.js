@@ -54,7 +54,7 @@
   const autreChant = () => { const r = radio(); return (!!r && !r.paused) || (!!musique && !musique.paused) || !!window.MB_CHANSON?.voix?.(); }, sonVoulu = () => S[vue - 1]?.son !== false && !coupe() && !autreChant();
   function jouer(v) {
     attend = false; v.muted = !sonVoulu(); if (!v.muted) window.MB_CHANSON?.taire(false); mots(); const p = v.play(); if (p) p.catch(() => { if (v.muted || video() !== v) return; v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }
-  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio,.ms-bords,.ms-haut button,.ms-video') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; window.MB_CHANSON?.taire(false); mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
+  for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => { const v = video(); if (!attend || !v || x.target.closest?.('.th-diapo button,.th-points,a,.radio,.ms-haut button,.ms-video') || navigator.userActivation?.hasBeenActive === false) return; attend = false; if (!sonVoulu()) return; v.muted = false; window.MB_CHANSON?.taire(false); mots(); if (v.paused) v.play().catch(() => { v.muted = true; attend = true; mots(); v.play().catch(() => {}); }); }, true);
   /* video blocked or too slow (no progress for 15 s): the next slide comes anyway */
   function veiller(v, avant) { garde = setTimeout(() => { if (video() !== v) return; if (v.currentTime - avant < .5) aller(vue + 1); else veiller(v, v.currentTime); }, 15000); }
   function monter(h) {

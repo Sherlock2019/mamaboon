@@ -731,7 +731,7 @@ async function route(req, res, u) {
   let r;
   if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
-  if (/^\/api\/(ui\.js|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
+  if (/^\/api\/(ui\.js|version$|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (p !== '/api/health') { GROUPES.passage(); PROMOS.passage().catch(e => console.error('promos', e.message)); }
   if (m === 'GET' && p === '/api/promos') { limite('promo' + ip, 1200, 6e5); const b = u.searchParams.get('b'), id = u.searchParams.get('id'); if (id) return envoyer(PROMOS.une(id)); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer({ offres: ENS.visible(s, b) ? PROMOS.offres(b) : [] }); }
   if (GROUPES.avancerHorloge && m === 'POST' && p === '/api/g/horloge') { GROUPES.avancerHorloge((await lireJson(req)).ms); await GROUPES.tournee(); return envoyer({ ok: true }); } /* automated tests only (MB_ESSAI_GROUPES=1) */
