@@ -585,7 +585,7 @@ window.MBV2 = (() => {
       try {
         const r = await fetch('/api/v2/config', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('config ' + r.status); C = await r.json();
         /* « Commande groupée » (V3 only): the basket waits for the group's state, the other pages do not */
-        const G = estP3() ? await groupe() : null; if (G) { const p = G.init(X, { T, eu, esc, C }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => G.apres()).catch(() => {}); }
+        const G = estP3() ? await groupe() : null; if (G) { const p = G.init(X, { T, eu, esc, C, photo }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => G.apres()).catch(() => {}); }
         const vue = X.page === 'trattoria' && (!X.vue || X.vue === 'traiteur') ? accueil : X.page === 'trattoria' && X.vue === 'business' ? business : X.page === 'panier' ? () => { if (estP3()) { Object.assign(caisse, PANIER3); window.MBG?.brancherPanier(caisse); window.MBLM?.brancherPanier(caisse); } caisse.ouvrir(); } : X.page === 'commande' ? commande : null;
         if (estP3()) { await script('js/promos.js'); if (window.MBLM) { const p = window.MBLM.init(X, { T, eu, esc, C, fixer, photo, plat }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => window.MBLM.apres()).catch(() => {}); } }
         api.prise = !!vue; entete(); if (vue) vue(); maj(); if (!sessionStorage.getItem('v2-vu')) { sessionStorage.setItem('v2-vu', '1'); ev('visite'); } document.body.classList.add('v2-pret');
