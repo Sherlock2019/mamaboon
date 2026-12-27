@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One source, two apps: build.sh renames the package to fr.mamaboon.caisse and fr.mamaboon.cuisine. -->
+<!-- One source, four apps: build.sh renames the package to fr.mamaboon.caisse, .cuisine, .borne and .retrait. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.mamaboon.tablette">
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

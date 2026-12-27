@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds and signs both Android apps, without Gradle: aapt2, javac, d8, apksigner.
-#   bash android/build.sh        -> gourmet/applis/MamaBoon-Caisse.apk and MamaBoon-Cuisine.apk
+# Builds and signs the four Android apps, without Gradle: aapt2, javac, d8, apksigner.
+#   bash android/build.sh                  -> gourmet/applis/MamaBoon-{Caisse,Cuisine,Borne,Retrait}.apk
+#   bash android/build.sh borne retrait    -> only these
 # The signing key is in ~/.mamaboon-android (never in the repo). Keep a copy: without it, installed apps cannot be updated.
 # New app version: raise VERSION. Page changes need no new app, the app shows the live site.
 set -euo pipefail
@@ -13,10 +14,10 @@ if [ ! -f "$CLES/mamaboon.jks" ]; then
   keytool -genkeypair -keystore "$CLES/mamaboon.jks" -storetype PKCS12 -alias mamaboon -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=MamaBoon" -storepass:file "$CLES/mot-de-passe" 2>/dev/null; chmod 600 "$CLES/mamaboon.jks"
 fi
 mkdir -p "$SORTIE"
-construire() { # flavour, name, host
+construire() { # flavour, name, address, page, screen for customers (true/false)
   local T; T=$(mktemp -d); mkdir -p "$T"/res/{values,mipmap-xxxhdpi,mipmap-anydpi-v26,drawable,drawable-nodpi} "$T"/{gen,classes,dex}
   cat > "$T/res/values/v.xml" <<EOF
-<resources><string name="nom">$2</string><string name="site">https://$3.$DOMAINE</string><string name="version">$VERSION</string><color name="vert">#033217</color>
+<resources><string name="nom">$2</string><string name="site">https://$3</string><string name="page">$4</string><bool name="public_">$5</bool><string name="version">$VERSION</string><color name="vert">#033217</color>
 <style name="Appli" parent="android:Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">@color/vert</item><item name="android:navigationBarColor">@color/vert</item><item name="android:windowBackground">@color/vert</item></style></resources>
 EOF
   echo '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#fff" android:pathData="M6,2h12v5H6z M4,8h16a2,2 0 0 1 2,2v7h-4v5H6v-5H2v-7a2,2 0 0 1 2,-2z M8,14v6h8v-6z"/></vector>' > "$T/res/drawable/ic_ticket.xml"
@@ -33,6 +34,11 @@ EOF
   install -m 644 "$T/c.apk" "$SORTIE/MamaBoon-${2#MamaBoon }.apk"; rm -rf "$T"
   "$BT/aapt2" dump badging "$SORTIE/MamaBoon-${2#MamaBoon }.apk" | grep -E "^package|^application-label:|launchable"
 }
-construire caisse "MamaBoon Caisse" new-mamaboon-pos
-construire cuisine "MamaBoon Cuisine" new-mamaboon-kitchenapp-v3
+ECRANS="${MB_ECRANS:-mamaboon.${DOMAINE#fr.com.}}" # kiosk.… and pickup.…
+for a in ${@:-caisse cuisine borne retrait}; do case "$a" in
+  caisse) construire caisse "MamaBoon Caisse" "new-mamaboon-pos.$DOMAINE" /admin.html false;;
+  cuisine) construire cuisine "MamaBoon Cuisine" "new-mamaboon-kitchenapp-v3.$DOMAINE" /admin.html false;;
+  borne) construire borne "MamaBoon Borne" "kiosk.$ECRANS" / true;;
+  retrait) construire retrait "MamaBoon Retrait" "pickup.$ECRANS" /retrait.html true;;
+  *) echo "unknown app: $a"; exit 1;; esac; done
 ls -l "$SORTIE"

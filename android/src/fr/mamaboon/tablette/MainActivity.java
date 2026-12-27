@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -25,17 +26,17 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The counter or kitchen page of the site, full screen, plus what a web page cannot do: reach the printer. */
+/** The counter or kitchen page of the site, plus what a web page cannot do: reach the printer. The kiosk and the pickup screen (public_) face the customers: whole screen, no printer, back never leaves. */
 public class MainActivity extends Activity {
-    private WebView vue; private String site;
+    private WebView vue; private String site, page; private boolean client;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); site = getString(R.string.site);
+        super.onCreate(b); site = getString(R.string.site); page = getString(R.string.page); client = getResources().getBoolean(R.bool.public_);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         vue = new WebView(this); vue.setBackgroundColor(0xFF033217); setContentView(vue);
         WebSettings r = vue.getSettings(); r.setJavaScriptEnabled(true); r.setDomStorageEnabled(true); r.setMediaPlaybackRequiresUserGesture(false); r.setAllowFileAccess(false); r.setAllowContentAccess(false); r.setTextZoom(100);
-        vue.addJavascriptInterface(new Pont(), "MBNatif");
+        if (!client) vue.addJavascriptInterface(new Pont(), "MBNatif");
         vue.setWebChromeClient(new WebChromeClient());
         vue.setWebViewClient(new WebViewClient() {
             /* only our own address opens inside the app; calls, e-mails and other sites go to their own apps */
@@ -45,17 +46,21 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
-                if (q.isForMainFrame()) v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:20px sans-serif;background:#033217;color:#fff;text-align:center;padding:18vh 24px'><h1>Pas de connexion</h1><p>Vérifiez le Wi-Fi de la tablette.</p><p><a style='display:inline-block;background:#fff;color:#033217;padding:16px 28px;border-radius:12px;text-decoration:none' href='" + site + "/admin.html'>Réessayer</a></p>", "text/html", "utf-8", null);
+                if (q.isForMainFrame()) v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'>" + (client ? "<meta http-equiv=refresh content='20;url=" + site + page + "'>" : "") + "<body style='font:20px sans-serif;background:#033217;color:#fff;text-align:center;padding:18vh 24px'><h1>Pas de connexion</h1><p>Vérifiez le Wi-Fi de la tablette.</p><p><a style='display:inline-block;background:#fff;color:#033217;padding:16px 28px;border-radius:12px;text-decoration:none' href='" + site + page + "'>Réessayer</a></p>", "text/html", "utf-8", null);
             }
         });
-        vue.loadUrl(site + "/admin.html");
-        ServiceImpression.lancer(this);
+        vue.loadUrl(site + page);
+        if (client) plein(); else ServiceImpression.lancer(this);
     }
+
+    /* whole screen for the customers' apps; Android shows its bars again after each change of window */
+    @SuppressWarnings("deprecation") private void plein() { vue.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f && client) plein(); }
 
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() { vue.destroy(); super.onDestroy(); }
     /* the order being typed must survive a touch on « back » */
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { moveTaskToBack(true); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (!client) moveTaskToBack(true); else if (vue.canGoBack()) vue.goBack(); }
 
     private void repondre(String quoi, Object x) { runOnUiThread(() -> { if (!isDestroyed()) vue.evaluateJavascript("window.mbNatif&&window.mbNatif(" + JSONObject.quote(quoi) + "," + x + ")", null); }); }
 
