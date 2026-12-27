@@ -1690,7 +1690,7 @@
     }, true); }
   /* ── audience, without cookies: pages, clicks for the heatmap, active time and scroll depth. Never in a frame or for robots. ── */
   (function suivi() {
-    if (window.self !== window.top || /bot|crawl|spider|headless/i.test(navigator.userAgent) || location.protocol === 'file:') return;
+    if (window.self !== window.top || navigator.webdriver /* automatic tests */ || /bot|crawl|spider|headless/i.test(navigator.userAgent) || location.protocol === 'file:') return;
     const nouveau = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     let sid = ''; try { sid = sessionStorage.getItem('mbg-sid') || ''; if (!/^[a-z0-9]{8,32}$/.test(sid)) { sid = nouveau(); sessionStorage.setItem('mbg-sid', sid); } } catch { sid = nouveau(); }
     const chemin = location.pathname === '/' ? '/index.html' : location.pathname, file = [], page = { dur: 0, dep: 0, sale: false }; let actif = Date.now();

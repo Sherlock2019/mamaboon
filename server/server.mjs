@@ -633,7 +633,17 @@ const DS = path.join(DATA, 'suivi'); fs.mkdirSync(DS, { recursive: true, mode: 0
 const ROBOTS = /bot|crawl|spider|slurp|headless|preview|scrape|curl|wget|python|go-http|java\/|axios|node-fetch|lighthouse|monitor|uptime|puppeteer/i;
 /* visitor country from the browser time zone (no IP lookup); table built from the tz database zone.tab (owner asked for a visitor map, 3 Dec 2026) */
 const TZ_PAYS = (() => { try { return JSON.parse(fs.readFileSync(new URL('./tz-pays.json', import.meta.url), 'utf8')); } catch { return {}; } })();
-const paysDe = (tz, lg) => TZ_PAYS[typeof tz === 'string' ? tz.slice(0, 60) : ''] || ((/^[a-z]{2}-([A-Z]{2})$/.exec(typeof lg === 'string' ? lg : '') || [])[1]) || '?';
+/* owner, 27 Dec 2026 (« why so many visits from Thailand ? »): Windows has one zone for Hanoi and Bangkok, and browsers call it Asia/Bangkok.
+   With a Vietnamese language or region it is Vietnam. A clock on UTC is a server, not a country: unknown, not the country of the language. */
+const VIETNAM = lg => /^vi\b|-VN$/i.test(typeof lg === 'string' ? lg : ''), deVietnam = (pays, lg) => pays === 'TH' && VIETNAM(lg) ? 'VN' : pays;
+const paysDe = (tz, lg) => { const z = typeof tz === 'string' ? tz.slice(0, 60) : ''; if (/^(UTC|GMT|Etc\/|Universal$|Zulu$)/i.test(z)) return '?'; return deVietnam(TZ_PAYS[z] || ((/^[a-z]{2}-([A-Z]{2})$/.exec(typeof lg === 'string' ? lg : '') || [])[1]) || '?', lg); };
+/* a device that has opened the back office is the team's: it gets a mark, shared by all the site's addresses, and is not counted any more, even
+   signed out (the session itself stays on the admin address, so the owner's own visits to the shop were counted). Visitors never get it. */
+const MARQUE = 'mb_equipe', marquee = req => (req.headers.cookie || '').split(/;\s*/).includes(MARQUE + '=1');
+const domaineCommun = h => { h = String(h || '').split(':')[0].toLowerCase(); return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) && /[a-z]$/.test(h) ? h.split('.').slice(h.endsWith('.sslip.io') ? -3 : -2).join('.') : ''; };
+const marquerEquipe = (req, res) => { if (marquee(req)) return; const d = domaineCommun(req.headers.host); res.setHeader('set-cookie', `${MARQUE}=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000${d ? '; Domain=' + d : ''}${SECURE ? '; Secure' : ''}`); };
+/* before this date the automatic tests of the site were counted: this PC's zone, a US English browser, no source. Left out of the report, kept in the file */
+const FIN_TESTS = Date.parse('2026-12-27T07:00:00Z'), ancienTest = e => e.ts < FIN_TESTS && e.pays === 'TH' && e.lg === 'en-US' && e.src === 'direct';
 /* addresses the owner chose not to count: kept only as a salted hash, never the address itself */
 const hashIp = ip => crypto.createHmac('sha256', SECRET + ':exclus').update(String(ip)).digest('base64url').slice(0, 22);
 const visiteur = (ip, ua) => crypto.createHash('sha256').update(crypto.createHmac('sha256', SECRET + ':suivi').update(new Date().toISOString().slice(0, 10)).digest()).update(ip + '|' + ua).digest('base64url').slice(0, 16);
@@ -662,9 +672,10 @@ function rapportSuivi(jours) {
   const auj = jourParis(Date.now()), d0 = new Date(auj + 'T12:00:00Z'); d0.setUTCDate(d0.getUTCDate() - (jours - 1)); const de = d0.toISOString().slice(0, 10);
   const mois = new Set(); for (let t = Date.parse(de) - 2 * 864e5; t <= Date.now() + 864e5; t += 864e5 * 20) mois.add(new Date(t).toISOString().slice(0, 7)); mois.add(new Date().toISOString().slice(0, 7));
   const ev = []; for (const m of [...mois].sort()) { let t = ''; try { t = fs.readFileSync(path.join(DS, m + '.jsonl'), 'utf8'); } catch { continue; } for (const l of t.split('\n')) { if (!l) continue; try { const e = JSON.parse(l); if (jourParis(e.ts) >= de) ev.push(e); } catch { /* skip */ } } }
-  const visites = new Map(), vis = new Set(), pages = {}, profond = {}, parJour = {}, boutons = {}, clics = []; let vues = 0;
+  const visites = new Map(), vis = new Set(), pages = {}, profond = {}, parJour = {}, boutons = {}, clics = [], tests = new Set(); let vues = 0;
   for (const e of ev) {
-    const v = visites.get(e.sid) || visites.set(e.sid, { src: e.src, lg: e.lg, dev: e.dev, pays: e.pays || '?', vues: 0, dur: {}, jour: jourParis(e.ts) }).get(e.sid);
+    if (ancienTest(e)) { tests.add(e.sid); continue; }
+    const v = visites.get(e.sid) || visites.set(e.sid, { src: e.src, lg: e.lg, dev: e.dev, pays: deVietnam(e.pays || '?', e.lg), vues: 0, dur: {}, jour: jourParis(e.ts) }).get(e.sid);
     vis.add(jourParis(e.ts) + e.vid);
     if (e.t === 'view') { v.vues++; vues++; pages[e.path] = (pages[e.path] || 0) + 1; }
     else if (e.t === 'stat') { const k = e.path; v.dur[k] = Math.max(v.dur[k] || 0, e.dur); profond[k] = profond[k] || {}; profond[k][e.sid] = Math.max(profond[k][e.sid] || 0, e.dep); }
@@ -674,7 +685,7 @@ function rapportSuivi(jours) {
   const par = f => { const o = {}; for (const v of visites.values()) o[f(v)] = (o[f(v)] || 0) + 1; return top(o); };
   for (const v of visites.values()) parJour[v.jour] = (parJour[v.jour] || 0) + 1;
   const n = visites.size, durs = [...visites.values()].map(v => Object.values(v.dur).reduce((a, b) => a + b, 0));
-  return { visites: n, visiteurs: vis.size, pagesVues: vues, dureeMoy: n ? durs.reduce((a, b) => a + b, 0) / n : 0, rebond: n ? [...visites.values()].filter(v => v.vues <= 1).length / n : 0, parJour,
+  return { tests: tests.size, visites: n, visiteurs: vis.size, pagesVues: vues, dureeMoy: n ? durs.reduce((a, b) => a + b, 0) / n : 0, rebond: n ? [...visites.values()].filter(v => v.vues <= 1).length / n : 0, parJour,
     pages: top(pages, 20).map(p => { const d = Object.values(profond[p.k] || {}); return { ...p, dep: d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : 0 }; }),
     sources: par(v => v.src), langues: par(v => v.lg), appareils: par(v => v.dev), pays: (() => { const o = {}; for (const v of visites.values()) o[v.pays] = (o[v.pays] || 0) + 1; return top(o, 250); })(), boutons: top(boutons, 15), clics: clics.slice(-5000) };
 }
@@ -745,6 +756,7 @@ async function route(req, res, u) {
     if (!origineOk(req.headers.origin)) throw new Err(403, 'Origine refusée');
     limite('suivi' + ip, 150, 6e5); limite('suivi*', 30000, 36e5);
     const ua = String(req.headers['user-agent'] || ''); let admin = false; try { exigerAdmin(req, s); admin = true; } catch { /* a visitor */ }
+    if (!admin && marquee(req)) admin = true; /* a device of the team */
     if (!admin && (s.suiviExclus || []).length && s.suiviExclus.some(x => x.h === hashIp(ip))) admin = true; /* an address the owner excluded */
     if (!ROBOTS.test(ua) && !admin) { let b; try { b = JSON.parse((await corps(req, 40000)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Illisible'); } noterSuivi(b, ip, ua); }
     res.writeHead(204, { 'cache-control': 'no-store' }); return res.end();
@@ -902,7 +914,7 @@ async function route(req, res, u) {
       return envoyer({ ok: true }, 200, { 'set-cookie': session(s, u) });
     }
     if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
-    const moi = exigerAdmin(req, s);
+    const moi = exigerAdmin(req, s); marquerEquipe(req, res);
     /* tab permissions, checked on the server for every admin route (owner, 3 Dec 2026) */
     { const dr = droitsRoute(m, p), refus = () => { throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.'); };
       if (dr === 'admin' && moi.role !== 'admin') refus();

@@ -30,7 +30,7 @@
   function exclusions(d) {
     const z = $('#f-exclus'); if (!z) return; const l = d.exclus || [], moi = l.some(x => x.moi);
     if (d.demo) { z.innerHTML = ''; return; }
-    z.innerHTML = `<span>${moi ? '✓ Votre adresse actuelle n’est pas comptée.' : 'Votre adresse actuelle est comptée quand vous n’êtes pas connecté (téléphone, autre navigateur).'}</span>
+    z.innerHTML = `<span>✓ Cet appareil n’est pas compté, même déconnecté. Pour vos autres appareils, connectez-vous une fois au back office depuis chacun (téléphone : 3 touches rapides sur le logo du site).${moi ? ' Votre adresse internet n’est pas comptée non plus.' : ''}</span>
       ${moi ? '' : '<button type="button" id="f-moi">Ne plus compter mon adresse</button>'}${l.length ? ` <small>${l.length} adresse(s) exclue(s) : ${l.map(x => `ajoutée le ${x.le.split('-').reverse().join('/')}${x.moi ? ' (la vôtre)' : ''} <button type="button" class="lien" data-ex="${esc(x.id)}">retirer</button>`).join(' · ')}</small>` : ''}
       <button type="button" class="lien" id="f-effacer">Effacer les visites enregistrées</button>`;
     const maj = r => { S.data.exclus = r.exclus; exclusions(S.data); };
@@ -89,7 +89,7 @@
       <section class="carte"><h2>Visites ${n > 62 ? 'par semaine' : 'par jour'}</h2>${(() => { if (n <= 62) return colonnes(jours.map(j => d.parJour[j] || 0), jours.map(j => j.slice(8) + '/' + j.slice(5, 7)), bleu); const sem = []; for (let i = 0; i < jours.length; i += 7) sem.push([jours[i], jours.slice(i, i + 7).reduce((a, j) => a + (d.parJour[j] || 0), 0)]); return colonnes(sem.map(x => x[1]), sem.map(x => x[0].slice(8) + '/' + x[0].slice(5, 7)), bleu); })()}</section>
       <section class="carte f-monde"><div class="f-m-tete"><h2>Carte des visiteurs</h2><span class="v-per" role="group" aria-label="Zone"><button type="button" data-zone="europe" aria-pressed="${S.zone === 'europe'}">Europe</button><button type="button" data-zone="monde" aria-pressed="${S.zone === 'monde'}">Monde</button></span></div>
         <div class="f-m-grille"><div class="f-m-carte" id="f-carte"><p class="aide">Chargement de la carte…</p></div><div>${barres((d.pays || []).slice(0, 12).map(x => ({ nom: nomPays(x.k), n: x.n })), (r, t) => bleu(t))}</div></div>
-        <p class="aide">Pays d’après le fuseau horaire du navigateur (sans adresse IP) : la ville n’est pas connue. Fond de carte Natural Earth (domaine public).</p></section>
+        <p class="aide">Pays d’après le fuseau horaire et la langue du navigateur (sans adresse IP) : la ville n’est pas connue. Windows confond Hanoï et Bangkok : avec une langue du Viêt Nam, la visite compte pour le Viêt Nam.${d.tests ? ` ${nbf(d.tests)} visite${d.tests > 1 ? 's' : ''} de nos tests automatiques retirée${d.tests > 1 ? 's' : ''} du calcul.` : ''} Fond de carte Natural Earth (domaine public).</p></section>
       <section class="carte heat"><h2>Carte des clics</h2><p class="aide">Où les visiteurs cliquent, dessiné sur la vraie page. Plus la couleur est chaude, plus il y a de clics.</p>
         <div class="v-imp"><label>Page<select id="h-page">${pagesHeat.map(p => `<option value="${esc(p)}"${p === S.page ? ' selected' : ''}>${esc(nomPage(p))}</option>`).join('')}</select></label>
           <span class="v-per" role="group" aria-label="Écran">${Object.entries(LAYOUTS).map(([k, l]) => `<button type="button" data-dev="${k}" aria-pressed="${S.dev === k}">${l.nom}</button>`).join('')}</span>
