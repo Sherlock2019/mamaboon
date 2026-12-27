@@ -91,6 +91,10 @@ export function creerGroupes(C) {
   const participe = g => g.participants.filter(p => !['parti', 'refuse', 'demande'].includes(p.statut)), valides = g => g.participants.filter(p => p.panier && ['valide', 'paye'].includes(p.statut));
 
   const retraitG = g => g.type === 'GROUP_PICKUP';
+  /* « Qui paie ? » (owner, 27 Dec 2026): « chacun » (default) or « organisateur », who pays every basket in one payment at closing; the others only pick dishes */
+  const parOrg = g => g.paie === 'organisateur', PAIES = ['chacun', 'organisateur'];
+  /* the latest closing the shop accepts: its own rule before the pickup or delivery time; the organiser may move it earlier, never later */
+  const clotureMax = (g, s) => instant(g.date, g.heure) - regleDe(s, g.boutique, g.type || 'GROUP_DELIVERY').clotureMin * 6e4;
   /* « Last Minute Promotion » dishes (owner, 24 Dec 2026) are paid at their own price: they count for no group discount, no threshold and no delivery step */
   const promoDe = lignes => lignes.reduce((t, l) => t + (l.promo ? l.cents * l.q : 0), 0), stdDe = p => p.panier.net - (p.panier.promo || 0);
   /** What a basket would pay for its own courier: a basket with promotions only pays all of it. */
@@ -139,12 +143,12 @@ export function creerGroupes(C) {
   /* ── what a participant sees: totals, their own part, and who ordered which dishes (owner, 24 Dec 2026). Amounts and payments of the others: organiser only.
      Never a surname, phone, e-mail, address, note or allergy of somebody else ── */
   const repasDe = (g, p, E) => participe(g).map(x => { const moi = x.id === p.id, v = (['valide', 'paye'].includes(x.statut) || (x.statut === 'attend' && (p.organisateur || moi))) && x.panier; let o = null; if (v && x.commande && (p.organisateur || moi)) try { o = lireCmd(x.commande); } catch { /* gone */ }
-    return { alias: x.alias, organisateur: !!x.organisateur, moi, ord: v ? x.ord || null : null, plats: v ? (x.panier.lignes || []).map(l => ({ nom: l.nom, q: l.q })) : [], pret: !!v, ...(v && x.statut === 'attend' ? { attend: true } : {}), seul: !!(v && x.panier.liv), ...(v && (p.organisateur || moi) ? { total: x.panier.net - (E.remises?.[x.id] || 0) + (E.parts?.[x.id] || 0), payee: x.statut === 'attend' ? null : o ? !!o.payeLe : null } : {}) }; });
+    return { alias: x.alias, organisateur: !!x.organisateur, moi, ord: v ? x.ord || null : null, plats: v ? (x.panier.lignes || []).map(l => ({ id: l.id, nom: l.nom, q: l.q, ...(p.organisateur || moi ? { cents: l.cents * l.q } : {}) })) : [], pret: !!v, ...(v && x.statut === 'attend' ? { attend: true } : {}), seul: !!(v && x.panier.liv), ...(v && (p.organisateur || moi) ? { total: x.panier.net - (E.remises?.[x.id] || 0) + (E.parts?.[x.id] || 0), payee: x.statut === 'attend' ? null : o ? !!o.payeLe : null } : {}) }; });
   function vue(g, p, s = reglages()) {
     const type = g.type || 'GROUP_DELIVERY', pick = retraitG(g), R = regleDe(s, g.boutique, type), base = { type, id: g.id, code: g.code, nom: g.nom, entreprise: g.entreprise || '', etat: g.etat, test: !!g.test, boutique: g.boutique, boutiqueNom: BOUTIQUES[g.boutique].nom, date: g.date, heure: g.heure, cloture: g.cloture, serveur: iso(), max: g.max, n: participe(g).length };
     if (p.statut === 'demande') return { ...base, demande: true, nom: '', entreprise: '', n: undefined };
     const E = g.etat === 'OPEN' ? estimer(g, s)  : { ...g.bilan, parts: g.parts || {}, remises: g.remises || {} }, o = p.commande ? (() => { try { return lireCmd(p.commande); } catch { return null; } })() : null;
-    return { ...base, avance: !!g.avance, offre: g.offre ? { type, avance: !!g.avance, remise: g.offre.remise, bps: g.offre.bps, seuil: g.offre.seuil, min: g.offre.min } : null, base: E.base ?? null, membres: E.membres ?? null, remise: E.remise || 0,
+    return { ...base, paie: g.paie || 'chacun', ...(p.organisateur && g.etat === 'OPEN' ? { clotureMax: new Date(clotureMax(g, s)).toISOString() } : {}), avance: !!g.avance, offre: g.offre ? { type, avance: !!g.avance, remise: g.offre.remise, bps: g.offre.bps, seuil: g.offre.seuil, min: g.offre.min } : null, base: E.base ?? null, membres: E.membres ?? null, remise: E.remise || 0,
       ...(pick ? { heuresSeul: g.etat === 'OPEN' ? heuresSeul(g, s) : [], livraisonOuverte: tarifDe(s, g.boutique).actif, ...(p.organisateur && !['OPEN', 'CANCELLED', 'EXPIRED'].includes(g.etat) ? { codeRetrait: g.retrait } : {}) } : {}), adresse: g.adresse, point: g.point, organisateurNom: g.organisateur, valides: valides(g).length, total: E.total || 0, repas: repasDe(g, p, E), frais: E.frais ?? null, cout: E.cout ?? null, port: g.port || 'partage', shippingComparison: p.panier ? economies(g, p.id, s) : null, prochain: E.prochain || null, offert: E.offert || null, limite: g.limite || null, raison: g.etat === 'REVIEW' || g.etat === 'CANCELLED' ? g.raison || '' : '',
       moi: { alias: p.alias, ord: p.ord || null, statut: p.statut, organisateur: !!p.organisateur, total: p.panier ? p.panier.net : 0, std: p.panier ? stdDe(p) : 0, remise: p.panier ? E.remises?.[p.id] || 0 : 0, recep: p.panier?.liv ? { adresse: p.panier.liv.adresse, acces: p.panier.liv.acces, heure: p.panier.liv.heure, frais: p.panier.liv.frais } : null, part: p.panier ? E.parts?.[p.id] ?? null : null, raison: p.raison || '', items: p.panier?.items || null, commande: o ? { id: o.id, k: o.jeton, payee: !!o.payeLe, ...(p.regle && !o.payeLe ? { reglement: { m: o.mixte ? 'mixte' : o.titreResto ? 'ticket' : 'boutique', ...(o.mixte ? { ticket: Math.min(o.mixte.ticket, o.total), reste: o.mixte.reste } : {}) } } : {}), ...(o.remboursement ? { rendre: { cents: o.remboursement.cents, fait: !!o.remboursement.fait } } : {}), statut: o.statut, total: o.total, aPayer: g.etat === 'PAYMENT_PENDING' && !g.arranger && !o.payeLe && o.statut === 'attente' } : null },
       arranger: !!g.arranger, methodes: (g.avance && g.etat === 'OPEN') || (g.etat === 'PAYMENT_PENDING' && !g.arranger) ? V2.enLigne(s, g.boutique, !!g.test) : [], suivi: o?.suivi?.lien || '', peutInviter: g.etat === 'OPEN' && participe(g).length < g.max && (p.organisateur || !g.prive), ...(g.etat === 'OPEN' && (p.organisateur || !g.prive) ? { lien: lienDe(g) } : {}),
@@ -188,6 +192,7 @@ export function creerGroupes(C) {
     if (g.etat !== 'OPEN' || maintenant() >= Date.parse(g.cloture)) throw new Err(409, 'Les commandes sont closes pour ce déjeuner. Votre panier est gardé.');
     if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions de vente.');
     if (b.boutique !== g.boutique) throw new Err(409, `Ce groupe commande chez MamaBoon ${BOUTIQUES[g.boutique].nom}. Votre panier est gardé.`);
+    if (liv && parOrg(g)) throw new Err(409, 'L’organisateur paie pour tout le monde : les repas partent ensemble.');
     /* a team menu is welcome (owner, 24 Dec 2026): one person pays for it, one share */ const lignes = validerPanier(b, s, true), promo = promoDe(lignes); exigerMajeur(lignes, b, Err);
     V2.prendre(g.boutique, lignes, s, true, quandDe(g, liv, { strict: true, ferme: parisDe(Date.parse(g.cloture) + (g.avance || !V2.enLigne(s, g.boutique, !!g.test).length ? 0 : groupeDe(s, g.boutique).paiementMin * 6e4)), sauf: { commande: p.commande, cle: g.id + p.id } })); const brut = lignes.reduce((t, l) => t + l.cents * l.q, 0), client = C.clientDe(req), remise = brut > promo ? C.BONUS.remise(client, brut - promo) : null, prix = brut - (remise?.cents || 0);
     if (b.total !== prix) throw new Err(409, 'Un prix a changé. Vérifiez votre panier.'); if (prix < 50 || prix > 100000) throw new Err(400, 'Montant de commande non accepté.');
@@ -199,7 +204,9 @@ export function creerGroupes(C) {
   }
 
   /* the unpaid order of someone who changes their mind: cancelled, portions given back */
-  function lacher(p, raison) { if (p.commande) { const o = lireCmd(p.commande); if (!o.payeLe && o.statut !== 'annulee') { o.statut = 'annulee'; journal(o, 'Groupe : ' + raison); ecrireCmd(o); } } if (p.pris) { V2.rendre(p.boutique, p.pris); delete p.pris; } delete p.commande; delete p.fixe; }
+  function lacher(p, raison) { if (p.commande) { const o = lireCmd(p.commande); if (!o.payeLe && o.statut !== 'annulee') { o.statut = 'annulee'; journal(o, 'Groupe : ' + raison); ecrireCmd(o); } } rendrePris(p.boutique, p); delete p.commande; delete p.fixe; }
+  /* portions held for a person; when the organiser pays for everyone, theirs holds the whole group's */
+  const rendrePris = (b, p) => { if (!p.pris) return; for (const x of [].concat(p.pris)) V2.rendre(b, x); delete p.pris; };
   /* one ordinary order, hidden from the kitchen until the group closes; paid online, or marked paid by the shop */
   function commandeAvance(g, p, s) {
     p.pris = V2.prendre(g.boutique, p.panier.lignes, reglages(), false, quandDe(g, p.panier.liv)); p.boutique = g.boutique; const B = p.panier, F = p.fixe, carte = V2.enLigne(s, g.boutique, !!g.test).length > 0, pick = retraitG(g), seul = pick && B.liv, dom = !pick || !!seul;
@@ -243,6 +250,7 @@ export function creerGroupes(C) {
   /* ── closing: freeze, take the portions, price the delivery once, one ordinary order each ── */
   const code6 = () => [...crypto.randomBytes(6)].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
   async function cloturer(g, s, par = 'heure de clôture') {
+    if (parOrg(g)) return cloturerOrg(g, s, par);
     if (g.avance) return cloturerAvance(g, s, par);
     passer(g, 'LOCKED', par);
     for (const p of g.participants) if (p.statut === 'demande') p.statut = 'refuse';
@@ -264,10 +272,32 @@ export function creerGroupes(C) {
     if (!g.arranger) g.limite = new Date(maintenant() + groupeDe(s, g.boutique).paiementMin * 6e4).toISOString();
     passer(g, 'PAYMENT_PENDING', g.arranger ? 'paiements à organiser par la boutique' : 'paiement ouvert à chacun');
   }
+  /** The organiser pays for everyone: every basket in ONE ordinary order in the organiser's name, so the kitchen, the stock and the revenue see it once
+      and the payment page is the usual one. Each person's dishes are labelled with their first name for the bags. */
+  function cloturerOrg(g, s, par) {
+    passer(g, 'LOCKED', par);
+    for (const p of g.participants) if (p.statut === 'demande') p.statut = 'refuse';
+    for (const p of valides(g)) try { p.pris = V2.prendre(g.boutique, p.panier.lignes, reglages(), false, quandDe(g, null, { honore: true, sauf: { cle: g.id + p.id } })); } catch (e) { if (!(e instanceof Err)) throw e; p.statut = 'exclu'; p.raison = e.message; }
+    const v = valides(g), chef = g.participants.find(p => p.organisateur); if (!v.length) { passer(g, 'EXPIRED', 'aucun panier validé'); return; }
+    if (!v.includes(chef)) { for (const p of v) rendrePris(g.boutique, p); g.raison = 'L’organisateur paie pour tout le monde, mais son repas n’est pas dans le groupe.'; passer(g, 'CANCELLED', g.raison); return; }
+    const E = estimer(g, s); g.bilan = { total: E.total, n: E.n, remise: E.remise, base: E.base, membres: E.membres, frais: E.frais, cout: E.cout }; g.remises = E.remises || {}; g.parts = E.parts || {}; g.solos = Object.fromEntries(v.map(p => [p.id, seulPrix(tarifDe(s, g.boutique), g.boutique, g.km, p.panier)]));
+    if (E.frais === null) { g.raison = 'Aucun coursier disponible pour cette adresse.'; passer(g, 'REVIEW', g.raison); return; }
+    const pick = retraitG(g), B = chef.panier, cartes = V2.enLigne(s, g.boutique, !!g.test); g.arranger = !cartes.length; if (!pick) g.devis = { livreur: E.livreur, cout: E.cout, le: iso(), source: 'tarif de référence' };
+    const rem = v.reduce((t, p) => t + (E.remises?.[p.id] || 0), 0), frais = v.reduce((t, p) => t + (E.parts?.[p.id] || 0), 0), net = v.reduce((t, p) => t + p.panier.net, 0), lignes = v.flatMap(p => p.panier.lignes), bonus = v.reduce((t, p) => t + (p.panier.remise?.cents || 0), 0), brut = lignes.reduce((t, l) => t + l.cents * l.q, 0);
+    const etiq = v.flatMap(p => p.panier.etiquettes?.length ? p.panier.etiquettes.map(e => `${p.alias} · ${e}`) : p.panier.lignes.flatMap(l => Array.from({ length: Math.min(l.q, 20) }, () => `${p.alias} : ${l.nom}`))).slice(0, 120), note = v.filter(p => p.panier.note).map(p => `${p.alias} : ${p.panier.note}`).join(' / ').slice(0, 1200);
+    const o = { ...(B.compte ? { compte: B.compte } : {}), id: `MB-${parisDe(maintenant()).date.replace(/-/g, '').slice(2)}-${code6()}`, v2: true, cle: 'groupe-' + g.id + '-organisateur', jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: g.arranger ? 'a_payer' : 'attente', methode: g.arranger ? 'boutique' : '', test: !!g.test, langue: B.langue, source: 'groupe', ...(g.site !== BASE ? { site: g.site } : {}), boutique: g.boutique, date: g.date, heure: g.depart, mode: pick ? 'retrait' : 'livraison',
+      client: { nom: B.nom, email: B.email, tel: B.tel, ...(g.entreprise ? { societe: g.entreprise } : {}), ...(pick ? {} : { adresse: g.adresse }) }, note, lignes, frais, ...(bonus ? { remise: { pct: Math.round(bonus / (brut - promoDe(lignes)) * 1000) / 10, cents: bonus } } : {}), ...(rem ? { remiseGroupe: { bps: g.offre.bps, cents: rem, code: g.code } } : {}), total: net - rem + frais, ...(etiq.length ? { etiquettes: etiq } : {}),
+      ...(pick ? {} : { livraison: { zone: 'Groupe ' + g.code, km: g.km, rue: g.rue, code: g.cp, ville: g.ville, acces: `${g.point} · livraison ${g.heure} · contact ${g.organisateur}, ${g.tel}`, cout: E.cout, aide: E.cout - E.frais }, coursier: { livreur: E.livreur, confirme: !g.arranger, prixFixe: true } }), suivi: { cuisine: 'recue', ...(pick ? {} : { livraison: 'a_prevoir', livreur: E.livreur, lien: '' }) },
+      groupe: { type: g.type || 'GROUP_DELIVERY', id: g.id, code: g.code, ord: chef.ord, rang: 1, sur: 1, attente: !g.arranger, confirme: false, organisateurPaie: true, repas: v.length }, journal: [] };
+    journal(o, `Groupe ${g.code} : l’organisateur paie les ${v.length} repas en une fois (${v.map(p => p.ord).join(', ')})${rem ? `, remise de groupe ${euros(rem)}` : ''}${pick ? ', retrait avec le groupe' : `, livraison ${euros(frais)}`}`); ecrireCmd(o);
+    chef.commande = o.id; chef.part = frais; chef.pris = v.map(p => p.pris).filter(Boolean); for (const p of v) if (p !== chef) delete p.pris;
+    if (!g.arranger) g.limite = new Date(maintenant() + groupeDe(s, g.boutique).paiementMin * 6e4).toISOString();
+    passer(g, 'PAYMENT_PENDING', g.arranger ? 'paiement de l’organisateur à organiser par la boutique' : 'paiement ouvert à l’organisateur');
+  }
   const commandesDe = g => g.participants.filter(p => p.commande && ['valide', 'paye'].includes(p.statut)).map(p => { const o = lireCmd(p.commande); return [p, o]; });
   /* what leaves together: bags of the people who did not choose their own address */
   const ensemble = g => commandesDe(g).filter(([, o]) => !o.groupe?.seul);
-  function ecarter(p, o, raison) { p.statut = 'exclu'; p.raison = raison; if (p.pris) { V2.rendre(o.boutique, p.pris); delete p.pris; } if (!['annulee', 'retiree'].includes(o.statut) && !p.existante) { o.statut = 'annulee'; journal(o, 'Groupe : ' + raison); ecrireCmd(o); } else if (p.existante && o.groupe) { delete o.groupe; journal(o, 'Sortie du groupe : ' + raison); ecrireCmd(o); } }
+  function ecarter(p, o, raison) { p.statut = 'exclu'; p.raison = raison; rendrePris(o.boutique, p); if (!['annulee', 'retiree'].includes(o.statut) && !p.existante) { o.statut = 'annulee'; journal(o, 'Groupe : ' + raison); ecrireCmd(o); } else if (p.existante && o.groupe) { delete o.groupe; journal(o, 'Sortie du groupe : ' + raison); ecrireCmd(o); } }
 
   /** Everyone has paid, or the time is over: confirm once, or ask a person. Shares never go up without a new yes. */
   function conclure(g, s, force = '') {
@@ -360,7 +390,7 @@ export function creerGroupes(C) {
     if (m === 'GET' && p === '/api/g/moi') { limite('gmoi' + ip, 3000, 6e5); const x = actif(req); if (!x) return envoyer({ groupe: null, autres: [] }); if (!x.p) return envoyer({ groupe: null, autres: [], ...(x.g && x.g.participants.some(y => y.h === hash(x.k)) ? { sorti: true } : { demande: true }) }); await avancer(x.id); const g = lire(x.id), q = moiDans(g, x.k); return envoyer({ groupe: vue(g, q || x.p, s), autres: siens(req).filter(y => y.p && y.id !== x.id && !FINIS.includes(y.g.etat)).map(y => ({ id: y.id, type: y.g.type || 'GROUP_DELIVERY', code: y.g.code, nom: y.p.statut === 'demande' ? '' : y.g.nom, date: y.g.date, heure: y.g.heure, n: participe(y.g).length, max: y.g.max })) }); }
     if (m !== 'POST') throw new Err(404, 'Introuvable'); memeSite(req); limite('g' + ip, 240, 6e5); const b = await lireJson(req);
     if (p === '/api/g/creer') { limite('gcr' + ip, 12, 36e5); const { g, secret } = await creer(b, s, req, ip); V2.compter('groupe_cree', g); return envoyer({ groupe: vue(g, g.participants[0], s) }, 201, poser([[g.id, secret], ...badges(req)])); }
-    if (p === '/api/g/lien') { limite('gli' + ip, 60, 6e5); const g = parJeton(b.t); if (!g) throw new Err(404, 'Ce lien n’est plus valable. Demandez-en un nouveau à votre collègue.'); await avancer(g.id); const h = lire(g.id), deja = siens(req).some(x => x.id === g.id && x.p), ouvert = h.etat === 'OPEN' && maintenant() < Date.parse(h.cloture); return envoyer({ type: h.type || 'GROUP_DELIVERY', avance: !!h.avance, offre: h.offre?.remise && h.offre.bps ? { type: h.type || 'GROUP_DELIVERY', avance: !!h.avance, bps: h.offre.bps, seuil: h.offre.seuil, min: h.offre.min } : null, code: h.code, nom: h.nom, boutique: h.boutique, boutiqueNom: BOUTIQUES[h.boutique].nom, date: h.date, heure: h.heure, cloture: h.cloture, n: participe(h).length, max: h.max, ouvert, complet: participe(h).length >= h.max, prive: !!h.prive, deja, serveur: iso() }); }
+    if (p === '/api/g/lien') { limite('gli' + ip, 60, 6e5); const g = parJeton(b.t); if (!g) throw new Err(404, 'Ce lien n’est plus valable. Demandez-en un nouveau à votre collègue.'); await avancer(g.id); const h = lire(g.id), deja = siens(req).some(x => x.id === g.id && x.p), ouvert = h.etat === 'OPEN' && maintenant() < Date.parse(h.cloture); return envoyer({ type: h.type || 'GROUP_DELIVERY', paie: h.paie || 'chacun', avance: !!h.avance, offre: h.offre?.remise && h.offre.bps ? { type: h.type || 'GROUP_DELIVERY', avance: !!h.avance, bps: h.offre.bps, seuil: h.offre.seuil, min: h.offre.min } : null, code: h.code, nom: h.nom, boutique: h.boutique, boutiqueNom: BOUTIQUES[h.boutique].nom, date: h.date, heure: h.heure, cloture: h.cloture, n: participe(h).length, max: h.max, ouvert, complet: participe(h).length >= h.max, prive: !!h.prive, deja, serveur: iso() }); }
     if (p === '/api/g/rejoindre') { limite('grj' + ip, 60, 6e5); const g0 = parJeton(b.t); if (!g0) throw new Err(404, 'Ce lien n’est plus valable. Demandez-en un nouveau à votre collègue.'); const L = badges(req), deja = siens(req).find(x => x.id === g0.id && x.p); if (deja) return envoyer({ ok: true, deja: true, boutique: g0.boutique }, 200, poser([[deja.id, deja.k], ...L.filter(x => x[0] !== deja.id)]));
       const alias = texte(b.prenom, 40, 'Votre prénom'); if (/[<>]/.test(alias)) throw new Err(400, 'Prénom invalide.');
       /* the browser sends the same key when a tap is repeated: one place, not two */
@@ -375,12 +405,12 @@ export function creerGroupes(C) {
     /* a payment noted a second ago counts in the price shown and accepted now */
     if (['/api/g/apercu', '/api/g/panier'].includes(p) && x.g.avance) { await avancer(x.id); x.g = lire(x.id); x.p = moiDans(x.g, x.k) || x.p; }
     /* price of a delivery to one's own address, for a « Commande groupée » */
-    if (p === '/api/g/recep') { limite('grc' + ip, 60, 6e5); const l = await livraisonSeule(x.g, b, s); return envoyer({ adresse: l.adresse, heure: l.heure, frais: l.frais }); }
+    if (p === '/api/g/recep') { limite('grc' + ip, 60, 6e5); if (parOrg(x.g)) throw new Err(409, 'L’organisateur paie pour tout le monde : les repas partent ensemble.'); const l = await livraisonSeule(x.g, b, s); return envoyer({ adresse: l.adresse, heure: l.heure, frais: l.frais }); }
     if (p === '/api/g/panier') { const liv = b.recep?.mode === 'livraison' ? await livraisonSeule(x.g, b.recep, s) : null; if (liv && b.recep.frais !== liv.frais) throw new Err(409, 'Le prix de la livraison a changé. Vérifiez-le avant de valider.'); const ord = x.p.ord || await numero('ORD'); const g = await changer(x.id, y => { const q = moiDans(y, x.k); if (!q) throw new Err(401, 'Rejoignez d’abord un groupe.'); valider(y, q, b, s, req, liv); q.ord ||= ord; if (y.avance) commandeAvance(y, q, s); }); V2.compter('groupe_valide', g); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     /* « if you join this group »: read only, no place held, no stock touched */
     if (p === '/api/g/apercu') { limite('gap' + ip, 400, 6e5); const g = x.g; if (g.etat !== 'OPEN') throw new Err(409, 'Les commandes sont closes pour ce déjeuner.'); if (b.boutique !== g.boutique) throw new Err(409, 'Ce groupe commande dans une autre boutique.'); const l = validerPanier(b, s, true), promo = promoDe(l), brut = l.reduce((t, y) => t + y.cents * y.q, 0); const cents = brut - ((brut > promo && C.BONUS.remise(C.clientDe(req), brut - promo)?.cents) || 0), F = g.avance ? prixFixe(g, x.p, cents, typeof b.email === 'string' ? b.email.slice(0, 120) : x.p.panier?.email, s, { promo }) : null; return envoyer({ shippingComparison: economies(g, x.p.id, s, { net: cents, promo }), ...(F ? { prix: { part: F.part, remise: F.remise, total: F.total } } : {}) }); }
     if (p === '/api/g/modifier') { const g = await changer(x.id, y => { if (y.etat !== 'OPEN') throw new Err(409, 'Le groupe est fermé : le panier ne change plus.'); const q = moiDans(y, x.k); if (y.avance && q.statut === 'paye' && !q.existante) throw new Err(409, 'Votre repas est déjà payé. Pour le changer, appelez la boutique.'); if (y.avance) lacher(q, 'repas changé avant paiement'); q.statut = 'choix'; delete q.panier; delete q.existante; }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
-    if (p === '/api/g/rattacher') { const o = lireCmd(b.id); if (!egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable'); const ord = x.p.ord || await numero('ORD'); const g = await changer(x.id, y => { if (y.etat !== 'OPEN') throw new Err(409, 'Les commandes sont closes pour ce déjeuner.'); if (retraitG(y)) throw new Err(409, 'Une commande déjà passée ne peut rejoindre qu’une livraison groupée.'); if (y.avance && !o.payeLe) throw new Err(409, 'Payez d’abord cette commande : dans une livraison groupée, chaque repas est payé avant d’entrer dans le groupe.'); const r = refusRegrouper(o, y); if (r) throw new Err(409, `Cette commande ne peut pas rejoindre le groupe : ${r}.`); if (y.participants.some(z => z.existante === o.id)) throw new Err(409, 'Cette commande est déjà dans le groupe.'); const q = moiDans(y, x.k); q.existante = o.id; q.panier = { net: o.total - o.frais, promo: promoDe(o.lignes), items: Object.fromEntries(o.lignes.map(l => [l.id, l.q])) }; q.statut = 'valide'; if (y.avance) { q.statut = 'paye'; const F = prixFixe(y, q, q.panier.net, o.client.email, s, { promo: q.panier.promo }); q.fixe = { ...F, remise: 0, bps: 0, part: Math.min(o.frais, F.part) }; } q.ord ||= ord; }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
+    if (p === '/api/g/rattacher') { const o = lireCmd(b.id); if (!egal(String(b.k || ''), o.jeton)) throw new Err(404, 'Commande introuvable'); const ord = x.p.ord || await numero('ORD'); const g = await changer(x.id, y => { if (y.etat !== 'OPEN') throw new Err(409, 'Les commandes sont closes pour ce déjeuner.'); if (retraitG(y)) throw new Err(409, 'Une commande déjà passée ne peut rejoindre qu’une livraison groupée.'); if (parOrg(y)) throw new Err(409, 'L’organisateur paie pour tout le monde : une commande déjà passée ne peut pas entrer dans ce groupe.'); if (y.avance && !o.payeLe) throw new Err(409, 'Payez d’abord cette commande : dans une livraison groupée, chaque repas est payé avant d’entrer dans le groupe.'); const r = refusRegrouper(o, y); if (r) throw new Err(409, `Cette commande ne peut pas rejoindre le groupe : ${r}.`); if (y.participants.some(z => z.existante === o.id)) throw new Err(409, 'Cette commande est déjà dans le groupe.'); const q = moiDans(y, x.k); q.existante = o.id; q.panier = { net: o.total - o.frais, promo: promoDe(o.lignes), items: Object.fromEntries(o.lignes.map(l => [l.id, l.q])) }; q.statut = 'valide'; if (y.avance) { q.statut = 'paye'; const F = prixFixe(y, q, q.panier.net, o.client.email, s, { promo: q.panier.promo }); q.fixe = { ...F, remise: 0, bps: 0, part: Math.min(o.frais, F.part) }; } q.ord ||= ord; }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     /* no card provider: the member says how they will pay the shop (owner, 24 Dec 2026). Never a payment: only the shop marks it paid */
     if (p === '/api/g/reglement') {
       limite('greg' + ip, 40, 6e5); await avancer(x.id);
@@ -396,8 +426,37 @@ export function creerGroupes(C) {
     if (p === '/api/g/recu') { await changer(x.id, g => { if (!moiDans(g, x.k)?.organisateur) throw new Err(403, 'Seul l’organisateur confirme la réception.'); if (retraitG(g)) throw new Err(409, 'La boutique confirme la remise avec votre code de retrait.'); livrer(g, 'l’organisateur'); }); const g = lire(x.id); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     if (p === '/api/g/gerer') { const g = await changer(x.id, async y => { const q = moiDans(y, x.k); if (!q?.organisateur) throw new Err(403, 'Réservé à l’organisateur.'); if (y.etat !== 'OPEN') throw new Err(409, 'Le groupe est déjà fermé.');
       if (b.action === 'accepter' || b.action === 'refuser') { const d = y.participants.find(z => z.id === b.pid && z.statut === 'demande'); if (!d) throw new Err(404, 'Demande introuvable.'); if (b.action === 'accepter' && participe(y).length >= y.max) throw new Err(409, 'Ce groupe est complet.'); d.statut = b.action === 'accepter' ? 'choix' : 'refuse'; }
-      else if (b.action === 'revoquer') { y.version = (y.version || 1) + 1; noter(y, 'Ancien lien annulé, nouveau lien'); } else if (b.action === 'prive') y.prive = b.prive === true; else if (b.action === 'fermer') await cloturer(y, s, 'fermé par l’organisateur'); else throw new Err(400, 'Action inconnue.'); }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
+      else if (b.action === 'revoquer') { y.version = (y.version || 1) + 1; noter(y, 'Ancien lien annulé, nouveau lien'); } else if (b.action === 'prive') y.prive = b.prive === true;
+      else if (b.action === 'fermer') { if (parOrg(y) && !valides(y).includes(q)) throw new Err(409, 'Ajoutez d’abord votre repas : vous payez pour tout le groupe.'); await cloturer(y, s, 'fermé par l’organisateur'); }
+      else if (b.action === 'paie') await changerPaie(y, b.paie);
+      else if (b.action === 'cloture') changerCloture(y, b, s);
+      else throw new Err(400, 'Action inconnue.'); }); return envoyer({ groupe: vue(g, moiDans(g, x.k), s) }); }
     throw new Err(404, 'Introuvable');
+  }
+
+  /* « Qui paie ? », organiser only, while OPEN (checked by the caller). Never after a payment: who paid keeps their own order */
+  async function changerPaie(g, paie) {
+    if (maintenant() >= Date.parse(g.cloture)) throw new Err(409, 'Les commandes sont closes pour ce déjeuner.');
+    if (!PAIES.includes(paie)) throw new Err(400, 'Choisissez qui paie.'); if ((paie === 'organisateur') === parOrg(g)) return;
+    if (g.avance) await encaisses(g, true); const L = participe(g);
+    if (paie === 'organisateur') {
+      if (L.some(z => z.statut === 'paye')) throw new Err(409, 'Des repas sont déjà payés : chacun garde sa part.');
+      if (L.some(z => z.existante)) throw new Err(409, 'Une commande déjà passée est dans le groupe : chacun paie sa part.');
+      if (L.some(z => z.panier?.liv && ['valide', 'attend'].includes(z.statut))) throw new Err(409, 'Quelqu’un se fait livrer à son adresse : il doit d’abord choisir le retrait avec le groupe.');
+      for (const z of L) if (z.statut === 'attend') { lacher(z, 'l’organisateur paie pour tout le monde'); z.statut = 'valide'; }
+      g.paie = 'organisateur'; if (g.avance) g.avanceAvant = true; delete g.avance; noter(g, 'L’organisateur paie pour tout le monde');
+    } else {
+      delete g.paie; if (g.avanceAvant) { g.avance = true; for (const z of L) if (z.statut === 'valide' && z.panier) { z.statut = 'choix'; delete z.panier; z.raison = 'Chacun paie sa part maintenant : validez à nouveau votre panier pour payer votre repas.'; } } delete g.avanceAvant; noter(g, 'Chacun paie sa part');
+    }
+  }
+  /* « Heure limite pour choisir »: between 10 minutes from now and the shop's own limit before the slot (the slot is already inside the opening hours) */
+  function changerCloture(g, b, s) {
+    if (maintenant() >= Date.parse(g.cloture)) throw new Err(409, 'Les commandes sont closes pour ce déjeuner.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure || '') || b.date > g.date) throw new Err(400, 'Heure limite invalide.');
+    const t = instant(b.date, b.heure), max = clotureMax(g, s), R = regleDe(s, g.boutique, g.type || 'GROUP_DELIVERY');
+    if (t > max) throw new Err(409, `Au plus tard ${parisDe(max).heure.replace(':', ' h ')} : la cuisine a besoin de ${R.clotureMin} min avant ${retraitG(g) ? 'le retrait' : 'la livraison'}.`);
+    if (t < maintenant() + 10 * 6e4) throw new Err(409, 'Choisissez une heure au moins 10 minutes plus tard.');
+    g.cloture = new Date(t).toISOString(); noter(g, `Heure limite : ${b.date} ${b.heure}`);
   }
 
   /* the page behind an invitation: reading it never joins, counts or pays. Same generic page for a good, bad or old link. */
