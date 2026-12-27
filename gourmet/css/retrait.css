@@ -90,3 +90,21 @@ html,body{margin:0;height:100%;background:var(--vert);color:var(--vert);font-fam
 /* install button in the footer (owner, 27 Dec 2026); upright phones: the counter sentence on its own line, the buttons wrap under it instead of squeezing it one word per line */
 .pied .mb-inst{flex:none;color:var(--creme)}
 @media(max-width:700px){.pied{flex-wrap:wrap;gap:10px;padding:0 14px 12px}.pied span{flex:1 1 100%}.pied button{flex:1 1 auto}}
+
+/* tablet and TV friendly (owner, 27 Dec 2026: « make this tablet tv format friendly »):
+   - the ready numbers fill their column (rows spread over the height, bigger numbers, up to 200 px on a TV);
+   - the dish lines never go below a readable size;
+   - narrow screens (landscape tablets) drop the « Bon appétit » panel so « C'est prêt ! » gets the room, and show 2 orders per row when the column is narrow;
+   - upright tablets: « En préparation » becomes a band on top, « C'est prêt ! » fills the rest */
+.col.pret:not(.serre) ul{align-content:space-evenly}
+.col.pret:not(.serre) li b{font-size:min(30cqi,14vh,200px)}
+.col.pret:not(.serre) li span{font-size:min(13cqi,4vh,48px)}
+.col.pret li .plats small{font-size:clamp(13px,min(7.5cqi,2.4vh),28px)}
+.col.prep li .plats small{font-size:clamp(13px,min(6.5cqi,2.1vh),24px)}
+.col h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col.pret{container-type:inline-size}
+@container (max-width:620px){.col.pret:not(.serre) ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-width:1300px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}.bonap{display:none}.col h2{font-size:clamp(16px,2.8vh,32px)}}
+@media (orientation:portrait) and (min-width:600px){.col.prep{max-height:30vh}.col.prep ul{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 18px}.col.pret:not(.serre) ul{grid-template-columns:repeat(3,minmax(0,1fr))}.col.pret:not(.serre) li b{font-size:min(30cqi,7.5vh,170px)}.col.pret:not(.serre) li span{font-size:min(13cqi,3vh,40px)}.col.pret li .plats small{font-size:clamp(13px,min(7.5cqi,1.8vh),24px)}.tete .esp{display:none}.pied{flex-wrap:wrap;gap:10px}.pied span{flex:1 1 100%}.pied button{flex:1 1 auto}}
+/* TVs (big screens far away): a little more room around the board and bigger footer text */
+@media (min-width:1600px) and (min-height:850px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,.7fr)}.pied{font-size:clamp(18px,2.4vh,32px);padding:0 32px 14px}.pied button,#reg,#muet{font-size:clamp(16px,2vh,26px)!important;min-height:52px}}
