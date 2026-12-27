@@ -927,7 +927,8 @@
      button under the top bar stays. It is not a <dialog>: the clip and the song go on (js/chanson.js waits for closed dialogs).
      Installed = we run inside the app, or the browser says so (appinstalled; getInstalledRelatedApps, Chrome on Android, from related_applications in the
      manifests), or the visitor does (« C'est fait »: Safari never tells). A new beforeinstallprompt means it was removed: the button is back.
-     Computers (owner, 15 Dec 2026): the first tap opens the browser's own install window; refused or closed, not again for 7 days. ── */
+     Android (owner, 27 Dec 2026: « auto install for mobile »): the first touch anywhere opens the phone's own install window, once. Computers: no app at all,
+     no button (css/site.css) and no window. ── */
   let invite = null, appLance = false; const DEDANS = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, KIOSK = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
   const memo = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   function installee(on) { document.body?.classList.toggle('app-ok', on); if (!KIOSK) memo('mbg-app', on ? '1' : null); if (on) document.getElementById('app-offre')?.remove(); }
@@ -938,19 +939,22 @@
     const T = (f, x) => LANGUE === 'en' ? x : f, mobile = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
     if (DEDANS) installee(true); else if (memo('mbg-app') === '1' && !invite) document.body.classList.add('app-ok');
     const su = DEDANS || !navigator.getInstalledRelatedApps ? Promise.resolve() : navigator.getInstalledRelatedApps().then(l => { if (l.length) installee(true); }, () => {});
-    const K = 'mbg-app-offre', recent = () => Date.now() - (+memo(K) || 0) < 7 * 864e5;
-    if (!mobile) document.addEventListener('click', async e => { if (DEDANS || e.target.closest('[data-app]') || !invite || recent()) return; const i = invite; invite = null;
-      try { await i.prompt(); memo(K, String(Date.now())); } catch { /* the browser refused: try again on a later visit */ } }, true);
+    /* the browser's own install window: true = it was shown */
+    async function demander() { const i = invite; invite = null; try { const r = await i.prompt(), c = r?.outcome || (await i.userChoice)?.outcome; if (c === 'accepted') { document.body.classList.add('app-ok'); toast(T('Installation en cours…', 'Installing…')); } return true; } catch { return false; } }
     /* first visit on a phone; not on the kiosk, in the basket, on an order, nor for a link straight to a dish or a group */
     const VU = 'mbg-app-vu', direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|promo|offre|boutique|annule|id|k|b|d|m|r|q|rayon|sous|apercu|dans|kiosque|caisse)$/.test(k));
-    if (mobile && !DEDANS && !KIOSK && !direct && self === top && !['panier', 'commande'].includes(document.body.dataset.page) && !memo(VU)) su.then(() => setTimeout(() => {
-      if (document.body.classList.contains('app-ok') || document.documentElement.dataset.p3 || document.getElementById('app-offre')) return;
+    const accueillir = mobile && !DEDANS && !KIOSK && !direct && self === top && !['panier', 'commande'].includes(document.body.dataset.page) && !memo(VU);
+    /* not on a field, nor on a link that leaves the page (it would close the window at once): the next touch then */
+    if (accueillir) document.addEventListener('click', async e => { const c = e.target, a = c.closest('a[href]'); if (!invite || memo(VU) || document.documentElement.dataset.p3 || document.body.classList.contains('app-ok') || c.closest('[data-app],.app-non,input,select,textarea,label') || (a && !(a.hash && a.href.split('#')[0] === location.href.split('#')[0]))) return;
+      const i = invite; if (await demander()) { memo(VU, '1'); document.getElementById('app-offre')?.remove(); } else invite ||= i; }, true);
+    if (accueillir) su.then(() => setTimeout(() => {
+      if (memo(VU) || document.body.classList.contains('app-ok') || document.documentElement.dataset.p3 || document.getElementById('app-offre')) return;
       const o = document.createElement('section'); o.id = 'app-offre'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-labelledby', 'app-offre-t');
       o.innerHTML = `<img src="assets/app-mascotte.png" width="64" height="64" alt=""><div><h2 id="app-offre-t">${T('L’app MamaBoon', 'The MamaBoon app')}</h2><p>${T('Commandez en un geste depuis votre écran d’accueil.', 'Order in one tap from your home screen.')}</p></div><button type="button" class="app-oui" data-app>${T('Installer', 'Install')}</button><button type="button" class="app-non">${T('Plus tard', 'Later')}</button>`;
       o.querySelector('.app-non').onclick = () => { memo(VU, '1'); o.remove(); }; document.body.append(o); }, 2500));
     /* the « App » button (top bar on computers, under it on phones) and « Installer »: the browser's install window when it allows one, else the steps for this phone */
     document.addEventListener('click', async e => { if (!e.target.closest('[data-app]')) return; e.preventDefault(); memo(VU, '1'); document.getElementById('app-offre')?.remove();
-      if (invite) { const i = invite; invite = null; try { const r = await i.prompt(), c = r?.outcome || (await i.userChoice)?.outcome; if (c === 'accepted') { document.body.classList.add('app-ok'); toast(T('Installation en cours…', 'Installing…')); } return; } catch { /* show the steps */ } }
+      if (invite && await demander()) return; /* else the steps */
       const n = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), samsung = /SamsungBrowser/.test(n);
       const etapes = ios ? [T('Ouvrez ce site dans Safari.', 'Open this site in Safari.'), T('Touchez Partager (le carré avec une flèche).', 'Tap Share (the square with an arrow).'), T('Touchez « Sur l’écran d’accueil », puis Ajouter.', 'Tap “Add to Home Screen”, then Add.')]
         : samsung ? [T('Touchez ☰ en bas à droite.', 'Tap ☰ at the bottom right.'), T('Touchez « Ajouter la page à », puis « Écran d’accueil ».', 'Tap “Add page to”, then “Home screen”.')]
