@@ -145,6 +145,13 @@
   D.addEventListener('mb-vue', () => { mots(); placer(); seule(); apercu(); }); for (const e of ['mb-place', 'resize', 'load']) addEventListener(e, placer);
   new MutationObserver(mots).observe(H, { attributes: true, attributeFilter: ['lang'] });
   const partir = () => { new MutationObserver(poser).observe(D.body, { childList: true, subtree: true }); poser(); }, charge = () => setTimeout(() => { pret = true; apercu(); rouler(); }, 800);
+  /* a link to a section (« Commander », #la-carte): this row and the photos push the section down while the page is drawn. Aim again until it no
+     longer moves, 8 s at most, and never once the visitor has touched the page (27 Dec 2026) */
+  if (rangee && location.hash.length > 1) {
+    let libre = true, h = null, id = ''; const t0 = Date.now(), stop = () => { libre = false; }; try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* not an address of ours */ }
+    for (const e of ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown']) addEventListener(e, stop, { passive: true, once: true, capture: true });
+    const viser = () => { const c = libre && id && D.getElementById(id); if (c && rangee.isConnected && c.getClientRects().length && !D.querySelector('dialog[open]')) { const n = Math.round(c.getBoundingClientRect().top + scrollY); if (h === null || Math.abs(n - h) > 4) { h = n; c.scrollIntoView({ block: 'start', behavior: 'instant' }); } } if (libre && Date.now() - t0 < 8000) setTimeout(viser, 200); }; setTimeout(viser, 200);
+  }
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir); D.readyState === 'complete' ? charge() : addEventListener('load', charge);
   window.MB_CHANSON = { joue: () => joue() || voix, voix: () => !!D.querySelector('dialog.ms-grand'), taire }; /* voix: behind the full screen, everything else stays silent */
 })();
