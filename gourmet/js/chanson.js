@@ -1,6 +1,6 @@
 /* « Voir la vidéo » (video of the week, YouTube) and « Chanson MamaBoon » on the home page (Jeff, 26 Dec 2026): the song in the
-   ordering panel, right of the logo (Jeff's box), the video of the week, « Notre histoire en chanson », in its own place at the top, above the carousel (js/theme.js), with or without a theme; with several videos it is a carousel too. A link straight to a dish or an
-   order has no video on top: it is then under the baubles on the right. Without room at the sides (phones): beside the logo.
+   ordering panel, right of the logo (Jeff's box), the video of the week, « Notre histoire en chanson », in its own place at the top, above the carousel (js/theme.js), with or without a theme; with several videos it is a carousel too. The kiosk and the
+   till have no video on top: it is then under the baubles on the right. Without room at the sides (phones): beside the logo.
    Loaded by /api/ui.js (server/chanson.mjs); edited in Admin › Site web › Site.
    Phones (owner, 27 Dec 2026): the Christmas clip alone at the top, then this video takes its place (css/chanson.css, last lines).
    Both start by themselves. Sound (Jeff, 26 Dec 2026: on by itself for both videos): they take turns, the Christmas clip while it shows, the video
@@ -11,7 +11,7 @@
    the Christmas music or the sound of a carousel video. The song makes way for a carousel video with its
    sound, and goes on when the ordering panel is back. */
 (() => {
-  const M = window.MB_SONS; if (!M) return; const direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|promo|offre|boutique|annule|id|k|b|d|m|r|q|rayon|sous|apercu|dans|kiosque|caisse)$/.test(k));
+  const M = window.MB_SONS; if (!M) return; const direct = [...new URLSearchParams(location.search).keys()].some(k => /^(dans|kiosque|caisse)$/.test(k)) || /(^|\.)kiosk\./i.test(location.hostname); /* only the kiosk, the till and a page shown inside another: everywhere else the video is on top, whatever the link (owner, 27 Dec 2026: « restore as it was ») */
   const LISTE = (M.videos || []).filter(v => !v.quand || (!direct && window.MB_THEME?.id === v.quand)), N = LISTE.length, X = () => LISTE[ici]; let ici = 0; /* top carousel: the video shown */
   const D = document, H = D.documentElement, dit = (fr, en) => /^en/.test(H.lang) ? en : fr, YT = 'https://www.youtube-nocookie.com';
   const lu = (z, k) => { try { return z.getItem(k); } catch { return null; } }, garder = (z, k, v) => { try { v === null ? z.removeItem(k) : z.setItem(k, v); } catch { /* private window */ } };
