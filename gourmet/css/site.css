@@ -1761,3 +1761,4 @@ html[data-ciel=soir] :is(.v2-page .v2-bloc>.aide,.bande.traiteur>.note),html[dat
 [data-neige="3"] .bn-vite svg{animation:none}
 /* the children on their sled (owner, 27 Dec 2026): they glide */
 .bn-luge{transform-origin:100% 100%}.bn-luge .bn-s{transform-origin:50% 95%;animation:bn-glisse 3.400s ease-in-out infinite alternate}@keyframes bn-glisse{from{transform:translateX(5px) rotate(.9deg)}to{transform:translateX(-6px) rotate(-1deg)}}
+#dapp .dapp-or{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:12px 0 14px;border:0;background:#f7c934;color:#032F17;font-weight:800;text-decoration:none}#dapp .dapp-or[hidden]{display:none} /* install at once, or out of Zalo and Facebook (27 Dec 2026) */

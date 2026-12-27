@@ -88,7 +88,7 @@ html,body{margin:0;height:100%;background:var(--vert);color:var(--vert);font-fam
 
 /* owner 20 Dec 2026 (red box + arrow): the title sits right after the shop selector; the clock always fits on the right */.tete .esp{text-align:left;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tete time{flex-shrink:0;white-space:nowrap;margin-left:auto}.tete img,.tete .resto{flex-shrink:0}
 /* install button in the footer (owner, 27 Dec 2026); upright phones: the counter sentence on its own line, the buttons wrap under it instead of squeezing it one word per line */
-.pied .mb-inst{flex:none;color:var(--creme)}
+.pied .mb-inst{flex:none}
 @media(max-width:700px){.pied{flex-wrap:wrap;gap:10px;padding:0 14px 12px}.pied span{flex:1 1 100%}.pied button{flex:1 1 auto}}
 
 /* tablet and TV friendly (owner, 27 Dec 2026: « make this tablet tv format friendly »):

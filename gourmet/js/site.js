@@ -927,12 +927,15 @@
      button under the top bar stays. It is not a <dialog>: the clip and the song go on (js/chanson.js waits for closed dialogs).
      Installed = we run inside the app, or the browser says so (appinstalled; getInstalledRelatedApps, Chrome on Android, from related_applications in the
      manifests), or the visitor does (« C'est fait »: Safari never tells). A new beforeinstallprompt means it was removed: the button is back.
-     Android (owner, 27 Dec 2026: « auto install for mobile »): the first touch anywhere opens the phone's own install window, once. Computers: no app at all,
+     Android (owner, 27 Dec 2026: « auto install for mobile »): a touch anywhere opens the phone's own install window as soon as Chrome allows it. Chrome wants a
+     first touch AND about 30 seconds on the site, so « Installer » can be tapped too early: the steps then show, and « Installer maintenant » appears in them
+     when Chrome is ready. « Plus tard » or a refusal = asked again the next day, no longer never. Inside Zalo, Facebook, Instagram…: no app can be
+     installed there, a button opens the site in Chrome. Computers: no app at all,
      no button (css/site.css) and no window. ── */
   let invite = null, appLance = false; const DEDANS = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, KIOSK = /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1';
   const memo = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
   function installee(on) { document.body?.classList.toggle('app-ok', on); if (!KIOSK) memo('mbg-app', on ? '1' : null); if (on) document.getElementById('app-offre')?.remove(); }
-  addEventListener('beforeinstallprompt', e => { invite = e; if (!DEDANS) installee(false); });
+  addEventListener('beforeinstallprompt', e => { invite = e; if (!DEDANS) installee(false); document.querySelector('#dapp [data-direct]')?.removeAttribute('hidden'); });
   addEventListener('appinstalled', () => { installee(true); toast(LANGUE === 'en' ? 'App installed. Thank you!' : 'App installée. Merci !'); });
   function lancerApp() {
     if (appLance) return; appLance = true;
@@ -942,26 +945,27 @@
     /* the browser's own install window: true = it was shown */
     async function demander() { const i = invite; invite = null; try { const r = await i.prompt(), c = r?.outcome || (await i.userChoice)?.outcome; if (c === 'accepted') { document.body.classList.add('app-ok'); toast(T('Installation en cours…', 'Installing…')); } return true; } catch { return false; } }
     /* first visit on a phone; not on the kiosk, in the basket, on an order, nor for a link straight to a dish or a group */
-    const VU = 'mbg-app-vu', direct = !!location.hash || [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|promo|offre|boutique|annule|id|k|b|d|m|r|q|rayon|sous|apercu|dans|kiosque|caisse)$/.test(k));
-    const accueillir = mobile && !DEDANS && !KIOSK && !direct && self === top && !['panier', 'commande'].includes(document.body.dataset.page) && !memo(VU);
+    const VU = 'mbg-app-vu', vu = () => Date.now() - (+memo(VU) || 0) < 864e5, noter = () => memo(VU, String(Date.now())), direct = [...new URLSearchParams(location.search).keys()].some(k => /^(groupe|gb|gp|annule|id|k|apercu|dans|kiosque|caisse)$/.test(k));
+    const accueillir = mobile && !DEDANS && !KIOSK && !direct && self === top && !['panier', 'commande'].includes(document.body.dataset.page) && !vu();
     /* not on a field, nor on a link that leaves the page (it would close the window at once): the next touch then */
-    if (accueillir) document.addEventListener('click', async e => { const c = e.target, a = c.closest('a[href]'); if (!invite || memo(VU) || document.documentElement.dataset.p3 || document.body.classList.contains('app-ok') || c.closest('[data-app],.app-non,input,select,textarea,label') || (a && !(a.hash && a.href.split('#')[0] === location.href.split('#')[0]))) return;
-      const i = invite; if (await demander()) { memo(VU, '1'); document.getElementById('app-offre')?.remove(); } else invite ||= i; }, true);
+    if (accueillir) document.addEventListener('click', async e => { const c = e.target, a = c.closest('a[href]'); if (!invite || vu() || document.documentElement.dataset.p3 || document.body.classList.contains('app-ok') || c.closest('[data-app],.app-non,#dapp,input,select,textarea,label') || (a && !(a.hash && a.href.split('#')[0] === location.href.split('#')[0]))) return;
+      const i = invite; if (await demander()) { noter(); document.getElementById('app-offre')?.remove(); } else invite ||= i; }, true);
     if (accueillir) su.then(() => setTimeout(() => {
-      if (memo(VU) || document.body.classList.contains('app-ok') || document.documentElement.dataset.p3 || document.getElementById('app-offre')) return;
+      if (vu() || document.body.classList.contains('app-ok') || document.documentElement.dataset.p3 || document.getElementById('app-offre')) return;
       const o = document.createElement('section'); o.id = 'app-offre'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-labelledby', 'app-offre-t');
       o.innerHTML = `<img src="assets/app-mascotte.png" width="64" height="64" alt=""><div><h2 id="app-offre-t">${T('L’app MamaBoon', 'The MamaBoon app')}</h2><p>${T('Commandez en un geste depuis votre écran d’accueil.', 'Order in one tap from your home screen.')}</p></div><button type="button" class="app-oui" data-app>${T('Installer', 'Install')}</button><button type="button" class="app-non">${T('Plus tard', 'Later')}</button>`;
-      o.querySelector('.app-non').onclick = () => { memo(VU, '1'); o.remove(); }; document.body.append(o); }, 2500));
+      o.querySelector('.app-non').onclick = () => { noter(); o.remove(); }; document.body.append(o); }, 2500));
     /* the « App » button (top bar on computers, under it on phones) and « Installer »: the browser's install window when it allows one, else the steps for this phone */
-    document.addEventListener('click', async e => { if (!e.target.closest('[data-app]')) return; e.preventDefault(); memo(VU, '1'); document.getElementById('app-offre')?.remove();
-      if (invite && await demander()) return; /* else the steps */
-      const n = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), samsung = /SamsungBrowser/.test(n);
+    document.addEventListener('click', async e => { if (!e.target.closest('[data-app]')) return; e.preventDefault(); document.getElementById('app-offre')?.remove();
+      if (invite) { document.getElementById('dapp')?.close(); if (await demander()) { noter(); return; } } /* else the steps */
+      const n = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(n) || (/Macintosh/.test(n) && navigator.maxTouchPoints > 1), samsung = /SamsungBrowser/.test(n), droid = /Android/.test(n), dansAppli = /; wv\)|FBAN|FBAV|FB_IAB|Instagram|Zalo|Messenger|TikTok|musical_ly|Line\//i.test(n);
       const etapes = ios ? [T('Ouvrez ce site dans Safari.', 'Open this site in Safari.'), T('Touchez Partager (le carré avec une flèche).', 'Tap Share (the square with an arrow).'), T('Touchez « Sur l’écran d’accueil », puis Ajouter.', 'Tap “Add to Home Screen”, then Add.')]
+        : dansAppli ? [T('Cette page est ouverte dans une autre appli : l’installation n’y est pas possible.', 'This page is open inside another app: nothing can be installed from here.'), T('Touchez le bouton jaune pour l’ouvrir dans Chrome, puis « Installer ».', 'Tap the yellow button to open it in Chrome, then “Install”.')]
         : samsung ? [T('Touchez ☰ en bas à droite.', 'Tap ☰ at the bottom right.'), T('Touchez « Ajouter la page à », puis « Écran d’accueil ».', 'Tap “Add page to”, then “Home screen”.')]
         : [T('Touchez ⋮ en haut à droite de Chrome.', 'Tap ⋮ at the top right of Chrome.'), T('Touchez « Installer l’application » (ou « Ajouter à l’écran d’accueil »).', 'Tap “Install app” (or “Add to Home screen”).'), T('Confirmez : l’icône MamaBoon apparaît sur votre écran d’accueil.', 'Confirm: the MamaBoon icon appears on your home screen.')];
       let d = document.getElementById('dapp'); if (!d) { d = document.createElement('dialog'); d.id = 'dapp'; document.body.append(d); }
-      d.innerHTML = `<img src="assets/app-192.png" width="84" height="84" alt=""><h2>${T('L’app MamaBoon', 'The MamaBoon app')}</h2><ol>${etapes.map(x => `<li>${x}</li>`).join('')}</ol><button type="button" class="btn lime" data-fait>${T('C’est fait', 'Done')}</button><button type="button" class="btn contour" data-fermer>${T('Plus tard', 'Later')}</button>`;
-      d.querySelector('[data-fait]').onclick = () => { installee(true); d.close(); }; d.querySelector('[data-fermer]').onclick = () => d.close(); d.showModal(); });
+      d.innerHTML = `<img src="assets/app-192.png" width="84" height="84" alt=""><h2>${T('L’app MamaBoon', 'The MamaBoon app')}</h2><button type="button" class="btn dapp-or" data-app data-direct hidden>${T('Installer maintenant', 'Install now')}</button>${droid && dansAppli ? `<a class="btn dapp-or" href="intent://${location.host}/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin + '/')};end">${T('Ouvrir dans Chrome', 'Open in Chrome')}</a>` : ''}<ol>${etapes.map(x => `<li>${x}</li>`).join('')}</ol><button type="button" class="btn lime" data-fait>${T('C’est fait', 'Done')}</button><button type="button" class="btn contour" data-fermer>${T('Plus tard', 'Later')}</button>`;
+      d.querySelector('[data-fait]').onclick = () => { installee(true); d.close(); }; d.querySelector('[data-fermer]').onclick = () => { noter(); d.close(); }; if (!d.open) d.showModal(); if (invite) d.querySelector('[data-direct]').hidden = false; });
   }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
