@@ -74,7 +74,7 @@
     aller(vue, false);
   }
   /* a link to a place of the ordering panel shows that panel first */
-  D.addEventListener('click', e => { if (vue !== P && diapos.length && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) { aller(P, false); } }, true);
+  D.addEventListener('click', e => { if (vue !== P && diapos.length && !e.target.closest?.('.th-inter') && !cadre().contains(e.target) && !points.contains(e.target) && e.target.closest?.('a[href*="#"],[data-compte],#v2-tete button,.v2-onglets a,.v2-onglets button')) { aller(P, false); } }, true);
   addEventListener('hashchange', () => { if (vue !== P) aller(P, false); });
 
   /* ── garlands ── */
@@ -90,8 +90,17 @@
     l.style.setProperty('--e', e.toFixed(3)); l.style.aspectRatio = w + '/' + h; if (img) { l.hidden = img.hidden; Object.assign(l.style, { width: img.style.width, left: img.style.left, top: img.style.top || '0px' }); }
   }
   if (!CALME) setInterval(() => { if (!D.hidden) { phase = (phase + 1) % 6; eclairer(); } }, 550);
+  /* the visitor's own switch for these lights, a bulb to the right of the basket (owner, 29 Dec 2026, red box): on by default, the choice is remembered. Computers, V2 and V3 */
+  const LUM = 'mb-theme-lumieres'; let allume = true, inter = null; try { allume = localStorage.getItem(LUM) !== '0'; } catch { /* private window */ } H.classList.toggle('th-eteint', !allume);
+  const direInter = () => { if (!inter) return; const m = allume ? dit('Éteindre les lumières', 'Turn the lights off') : dit('Allumer les lumières', 'Turn the lights on'); if (inter.title !== m) { inter.title = m; inter.setAttribute('aria-label', m); } inter.setAttribute('aria-pressed', String(allume)); };
+  function interrupteur(W) {
+    const tete = D.querySelector('#v2-tete'), ok = W >= 1000 && !!T.id && T.id !== 'tet' && !H.hasAttribute('data-kiosque') && visible(tete), pan = ok && [...tete.querySelectorAll('.v2-pan')].find(visible); H.classList.toggle('th-avec-inter', !!pan); if (!pan) { inter?.remove(); inter = null; return; }
+    if (!inter || inter.parentNode !== tete) { inter?.remove(); inter = el('button', 'th-inter', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6.500 6.500 0 0 0-3.800 11.800c.8.6 1.300 1.500 1.300 2.500v.2h5v-.2c0-1 .5-1.900 1.300-2.500A6.500 6.500 0 0 0 12 3z"/><path d="M9.800 20h4.400M10.700 22.300h2.600" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>'); inter.type = 'button';
+      inter.onclick = () => { allume = !allume; try { localStorage.setItem(LUM, allume ? '1' : '0'); } catch { /* private window */ } H.classList.toggle('th-eteint', !allume); direInter(); }; tete.append(inter); }
+    const p = pan.getBoundingClientRect(), t = tete.getBoundingClientRect(), large = W - p.right >= 100, c = large ? 44 : 36; Object.assign(inter.style, { width: c + 'px', height: c + 'px', left: p.right - t.left + (large ? 49 : 8) + 'px', top: p.top - t.top + (p.height - c) / 2 + 'px' }); direInter();
+  }
   function placer() {
-    if (glisse) return; let long = 0;
+    if (glisse) return; let long = 0; interrupteur(H.clientWidth);
     const W = H.clientWidth, nav = [...D.querySelectorAll('.v2-nav,#menu')].find(visible);
     const tuner = T.id && W < 700 ? [D.querySelector('.v2-rtop .radio')].find(visible) : null; H.classList.toggle('th-sous', !!tuner); H.classList.toggle('th-haut', !tuner && W < 1000);
     if (tuner) { /* phones (owner, 28 Dec 2026: « under the tuner »): the garland hangs from the bottom of the radio, across the whole width; without a radio it stays under the header */
