@@ -45,3 +45,5 @@ dialog.ms-grand{width:min(1100px,94vw);max-width:none;max-height:none;margin:aut
 /* « Commander maintenant » under the song video, phones only (owner, 27 Dec 2026) */
 .ms-cmd{display:none}
 @media(max-width:699px){.ms-cmd{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:calc(100% - 24px);min-height:56px;margin:12px 0 14px;border-radius:16px;background:var(--lime,#b9d90b);color:#032F17;font:800 22px/1.1 var(--titre);text-decoration:none}.ms-cmd:active{transform:scale(.98)}}
+/* computers with a theme (owner, 29 Dec 2026: « have the video fill the new space », « keep 16/9 »): a third wider, exactly in the middle, between the two branches; .ms-place, on which they hang, does not change */
+@media(min-width:1000px){html[data-theme] .ms-place{margin-bottom:max(33px,calc(9.9vh - 42px))}html[data-theme] .ms-place .ms-cadre{--lv:min(133%,calc(100% + 170px));top:-30px;bottom:auto;right:auto;left:50%;width:var(--lv);margin-left:calc(var(--lv)/-2)}}
