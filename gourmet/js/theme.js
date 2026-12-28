@@ -90,14 +90,14 @@
     l.style.setProperty('--e', e.toFixed(3)); l.style.aspectRatio = w + '/' + h; if (img) { l.hidden = img.hidden; Object.assign(l.style, { width: img.style.width, left: img.style.left, top: img.style.top || '0px' }); }
   }
   if (!CALME) setInterval(() => { if (!D.hidden) { phase = (phase + 1) % 6; eclairer(); } }, 550);
-  /* the visitor's own switch for these lights, a bulb to the right of the basket (owner, 29 Dec 2026, red box): on by default, the choice is remembered. Computers, V2 and V3 */
+  /* the visitor's own switch for these lights, right of the basket (owner, 29 Dec 2026, red box): the owner's photo of a wall switch, as sent = on, rocker turned over and dark = off: on by default, the choice is remembered. Computers, V2 and V3 */
   const LUM = 'mb-theme-lumieres'; let allume = true, inter = null; try { allume = localStorage.getItem(LUM) !== '0'; } catch { /* private window */ } H.classList.toggle('th-eteint', !allume);
   const direInter = () => { if (!inter) return; const m = allume ? dit('Éteindre les lumières', 'Turn the lights off') : dit('Allumer les lumières', 'Turn the lights on'); if (inter.title !== m) { inter.title = m; inter.setAttribute('aria-label', m); } inter.setAttribute('aria-pressed', String(allume)); };
   function interrupteur(W) {
     const tete = D.querySelector('#v2-tete'), ok = W >= 1000 && !!T.id && T.id !== 'tet' && !H.hasAttribute('data-kiosque') && visible(tete), pan = ok && [...tete.querySelectorAll('.v2-pan')].find(visible); H.classList.toggle('th-avec-inter', !!pan); if (!pan) { inter?.remove(); inter = null; return; }
-    if (!inter || inter.parentNode !== tete) { inter?.remove(); inter = el('button', 'th-inter', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6.500 6.500 0 0 0-3.800 11.800c.8.6 1.300 1.500 1.300 2.500v.2h5v-.2c0-1 .5-1.900 1.300-2.500A6.500 6.500 0 0 0 12 3z"/><path d="M9.800 20h4.400M10.700 22.300h2.600" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>'); inter.type = 'button';
+    if (!inter || inter.parentNode !== tete) { inter?.remove(); inter = el('button', 'th-inter', '<svg viewBox="0 0 45 88" aria-hidden="true"><clipPath id="th-bascule"><rect x="14" y="18" width="18" height="50"/></clipPath><image href="assets/interrupteur.webp" width="45" height="88"/><g class="th-bascule"><image href="assets/interrupteur.webp" width="45" height="88" clip-path="url(#th-bascule)"/></g></svg>'); inter.type = 'button';
       inter.onclick = () => { allume = !allume; try { localStorage.setItem(LUM, allume ? '1' : '0'); } catch { /* private window */ } H.classList.toggle('th-eteint', !allume); direInter(); }; tete.append(inter); }
-    const p = pan.getBoundingClientRect(), t = tete.getBoundingClientRect(), large = W - p.right >= 100, c = large ? 44 : 36; Object.assign(inter.style, { width: c + 'px', height: c + 'px', left: p.right - t.left + (large ? 49 : 8) + 'px', top: p.top - t.top + (p.height - c) / 2 + 'px' }); direInter();
+    const p = pan.getBoundingClientRect(), t = tete.getBoundingClientRect(), large = W - p.right >= 100, c = large ? 62 : 54, l = Math.round(c * 45 / 88); Object.assign(inter.style, { width: l + 'px', height: c + 'px', left: p.right - t.left + (large ? 71 - l / 2 : 12) + 'px', top: p.top - t.top + (p.height - c) / 2 + 'px' }); direInter();
   }
   function placer() {
     if (glisse) return; let long = 0; interrupteur(H.clientWidth);
