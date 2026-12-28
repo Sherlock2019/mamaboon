@@ -39,7 +39,7 @@
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
     const poser = (e, bijou, libre, sur) => {
       const bas = sur ? sur.top + 5 : haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, h = bijou ? Math.min(240, (libre - 18) * 1.2, bas - bijou.top - 6) : 0; e.hidden = H.clientWidth < 1000 || h < 125; if (e.hidden) return;
-      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .56, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); place[0] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; };
+      const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .5, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); place[0] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; };
     /* the children: wider than high, at the same height as the snowman's feet */
     const glisser = (e, bijou) => {
       const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, bas = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, l = bijou ? Math.min(290, libre - 20, (bas - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l < 120; if (e.hidden) return;

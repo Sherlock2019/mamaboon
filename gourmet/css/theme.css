@@ -5,11 +5,12 @@
 html[data-theme].th-sous .v2-rtop{position:relative;padding-bottom:calc(12.4vw + 2px)}html[data-theme].th-sous.th-tel .v2-rtop{padding-bottom:calc(min(27.4vw,123px) + 5.5vw + 2px)}.v2-rtop .th-entete{z-index:4}
 .th-branches{position:absolute;z-index:3;left:0;width:100%;overflow:hidden;pointer-events:none}.th-branches img{position:absolute;top:0;height:auto;max-width:none}
 /* computers, V2 and V3 (owner, 28 Dec 2026): 58 px more green under the badges, for the ribbon in the middle */
-@media(min-width:1000px){html[data-theme]:not([data-kiosque]) #v2-tete{padding-bottom:58px}#v2-tete .th-entete{z-index:-1}}
+@media(min-width:1000px){html[data-theme]:not([data-kiosque]) #v2-tete{padding-bottom:58px}html[data-theme].th-monte:not([data-kiosque]) #v2-tete{padding-bottom:0}html[data-theme] #v2-tete .v2-badges .tr{margin-left:auto}#v2-tete .th-entete{z-index:-1}}
 /* tablets, and phones without a radio: in the header, behind the buttons and the open menu, room left below */
 @media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme].th-haut .v2-appl{padding-top:20px}}
 @media(max-width:699px){html[data-theme].th-haut .v2-appl{padding-top:30px}}
 @media print{.th-branches{display:none}}
+.th-bouts{position:absolute;top:0;height:100%;overflow:hidden;overflow:clip visible}.th-bout{position:absolute;top:0;height:100%;background-repeat:no-repeat}
 /* lights of the garlands (owner, 28 Dec 2026): yellow, red, green in turn, one in two dimmed at each beat; --e = size of the picture on the screen */
 .th-lum{position:absolute;display:block;pointer-events:none;--j:#ffd21f;--r:#ff2b1c;--v:#2bff4d}.th-entete .th-lum{inset:0}.th-lum[hidden]{display:none}
 .th-lum i{position:absolute;width:max(5px,calc(var(--e)*15px));aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0 10%,currentColor 38% 62%,transparent 100%);box-shadow:0 0 max(5px,calc(var(--e)*13px)) max(1px,calc(var(--e)*3px)) currentColor;transition:opacity .18s}

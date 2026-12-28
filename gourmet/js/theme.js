@@ -91,15 +91,17 @@
   }
   if (!CALME) setInterval(() => { if (!D.hidden) { phase = (phase + 1) % 6; eclairer(); } }, 550);
   function placer() {
-    if (glisse) return;
+    if (glisse) return; let long = 0;
     const W = H.clientWidth, nav = [...D.querySelectorAll('.v2-nav,#menu')].find(visible);
     const tuner = T.id && W < 700 ? [D.querySelector('.v2-rtop .radio')].find(visible) : null; H.classList.toggle('th-sous', !!tuner); H.classList.toggle('th-haut', !tuner && W < 1000);
     if (tuner) { /* phones (owner, 28 Dec 2026: « under the tuner »): the garland hangs from the bottom of the radio, across the whole width; without a radio it stays under the header */
       const z = tuner.closest('.v2-rtop'); if (!bande || bande.parentNode !== z) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); z.append(bande); }
       bande.hidden = false; bande.style.width = W + 'px'; bande.style.left = W * (.5 - 425 / 839) + 'px'; bande.style.top = tuner.getBoundingClientRect().bottom - z.getBoundingClientRect().top + 'px';
-    } else if (T.id && W >= 1000 && visible(D.querySelector('#v2-tete'))) { /* computers, V2 and V3 (owner, 28 Dec 2026: « more space on the green header so the top ribbon is centred »): css/theme.css makes the header taller, the ribbon is in the middle, under the badges */
-      const tete = D.querySelector('#v2-tete'), s = W < 1300 ? .85 : .93; if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
-      bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s - tete.getBoundingClientRect().left + 'px'; bande.style.top = tete.offsetHeight - 88 * s + 'px';
+    } else if (T.id && W >= 1000 && visible(D.querySelector('#v2-tete'))) { /* computers, V2 and V3 (owner, 28 Dec 2026: « more space on the green header so the top ribbon is centred »): css/theme.css makes the header taller, the ribbon is in the middle, under the badges.
+         29 Dec 2026, owner's drawing: Ticket Restaurant and the cards go right, next to the flag, and the bow moves up into the gap after Deliveroo, as near the middle as the gap allows; the header is then its normal height. Gap too small: under the badges as before */
+      const tete = D.querySelector('#v2-tete'), tr = tete.querySelector('.v2-badges .tr'), R = visible(tr) ? tr.getBoundingClientRect().left : 0, G = R ? Math.max(0, ...[...tr.parentNode.children].filter(e => e !== tr && visible(e)).map(e => e.getBoundingClientRect()).filter(q => q.left < R).map(q => q.right)) : 0;
+      const k = (R - G - 14) / 126, monte = k >= .6, s = monte ? Math.min(.93, k, (tete.querySelector('.v2-barre')?.offsetHeight || 80) / 84) : W < 1300 ? .85 : .93, x = monte ? Math.min(R - 7 - 63 * s, Math.max(G + 7 + 63 * s, W / 2)) : W / 2; H.classList.toggle('th-monte', monte); long = s; if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
+      bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = x - 425 * s - tete.getBoundingClientRect().left + 'px'; bande.style.top = tete.offsetHeight - 88 * s + 'px';
     } else if (T.id && nav && W >= 1000) {
       const tete = D.querySelector('#v2-tete') || nav.closest('#entete') || nav.parentElement; if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       const badges = [...D.querySelectorAll('.v2-badges>*,.v2-badges .cartes-ent>*')].filter(visible).map(e => e.getBoundingClientRect().right), G = badges.length ? Math.max(...badges) : 0;
@@ -109,9 +111,18 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (bande) bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (bande) { bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); allonger(long, W); } if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
+  }
+  /* computers, V2 and V3 (owner, 29 Dec 2026: « make the light strip longer »): the ribbon goes on to both edges of the screen with pieces of its own picture, one in two turned over so that the joins match, lights included */
+  function allonger(s, W) {
+    let z = bande.querySelector('.th-bouts'); if (!s) return z?.remove(); const g = bande.getBoundingClientRect().left, cle = [T.id, W, s.toFixed(3), Math.round(g)].join(); if (z?.dataset.cle === cle) return; z?.remove();
+    z = el('span', 'th-bouts'); z.dataset.cle = cle; Object.assign(z.style, { left: -g + 'px', width: W + 'px' }); const tet = T.id === 'tet', [a, b, c, d] = tet ? [0, 171, 640, 839] : [60, 230, 609, 779], fond = getComputedStyle(bande).backgroundImage;
+    const bout = (x, de, fin, tourne) => { const l = fin - de, L = tet ? [] : BULBES.entete[2].filter(p => p[0] > de + 8 && p[0] < fin - 8), t = el('span', 'th-bout', L.length ? '<span class="th-lum" data-f="' + phase + '" style="--e:' + s.toFixed(3) + '">' + L.map(p => '<i style="left:' + ((p[0] - de) / l * 100).toFixed(2) + '%;top:' + (p[1] / 1.04).toFixed(2) + '%"></i>').join('') + '</span>' : ''); Object.assign(t.style, { left: x + 'px', width: l * s + 'px', backgroundImage: fond, backgroundSize: 839 * s + 'px ' + 104 * s + 'px', backgroundPosition: -de * s + 'px 0', transform: tourne ? 'scaleX(-1)' : '' }); z.append(t); };
+    for (let x = g + a * s, t = true; x > 0; t = !t) { x -= (b - a) * s; bout(x, a, b, t); }
+    for (let x = g + d * s, t = true; x < W; x += (d - c) * s, t = !t) bout(x, c, d, t);
+    bande.prepend(z);
   }
   /* phones, home page (owner, 28 Dec 2026): the computer's two branches with their baubles, left and right, under the tuner, hung on the garland */
   let branches = null;
@@ -129,7 +140,7 @@
     const entier = film && T.id !== 'tet' ? '-entier' : ''; for (const [i, c] of [[g, 'gauche'], [d, 'droite']]) { const s = `${A}${c}${entier}${H.dataset.ciel === 'nuit' ? '-nuit' : ''}.webp`; /* -nuit: without the shadow made for a cream page */ if (i.getAttribute('src') !== s) i.src = s; }
     const sg = coin ? .42 : Math.min(k, r.left / 290), sd = W < 700 ? .27 : coin ? .42 : Math.min(k, (W - r.right) / (largD - bordD - 30));
     cotes.classList.toggle('th-coin', coin); cotes.style.height = y + 480 + 'px'; g.hidden = coin && W < 1000; d.hidden = W < 700 && vue !== P;
-    Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
+    Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : film && T.id !== 'tet' ? Math.min(r.left - 265 * sg, Math.max(r.left - 363 * sg, 126)) /* owner, 29 Dec 2026 (drawing): as far out as the right one, up to the edge of the panel, the video in the middle; never on the snowman's place */ : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
     Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' }); bulbes(cotes, 'gauche', sg, g); bulbes(cotes, 'droite', sd, d);
   }
 
