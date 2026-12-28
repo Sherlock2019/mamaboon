@@ -26,7 +26,10 @@ fi
 
 # every suite, side by side (own ports and data folders); one failure stops the deploy
 TL=$(mktemp -d); PIDS=()
-for f in "$ICI"/server/test*.mjs; do timeout 170 node "$f" > "$TL/$(basename "$f").log" 2>&1 & PIDS+=($!); done
+lancer() { timeout 170 node "$1" > "$TL/$(basename "$1").log" 2>&1 & PIDS+=($!); }
+for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*) ;; *) lancer "$f";; esac; done
+# the suite that opens a browser starts once most of the others are over: all at once, its pages time out on a busy PC (29 Dec 2026)
+for i in $(seq 1 60); do [ "$(jobs -rp | wc -l)" -le 3 ] && break; sleep 1; done; lancer "$ICI/server/test-accueil-video.mjs"
 KO=0; for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
 tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; echo "TESTS FAILED, nothing deployed ($TL)"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
