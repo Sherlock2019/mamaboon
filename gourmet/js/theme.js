@@ -81,7 +81,14 @@
   function placer() {
     if (glisse) return;
     const W = H.clientWidth, nav = [...D.querySelectorAll('.v2-nav,#menu')].find(visible);
-    if (T.id && nav && W >= 1000) {
+    const tuner = T.id && W < 700 ? [D.querySelector('.v2-rtop .radio')].find(visible) : null; H.classList.toggle('th-sous', !!tuner); H.classList.toggle('th-haut', !tuner && W < 1000);
+    if (tuner) { /* phones (owner, 28 Dec 2026: « under the tuner »): the garland hangs from the bottom of the radio, across the whole width; without a radio it stays under the header */
+      const z = tuner.closest('.v2-rtop'); if (!bande || bande.parentNode !== z) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); z.append(bande); }
+      bande.hidden = false; bande.style.width = W + 'px'; bande.style.left = W * (.5 - 425 / 839) + 'px'; bande.style.top = tuner.getBoundingClientRect().bottom - z.getBoundingClientRect().top + 'px';
+    } else if (T.id && W >= 1000 && visible(D.querySelector('#v2-tete'))) { /* computers, V2 and V3 (owner, 28 Dec 2026: « more space on the green header so the top ribbon is centred »): css/theme.css makes the header taller, the ribbon is in the middle, under the badges */
+      const tete = D.querySelector('#v2-tete'), s = W < 1300 ? .85 : .93; if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
+      bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s - tete.getBoundingClientRect().left + 'px'; bande.style.top = tete.offsetHeight - 88 * s + 'px';
+    } else if (T.id && nav && W >= 1000) {
       const tete = D.querySelector('#v2-tete') || nav.closest('#entete') || nav.parentElement; if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       const badges = [...D.querySelectorAll('.v2-badges>*,.v2-badges .cartes-ent>*')].filter(visible).map(e => e.getBoundingClientRect().right), G = badges.length ? Math.max(...badges) : 0;
       const droite = [...D.querySelectorAll('#v2-tete .v2-lang,#v2-tete .app-btn,#v2-tete .v2-pan')].filter(visible).map(e => e.getBoundingClientRect().left).filter(x => x > G), R = droite.length ? Math.min(...droite) : W, s = Math.min(1, Math.max(.45, (R - G) / 260)), c = Math.max(W / 2, G + 72 * s);
@@ -90,17 +97,16 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (ACCUEIL) suspendre(W); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
   }
-  /* phones (owner, 28 Dec 2026): the computer's two branches with their baubles, left and right, above the tuner */
+  /* phones, home page (owner, 28 Dec 2026): the computer's two branches with their baubles, left and right, under the tuner, hung on the garland */
   let branches = null;
-  function suspendre(W) {
-    const sol = W < 700 && T.id && [...D.querySelectorAll('.v2-appl,.v2-rtop')].find(visible), radio = visible(D.querySelector('.v2-rtop')); H.classList.toggle('th-tel', !!sol && radio);
-    if (!sol || !radio) { branches?.remove(); branches = null; return; }
+  function suspendre(W, tuner) {
+    H.classList.toggle('th-tel', !!tuner); if (!tuner) { branches?.remove(); branches = null; return; }
     if (!branches) { branches = el('div', 'th-branches', '<img alt=""><img alt="">'); branches.setAttribute('aria-hidden', 'true'); D.body.append(branches); }
-    const s = Math.min(W / 1500, .3), tet = T.id === 'tet', [g, d] = branches.children; branches.classList.toggle('th-coin', tet); Object.assign(branches.style, { top: haut(sol.getBoundingClientRect()) + 8 + 'px', height: 420 * s + 'px' });
+    const s = Math.min(W / 1500, .3), tet = T.id === 'tet', [g, d] = branches.children; branches.classList.toggle('th-coin', tet); Object.assign(branches.style, { top: tuner.getBoundingClientRect().bottom + scrollY + W * .055 + 'px', height: 410 * s + 'px' });
     [[g, 'gauche'], [d, 'droite']].forEach(([i, c]) => { const x = `${A}${c}${tet ? '' : '-entier'}-nuit.webp`; if (i.getAttribute('src') !== x) i.src = x; }); /* -nuit: no pale shadow, the header is green */
     Object.assign(g.style, { width: 470 * s + 'px', left: -9 * s + 'px' }); Object.assign(d.style, { width: (tet ? 470 : 473) * s + 'px', left: W - (tet ? 466 : 456) * s + 'px' });
   }

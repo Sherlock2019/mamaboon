@@ -1,12 +1,14 @@
 /* Seasonal themes: garlands, carousel, Mama flying (js/theme.js). Loaded only when a theme is active. */
 .th-entete{position:absolute;z-index:1;aspect-ratio:839/104;pointer-events:none;background:center/100% 100% no-repeat url(../assets/themes/noel-entete.webp)}
 #entete .th-entete{z-index:32} /* V1 and V4: above the opening-hours row (31) */
-/* phones and tablets (owner, 28 Dec 2026): behind the buttons and the open menu */
-@media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme] .v2-appl{padding-top:20px}}
-@media(max-width:699px){html[data-theme] .v2-appl{padding-top:30px}html[data-theme] body.app-ok .v2-appl+.v2-rtop{padding-top:18px}}
-/* phones, home page (owner, 28 Dec 2026: the computer's picture, « above the tuner »): the two branches with their baubles hang under the header; room for them above the radio, « Installer l'app » between them */
+/* phones (owner, 28 Dec 2026: « under the tuner »): the garland, and on the home page the two branches with their baubles, hang from the radio in their own green strip */
+html[data-theme].th-sous .v2-rtop{position:relative;padding-bottom:calc(12.4vw + 2px)}html[data-theme].th-sous.th-tel .v2-rtop{padding-bottom:calc(min(27.4vw,123px) + 5.5vw + 2px)}.v2-rtop .th-entete{z-index:4}
 .th-branches{position:absolute;z-index:3;left:0;width:100%;overflow:hidden;pointer-events:none}.th-branches img{position:absolute;top:0;height:auto;max-width:none}
-@media(max-width:699px){html[data-theme].th-tel .v2-appl+.v2-rtop{padding-top:max(8px,min(27.5vw,124px) - 62px)}html[data-theme].th-tel body.app-ok .v2-appl+.v2-rtop{padding-top:calc(min(27.5vw,124px) + 10px)}}
+/* computers, V2 and V3 (owner, 28 Dec 2026): 58 px more green under the badges, for the ribbon in the middle */
+@media(min-width:1000px){html[data-theme]:not([data-kiosque]) #v2-tete{padding-bottom:58px}#v2-tete .th-entete{z-index:-1}}
+/* tablets, and phones without a radio: in the header, behind the buttons and the open menu, room left below */
+@media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme].th-haut .v2-appl{padding-top:20px}}
+@media(max-width:699px){html[data-theme].th-haut .v2-appl{padding-top:30px}}
 @media print{.th-branches{display:none}}
 .th-entete[hidden],.th-cotes [hidden]{display:none}
 html[data-theme=nouvelan] .th-entete{background-image:url(../assets/themes/nouvelan-entete.webp)}
