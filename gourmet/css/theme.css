@@ -10,15 +10,21 @@ html[data-theme].th-sous .v2-rtop{position:relative;padding-bottom:calc(12.4vw +
 @media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme].th-haut .v2-appl{padding-top:20px}}
 @media(max-width:699px){html[data-theme].th-haut .v2-appl{padding-top:30px}}
 @media print{.th-branches{display:none}}
+/* lights of the garlands (owner, 28 Dec 2026): yellow, red, green in turn, one in two dimmed at each beat; --e = size of the picture on the screen */
+.th-lum{position:absolute;display:block;pointer-events:none;--j:#ffd21f;--r:#ff2b1c;--v:#2bff4d}.th-entete .th-lum{inset:0}.th-lum[hidden]{display:none}
+.th-lum i{position:absolute;width:max(5px,calc(var(--e)*15px));aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0 10%,currentColor 38% 62%,transparent 100%);box-shadow:0 0 max(5px,calc(var(--e)*13px)) max(1px,calc(var(--e)*3px)) currentColor;transition:opacity .18s}
+.th-lum i:nth-child(3n+1){color:var(--a)}.th-lum i:nth-child(3n+2){color:var(--b)}.th-lum i:nth-child(3n){color:var(--c)}
+.th-lum:is([data-f="0"],[data-f="1"]){--a:var(--j);--b:var(--r);--c:var(--v)}.th-lum:is([data-f="2"],[data-f="3"]){--a:var(--r);--b:var(--v);--c:var(--j)}.th-lum:is([data-f="4"],[data-f="5"]){--a:var(--v);--b:var(--j);--c:var(--r)}
+.th-lum:is([data-f="0"],[data-f="2"],[data-f="4"]) i:nth-child(2n),.th-lum:is([data-f="1"],[data-f="3"],[data-f="5"]) i:nth-child(2n+1){opacity:.3}
 .th-entete[hidden],.th-cotes [hidden]{display:none}
 html[data-theme=nouvelan] .th-entete{background-image:url(../assets/themes/nouvelan-entete.webp)}
 html[data-theme=tet] .th-entete{background-image:url(../assets/themes/tet-entete.webp)}
 .th-cotes,.th-ciel{position:absolute;top:0;left:0;width:100%;overflow:hidden;pointer-events:none}
 .th-cotes{z-index:3}.th-cotes img{position:absolute;height:auto;max-width:none}
 /* no margin beside the panel (V4, phones): small garlands in the corners, with a soft end instead of a cut */
-.th-coin img:first-child{-webkit-mask-image:linear-gradient(90deg,#000 48%,transparent 56%);mask-image:linear-gradient(90deg,#000 48%,transparent 56%)}
-.th-coin img:last-child{-webkit-mask-image:linear-gradient(270deg,#000 62%,transparent 78%);mask-image:linear-gradient(270deg,#000 62%,transparent 78%)}
-html[data-theme=tet] .th-coin img:last-child{-webkit-mask-image:linear-gradient(270deg,#000 48%,transparent 56%);mask-image:linear-gradient(270deg,#000 48%,transparent 56%)}
+.th-coin :is(img:nth-child(1),.th-lum-gauche){-webkit-mask-image:linear-gradient(90deg,#000 48%,transparent 56%);mask-image:linear-gradient(90deg,#000 48%,transparent 56%)}
+.th-coin :is(img:nth-child(2),.th-lum-droite){-webkit-mask-image:linear-gradient(270deg,#000 62%,transparent 78%);mask-image:linear-gradient(270deg,#000 62%,transparent 78%)}
+html[data-theme=tet] .th-coin img:nth-child(2){-webkit-mask-image:linear-gradient(270deg,#000 48%,transparent 56%);mask-image:linear-gradient(270deg,#000 48%,transparent 56%)}
 /* slides before the ordering panel; the hidden one keeps its width so that its own carousels stay measured */
 .th-hors{height:0!important;min-height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important;box-shadow:none!important}
 .th-hors *{visibility:hidden!important}

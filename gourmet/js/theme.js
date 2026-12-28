@@ -78,6 +78,18 @@
   addEventListener('hashchange', () => { if (vue !== P) aller(P, false); });
 
   /* ── garlands ── */
+  /* their little lights blink yellow, red and green (owner, 28 Dec 2026), phones and computers. One spot per bulb of the pictures (their own pixels), plus a few on the bare branches;
+     Tet has lanterns, no bulbs. One slow timer for all, stopped in a hidden tab: under 3 flashes a second, still for visitors who ask for less motion */
+  const BULBES = { entete: [839, 104, [[36, 77], [61, 74], [87, 76], [133, 79], [170, 86], [190, 86], [207, 74], [230, 83], [253, 82], [280, 68], [307, 80], [344, 64], [503, 34], [537, 55], [560, 62], [588, 78], [609, 64], [648, 83], [670, 70], [688, 75], [712, 84], [732, 71], [751, 72], [778, 75]]],
+    gauche: [470, 478, [[45, 50], [95, 64], [130, 30], [209, 49], [272, 46], [248, 71], [148, 140], [96, 168], [45, 160], [62, 200]]],
+    droite: [473, 478, [[85, 45], [125, 58], [161, 77], [182, 58], [165, 110], [211, 96], [243, 87], [225, 140], [261, 64], [280, 42], [300, 25], [346, 46], [372, 20], [397, 77], [420, 110], [415, 160], [405, 215], [330, 175]]] };
+  let phase = 0; const eclairer = () => { for (const l of D.querySelectorAll('.th-lum')) l.dataset.f = phase; };
+  function bulbes(boite, cle, e, img) {
+    let l = boite.querySelector('.th-lum-' + cle); if (T.id === 'tet') return l?.remove(); const [w, h, L] = BULBES[cle];
+    if (!l) { l = el('span', 'th-lum th-lum-' + cle, L.map(([x, y]) => `<i style="left:${(x / w * 100).toFixed(2)}%;top:${(y / h * 100).toFixed(2)}%"></i>`).join('')); l.dataset.f = phase; boite.append(l); }
+    l.style.setProperty('--e', e.toFixed(3)); l.style.aspectRatio = w + '/' + h; if (img) { l.hidden = img.hidden; Object.assign(l.style, { width: img.style.width, left: img.style.left, top: img.style.top || '0px' }); }
+  }
+  if (!CALME) setInterval(() => { if (!D.hidden) { phase = (phase + 1) % 6; eclairer(); } }, 550);
   function placer() {
     if (glisse) return;
     const W = H.clientWidth, nav = [...D.querySelectorAll('.v2-nav,#menu')].find(visible);
@@ -97,7 +109,7 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (bande) bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
   }
@@ -108,7 +120,7 @@
     if (!branches) { branches = el('div', 'th-branches', '<img alt=""><img alt="">'); branches.setAttribute('aria-hidden', 'true'); D.body.append(branches); }
     const s = Math.min(W / 1500, .3), tet = T.id === 'tet', [g, d] = branches.children; branches.classList.toggle('th-coin', tet); Object.assign(branches.style, { top: tuner.getBoundingClientRect().bottom + scrollY + W * .055 + 'px', height: 410 * s + 'px' });
     [[g, 'gauche'], [d, 'droite']].forEach(([i, c]) => { const x = `${A}${c}${tet ? '' : '-entier'}-nuit.webp`; if (i.getAttribute('src') !== x) i.src = x; }); /* -nuit: no pale shadow, the header is green */
-    Object.assign(g.style, { width: 470 * s + 'px', left: -9 * s + 'px' }); Object.assign(d.style, { width: (tet ? 470 : 473) * s + 'px', left: W - (tet ? 466 : 456) * s + 'px' });
+    Object.assign(g.style, { width: 470 * s + 'px', left: -9 * s + 'px' }); Object.assign(d.style, { width: (tet ? 470 : 473) * s + 'px', left: W - (tet ? 466 : 456) * s + 'px' }); bulbes(branches, 'gauche', s, g); bulbes(branches, 'droite', s, d);
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', '<img alt=""><img alt="">'); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
@@ -118,7 +130,7 @@
     const sg = coin ? .42 : Math.min(k, r.left / 290), sd = W < 700 ? .27 : coin ? .42 : Math.min(k, (W - r.right) / (largD - bordD - 30));
     cotes.classList.toggle('th-coin', coin); cotes.style.height = y + 480 + 'px'; g.hidden = coin && W < 1000; d.hidden = W < 700 && vue !== P;
     Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
-    Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' });
+    Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' }); bulbes(cotes, 'gauche', sg, g); bulbes(cotes, 'droite', sd, d);
   }
 
   /* ── Mama crosses the screen, goes out by one edge and comes back by the opposite one, at the same place, for ever (owner, 26 Dec 2026, evening;
