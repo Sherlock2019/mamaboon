@@ -1,0 +1,15 @@
+/* The header garland came out of the owner's mock-up already cut in a straight line at y = 86 (it sat on the menu band). Since 29 Dec 2026 the band is
+   lower and the whole garland shows: this rebuilds the missing underside from its own branches (turned over, shortened, moved sideways so that it is not a
+   plain mirror, a little darker, behind the bow), and fills the square cut left of the bow with the branches of the right side. Same size, 839 x 104.
+   node assets/themes-src/guirlande-entiere.mjs <in.webp> <out.webp> <noel-entete-coupee.webp, for the shape of the bow>; the cut originals are kept here as *-coupee.webp */
+import { execFileSync as x } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const [, , entree, sortie, noel] = process.argv, W = 839, H = 104, LIGNE = 85, lire = f => x('ffmpeg', ['-v', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e8 });
+const A = lire(entree), N = lire(noel), O = Buffer.alloc(W * H * 4), at = (i, j) => (j * W + i) * 4;
+const rouge = (i, j) => { const p = at(i, j); return i > 355 && i < 492 && N[p + 3] > 60 && N[p] > 70 && N[p] > N[p + 1] * 1.5; }, noeud = (i, j) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (i + a >= 0 && i + a < W && j + b >= 0 && j + b < H && rouge(i + a, j + b)) return true; return false; };
+const poser = (i, j, r, g, b, a) => { const p = at(i, j), al = a / 255, ao = O[p + 3] / 255, t = al + ao * (1 - al); if (t <= 0) return; [r, g, b].forEach((c, k) => { O[p + k] = Math.round((c * al + O[p + k] * ao * (1 - al)) / t); }); O[p + 3] = Math.round(t * 255); };
+/* column of the branches used under column i: only the thin parts, never the bow (thicker ones would end in a flat line at the picture's edge) */
+const source = i => i < 236 ? i + 14 : i < 423 ? 250 - (i - 236) : i < 604 ? 618 + (604 - i) : i < 824 ? i + 14 : 838 - (i - 824);
+for (let j = LIGNE; j < H; j++) for (let i = 0; i < W; i++) { const d = j - LIGNE, y = LIGNE - 2 - d * 1.55, s = source(i), y0 = Math.floor(y), f = y - y0; if (y0 < 0) continue; const p = at(s, y0), q = at(s, y0 + 1), m = k => A[p + k] * (1 - f) + A[q + k] * f; if (noeud(s, y0)) continue; poser(i, j, m(0) * .82, m(1) * .82, m(2) * .82, m(3) * Math.min(1, (H - j) / 4)); }
+for (let j = 0; j < 68; j++) for (let i = 296; i < 372; i++) { const s = 850 - i; if (noeud(s, j)) continue; const p = at(s, j); poser(i, j, A[p], A[p + 1], A[p + 2], A[p + 3] * Math.min(1, (i - 296) / 12)); }
+for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (j > LIGNE && !noeud(i, j)) continue; const p = at(i, j); poser(i, j, A[p], A[p + 1], A[p + 2], A[p + 3]); }
+const brut = path.join(os.tmpdir(), `guirlande-${process.pid}.raw`); fs.writeFileSync(brut, O); x('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-i', brut, '-c:v', 'libwebp', '-quality', '88', '-frames:v', '1', sortie]); fs.unlinkSync(brut);
