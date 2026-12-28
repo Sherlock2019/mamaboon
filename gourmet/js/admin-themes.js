@@ -10,6 +10,7 @@ window.mbAdminThemes = async A => {
         <label class="bascule"><input type="checkbox" name="vol"${E.vol ? ' checked' : ''}> Mama survole la page d’accueil</label>
         <label class="bascule"><input type="checkbox" name="video"${E.video ? ' checked' : ''}> Carrousel d’accueil (ses vidéos et photos se changent dans l’onglet Site)</label>
         <label class="bascule"><input type="checkbox" name="musique"${E.musique ? ' checked' : ''}> Musique de Noël sur l’accueil : elle démarre au premier clic du visiteur, le bouton ♪ la coupe</label>
+        <label class="bascule"><input type="checkbox" name="projecteur"${E.projecteur ? ' checked' : ''}> Petit projecteur et son faisceau de lumière sur la vidéo du haut de l’accueil (ordinateurs)</label>
         <fieldset class="tm-h"><legend>❄ Neige, bonhomme de neige et enfants en luge</legend><p class="aide">Sur l’accueil, avec les thèmes Noël et Nouvel An.</p>
           <label class="bascule"><input type="checkbox" name="neige"${E.neige ? ' checked' : ''}> Il neige sur l’accueil</label>
           <label>Force au départ<select name="force">${['Légère', 'Forte', 'Tempête'].map((n, i) => `<option value="${i + 1}"${E.force === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -20,6 +21,6 @@ window.mbAdminThemes = async A => {
         <p class="aide">La carte des dernières commandes se règle dans l’onglet Site.</p>
         <p class="rang"><button class="btn lime">Enregistrer</button></p></form>
         <p class="aide">Voir sans rien changer pour vos clients : ${E.liste.map(t => `<a href="/?theme=${t.id}" target="_blank" rel="noopener">${esc(t.nom)}</a>`).join(' · ')} · <a href="/?theme=off" target="_blank" rel="noopener">fin de l’aperçu</a></p></section>`);
-    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
+    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked, projecteur: f.projecteur.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
   dessiner();
 };

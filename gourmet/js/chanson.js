@@ -54,7 +54,7 @@
     $('input').oninput = e => { if (son.duration) { son.currentTime = e.target.value / 1000 * son.duration; dessin(); } };
     /* first touch: the refused song starts; on another slide, phones only need the player to be unlocked by a touch */
     for (const e of ['click', 'keydown', 'touchend']) D.addEventListener(e, x => {
-      if (navigator.userActivation?.hasBeenActive === false || x.target.closest?.('.ms,.ms-haut button,.ms-video,a,.radio,.th-son,.th-note')) return; if (panneau()) return;
+      if (navigator.userActivation?.hasBeenActive === false || x.target.closest?.('.ms,.ms-haut button,.ms-video,.pj,a,.radio,.th-son,.th-note')) return; if (panneau()) return;
       if (clef !== false || !veut || finie || !son.paused || !matchMedia('(pointer:coarse)').matches || son.dataset.ouvert) return; son.dataset.ouvert = '1'; clef = true; son.muted = true;
       son.play().then(() => { if (!clef) return; son.pause(); }, () => {}).then(() => { if (!clef) return; clef = false; son.muted = false; dessin(); if (panneau()) seule(); }); }, true);
     D.addEventListener('play', e => { if (e.target === radio()) taire(true); }, true);
@@ -65,7 +65,7 @@
   /* sound always on at each page load (owner, 26 Dec 2026): asked for at once, and at the first touch when the browser refuses; a cut lasts for this page only */
   let libre = false; const permis = () => libre || navigator.userActivation?.hasBeenActive !== false, filme = () => !!film && V.classList.contains('ms-vit'); let secours = 0, main = false, pauseV = false;
   veutV = !!rangee && M.auto && !sobre;
-  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,a,.radio,.th-son,.th-note')) return; if (rangee && boite.querySelector('.ms-son').getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
+  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchend']) D.addEventListener(e, x => { if (!permis() || x.target.closest?.('.ms,.ms-haut button,.ms-video,.pj,a,.radio,.th-son,.th-note')) return; if (rangee && boite.querySelector('.ms-son').getAttribute('aria-pressed') !== String(allume())) mots(); if (veutV || attend) seule(); }, true); /* first touch: the sound comes */
   const adresse = (id, o) => `${YT}/embed/${id}?${new URLSearchParams({ playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, ...o })}`, cadre = (src, titre) => { const f = D.createElement('iframe'); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = titre; f.src = src; return f; };
   let film = null, pret = false, voix = false, etat = -1, tps = 0; /* tps = where the YouTube preview is, in seconds */
   const dire = o => film?.contentWindow?.postMessage(JSON.stringify(o), YT), ordre = f => film?.tagName === 'VIDEO' ? { pauseVideo: () => film.pause(), playVideo: () => film.play().catch(() => {}), mute: () => { film.muted = true; }, unMute: () => { film.muted = false; } }[f]() : dire({ event: 'command', func: f, args: [] });
@@ -146,5 +146,5 @@
     const viser = () => { const c = libre && id && D.getElementById(id); if (c && rangee.isConnected && c.getClientRects().length && !D.querySelector('dialog[open]')) { const n = Math.round(c.getBoundingClientRect().top + scrollY); if (h === null || Math.abs(n - h) > 4) { h = n; c.scrollIntoView({ block: 'start', behavior: 'instant' }); } } if (libre && Date.now() - t0 < 8000) setTimeout(viser, 200); }; setTimeout(viser, 200);
   }
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir); D.readyState === 'complete' ? charge() : addEventListener('load', charge);
-  window.MB_CHANSON = { joue: () => joue() || voix, voix: () => !!D.querySelector('dialog.ms-grand'), taire }; /* voix: behind the full screen, everything else stays silent */
+  window.MB_CHANSON = { tourne: () => !!film && etat === 1 && !pauseV && panneau(), /* the top video moves (js/projecteur.js) */ joue: () => joue() || voix, voix: () => !!D.querySelector('dialog.ms-grand'), taire }; /* voix: behind the full screen, everything else stays silent */
 })();
