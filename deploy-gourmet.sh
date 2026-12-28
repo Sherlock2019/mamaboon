@@ -32,7 +32,7 @@ tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; e
 STAMP=$(date +%Y%m%d-%H%M%S)
 tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-tarifs.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/test-themes.mjs --exclude=server/test-carrousel.mjs --exclude=server/test-chanson.mjs --exclude=server/test-accueil-video.mjs --exclude=server/test-dernieres.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
 $SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
-set -e
+set -e; trap 'echo "STOPPED (code $?), live copy untouched unless a live: line is above, at: $BASH_COMMAND"' ERR
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
 tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
 mkdir -p $A; mv $T/gourmet $N; cp $T/server/*.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $N/js/gestion.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
@@ -40,7 +40,7 @@ for k in $(grep -m1 'const MENU' $N/js/admin.js | grep -oP "\['\K[a-z0-9]+(?=', 
 chown -R root:root $N $A; chmod -R a+rX $N $A
 # videos have no weight limit (owner, 26 Dec 2026): one copy of each (hard link, no extra space), not one in every archive
 if [ -d /var/lib/mamaboon ]; then
-  mkdir -p /root/mamaboon-backups/videos; tar -C /var/lib --exclude=mamaboon/videos -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon
+  mkdir -p /root/mamaboon-backups/videos; c=0; tar -C /var/lib --exclude=mamaboon/videos -czf /root/mamaboon-backups/data-$STAMP.tgz mamaboon || c=$?; [ $c -le 1 ]; gzip -t /root/mamaboon-backups/data-$STAMP.tgz  # code 1 = a file changed while being read (the site is live), the archive is good
   if [ -d /var/lib/mamaboon/videos ]; then find /var/lib/mamaboon/videos -maxdepth 1 -type f ! -name '*.part' -exec cp -al --update=none -t /root/mamaboon-backups/videos {} + || cp -aln /var/lib/mamaboon/videos/*.m* /root/mamaboon-backups/videos/ || echo "note: videos not all copied"; fi
   ls -1t /root/mamaboon-backups/*.tgz | tail -n +31 | xargs -r rm --
 fi
