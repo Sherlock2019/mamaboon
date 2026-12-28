@@ -1,5 +1,5 @@
 /* Seasonal theme on the public pages (Jeff, 26 Dec 2026). Loaded by /api/ui.js only when a theme is active (server/themes.mjs).
-   Every desktop page: garland in the header. Home page: garlands and baubles beside the green panel, a carousel (the slides of
+   Every page, phones too: garland in the header. Home page: garlands and baubles beside the green panel, a carousel (the slides of
    Admin › Site, then the ordering panel, untouched, always last; it also runs without a theme) and Mama flying from edge to edge of the screen. Decorations never take a click, except Mama: she then goes like a rocket.
    Above the carousel: the video of the week (.ms-haut, js/chanson.js); garlands and flight then start from there. */
 (() => {
@@ -86,6 +86,9 @@
       const badges = [...D.querySelectorAll('.v2-badges>*,.v2-badges .cartes-ent>*')].filter(visible).map(e => e.getBoundingClientRect().right), G = badges.length ? Math.max(...badges) : 0;
       const droite = [...D.querySelectorAll('#v2-tete .v2-lang,#v2-tete .app-btn,#v2-tete .v2-pan')].filter(visible).map(e => e.getBoundingClientRect().left).filter(x => x > G), R = droite.length ? Math.min(...droite) : W, s = Math.min(1, Math.max(.45, (R - G) / 260)), c = Math.max(W / 2, G + 72 * s);
       bande.style.width = 839 * s + 'px'; bande.style.left = c - 425 * s - tete.getBoundingClientRect().left + 'px'; bande.style.top = (tete.contains(nav) ? nav.getBoundingClientRect().top - tete.getBoundingClientRect().top : tete.offsetHeight) - 88 * s + 'px'; bande.hidden = c + 62 * s > R || R - G < 90;
+    } else if (T.id && W < 1000 && visible(D.querySelector('#v2-tete .v2-barre'))) { /* phones and tablets (owner, 28 Dec 2026: « same as desktop »): across the whole header, bow in the middle under the buttons; css/theme.css keeps it behind them and leaves it room below */
+      const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
+      bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
     if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
@@ -175,7 +178,7 @@
   const taille = window.ResizeObserver ? new ResizeObserver(() => placer()) : null;
   function suivre() {
     const h = trouver(); if (h !== hero) { diapos.forEach(d => d.remove()); points?.remove(); diapos = []; points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (S.length) monter(h); if (vue === P) prevoir(2000); } else { cotes?.remove(); cotes = null; arreter(); } placer(); }
-    else if (T.id && !bande?.isConnected && H.clientWidth >= 1000) placer(); }
+    else if (T.id && !bande?.isConnected && (H.clientWidth >= 1000 || D.querySelector('#v2-tete .v2-barre'))) placer(); }
   const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
   window.MB_THEME_API = { aller, voler, placer, panneau: () => vue === P, taire: () => { chanter(false); attend = false; const v = video(); if (v && !v.muted) { v.muted = true; mots(); } }, vue: () => vue, tour: () => tour };
