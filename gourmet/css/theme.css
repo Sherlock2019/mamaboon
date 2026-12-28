@@ -4,6 +4,10 @@
 /* phones and tablets (owner, 28 Dec 2026): behind the buttons and the open menu */
 @media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme] .v2-appl{padding-top:20px}}
 @media(max-width:699px){html[data-theme] .v2-appl{padding-top:30px}html[data-theme] body.app-ok .v2-appl+.v2-rtop{padding-top:18px}}
+/* phones, home page (owner, 28 Dec 2026: the computer's picture, « above the tuner »): the two branches with their baubles hang under the header; room for them above the radio, « Installer l'app » between them */
+.th-branches{position:absolute;z-index:3;left:0;width:100%;overflow:hidden;pointer-events:none}.th-branches img{position:absolute;top:0;height:auto;max-width:none}
+@media(max-width:699px){html[data-theme].th-tel .v2-appl+.v2-rtop{padding-top:max(8px,min(27.5vw,124px) - 62px)}html[data-theme].th-tel body.app-ok .v2-appl+.v2-rtop{padding-top:calc(min(27.5vw,124px) + 10px)}}
+@media print{.th-branches{display:none}}
 .th-entete[hidden],.th-cotes [hidden]{display:none}
 html[data-theme=nouvelan] .th-entete{background-image:url(../assets/themes/nouvelan-entete.webp)}
 html[data-theme=tet] .th-entete{background-image:url(../assets/themes/tet-entete.webp)}

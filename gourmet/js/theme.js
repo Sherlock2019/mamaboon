@@ -90,9 +90,19 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (ACCUEIL) suspendre(W); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
+  }
+  /* phones (owner, 28 Dec 2026): the computer's two branches with their baubles, left and right, above the tuner */
+  let branches = null;
+  function suspendre(W) {
+    const sol = W < 700 && T.id && [...D.querySelectorAll('.v2-appl,.v2-rtop')].find(visible), radio = visible(D.querySelector('.v2-rtop')); H.classList.toggle('th-tel', !!sol && radio);
+    if (!sol || !radio) { branches?.remove(); branches = null; return; }
+    if (!branches) { branches = el('div', 'th-branches', '<img alt=""><img alt="">'); branches.setAttribute('aria-hidden', 'true'); D.body.append(branches); }
+    const s = Math.min(W / 1500, .3), tet = T.id === 'tet', [g, d] = branches.children; branches.classList.toggle('th-coin', tet); Object.assign(branches.style, { top: haut(sol.getBoundingClientRect()) + 8 + 'px', height: 420 * s + 'px' });
+    [[g, 'gauche'], [d, 'droite']].forEach(([i, c]) => { const x = `${A}${c}${tet ? '' : '-entier'}-nuit.webp`; if (i.getAttribute('src') !== x) i.src = x; }); /* -nuit: no pale shadow, the header is green */
+    Object.assign(g.style, { width: 470 * s + 'px', left: -9 * s + 'px' }); Object.assign(d.style, { width: (tet ? 470 : 473) * s + 'px', left: W - (tet ? 466 : 456) * s + 'px' });
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', '<img alt=""><img alt="">'); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
