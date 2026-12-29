@@ -173,7 +173,7 @@
   const part = () => tour.an.effect.getComputedTiming().progress || 0, mesure = () => [H.clientWidth, innerHeight];
   function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); tour.ciel.remove(); tour = null; }
   function trajet([W, B], v) {
-    const l = Math.min(300, Math.max(165, W * .17)), h = l * .45, m = l * .62, PAS = 22, borne = (x, k = 1) => Math.max(-k, Math.min(k, x)); /* m: far enough out to be out of sight, even nose up */
+    const l = .8 * Math.min(300, Math.max(165, W * .17)) /* 20 % smaller (owner, 29 Dec 2026) */, h = l * .45, m = l * .62, PAS = 22, borne = (x, k = 1) => Math.max(-k, Math.min(k, x)); /* m: far enough out to be out of sight, even nose up */
     const sortie = (bord, k) => ({ droite: [W + m, k * B], gauche: [-m, k * B], haut: [k * W, -m], bas: [k * W, B + m] })[bord], OPPOSE = { droite: 'gauche', gauche: 'droite', haut: 'bas', bas: 'haut' }, n = PASSAGES.length;
     const lignes = PASSAGES.map(([, pts, bord, k], i) => { const [, , b, q] = PASSAGES[(i + n - 1) % n]; return [sortie(OPPOSE[b], q), ...pts.map(([x, y]) => [x * W, y * B]), sortie(bord, k)]; });
     const vers = (p, a, b) => [p[0] + b[0] - a[0], p[1] + b[1] - a[1]], etapes = []; let total = 0;
