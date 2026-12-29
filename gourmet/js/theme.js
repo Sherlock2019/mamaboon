@@ -152,6 +152,8 @@
     cotes.classList.toggle('th-coin', coin); cotes.style.height = y + 480 + 'px'; g.hidden = coin && W < 1000; d.hidden = W < 700 && vue !== P;
     Object.assign(g.style, { width: 470 * sg + 'px', left: (coin ? -8 * sg : film && T.id !== 'tet' ? Math.min(r.left - 265 * sg, Math.max(r.left - 363 * sg, 126)) /* owner, 29 Dec 2026 (drawing): as far out as the right one, up to the edge of the panel, the video in the middle; never on the snowman's place */ : r.left - 265 * sg) + 'px', top: y - (coin ? 24 : 56) * sg + 'px' });
     Object.assign(d.style, { width: largD * sd + 'px', left: (coin ? W - (largD - 14) * sd : r.right - bordD * sd) + 'px', top: y - (coin ? 24 : 56) * sd + 'px' }); bulbes(cotes, 'gauche', sg, g); bulbes(cotes, 'droite', sd, d);
+    /* the film in the middle of what the two branches leave free (owner, 29 Dec 2026, red box and arrow): 288 and 70 = inner edge of each drawing. Only the film moves, the branches are placed from .ms-place */
+    film?.style.setProperty('--dec', !coin && W >= 1000 && T.id !== 'tet' ? ((r.left + r.right) / 2 - (parseFloat(g.style.left) + 288 * sg + parseFloat(d.style.left) + 70 * sd) / 2).toFixed(1) + 'px' : '0px');
   }
 
   /* ── Mama crosses the screen, goes out by one edge and comes back by the opposite one, at the same place, for ever (owner, 26 Dec 2026, evening;
