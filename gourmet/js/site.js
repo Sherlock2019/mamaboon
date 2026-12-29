@@ -475,6 +475,8 @@
   /* what the framed menu puts in the basket shows here at once */
   addEventListener('storage', e => { if (e.key !== 'mbg-panier' || !$('.sous-menu')) return; Object.keys(panier).forEach(k => delete panier[k]); Object.assign(panier, lire('panier', {}) || {}); majCompteur(); });
   if (DANS) { document.documentElement.dataset.dans = '1';
+    /* the frame is see-through: at night its texts lie on the home page's dark sky (js/ciel.js runs in the home page only) */
+    try { const P = parent.document.documentElement, nuit = () => document.documentElement.toggleAttribute('data-nuit', P.dataset.ciel === 'nuit'); nuit(); new MutationObserver(nuit).observe(P, { attributes: true, attributeFilter: ['data-ciel'] }); } catch { /* framed by another site */ }
     /* a dialog of the framed page is centred on what the visitor sees, not on the whole tall frame */
     new MutationObserver(l => l.forEach(m => { const d = m.target; if (d.tagName !== 'DIALOG' || !d.open) return; const f = window.frameElement, y = Math.max(0, 84 - f.getBoundingClientRect().top); d.style.cssText = `margin:0 auto;top:${y}px;bottom:auto;max-height:${Math.max(320, parent.innerHeight - 110)}px;overflow:auto`; })).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] }); }
   /* « Grande Commande » (owner, 19 Dec 2026): the quote form, the same in V1, V2, V3 and V4; saved with the other quote requests (Admin › Version du site) */
