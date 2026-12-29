@@ -1,5 +1,6 @@
 // node server/test-v2.mjs — V2 checkout against fake Stripe, Mollie, HubRise and address servers (no real money, no network)
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
+/* a new connection per request: on a busy PC the server had just closed the idle one (ECONNRESET) */ { const f = globalThis.fetch; globalThis.fetch = (u, o = {}) => f(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), connection: 'close' } }); }
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mb2-')), MAILD = fs.mkdtempSync(path.join(os.tmpdir(), 'mbmail-')), PORT = 18996, U = `http://127.0.0.1:${PORT}`, F = 'http://127.0.0.1:18997';
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const E = { stripe: {}, mollie: {}, hub: [], hubPanne: false, geoPanne: false, creations: 0, n: 0 };

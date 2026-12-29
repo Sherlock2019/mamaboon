@@ -2,6 +2,7 @@
 // No real payment, message or courier: every outside address points at this computer.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { groupDiscount, offreDe, parts, instant, permisEtat, groupeDe, tarifGroupe, comparer, incitation, limitesDe } from './groupes.mjs'; import { TARIF, tarifer, fraisClient } from './livraison.mjs';
+/* a new connection per request: on a busy PC the server had just closed the idle one (ECONNRESET) */ { const f = globalThis.fetch; globalThis.fetch = (u, o = {}) => f(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), connection: 'close' } }); }
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)?.slice(0, 700)); };
 
 /* ── rules ── */

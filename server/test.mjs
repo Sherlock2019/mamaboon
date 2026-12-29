@@ -1,6 +1,7 @@
 // node server/test.mjs — order server tests against fake Stripe, PayPal and Mollie servers (no real money, no network)
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
+/* a new connection per request: on a busy PC the server had just closed the idle one (ECONNRESET) */ { const f = globalThis.fetch; globalThis.fetch = (u, o = {}) => f(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), connection: 'close' } }); }
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-')), PORT = 18993, U = `http://127.0.0.1:${PORT}`;
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const etat = { stripe: {}, paypal: {}, mollie: {}, stancer: {}, square: {}, mypos: {}, hub: [], appels: [] };

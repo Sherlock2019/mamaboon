@@ -2,6 +2,7 @@
 // The price on the card must be the price the server accepts. Run by every deploy. MB_CFG=file: a shop's public /api/config instead of the made-up prices; MB_SHOTS=folder: screenshots; MB_PART=1/2: half of the pages.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { feriesDe } from './enseigne.mjs';
+/* a new connection per request: on a busy PC the server had just closed the idle one (ECONNRESET) */ { const f = globalThis.fetch; globalThis.fetch = (u, o = {}) => f(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), connection: 'close' } }); }
 const ICI = path.dirname(new URL(import.meta.url).pathname), T = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbud-')), PORT = Number(process.env.MB_PORT_ESSAI) || 18977, U = `http://127.0.0.1:${PORT}`, dors = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
 const chrome = process.env.MB_CHROME || ['puppeteer/chrome-headless-shell/*/*/chrome-headless-shell', 'ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell', 'ms-playwright/chromium_headless_shell-*/*/headless_shell', 'puppeteer/chrome/*/*/chrome'].flatMap(g => fs.globSync(path.join(os.homedir(), '.cache', g))).sort().at(-1);
