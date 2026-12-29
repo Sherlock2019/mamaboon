@@ -7,7 +7,7 @@
    Styles: end of css/chanson.css. */
 (() => {
   if (window.MB_PROJ === false || !/^\/(index\.html)?$/.test(location.pathname)) return;
-  const D = document, H = D.documentElement, L = 88, h = 141, LENTILLE = [181, 164]; /* size on the screen; the lens in the picture (246 x 393) */
+  const D = document, H = D.documentElement, L = 68, h = 109, /* 88 x 141 hid the little red bauble once the film sat between the garlands (owner, 29 Dec 2026); 68 = the largest that hides none of it from about 1770 px wide */ LENTILLE = [181, 164]; /* size on the screen; the lens in the picture (246 x 393) */
   /* the owner's photo (29 Dec 2026: « use this image, I don't like the 3d look »), background cut out. The two reels turn: a round piece of the photo inside each rim, flattened as it is seen (k) */
   const IMG = '<image href="assets/projecteur.webp" width="246" height="393"/>', bobine = (n, x, y, r, k, c) => `<g transform="translate(${x} ${y}) scale(${k} 1)"><clipPath id="pj-${n}"><circle r="${r}"/></clipPath><g class="${c}" clip-path="url(#pj-${n})"><g transform="scale(${1 / k} 1) translate(${-x} ${-y})">${IMG}</g></g></g>`;
   const DESSIN = `<svg viewBox="0 0 246 393" width="${L}" height="${h}">${IMG}${bobine('h', 214, 61, 46, .8, 'pj-b')}${bobine('b', 205, 228, 35, .84, 'pj-b pj-b2')}</svg>`;
