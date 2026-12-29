@@ -1025,6 +1025,7 @@ Carte bancaire (myPOS)=>Bank card (myPOS)
 Carte bancaire (Square)=>Bank card (Square)
 Mon budget Ticket Restaurant est de :=>My meal voucher budget is:
 Trouver mon menu=>Find my menu
+Voir les autres menus de ce budget=>See the other menus for this budget
 Indiquez votre budget en euros, par exemple 15.=>Enter your budget in euros, for example 15.
 restent sur votre budget=>left in your budget
 Voir tous les menus=>See all menus

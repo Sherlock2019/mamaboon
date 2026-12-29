@@ -1172,6 +1172,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 #calc.calc{gap:12px 14px;padding:26px 28px;max-width:760px}
 #calc.calc .fp{flex:0 0 100%;justify-content:center}
 #calc.calc .btn{padding:13px 24px;font-size:17px}
+.mp-autres{margin:14px 0 22px;text-align:center}.mp-autres .btn{padding:11px 20px;font-size:16px}.mp-autres .btn:not(:hover){background:none}
 #calc.calc .badge-livr{margin-left:0}
 #calc.calc p{margin:0}
 @media(max-width:620px){#calc.calc{padding:22px 16px}}
