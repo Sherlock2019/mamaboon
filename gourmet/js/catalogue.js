@@ -476,8 +476,8 @@ const IDEES = [
   { nom: 'Duo Hoï An', choix: [['', ['banhmi-1', 'entrees-1', 'boissons-1']]] }
 ];
 [...FORMULES, ...IDEES].forEach(m => { m.choix = m.choix.map(([court, ids]) => ({ court, ids })); });
-/* Team menus: the formulas for 4, 6, 8 or 10 people at a discount. The percentage is set in the admin; 10 is the starting point. */
-let REMISE_EQUIPE = 10;
+/* Team menus: the formulas for 4, 6, 8 or 10 people. No discount by default (owner, 29 Dec 2026: "no team discount"); a percentage can still be set in the admin. */
+let REMISE_EQUIPE = 0;
 const TAILLES_EQUIPE = [4, 6, 8, 10];
 const MENUS_EQUIPE = FORMULES.flatMap(m => m.choix.map((c, i) => ({ id: 'eq-' + m.cle + '-' + i, formule: m.nom, court: c.court, ids: c.ids, nom: m.nom + (c.court ? ' ' + c.court : '') + ', menu équipe' })));
 /* extra drinks of a team, at the team discount: no alcohol, one per person at most (checked by the server too) */

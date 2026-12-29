@@ -554,6 +554,7 @@ Budget par personne :=>Budget per person:
 Remise équipe :=>Team discount:
 aucune=>none
 , boisson de la formule comprise.=>, the set lunch drink included.
+Boisson de la formule comprise.=>The set lunch drink is included.
 Aucun menu équipe dans ce budget.=>No team menu fits this budget.
 Boissons en plus=>Extra drinks
 Une par personne au maximum=>One per person at most

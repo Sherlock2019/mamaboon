@@ -100,8 +100,8 @@ try {
   /* double tap and lost connection */
   const dbl = await base(), av = nbCmd(), [a, b] = await Promise.all([post('/api/v2/orders', dbl), post('/api/v2/orders', dbl)]), c = await post('/api/v2/orders', dbl); t('same basket sent three times = one order', a.b.id === b.b.id && b.b.id === c.b.id && nbCmd() === av + 1, [a.b, b.b, c.b]);
   /* team of 12: 8 com Saigon + 4 com Dalat */
-  const P = async () => Object.fromEntries((await get('/api/admin/state', true)).b.produits.map(p => [p.id, p.prix])); const pr = await P(), u12 = Math.round((pr['coms-0'] + pr['boissons-0']) * 90), v12 = Math.round((pr['coms-2'] + pr['boissons-0']) * 90);
-  x = await post('/api/v2/orders', await base({ items: { 'eq-com-0': 8, 'eq-com-1': 4 }, total: u12 * 8 + v12 * 4, societe: 'ACME', etiquettes: ['Anna', 'Bao'] })); t('team of 12 with 10% off', x.s === 201 && cmd(x.b.id).total === 19440 && cmd(x.b.id).etiquettes.length === 2, [x.b, u12]);
+  const P = async () => Object.fromEntries((await get('/api/admin/state', true)).b.produits.map(p => [p.id, p.prix])); const pr = await P(), u12 = Math.round((pr['coms-0'] + pr['boissons-0']) * 100), v12 = Math.round((pr['coms-2'] + pr['boissons-0']) * 100);
+  x = await post('/api/v2/orders', await base({ items: { 'eq-com-0': 8, 'eq-com-1': 4 }, total: u12 * 8 + v12 * 4, societe: 'ACME', etiquettes: ['Anna', 'Bao'] })); t('team of 12, no discount', x.s === 201 && cmd(x.b.id).total === 21600 && cmd(x.b.id).etiquettes.length === 2, [x.b, u12]);
   t('team of 11 refused', (await post('/api/v2/orders', await base({ items: { 'eq-com-0': 11 }, total: u12 * 11 }))).s === 409);
   /* settings */
   const R0 = (await get('/api/admin/v2/etat', true)).b.reglages.boutiques.sophia, regler = async (o, l = {}) => (await post('/api/admin/v2/reglages', { boutique: 'sophia', reglages: { ...R0, ...o, livraison: { ...R0.livraison, ...l } } }, true));
