@@ -599,6 +599,7 @@
     fpAbonnes.push(() => { const z = $('#resultats'); if ($('#voir-tout')) trouver(); else if (z) z.innerHTML = tousMenus(); fpGrille(); });
     fpGrille();
     majChoix();
+    lancerPret($('#pret-ticket'), $('#budget'), $('#calc .saisie'), () => 1, 'Menu prêt à commander');
   }
   const prixDe = id => platCarte(id).prix;
   const logoTR = '<img class="tr" src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant">';
@@ -642,7 +643,7 @@
   /* team calculator, same layout as "Composer mon repas": everyone gets the same menu (the list below mixes). Extra drink on by default. */
   const CH_EQ = [['e', 'Entrée', 'Sans entrée'], ['f', 'Formule', 'Choisir une formule'], ['d', 'Dessert', 'Sans dessert'], ['b', 'Boisson en plus', 'Sans boisson en plus']];
   const listeEq = k => k === 'f' ? equipeMenus() : equipeExtras(k), nomQ = m => m.boisson || m.formule + (m.court ? ' ' + m.court : '');
-  const calcEquipe = () => equipeMenus().length ? `<section class="enseigne compose eqc" id="calc-equipe"><div class="compose-tete"><div><h2>Calculer mon menu équipe</h2><p>Indiquez le nombre de personnes et le budget par personne : nous listons les menus équipe possibles, le total ne dépasse jamais votre budget.</p><p>Choisissez, ou touchez Auto : nous composons le menu. Chacun reçoit le même menu ; pour panacher, utilisez la liste ci-dessous.</p></div><span class="compose-tr"><img src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant"></span></div>
+  const calcEquipe = () => equipeMenus().length ? `<section class="enseigne compose eqc" id="calc-equipe"><div class="compose-tete"><div><h2>Calculer mon menu équipe</h2><p>Indiquez le nombre de personnes et le budget par personne : nous listons les menus équipe possibles, le total ne dépasse jamais votre budget.</p><p>Choisissez, ou touchez Auto : nous composons le menu. Chacun reçoit le même menu ; pour panacher, utilisez la liste ci-dessous.</p></div><span class="compose-tr"><img src="assets/ticket-restaurant.png" width="188" height="79" alt="Ticket Restaurant"></span></div><div class="mpret" id="pret-equipe"></div>
     <div class="champs"><div class="champ q-pers"><span class="c-tete"><label for="q-n">Personnes</label></span><select id="q-n">${TAILLES_EQUIPE.map(n => `<option>${n}</option>`).join('')}</select></div>${CH_EQ.map(([k, nom, vide]) => `<div class="champ"><span class="c-tete"><label for="q-${k}">${nom}</label>${k === 'f' ? '' : `<label class="avec"><input type="checkbox" id="qa-${k}"${k === 'b' ? ' checked' : ''}> <span>Avec</span></label>`}</span><select id="q-${k}"><option value="">${vide}</option>${listeEq(k).map(m => `<option value="${m.id}">${nomQ(m)}, ${euro(m.prix)}</option>`).join('')}</select><div class="c-photo" id="qph-${k}" hidden></div></div>`).join('')}</div>
     ${remiseTxt() ? `<p>Remise équipe : <b>${remiseTxt()}</b>, boisson de la formule comprise.</p>` : '<p>Boisson de la formule comprise.</p>'}<p id="q-msg" role="status"></p>
     <div class="fin"><b id="q-total"></b><span id="q-eco" class="eco" hidden></span><label class="c-bud">Budget par personne : <input id="q-budget" type="text" inputmode="decimal" autocomplete="off" value="20" maxlength="7"> €</label><button type="button" class="btn auto" id="q-auto">Auto</button>${remiseTxt() ? `<span class="remise remise-q">${remiseTxt()}</span>` : ''}<span id="q-etat" role="status"></span><button type="button" class="btn lime" id="q-ajout" data-ajout="">Ajouter au panier</button></div><div id="q-possibles"></div></section>` : '';
@@ -704,10 +705,66 @@
   const carrousel = () => `<section class="bande traiteur" id="traiteur"><div class="bande-tete"><h2>Nos best sellers</h2><div class="fleches"><button id="pause" aria-label="Mettre en pause"></button><button id="prec" aria-label="Plats précédents">‹</button><button id="suiv" aria-label="Plats suivants">›</button></div></div>
     <ul class="piste" id="piste" tabindex="0" aria-label="Plats du traiteur, défilement horizontal">${TRAITEUR.map(carteTraiteur).join('')}</ul>
     <p class="note">Prix de la carte en ligne d’Antibes ou des affiches MamaBoon, disponibilité selon la boutique et la saison. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p></section>`;
+  /* ── ready menus per budget (owner, 29 Dec 2026): a dropdown of seven budgets, each with a menu ready to order; every dish can be changed, and what is left
+     of the budget proposes a starter, a dessert or a drink. One card for Ticket Resto, team lunch and meeting tray (× the number of people).
+     Prices are never invented: the sum of the dishes, or the shop's own lunch formula and the dessert at the formula price when they are cheaper.
+     A named offer dearer than its budget says how much is missing and proposes the best menu that fits. [budget, name, [[courses, family of the main]]] */
+  const BUDGETS = [[9, 'Petit midi', [['p', 'menu-banhbao']]], [10, 'Bánh mì', [['p', 'banhmi']]], [12, 'Bánh mì + boisson', [['pb', 'banhmi']]], [15, 'Cơm + boisson', [['pb', 'coms']]], [18, 'Boon + boisson', [['pb', 'boons']]], [20, 'Plat + boisson + dessert', [['pbd', '']]], [25, 'Menu Gourmet complet', [['epbd', ''], ['pbd', 'boons']]]];
+  const PRETS = [], COURS = [['e', 'Entrée', 'Sans entrée', 'entrees'], ['p', 'Plat', ''], ['d', 'Dessert', 'Sans dessert', 'desserts'], ['b', 'Boisson', 'Sans boisson', 'boissons']];
+  const ct = n => Math.round(n * 100), platPret = id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO : platCarte(id);
+  const listePret = k => { const sec = COURS.find(x => x[0] === k)[3], S = [...CARTE, ...HORS_CARTE], l = k === 'p' ? [...S.flatMap(s => s.plats).filter(p => /^(banhmi|coms|boons|jour)-/.test(p.id)), MENU_BANH_BAO] : S.filter(s => s.id === sec).flatMap(s => s.plats);
+    return l.filter(p => p.prix && !p.masque && !p.indispo && enVente(p.id) && !(CONFIG.fiches || {})[p.id]?.al && !/bacho/i.test(p.nom) && fpOkPlat(p.id, k !== 'p')); };
+  const midisPret = () => MENUS_EQUIPE.filter(m => m.cat === 'f' && !m.masque && enVente(m.id));
+  /* the cheapest way to buy these dishes: { ids for the basket, t = cents, plein = sum of the dishes }. Main and drink first: the basket counts them before the dessert at the formula price */
+  const coutPret = (s, midi) => { const base = [s.p, s.b, s.e, s.d].filter(Boolean), som = l => l.reduce((t, id) => t + ct(platPret(id).prix), 0), plein = som(base), l = [{ ids: base, t: plein }];
+    if (s.d === AJOUT.base && ajoutDispo() && (s.p === MENU_BANH_BAO.id || s.b === 'boissons-0' && FORMULES.some(f => f.choix.some(c => c.ids[0] === s.p && c.ids[1] === s.b)))) l.push({ ids: base.map(x => x === s.d ? AJOUT.id : x), t: plein - ct(platPret(s.d).prix) + ct(AJOUT.prix) });
+    midi.forEach(m => { if (m.ids.every(x => base.includes(x))) { const r = base.filter(x => !m.ids.includes(x)); l.push({ ids: [m.id, ...r], t: ct(m.prix) + som(r) }); } });
+    return { ...l.reduce((a, b) => b.t < a.t ? b : a), plein }; };
+  /* the menu proposed for a budget (cents): the most food that fits; else the cheapest of the named offer */
+  const proposerPret = (B, pre) => { const midi = midisPret(), L = Object.fromEntries(COURS.map(([k]) => [k, listePret(k)])), eau = Math.min(...L.b.map(p => p.prix)); let bas = null;
+    L.b = L.b.filter(p => p.prix <= eau + .5); /* a simple drink by default, the others are in the list */
+    for (const [cours, fam] of pre ? pre[2] : [['epbd', ''], ['pbd', ''], ['pb', '']]) { let P = fam ? L.p.filter(p => p.id === fam || p.id.startsWith(fam + '-')) : L.p; if (!P.length) P = L.p; if (pre && P.length > 1) P = P.filter(p => p.id !== MENU_BANH_BAO.id); let haut = null, cher = null;
+      const V = k => cours.includes(k) && L[k].length ? L[k].map(p => p.id) : [''];
+      for (const p of P) for (const b of p.id === MENU_BANH_BAO.id ? [''] : V('b')) for (const e of V('e')) for (const d of V('d')) { const s = { e, p: p.id, d, b }, c = coutPret(s, midi);
+        if (c.t <= B && (!haut || c.plein > haut.c.plein || c.plein === haut.c.plein && c.t < haut.c.t)) haut = { s, c }; if (!cher || c.t < cher.c.t) cher = { s, c }; }
+      if (haut) return haut; if (cher) bas = cher; }
+    return bas; };
+  const nomPret = s => [s.p, s.e, s.d, s.b].filter(Boolean).map(id => platPret(id).nom).join(' + ');
+  const majPrets = () => PRETS.forEach(p => p.maj());
+  /* English: the budget form and its card sit in a block the page translator leaves alone (V2, V3), so they are translated here */
+  const tradPret = z => { if (LANGUE !== 'en') return; const w = document.createTreeWalker(z, NodeFilter.SHOW_TEXT); for (let x = w.nextNode(); x; x = w.nextNode()) { const v = x.nodeValue.replace(/\s+/g, ' ').trim(), e = v && EN.tr(v); if (e && e !== v) x.nodeValue = x.nodeValue.replace(/^(\s*)[^]*?(\s*)$/, (m, a, b) => a + e + b); } z.querySelectorAll('[label],[aria-label]').forEach(x => ['label', 'aria-label'].forEach(a => { if (x.hasAttribute(a)) x.setAttribute(a, EN.tr(x.getAttribute(a))); })); };
+  /** z: the card, champ: the budget field next to which the dropdown goes, avant: where, nb: number of people */
+  function lancerPret(z, champ, avant, nb, titre) {
+    if (!z || !champ || z.dataset.pret) return; z.dataset.pret = '1';
+    const sel = document.createElement('select'); sel.className = 'bud-pre'; sel.setAttribute('aria-label', 'Budgets proposés'); sel.innerHTML = BUDGETS.map(([b, n]) => `<option value="${b}">${b} € · ${n}</option>`).join('') + '<option value="">Autre budget</option>'; avant.before(sel); tradPret(champ.form || avant.parentNode);
+    const lu = () => { const v = parseFloat(String(champ.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; }, preset = () => BUDGETS.find(b => b[0] * 100 === lu()); let s = null;
+    const refaire = () => { const p = preset(); sel.value = p ? String(p[0]) : ''; s = lu() ? proposerPret(lu(), p)?.s : null; maj(); };
+    const maj = () => { const B = lu(), N = Math.max(1, nb()); if (!s) { z.innerHTML = B && fpActif() ? `<p class="fp-vide">${fpVide()}</p>` : ''; return; }
+      const midi = midisPret(), c = coutPret(s, midi), L = Object.fromEntries(COURS.map(([k]) => [k, listePret(k)])), avec = (k, id) => coutPret({ ...s, [k]: id, ...(k === 'p' && id === MENU_BANH_BAO.id ? { b: '' } : {}) }, midi).t, reste = B - c.t, bao = s.p === MENU_BANH_BAO.id, foc = z.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+      const opt = (k, p) => `<option value="${p.id}"${p.id === s[k] ? ' selected' : ''}>${esc(p.nom)}, ${euro(p.prix)}</option>`;
+      const champs = COURS.map(([k, nom, sans]) => { if (k !== 'p' && !L[k].length || k === 'b' && bao) return ''; const l = [...L[k]].sort((x, y) => x.prix - y.prix), oui = l.filter(p => avec(k, p.id) <= B), non = l.filter(p => !oui.includes(p));
+        return `<label class="f-sel"><span>${nom}</span><select data-k="${k}">${sans ? `<option value="">${sans}</option>` : ''}${oui.length ? `<optgroup label="Dans votre budget">${oui.map(p => opt(k, p)).join('')}</optgroup>` : ''}${non.length ? `<optgroup label="Au-dessus du budget">${non.map(p => opt(k, p)).join('')}</optgroup>` : ''}</select></label>`; }).join('');
+      /* money left: what can still be added, two ideas per missing course */
+      const plus = reste > 0 ? COURS.filter(([k]) => k !== 'p' && !s[k] && !(k === 'b' && bao)).flatMap(([k, nom]) => L[k].map(p => ({ k, nom, p, d: avec(k, p.id) - c.t })).filter(x => x.d <= reste).sort((x, y) => x.d - y.d).slice(0, 2)) : [];
+      const autre = reste < 0 ? proposerPret(B, null) : null, photos = [s.p, s.e, s.d, s.b].filter(Boolean).map(id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO.photo : photoPlat(platCarte(id))).filter(Boolean);
+      z.innerHTML = `<div class="mp-photos">${photos.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div><div class="mp-corps"><h3>${titre}</h3><div class="mp-choix">${champs}</div>${bao ? '<p class="mp-note">Thé glacé compris</p>' : ''}
+        ${plus.length ? `<div class="mp-plus"><p>Il reste de quoi ajouter :</p>${plus.map(x => `<button type="button" data-k="${x.k}" data-v="${x.p.id}"><span>${x.nom}</span> <b>${esc(x.p.nom)}</b> <em>+${euro(x.d / 100)}</em></button>`).join('')}</div>` : ''}
+        <p class="prix">${euro(c.t / 100)}${N > 1 ? ' <small>par personne</small>' : ''}</p><p class="mp-etat${reste < 0 ? ' non' : ''}" role="status">${reste < 0 ? `<b>${euro(-reste / 100)}</b> <span>à compléter par carte ou en espèces</span>` : reste ? `<span>Il vous reste ${euro(reste / 100)}</span>` : '<span>Pile dans votre budget</span>'}</p>
+        ${autre && autre.c.t <= B ? `<button type="button" class="mp-dans"><span>Rester dans votre budget :</span> <b>${esc(nomPret(autre.s))}</b> <em>${euro(autre.c.t / 100)}</em></button>` : ''}${c.t > 2500 ? '<p class="mp-note">25 € maximum par jour en titres-restaurant, le reste se règle autrement.</p>' : ''}
+        <button type="button" class="btn lime" data-ajout="${c.ids.flatMap(id => Array(N).fill(id)).join(',')}">Ajouter au panier</button>${N > 1 ? `<p class="mp-total"><span>${N} personnes</span> <b>${euro(c.t * N / 100)}</b></p>` : ''}</div>`;
+      tradPret(z); const dans = z.querySelector('.mp-dans'); if (dans) dans.onclick = () => { s = autre.s; maj(); }; if (foc) z.querySelector(`select[data-k="${foc}"]`)?.focus({ preventScroll: true }); };
+    z.addEventListener('change', e => { const k = e.target.dataset.k; if (!k || e.target.tagName !== 'SELECT') return; s = { ...s, [k]: e.target.value }; if (s.p === MENU_BANH_BAO.id) s.b = ''; maj(); });
+    z.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { s = { ...s, [b.dataset.k]: b.dataset.v }; maj(); } });
+    sel.onchange = () => { if (!sel.value) { champ.focus(); champ.select(); return; } champ.value = sel.value; champ.dispatchEvent(new Event('input', { bubbles: true })); };
+    champ.addEventListener('input', refaire); fpAbonnes.push(refaire); PRETS.push({ maj }); refaire();
+  }
+  /* the meeting tray's « Préférence » is the same dish filter as the other tabs */
+  const regimePret = v => { FP.type = v === 'vege' ? 'vege' : FP.type === 'vege' ? '' : FP.type; FP.sansPorc = v === 'porc'; $$('[data-fp]').forEach(x => { if (x.type === 'checkbox') x.checked = FP[x.dataset.fp]; else x.value = FP[x.dataset.fp]; }); fpAbonnes.forEach(f => { try { f(); } catch (err) { console.warn('filtre', err); } }); };
+  const lancerPretEquipe = () => { const q = $('#q-budget'), z = $('#pret-equipe'), l = z && z.parentNode.querySelector('.bud-ligne'); if (!q || !z) return; if (l) l.after(z); lancerPret(z, q, q.closest('.bud-champ') || q, () => Number($('#q-n').value), 'Menu prêt à commander'); $('#q-n').addEventListener('input', majPrets); };
   /* the Ticket Resto menu: V1's Business page, and since 16 Dec 2026 (owner) V2 and V3 too */
   const blocTickets = () => `<div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
     <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" value="20" maxlength="7"> €</span>${barreFP('fp-tr')}<button class="btn lime">Trouver mon menu</button><span class="badge-livr">🛵 Livraison rapide</span><p id="calc-msg" role="status"></p></form>
-    <div id="resultats">${tousMenus()}</div>`;
+    <div class="mpret" id="pret-ticket"></div><div id="resultats">${tousMenus()}</div>`;
   const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets">${blocTickets()}<p class="note note-sophia" hidden>À Sophia Antipolis, la carte et les prix peuvent différer : ils sont confirmés par la boutique.</p>${blocChoix()}
     <p class="note">Prix : somme des articles de la carte en ligne d’Antibes, à ajouter un par un au panier de commande. Titres-restaurant plafonnés par la loi à 25 € par personne et par jour ; Ticket Restaurant accepté dans les deux boutiques. Allergènes : voir chaque plat dans la carte.</p></section>`;
   /* ── team lunch (Sophia Antipolis): builds an e-mail to the shop, nothing is stored here ── */
@@ -1374,7 +1431,7 @@
       }
       if (/^#(menus-equipe|calc-equipe)$/.test(location.hash) && $('.composer-b')) $('.composer-b').open = true;
       /* the Ticket Restaurant budget at the top of the calculators (owner, 5 Dec 2026) */
-      budHaut($('#calc-equipe')); /* Auto next to the budget (owner, 6 Dec 2026) */
+      budHaut($('#calc-equipe')); lancerPretEquipe(); /* Auto next to the budget (owner, 6 Dec 2026) */
       const ancre = () => { const id = decodeURIComponent(location.hash.slice(1)), el = id && /^[\w-]+$/.test(id) && document.getElementById(id); if (!el) return; const d = el.closest('details'); if (d && !d.open) d.open = true; let h = 0, libre = true; const stop = () => { libre = false; }; ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
         [80, 350, 800, 1500, 2400].forEach(d => setTimeout(() => { const n = el.getBoundingClientRect().top + scrollY; if (libre && Math.abs(n - h) > 4) { h = n; el.scrollIntoView({ block: 'start', behavior: 'auto' }); } }, d)); /* photos and blocks loading above push the target down: aim again until the visitor touches the page */ }; ancre(); addEventListener('hashchange', ancre); /* a #link into a closed fold opens it (owner, 6 Dec 2026) */
       /* one page per kind of menu (owner, 2 Dec 2026); the Traiteur Gourmet carousel is the only shared part */
@@ -1652,7 +1709,7 @@
     cadre();
     lancerApp(); /* owner, 15 Dec 2026: the install offer on V2 and V3 too (their header skips the V1 one) */
     const page = document.body.dataset.page;
-    if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, waBoutique, lienCmd, cartes,chercher, fpPorc, fpVege, fpTexte, autresMenus, teteBusiness, filtresCarte, trierPrix, blocTickets, lancerCalcul, calcEquipe, lancerCalcEquipe, budHaut, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa, drapeau });
+    if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, waBoutique, lienCmd, cartes,chercher, fpPorc, fpVege, fpTexte, autresMenus, teteBusiness, filtresCarte, trierPrix, blocTickets, lancerCalcul, calcEquipe, lancerCalcEquipe, budHaut, lancerPret, lancerPretEquipe, majPrets, regimePret, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa, drapeau });
     if (!(V2() && window.MBV2.prise)) pages[page]();
     /* owner 8 Dec 2026 ("where is my radio ?"): the radio band on every public page, both shops;
        owner 19 Dec 2026 ("have tuner on in all pages"): the cart, order and sign-up pages too (nginx allows the radio there); not the admin */

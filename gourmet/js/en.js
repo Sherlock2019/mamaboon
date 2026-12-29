@@ -1243,7 +1243,24 @@ Partenaire bio MamaBoon=>MamaBoon organic partner
 Partenaires MamaBoon : nos engagements=>MamaBoon partners: our commitments
 Recette détaillée=>Detailed recipe
 Voir la vidéo sur YouTube=>Watch the video on YouTube
-Ce site=>This site`;
+Ce site=>This site
+Budgets proposés=>Suggested budgets
+Autre budget=>Another budget
+9 € · Petit midi=>€9 · Small lunch
+10 € · Bánh mì=>€10 · Bánh mì
+12 € · Bánh mì + boisson=>€12 · Bánh mì + drink
+15 € · Cơm + boisson=>€15 · Cơm + drink
+18 € · Boon + boisson=>€18 · Boon + drink
+20 € · Plat + boisson + dessert=>€20 · Main + drink + dessert
+25 € · Menu Gourmet complet=>€25 · Full Gourmet menu
+Menu prêt à commander=>Menu ready to order
+Plateau prêt à commander=>Tray ready to order
+Dans votre budget=>Within your budget
+Au-dessus du budget=>Over budget
+Il reste de quoi ajouter :=>There is enough left to add:
+à compléter par carte ou en espèces=>to top up by card or cash
+Pile dans votre budget=>Exactly your budget
+Rester dans votre budget :=>Stay within your budget:`;
   const lignes = (t, sep) => Object.fromEntries(t.split('\n').map(l => { const [k, ...r] = l.split(sep); return [k, r]; }));
   const ui = Object.fromEntries(U.split('\n').map(l => { const i = l.indexOf('=>'); return [l.slice(0, i), l.slice(i + 2)]; }));
   const regles = [
