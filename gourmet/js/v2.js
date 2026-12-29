@@ -588,20 +588,21 @@ window.MBV2 = (() => {
   }
   const script = u => new Promise(ok => { const s = document.createElement('script'); s.src = u; s.onload = s.onerror = () => ok(); document.head.append(s); });
   const groupe = async () => { await Promise.all([script('js/qr.js'), script('js/groupe.js')]); return window.MBG || null; };
+  let parti = false; for (const e of ['beforeunload', 'pagehide']) addEventListener(e, () => { parti = true; });
   const api = { prise: false, maj, kiosque: () => KIOSQUE,
     async lancer(x) {
       X = x; ({ $, $$, esc } = x); T = (fr, en) => X.LANGUE === 'en' ? en : fr; cents = n => Math.round(n * 100); eu = c => X.euro(c / 100);
       if (KIOSQUE && kiosque()) return;
       try {
-        const r = await fetch('/api/v2/config', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('config ' + r.status); C = await r.json();
+        /* one lost answer is not a breakdown: three tries, 12 s at most (29 Dec 2026) */ for (let i = 0, t0 = Date.now(); ; i++) try { const r = await fetch('/api/v2/config', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('config ' + r.status); C = await r.json(); break; } catch (e) { if (i === 2 || Date.now() - t0 > 7000) throw e; await new Promise(ok => setTimeout(ok, 500 * (i + 1))); }
         /* « Commande groupée » (V3 only): the basket waits for the group's state, the other pages do not */
         const G = estP3() ? await groupe() : null; if (G) { const p = G.init(X, { T, eu, esc, C, photo }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => G.apres()).catch(() => {}); }
         const vue = X.page === 'trattoria' && (!X.vue || X.vue === 'traiteur') ? accueil : X.page === 'trattoria' && X.vue === 'business' ? business : X.page === 'panier' ? () => { if (estP3()) { Object.assign(caisse, PANIER3); window.MBG?.brancherPanier(caisse); window.MBLM?.brancherPanier(caisse); } caisse.ouvrir(); } : X.page === 'commande' ? commande : null;
         if (estP3()) { await script('js/promos.js'); if (window.MBLM) { const p = window.MBLM.init(X, { T, eu, esc, C, fixer, photo, plat }); if (X.page === 'panier') await Promise.race([p, new Promise(ok => setTimeout(ok, 4000))]); p.then(() => window.MBLM.apres()).catch(() => {}); } }
         api.prise = !!vue; entete(); if (vue) vue(); maj(); if (!sessionStorage.getItem('v2-vu')) { sessionStorage.setItem('v2-vu', '1'); ev('visite'); } document.body.classList.add('v2-pret');
       } catch (e) {
-        /* V2 must never leave a visitor without a shop: this visit goes on in V1 */
-        console.error('V2', e); let deja = true; try { deja = sessionStorage.getItem('mb-ui') === 'v1'; sessionStorage.setItem('mb-ui', 'v1'); } catch { /* blocked */ } document.body.classList.add('v2-pret'); if (!deja) { const u = new URL(location.href); u.searchParams.delete('ui'); location.replace(u); }
+        /* V2 must never leave a visitor without a shop: V1 for one minute, then the next page tries again. Never the whole visit: a page left or reloaded while it was loading put the tab on the old version until it was closed (owner, 29 Dec 2026). The page may be leaving: a page that is gone never gets past this wait */ if (parti) await new Promise(ok => setTimeout(ok, 3000));
+        console.error('V2', e); let deja = true; try { deja = Date.now() - Number(sessionStorage.getItem('mb-secours') || 0) < 60000; sessionStorage.setItem('mb-secours', String(Date.now())); } catch { /* blocked */ } document.body.classList.add('v2-pret'); if (!deja) { const u = new URL(location.href); u.searchParams.delete('ui'); if (u.href === location.href) location.reload(); else location.replace(u); }
       }
     } };
   return api;
