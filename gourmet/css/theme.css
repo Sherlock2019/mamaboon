@@ -1,15 +1,13 @@
 /* Seasonal themes: garlands, carousel, Mama flying (js/theme.js). Loaded only when a theme is active. */
 .th-entete{position:absolute;z-index:1;aspect-ratio:839/104;pointer-events:none;background:center/100% 100% no-repeat url(../assets/themes/noel-entete.webp)}
 #entete .th-entete{z-index:32} /* V1 and V4: above the opening-hours row (31) */
-/* phones (owner, 28 Dec 2026: « under the tuner »): the garland, and on the home page the two branches with their baubles, hang from the radio in their own green strip */
-html[data-theme].th-sous .v2-rtop{position:relative;padding-bottom:calc(12.4vw + 2px)}html[data-theme].th-sous.th-tel .v2-rtop{padding-bottom:calc(min(27.4vw,123px) + 5.5vw + 2px)}.v2-rtop .th-entete{z-index:4}
-.th-branches{position:absolute;z-index:3;left:0;width:100%;overflow:hidden;pointer-events:none}.th-branches img{position:absolute;top:0;height:auto;max-width:none}
+/* phones (owner, 29 Dec 2026): the garland right under the header, above the tuner, in its own green strip, no baubles */
+html[data-theme].th-sous .th-hote.th-hote{position:relative;padding-top:calc(12.4vw + 7px)}.th-hote .th-entete{z-index:4}
 /* computers, V2 and V3 (owner, 28 Dec 2026): 58 px more green under the badges, for the ribbon in the middle */
 @media(min-width:1000px){html[data-theme]:not([data-kiosque]) #v2-tete{padding-bottom:69px}html[data-theme].th-monte:not([data-kiosque]) #v2-tete{padding-bottom:25px}/* 11px more than the garland's line: the blue band starts under it, the whole garland and bow show (owner, 29 Dec 2026, evening); 20px first, then « reduce the space but show all the garland »; same 11 in js/theme.js. owner, 29 Dec 2026: green band a little taller, the garland right under the logo and the clock, without covering them (30px first, then the small arrows: closer) *//* the bow's place after Deliveroo: a gap of 200 px at most, less when the bar is full; Ticket Restaurant, the cards, the flag and the basket follow right after it (owner, 29 Dec 2026, arrow) */html[data-theme] #v2-tete .v2-badges{flex:0 1 auto}html[data-theme] #v2-tete .v2-badges::before{content:"";order:1;width:190px;flex:0 1 auto;min-width:0}html[data-theme] #v2-tete .v2-badges :is(.tr,.tr~*){order:2}#v2-tete .th-entete{z-index:-1}}
 /* tablets, and phones without a radio: in the header, behind the buttons and the open menu, room left below */
 @media(max-width:999px){#v2-tete .th-entete{z-index:-1}html[data-theme].th-haut .v2-appl{padding-top:20px}}
 @media(max-width:699px){html[data-theme].th-haut .v2-appl{padding-top:30px}}
-@media print{.th-branches{display:none}}
 .th-bouts{position:absolute;top:0;height:100%;overflow:hidden;overflow:clip visible}.th-bout{position:absolute;top:0;height:100%;background-repeat:no-repeat}
 /* lights of the garlands (owner, 28 Dec 2026): yellow, red, green in turn, one in two dimmed at each beat; --e = size of the picture on the screen */
 .th-lum{position:absolute;display:block;pointer-events:none;--j:#ffd21f;--r:#ff2b1c;--v:#2bff4d}.th-entete .th-lum{inset:0}.th-lum[hidden]{display:none}

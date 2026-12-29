@@ -103,9 +103,10 @@
     if (glisse) return; let long = 0; interrupteur(H.clientWidth);
     const W = H.clientWidth, nav = [...D.querySelectorAll('.v2-nav,#menu')].find(visible);
     const tuner = T.id && W < 700 ? [D.querySelector('.v2-rtop .radio')].find(visible) : null; H.classList.toggle('th-sous', !!tuner); H.classList.toggle('th-haut', !tuner && W < 1000);
-    if (tuner) { /* phones (owner, 28 Dec 2026: « under the tuner »): the garland hangs from the bottom of the radio, across the whole width; without a radio it stays under the header */
-      const z = tuner.closest('.v2-rtop'); if (!bande || bande.parentNode !== z) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); z.append(bande); }
-      bande.hidden = false; bande.style.width = W + 'px'; bande.style.left = W * (.5 - 425 / 839) + 'px'; bande.style.top = tuner.getBoundingClientRect().bottom - z.getBoundingClientRect().top + 'px';
+    const hote = tuner && ([D.querySelector('.v2-appl')].find(visible) || tuner.closest('.v2-rtop')); D.querySelectorAll('.th-hote').forEach(e => e !== hote && e.classList.remove('th-hote')); hote?.classList.add('th-hote');
+    if (hote) { /* phones (owner, 29 Dec 2026, red box: above the tuner, no baubles): the garland hangs right under the header, across the whole width, before the install button and the radio; without a radio it stays in the header */
+      if (!bande || bande.parentNode !== hote) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); hote.append(bande); }
+      bande.hidden = false; bande.style.width = W + 'px'; bande.style.left = W * (.5 - 425 / 839) + 'px'; bande.style.top = '0px'; long = W / 839;
     } else if (T.id && W >= 1000 && visible(D.querySelector('#v2-tete'))) { /* computers, V2 and V3 (owner, 28 Dec 2026: « more space on the green header so the top ribbon is centred »): css/theme.css makes the header taller, the ribbon is in the middle, under the badges.
          29 Dec 2026, owner's drawing: Ticket Restaurant and the cards go right, next to the flag, and the bow moves up into the gap after Deliveroo, as near the middle as the gap allows; the header is then its normal height. Gap too small: under the badges as before */
       const tete = D.querySelector('#v2-tete'), tr = tete.querySelector('.v2-badges .tr'), R = visible(tr) ? tr.getBoundingClientRect().left : 0, G = R ? Math.max(0, ...[...tr.parentNode.children].filter(e => e !== tr && visible(e)).map(e => e.getBoundingClientRect()).filter(q => q.left < R).map(q => q.right)) : 0;
@@ -120,11 +121,11 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (bande) { bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); allonger(long, W); } if (ACCUEIL) suspendre(W, tuner); if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (bande) { bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); allonger(long, W); } if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
   }
-  /* computers, V2 and V3 (owner, 29 Dec 2026: « make the light strip longer »): the ribbon goes on to both edges of the screen with pieces of its own picture, one in two turned over so that the joins match, lights included */
+  /* phones, and computers in V2 and V3 (owner, 29 Dec 2026: « make the light strip longer »): the ribbon goes on to both edges of the screen with pieces of its own picture, one in two turned over so that the joins match, lights included */
   function allonger(s, W) {
     let z = bande.querySelector('.th-bouts'); if (!s) return z?.remove(); const g = bande.getBoundingClientRect().left, cle = [T.id, W, s.toFixed(3), Math.round(g)].join(); if (z?.dataset.cle === cle) return; z?.remove();
     z = el('span', 'th-bouts'); z.dataset.cle = cle; Object.assign(z.style, { left: -g + 'px', width: W + 'px' }); const tet = T.id === 'tet', [a, b, c, d] = tet ? [0, 171, 640, 839] : [60, 230, 609, 779], fond = getComputedStyle(bande).backgroundImage;
@@ -132,15 +133,6 @@
     for (let x = g + a * s, t = true; x > 0; t = !t) { x -= (b - a) * s; bout(x, a, b, t); }
     for (let x = g + d * s, t = true; x < W; x += (d - c) * s, t = !t) bout(x, c, d, t);
     bande.prepend(z);
-  }
-  /* phones, home page (owner, 28 Dec 2026): the computer's two branches with their baubles, left and right, under the tuner, hung on the garland */
-  let branches = null;
-  function suspendre(W, tuner) {
-    H.classList.toggle('th-tel', !!tuner); if (!tuner) { branches?.remove(); branches = null; return; }
-    if (!branches) { branches = el('div', 'th-branches', '<img alt=""><img alt="">'); branches.setAttribute('aria-hidden', 'true'); D.body.append(branches); }
-    const s = Math.min(W / 1500, .3), tet = T.id === 'tet', [g, d] = branches.children; branches.classList.toggle('th-coin', tet); Object.assign(branches.style, { top: tuner.getBoundingClientRect().bottom + scrollY + W * .055 + 'px', height: 410 * s + 'px' });
-    [[g, 'gauche'], [d, 'droite']].forEach(([i, c]) => { const x = `${A}${c}${tet ? '' : '-entier'}-nuit.webp`; if (i.getAttribute('src') !== x) i.src = x; }); /* -nuit: no pale shadow, the header is green */
-    Object.assign(g.style, { width: 470 * s + 'px', left: -9 * s + 'px' }); Object.assign(d.style, { width: (tet ? 470 : 473) * s + 'px', left: W - (tet ? 466 : 456) * s + 'px' }); bulbes(branches, 'gauche', s, g); bulbes(branches, 'droite', s, d);
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', '<img alt=""><img alt="">'); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
@@ -227,7 +219,8 @@
   function suivre() {
     const h = trouver(); if (h !== hero) { diapos.forEach(d => d.remove()); points?.remove(); diapos = []; points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (S.length) monter(h); if (vue === P) prevoir(2000); } else { cotes?.remove(); cotes = null; arreter(); } placer(); }
     else if (T.id && !bande?.isConnected && (H.clientWidth >= 1000 || D.querySelector('#v2-tete .v2-barre'))) placer(); }
-  const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
+  let installee = null; const appli = () => { const o = D.body.classList.contains('app-ok'); if (o !== installee) { installee = o; placer(); } }; /* app installed: the line of the install button goes away, the garland moves to the radio, on every page */
+  const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); new MutationObserver(appli).observe(D.body, { attributes: true, attributeFilter: ['class'] }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
   window.MB_THEME_API = { aller, voler, placer, panneau: () => vue === P, taire: () => { chanter(false); attend = false; const v = video(); if (v && !v.muted) { v.muted = true; mots(); } }, vue: () => vue, tour: () => tour };
 })();
