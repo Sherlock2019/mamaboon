@@ -322,7 +322,7 @@ button.v2-par{border:0;cursor:pointer}button.v2-par[aria-pressed=true]{outline:3
 /* Ticket Resto menu as tab 1 of Business and on the home page (owner, 16 Dec 2026) */
 .v2-types{grid-template-columns:1fr 1fr}.v2-types button:nth-child(1){background:var(--creme)}.v2-types button:nth-child(2){background:#eef6c4}.v2-types button:nth-child(3){background:#fdeeb5}.v2-types button:nth-child(4){background:#d3ebfd}
 .v2-types button:nth-child(3){grid-column:1/-1} /* three tabs since « Composer mon menu » left (owner, 16 Dec 2026) */
-@media(min-width:1000px){.v2-types{grid-template-columns:repeat(3,1fr)}.v2-types button:nth-child(3){grid-column:auto}}
+@media(min-width:1000px){.v2-types{grid-template-columns:repeat(3,1fr)}.v2-types button:nth-child(3){grid-column:auto}}.v2-types button[aria-pressed=true]{background:#FFE600} /* the selected one is yellow (owner, 29 Dec 2026) */
 .v2-tk h2{margin:0}.v2-tk .tr-titre .tr{width:104px}.v2-tk .formule h4{font-size:20px}.v2-tk .formule .btn{width:100%;border-radius:14px}.v2-tk .aide{margin-top:14px}#v2-p-tk .v2-tk{margin-top:20px}
 #v2-p-tk[hidden],#v2-p-eq[hidden],.v2-total[hidden]{display:none}
 @media(max-width:860px){.v2-tk #resultats .formules{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
