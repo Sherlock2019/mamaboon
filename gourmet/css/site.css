@@ -914,10 +914,13 @@ html:not([data-bande]) .barre{background:#BFE3FA!important;border-bottom:1px sol
 .compose .bud-haut input{width:110px;min-height:46px;font-size:20px}
 .compose .bud-champ{display:inline-block;white-space:nowrap}
 /* compose-tr: the Ticket Restaurant logo, big, on a white card right after the intro text of "Composer mon repas" (owner, 15 Dec 2026) */
-.compose-tete{display:flex;align-items:center;gap:14px clamp(28px,3vw,48px);flex-wrap:wrap}
+.compose-tete{display:flex;align-items:center;gap:8px clamp(16px,2.4vw,40px);flex-wrap:wrap}.compose-tete h2{margin:0;min-width:0}.compose-tete p{flex:0 0 100%;margin:0}@media(max-width:620px){.compose-tete h2{flex:1 1 150px}}
 .compose-tr{display:inline-flex;align-items:center;flex:none;background:#fff;border-radius:14px;padding:clamp(6px,.6vw,10px) clamp(12px,1.2vw,20px);box-shadow:0 6px 22px rgba(0,0,0,.25)}
-.compose-tr img{display:block;height:clamp(64px,5.2vw,100px);width:auto}
-@media(max-width:620px){.compose-tr img{height:58px}}
+.compose-tr img{display:block;height:clamp(34px,3vw,44px);width:auto}
+/* the boxes of the team tabs, like the Ticket Restaurant one (29 Dec 2026) */
+#v2-tc .v2-boite{margin:12px 0 0;padding:20px 24px;border-radius:18px;background:var(--creme);color:var(--encre)}#v2-tc .v2-boite h2{margin:0;color:var(--vert);font-size:clamp(20px,2vw,25px);line-height:1.2}#v2-tc .v2-boite .compose-tete p{font-size:16px;line-height:1.4}#v2-tc .v2-boite .pers-haut{margin-top:12px}#v2-tc .v2-boite .bud-ligne{margin:12px 0 0}
+#v2-tc #composer{display:flex;flex-wrap:wrap;align-items:end;gap:12px 16px;margin-top:14px}.tc-page .mpret .mp-total{margin-top:10px}#v2-tc #composer>*{flex:1 1 150px;min-width:0}#v2-tc #composer>:first-child{flex:none}#v2-tc #composer>.v2-bud1{flex:6 1 330px;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-items:center;justify-items:stretch}.v2-bud1>:first-child{grid-column:1/-1}.v2-bud1>.v2-rang{order:1}.v2-bud1>.bud-pre{order:2;width:100%}
+@media(max-width:620px){#v2-tc .v2-boite{padding:18px 16px}}
 
 /* Antibes takeover text on the franchise page (owner, 6 Dec 2026) */
 .fr-antibes{background:var(--creme,#fcefd0)}
@@ -1565,7 +1568,7 @@ html:not([data-ui=v2]) .ouverture .inscription{display:none!important}
 .v2-page .tc-page{max-width:none;margin:0 0 18px;padding:0}
 #menu .actif>a{background:#f7c934!important;color:#032F17!important;box-shadow:none!important;text-decoration:none!important}#menu>ul>li.actif:hover>a,#menu .actif:focus-within>a{background:#ffd84d!important;color:#032F17!important}
 .iv-photo{display:block;width:100%;height:auto;margin-top:20px;border-radius:18px;box-shadow:0 8px 24px #0000004d}
-@media(min-width:900px){.tc-page{grid-template-columns:minmax(0,1fr) 290px;align-items:start}.tc-page .tc-texte{padding-top:18px}html[data-dans] .tc-page .tc-texte{padding-top:0}html[data-dans] .tc-page:not(:has(.tc-photo)){grid-template-columns:minmax(0,1fr)}}html[data-dans] .tc-texte>.v2-types{margin-top:0}html[data-dans] #v2-dj{margin-top:20px}/* the photo starts level with the tabs, the team calculator right under them */
+@media(min-width:900px){.tc-page{grid-template-columns:minmax(0,1fr) 290px;align-items:start}.tc-page .tc-texte{padding-top:18px}html[data-dans] .tc-page .tc-texte{padding-top:0}html[data-dans] .tc-page:not(:has(.tc-photo)){grid-template-columns:minmax(0,1fr)}}html[data-dans] .tc-texte>.v2-types{margin-top:0}#v2-dj.compose{margin:20px 0 0}/* the photo starts level with the tabs, the team calculator right under them */
 /* « Commander maintenant » bigger and centred in V1's green block (owner, 16 Dec 2026) */
 .iv .iv-go{justify-content:center}.iv .iv-go>a.iv-b1{width:min(100%,560px);min-height:64px;padding:12px 32px;border-radius:18px;font-size:22px;box-shadow:0 6px 18px #0000003d}
 /* the Antibes photo smaller (owner, 16 Dec 2026, red box ~ 60 % of the column) */
