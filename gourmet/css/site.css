@@ -1181,6 +1181,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 .calc-opt>div{position:absolute;z-index:6;top:calc(100% + 6px);left:0;right:0;padding:6px;border-radius:14px;background:#fff;box-shadow:0 10px 30px #03321740,0 0 0 1.5px #d3cba9}.calc-opt label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:10px;color:#032F17;font:700 16px/1.2 var(--texte);cursor:pointer}.calc-opt label:hover{background:#eef6c4}.calc-opt input{flex:none;width:20px;height:20px;margin:0;accent-color:#032F17}
 @media(max-width:620px){.calc-opt{flex:0 0 100%}}
 #calc.calc p{margin:0}
+/* the same filter in the team box (owner, 29 Dec 2026) */.eqc .bud-ligne>.fp{flex:0 0 100%}body[data-vue=business] .eqc .bud-ligne .fp select{border:1.5px solid #d3cba9;border-radius:99px}.eqc .bud-ligne #eq-trouver{margin:0;min-height:50px;padding:13px 24px;font-size:17px}.eqc .calc-opt input[type=checkbox]{padding:0;border:0;min-height:0}#eq-msg{flex:0 0 100%;margin:0;font-weight:700;color:#1d6b2b}#eq-msg:empty{display:none}#eq-resultats:not(:empty){margin:22px 0 0;scroll-margin-top:16px}#eq-resultats .prix small{font-size:15px}#eq-resultats .mp-total{margin:4px 0 0}
 @media(max-width:620px){#calc.calc{padding:22px 16px}}
 #calc.calc{max-width:880px}
 @media(max-width:620px){#calc.calc .fp-type,#calc.calc .fp-tri{flex:1 1 40%}#calc.calc .fp-porc{order:3;flex:0 0 auto;margin:0 auto}}
