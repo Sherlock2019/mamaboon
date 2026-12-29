@@ -29,7 +29,7 @@ export const publique = s => Object.fromEntries(Object.entries(s.tarifs || {}).m
 const NOM_MODE = { place: 'sur place', retrait: 'click & collect' };
 export function etat(s, b, C) {
   const base = C.produits(s).filter(p => p.rayon === 'trattoria' && !/^e[a-z]-/.test(p.id) && !p.masque);
-  return { boutique: b, taux: TAUX, formules: lu(s.formulesMidi, b) || [], plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, sous: p.sous, alcool: alcool(s, p.id, p.nom), groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), menus: !!t.menus, vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
+  return { boutique: b, taux: TAUX, formules: lu(s.formulesMidi, b) || [], budgets: lu(s.menusBudget, b) || null, plats: base.map(p => { const t = tarif(s, b, p.id) || {}, V = m => tva(s, b, p, m); return { id: p.id, nom: p.nom, sous: p.sous, alcool: alcool(s, p.id, p.nom), groupe: C.sous[p.sous] || p.sous, commun: p.prix, propre: !!tarif(s, b, p.id), menus: !!t.menus, vendu: t.vendu !== false, enVente: C.venteOk(p.id, s), place: t.place === undefined ? p.prix : t.place, retrait: t.retrait === undefined ? p.prix : t.retrait, tvaPlace: V('place').taux, tvaRetrait: V('retrait').taux, tvaSure: V('place').sur && V('retrait').sur }; }) }; }
 const prix = (v, nom, Err) => { if (v === null) return null; if (typeof v !== 'number' || !Number.isFinite(v) || v < .1 || v > 999) throw new Err(400, `${nom} : prix manquant ou invalide (entre 0,10 et 999 €).`); return Math.round(v * 100) / 100; };
 function lireTarif(f, nom, Err) {
   if (!f || typeof f !== 'object' || typeof f.vendu !== 'boolean') throw new Err(400, `${nom} : réglage incomplet.`);
@@ -54,6 +54,20 @@ export function ecrireFormules(x, b, L, C, Err) {
     const n = parts.reduce((t, p) => t * p.ids.length, 1); total += n; if (total > 600) throw new Err(400, 'Trop de choix : 600 combinaisons au maximum par boutique.');
     let cle = /^[a-z0-9][a-z0-9-]{0,29}$/.test(f.cle || '') ? f.cle : plat(nom).replace(/ /g, '-').slice(0, 26).replace(/-$/, '') || 'formule'; for (let i = 2, c = cle; cles.has(cle); i++) cle = `${c}-${i}`; cles.add(cle); return { cle, nom, prix: f.prix === null ? null : Math.round(f.prix * 100) / 100, actif: f.actif, parts }; });
   x.formulesMidi = { ...(x.formulesMidi || {}), [b]: out }; }
+
+/* ── ready menus per voucher budget (owner, 29 Dec 2026): the shop's own list, or none = the site's seven menus. They only choose what is
+   shown first: the price stays the sum of the dishes (or a lunch formula), checked with the order as for any basket ── */
+const REGLES = ['banhbao', 'banhmi', 'banhmi-b', 'com-b', 'boon-b', 'plat-d-b', 'complet'], BAO = 'menu-banhbao', COURS_B = { p: ['Plat', p => p.id === BAO || /^(banhmi|coms|boons|jour)-/.test(p.id)], e: ['Entrée', p => p.sous === 'entrees'], d: ['Dessert', p => p.sous === 'desserts'], b: ['Boisson', p => p.sous === 'boissons'] };
+export const budgetsPublics = s => Object.fromEntries(Object.entries(s.menusBudget || {}).map(([b, l]) => [b, l.filter(m => m.actif).map(({ actif, ...m }) => m)]));
+export function ecrireBudgets(x, b, L, C, Err) {
+  if (L === null) { const r = { ...(x.menusBudget || {}) }; delete r[b]; x.menusBudget = r; return; } /* back to the site's menus */
+  if (!Array.isArray(L) || !L.length || L.length > 21) throw new Err(400, 'Gardez entre 1 et 21 menus.'); const P = new Map(C.produits(x).map(p => [p.id, p])), vus = new Set();
+  const out = L.map(m => { const nom = typeof m?.nom === 'string' ? m.nom.replace(/\s+/g, ' ').trim() : ''; if (nom.length < 2 || nom.length > 50 || /[<>&"]/.test(nom)) throw new Err(400, 'Donnez un nom à chaque menu (2 à 50 caractères).');
+    if (!Number.isInteger(m.budget) || m.budget < 5 || m.budget > 25) throw new Err(400, `${nom} : le budget doit être un nombre entier entre 5 et 25 €.`); if (vus.has(m.budget)) throw new Err(400, `Deux menus ont le budget ${m.budget} €. Gardez un seul menu par budget.`); vus.add(m.budget);
+    if (typeof m.actif !== 'boolean') throw new Err(400, `${nom} : réglage incomplet.`); if (m.regle) { if (!REGLES.includes(m.regle)) throw new Err(400, `${nom} : contenu inconnu.`); return { budget: m.budget, nom, actif: m.actif, regle: m.regle, plats: null }; }
+    const plats = {}; for (const [k, [n, bon]] of Object.entries(COURS_B)) { const id = m.plats && Object.hasOwn(m.plats, k) ? m.plats[k] : ''; if (!id) { plats[k] = ''; continue; } const q = typeof id === 'string' && P.get(id); if (!q || q.rayon !== 'trattoria' || !bon(q)) throw new Err(400, `${nom} : ${n.toLowerCase()} inconnu.`); if (alcool(x, id, q.nom)) throw new Err(400, `${nom} : pas d’alcool dans un menu (${q.nom}).`); plats[k] = id; }
+    if (!plats.p) throw new Err(400, `${nom} : choisissez un plat.`); if (plats.p === BAO) plats.b = ''; /* its tea is included */ return { budget: m.budget, nom, actif: m.actif, regle: null, plats }; }).sort((a, c) => a.budget - c.budget);
+  if (!out.some(m => m.actif)) throw new Err(400, 'Laissez au moins un menu en ligne.'); x.menusBudget = { ...(x.menusBudget || {}), [b]: out }; }
 
 /* ── price list, CSV ── */
 export const plat = t => String(t || '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\bda lat\b/g, 'dalat').replace(/\bsai gon\b/g, 'saigon').replace(/\bha noi\b/g, 'hanoi').replace(/\bhoi an\b/g, 'hoian');

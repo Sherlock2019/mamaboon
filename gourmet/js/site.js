@@ -551,7 +551,7 @@
   let COMBIS = [], optTouche = false;
   const optCoches = () => $$('#calc-opt input:checked').map(x => x.value);
   const direOpt = () => { const c = optCoches(), z = $('#calc-opt summary span'); if (z) z.textContent = OPTS.filter(o => c.includes(o[0])).map((o, i) => { const n = TE(o[1], o[2]); return i ? n.toLowerCase() : n; }).join(' + ') || TE('Choisir', 'Choose'); };
-  const suivreBudget = () => { if (optTouche) return; const B = ct(lireBudget()), s = B && proposerPret(B, BUDGETS.find(x => x[0] * 100 === B))?.s; if (s) $$('#calc-opt input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(); };
+  const suivreBudget = () => { if (optTouche) return; const B = ct(lireBudget()), s = B && proposerPret(B, budgets().find(x => x[0] * 100 === B))?.s; if (s) $$('#calc-opt input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(); };
   /* every combination of the ticked courses within the budget (cents), one card per first course; prices = coutPret, what the shop accepts */
   const combis = (B, C) => { const midi = midisPret(), t = C[0], L = Object.fromEntries(C.map(k => [k, listePret(k)])), V = k => C.includes(k) ? L[k].map(p => p.id) : [''];
     return L[t].map(x => { const m = t === 'p' ? midi.filter(f => f.ids.includes(x.id)) : [], l = [], v = k => k === t ? [x.id] : k === 'b' && x.id === MENU_BANH_BAO.id ? [''] : V(k);
@@ -738,6 +738,9 @@
      Prices are never invented: the sum of the dishes, or the shop's own lunch formula and the dessert at the formula price when they are cheaper.
      A named offer dearer than its budget says how much is missing and proposes the best menu that fits. [budget, name, [[courses, family of the main]]] */
   const BUDGETS = [[9, 'Petit midi', [['p', 'menu-banhbao']]], [10, 'Bánh mì', [['p', 'banhmi']]], [12, 'Bánh mì + boisson', [['pb', 'banhmi']]], [15, 'Cơm + boisson', [['pb', 'coms']]], [18, 'Boon + boisson', [['pb', 'boons']]], [20, 'Plat + boisson + dessert', [['pbd', '']]], [25, 'Menu Gourmet complet', [['epbd', ''], ['pbd', 'boons']]]];
+  /* the shop's own list (Admin › Catalogue par boutique); none saved = the seven above. [budget, name, automatic choice, dishes chosen by the shop] */
+  const REGLES_B = Object.fromEntries(['banhbao', 'banhmi', 'banhmi-b', 'com-b', 'boon-b', 'plat-d-b', 'complet'].map((k, i) => [k, BUDGETS[i][2]]));
+  const budgets = () => { const l = (CONFIG.menusBudget || {})[boutique]; return l && l.length ? l.map(m => [m.budget, m.nom, REGLES_B[m.regle] || null, m.regle ? null : m.plats]) : BUDGETS; };
   const PRETS = [], COURS = [['e', 'Entrée', 'Sans entrée', 'entrees'], ['p', 'Plat', ''], ['d', 'Dessert', 'Sans dessert', 'desserts'], ['b', 'Boisson', 'Sans boisson', 'boissons']];
   const ct = n => Math.round(n * 100), platPret = id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO : platCarte(id);
   const listePret = k => { const sec = COURS.find(x => x[0] === k)[3], S = [...CARTE, ...HORS_CARTE], l = k === 'p' ? [...S.flatMap(s => s.plats).filter(p => /^(banhmi|coms|boons|jour)-/.test(p.id)), MENU_BANH_BAO] : S.filter(s => s.id === sec).flatMap(s => s.plats);
@@ -750,8 +753,10 @@
     return { ...l.reduce((a, b) => b.t < a.t ? b : a), plein }; };
   /* the menu proposed for a budget (cents): the most food that fits; else the cheapest of the named offer */
   const proposerPret = (B, pre) => { const midi = midisPret(), L = Object.fromEntries(COURS.map(([k]) => [k, listePret(k)])), eau = Math.min(...L.b.map(p => p.prix)); let bas = null;
+    /* the shop's own dishes, while all of them are on sale and pass the visitor's filter; else the best menu of the budget */
+    { const f = pre && pre[3]; if (f && COURS.every(([k]) => !f[k] || L[k].some(p => p.id === f[k]))) { const s = { e: f.e || '', p: f.p, d: f.d || '', b: f.b || '' }; return { s, c: coutPret(s, midi) }; } }
     L.b = L.b.filter(p => p.prix <= eau + .5); /* a simple drink by default, the others are in the list */
-    for (const [cours, fam] of pre ? pre[2] : [['epbd', ''], ['pbd', ''], ['pb', '']]) { let P = fam ? L.p.filter(p => p.id === fam || p.id.startsWith(fam + '-')) : L.p; if (!P.length) P = L.p; if (pre && P.length > 1) P = P.filter(p => p.id !== MENU_BANH_BAO.id); let haut = null, cher = null;
+    for (const [cours, fam] of pre && pre[2] || [['epbd', ''], ['pbd', ''], ['pb', '']]) { let P = fam ? L.p.filter(p => p.id === fam || p.id.startsWith(fam + '-')) : L.p; if (!P.length) P = L.p; if (pre && P.length > 1) P = P.filter(p => p.id !== MENU_BANH_BAO.id); let haut = null, cher = null;
       const V = k => cours.includes(k) && L[k].length ? L[k].map(p => p.id) : [''];
       for (const p of P) for (const b of p.id === MENU_BANH_BAO.id ? [''] : V('b')) for (const e of V('e')) for (const d of V('d')) { const s = { e, p: p.id, d, b }, c = coutPret(s, midi);
         if (c.t <= B && (!haut || c.plein > haut.c.plein || c.plein === haut.c.plein && c.t < haut.c.t)) haut = { s, c }; if (!cher || c.t < cher.c.t) cher = { s, c }; }
@@ -764,8 +769,8 @@
   /** z: the card, champ: the budget field next to which the dropdown goes, avant: where, nb: number of people */
   function lancerPret(z, champ, avant, nb, titre) {
     if (!z || !champ || z.dataset.pret) return; z.dataset.pret = '1';
-    const sel = document.createElement('select'); sel.className = 'bud-pre'; sel.setAttribute('aria-label', 'Budgets proposés'); sel.innerHTML = BUDGETS.map(([b, n]) => `<option value="${b}">${b} € · ${n}</option>`).join('') + '<option value="">Autre budget</option>'; avant.before(sel); tradPret(champ.form || avant.parentNode);
-    const lu = () => { const v = parseFloat(String(champ.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; }, preset = () => BUDGETS.find(b => b[0] * 100 === lu()); let s = null;
+    const sel = document.createElement('select'); sel.className = 'bud-pre'; sel.setAttribute('aria-label', 'Budgets proposés'); sel.innerHTML = budgets().map(([b, n]) => `<option value="${b}">${b} € · ${esc(n)}</option>`).join('') + '<option value="">Autre budget</option>'; avant.before(sel); tradPret(champ.form || avant.parentNode);
+    const lu = () => { const v = parseFloat(String(champ.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; }, preset = () => budgets().find(b => b[0] * 100 === lu()); let s = null;
     const refaire = () => { const p = preset(); sel.value = p ? String(p[0]) : ''; s = lu() ? proposerPret(lu(), p)?.s : null; maj(); };
     const maj = () => { const B = lu(), N = Math.max(1, nb()); if (!s) { z.innerHTML = B && fpActif() ? `<p class="fp-vide">${fpVide()}</p>` : ''; return; }
       const midi = midisPret(), c = coutPret(s, midi), L = Object.fromEntries(COURS.map(([k]) => [k, listePret(k)])), avec = (k, id) => coutPret({ ...s, [k]: id, ...(k === 'p' && id === MENU_BANH_BAO.id ? { b: '' } : {}) }, midi).t, reste = B - c.t, bao = s.p === MENU_BANH_BAO.id, foc = z.contains(document.activeElement) ? document.activeElement.dataset.k : '';
