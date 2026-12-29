@@ -579,8 +579,10 @@
     $$('.choix-plat').forEach(c => { const p = plats.find(x => x.id === c.dataset.plat), q = choisis[p.id] || 0; c.classList.toggle('pris', q > 0); c.classList.toggle('trop', b > 0 && !q && p.prix > reste); c.querySelector('.n').textContent = q; c.querySelector('[data-moins]').disabled = !q; });
   }
   const blocChoix = () => `<details class="composer-b" open><summary>Ou choisissez vos plats, le total se calcule tout seul</summary><div class="choix-zone"><div>${barreFP('fp-choix') /* owner 7 Dec 2026 */}${platsChoix().map(s => `<h3>${s.nom}</h3><div class="choix-grille">${s.plats.map(p => `<div class="choix-plat" data-plat="${p.id}"><button class="c-prendre" data-plus="${p.id}" aria-label="Ajouter ${esc(p.nom)}"><img src="${esc(photoPlat(p))}" alt="" loading="lazy"><span>${p.nom}</span><b>${euro(p.prix)}</b></button><div class="c-qte"><button data-moins="${p.id}" aria-label="Retirer ${esc(p.nom)}">−</button><span class="n">0</span><button data-plus="${p.id}" aria-label="Encore ${esc(p.nom)}">+</button></div></div>`).join('')}</div>`).join('')}</div><aside class="enseigne" id="recap" aria-live="polite" hidden></aside></div></details>`;
+  /* the menus found are under the ready menu: go there, under the page's header; opened inside the home page, it is that page that scrolls (owner, 29 Dec 2026) */
+  const voirMenus = () => { const w = DANS ? parent : window, h = Math.max(96, parseFloat(w.getComputedStyle(w.document.documentElement).getPropertyValue('--v2-bande')) || 0) + 16, y = $('#resultats').getBoundingClientRect().top + (DANS ? window.frameElement.getBoundingClientRect().top : 0); w.scrollTo({ top: w.scrollY + y - h, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
   function lancerCalcul() {
-    $('#calc').onsubmit = e => { e.preventDefault(); trouver(); };
+    $('#calc').onsubmit = e => { e.preventDefault(); trouver(); if ($('#voir-tout')) voirMenus(); };
     $('#budget').oninput = majChoix;
     $('#tickets').addEventListener('change', e => {
       const a = e.target.closest('.formule'), i = e.target.closest('[data-idee]');
@@ -763,8 +765,8 @@
   const lancerPretEquipe = () => { const q = $('#q-budget'), z = $('#pret-equipe'), l = z && z.parentNode.querySelector('.bud-ligne'); if (!q || !z) return; if (l) l.after(z); lancerPret(z, q, q.closest('.bud-champ') || q, () => Number($('#q-n').value), 'Menu prêt à commander'); $('#q-n').addEventListener('input', majPrets); };
   /* the Ticket Resto menu: V1's Business page, and since 16 Dec 2026 (owner) V2 and V3 too */
   const blocTickets = () => `<div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
-    <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" value="20" maxlength="7"> €</span>${barreFP('fp-tr')}<span class="badge-livr">🛵 Livraison rapide</span><p id="calc-msg" role="status"></p></form>
-    <div class="mpret" id="pret-ticket"></div>${/* the menu above is ready by itself: nothing to click between the budget and the menu (owner, 29 Dec 2026) */''}<p class="mp-autres"><button class="btn contour-vert" form="calc">Voir les autres menus de ce budget</button></p><div id="resultats">${tousMenus()}</div>`;
+    <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" value="20" maxlength="7"> €</span>${barreFP('fp-tr')}<button class="btn lime">Trouver mon menu</button><span class="badge-livr">🛵 Livraison rapide</span><p id="calc-msg" role="status"></p></form>
+    <div class="mpret" id="pret-ticket"></div><div id="resultats">${tousMenus()}</div>`;
   const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets">${blocTickets()}<p class="note note-sophia" hidden>À Sophia Antipolis, la carte et les prix peuvent différer : ils sont confirmés par la boutique.</p>${blocChoix()}
     <p class="note">Prix : somme des articles de la carte en ligne d’Antibes, à ajouter un par un au panier de commande. Titres-restaurant plafonnés par la loi à 25 € par personne et par jour ; Ticket Restaurant accepté dans les deux boutiques. Allergènes : voir chaque plat dans la carte.</p></section>`;
   /* ── team lunch (Sophia Antipolis): builds an e-mail to the shop, nothing is stored here ── */
