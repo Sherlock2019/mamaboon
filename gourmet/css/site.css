@@ -1562,7 +1562,7 @@ html:not([data-ui=v2]) .ouverture .inscription{display:none!important}
 .v2-page .tc-page{max-width:none;margin:0 0 18px;padding:0}
 #menu .actif>a{background:#f7c934!important;color:#032F17!important;box-shadow:none!important;text-decoration:none!important}#menu>ul>li.actif:hover>a,#menu .actif:focus-within>a{background:#ffd84d!important;color:#032F17!important}
 .iv-photo{display:block;width:100%;height:auto;margin-top:20px;border-radius:18px;box-shadow:0 8px 24px #0000004d}
-@media(min-width:900px){.tc-page{grid-template-columns:minmax(0,1fr) 290px;align-items:start}.tc-page .tc-texte{padding-top:18px}}
+@media(min-width:900px){.tc-page{grid-template-columns:minmax(0,1fr) 290px;align-items:start}.tc-page .tc-texte{padding-top:18px}html[data-dans] .tc-page .tc-texte{padding-top:0}html[data-dans] .tc-page:not(:has(.tc-photo)){grid-template-columns:minmax(0,1fr)}}html[data-dans] .tc-texte>.v2-types{margin-top:0}html[data-dans] #v2-dj{margin-top:20px}/* the photo starts level with the tabs, the team calculator right under them */
 /* « Commander maintenant » bigger and centred in V1's green block (owner, 16 Dec 2026) */
 .iv .iv-go{justify-content:center}.iv .iv-go>a.iv-b1{width:min(100%,560px);min-height:64px;padding:12px 32px;border-radius:18px;font-size:22px;box-shadow:0 6px 18px #0000003d}
 /* the Antibes photo smaller (owner, 16 Dec 2026, red box ~ 60 % of the column) */
