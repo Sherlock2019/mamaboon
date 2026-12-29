@@ -96,14 +96,20 @@ window.MBV2 = (() => {
     { const poser = () => { /* owner, 14 Dec 2026: V2 and V3 have the radio in the light-blue bar on computers */ const z = $('#v2-haut>div') || $('#v2-rh'); let r = $('#radio');
       /* owner, 13 Dec 2026: on phones the radio sits at the top of the page, just under the header, instead of folded lower down. */
       if (!matchMedia('(min-width:1000px)').matches) { let t = $('#v2-rtop'); if (!t) { $('#contenu').insertAdjacentHTML('beforebegin', '<div id="v2-rtop" class="v2-rtop"></div>'); t = $('#v2-rtop'); }
-        if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { r.classList.remove('dans-barre'); t.append(r); }
+        if (!r) { t.innerHTML = X.blocRadio(X.boutique()); X.lancerRadio(); r = $('#radio'); } else { sortirDuRang(r); r.classList.remove('dans-barre'); if (r.parentNode !== t) mettre(r, () => t.append(r)); }
         r.classList.add('sans-rech'); /* owner, 13 Dec 2026: the phone tuner has no search box */
         document.documentElement.classList.add('v2-radio-haut'); return; }
       document.documentElement.classList.remove('v2-radio-haut');
       if (!r) { z.insertAdjacentHTML('afterbegin', X.blocRadio(X.boutique())); X.lancerRadio(); r = $('#radio'); }
-      if (z.clientWidth >= 110) { if (r.parentNode !== z) z.prepend(r); r.classList.add('sans-rech', 'dans-barre'); } else if (r.parentNode === z) ranger(r); };
+      if (rang(r)) return; sortirDuRang(r);
+      if (z.clientWidth >= 110) { if (r.parentNode !== z) mettre(r, () => z.prepend(r)); r.classList.add('sans-rech', 'dans-barre'); } else if (r.parentNode === z) ranger(r); };
+      /* owner, 29 Dec 2026 (screenshot, arrow): on computers the radio goes to the right end of the menu row, after the last link; under 320 px free it stays in the light-blue bar */
+      const mettre = (r, fn) => { const a = r.querySelector('audio'), joue = a && !a.paused; fn(); if (joue) a.play().catch(() => {}); }; /* moving it would cut the music */
+      const sortirDuRang = r => { if (r.classList.contains('dans-rang')) { r.classList.remove('dans-rang'); r.removeAttribute('style'); } };
+      const rang = r => { const n = $('.v2-nav'), l = n && [...n.querySelectorAll('a')].filter(a => a.getClientRects().length).pop(); if (!l) return false; let x, libre; const rangee = l.parentNode, tete = () => rangee.getBoundingClientRect().left, decaler = () => { const d = 320 - libre; if (n.querySelector('.ci-c:not([hidden]),.ng-nav') || tete() - d < 24) return false; rangee.style.marginLeft = Math.floor(tete() - n.getBoundingClientRect().left - d) + 'px'; return voir(true); }; rangee.style.marginLeft = ''; const voir = serre => { n.classList.toggle('rang-serre', serre); x = l.getBoundingClientRect().right + 10; libre = document.documentElement.clientWidth - 8 - x; return libre >= 320; }; if (!voir(false) && !voir(true) && !decaler()) { n.classList.remove('rang-serre'); rangee.style.marginLeft = ''; return false; } /* a long row closes up a little, so that the radio is at the same place on every page */
+        if (getComputedStyle(n).position === 'static') n.style.position = 'relative'; if (r.parentNode !== n) mettre(r, () => n.append(r)); r.classList.add('sans-rech', 'dans-barre', 'dans-rang'); r.style.cssText = `left:${Math.round(x - n.getBoundingClientRect().left)}px;width:${Math.floor(Math.min(391, libre))}px`; return true; };
       const ranger = r => { r.classList.remove('sans-rech', 'dans-barre'); const d = $('#v2-radio'); if (d) d.lastElementChild.append(r); else $('#contenu').prepend(r); };
-      poser(); let la = innerWidth; addEventListener('resize', () => { if (innerWidth !== la) { la = innerWidth; poser(); } }); }
+      poser(); document.fonts?.ready.then(poser); addEventListener('load', poser); /* the links take their final width with the fonts */ let la = innerWidth; addEventListener('resize', () => { if (innerWidth !== la) { la = innerWidth; poser(); } }); }
   }
   function clic(e) {
     const q = e.target.closest('[data-v2-q]'); if (q) { e.preventDefault(); const id = q.dataset.v2Q; if (q.closest('#v2-idee')) $('#v2-idee').hidden = true; fixer(id, (P()[id] || 0) + Number(q.dataset.d)); return; }
