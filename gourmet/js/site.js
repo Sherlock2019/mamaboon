@@ -395,12 +395,12 @@
      desserts and drinks. Plat du jour (unknown content) is left out when no pork or Végétarien is on. ── */
   const FP = { type: '', sansPorc: false, tri: 'asc' }, fpAbonnes = [];
   const FP_TYPES = [['', 'Tous les plats'], ['banhmi', 'Sandwichs (bánh mì)'], ['coms', 'Riz (cơm)'], ['boons', 'Bò bún'], ['salade', 'Salades'], ['vege', 'Végétarien']];
-  const FP_VIANDE = /porc|poulet|bœuf|boeuf|canard|crevette|poisson|langouste|jambon|lardon|saucisse/i;
+  const FP_VIANDE = /porc|poulet|bœuf|boeuf|canard|crevette|poisson|langouste|jambon|lardon|saucisse|pork|chicken|beef|duck|shrimp|prawn|fish|lobster|\bham\b|bacon|sausage/i;
   const fpPlat = id => id === MENU_BANH_BAO.id ? { id, nom: MENU_BANH_BAO.nom, desc: 'bánh bao porc' } : CARTE.flatMap(s => s.plats).find(p => p.id === id) || horsCarte(id);
   const fpCote = id => /^(entrees|desserts|boissons)-/.test(id) || id === AJOUT.id;
   const fpTexte = p => (p.nom + ' ' + (p.desc || '')).toLowerCase();
-  const fpPorc = p => !p || /^jour-/.test(p.id) || /porc|jambon|lardon/i.test(fpTexte(p));
-  const fpVege = p => !!p && !/^jour-/.test(p.id) && (!!p.vegetal || (!FP_VIANDE.test(fpTexte(p)) && /tofu|végé|vegan/i.test(fpTexte(p))));
+  const fpPorc = p => !p || /^jour-/.test(p.id) || /porc|jambon|lardon|pork|\bham\b|bacon/i.test(fpTexte(p));
+  const fpVege = p => !!p && !/^jour-/.test(p.id) && (!!p.vegetal || (!FP_VIANDE.test(fpTexte(p)) && /tofu|végé|vegan|vegetarian/i.test(fpTexte(p))));
   const fpType = p => !p ? '' : /salade/i.test(p.nom) ? 'salade' : (p.id.match(/^(banhmi|coms|boons)-/) || [])[1] || '';
   const fpOkPlat = (id, cote = fpCote(id)) => { const p = fpPlat(id); if (FP.sansPorc && fpPorc(p)) return false;
     if (cote) return FP.type !== 'vege' || !p || !FP_VIANDE.test(fpTexte(p));
@@ -409,10 +409,14 @@
   const fpActif = () => !!FP.type || FP.sansPorc;
   const fpTri = (l, prix) => [...l].sort((a, b) => (FP.tri === 'desc' ? -1 : 1) * (prix(a) - prix(b)));
   const fpVide = () => FP.type === 'salade' ? 'Aucune salade pour l’instant.' : 'Aucun plat avec ce filtre.';
-  const barreFP = cls => `<div class="fp ${cls || ''}" role="group" aria-label="Filtrer les plats"><label class="fp-type"><span class="hors-ecran">Type de plat</span><select data-fp="type">${FP_TYPES.map(([v, t]) => `<option value="${v}"${FP.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="fp-porc"><input type="checkbox" data-fp="sansPorc"${FP.sansPorc ? ' checked' : ''}> <span>Sans porc</span></label><label class="fp-tri"><span class="hors-ecran">Trier</span><select data-fp="tri"><option value="asc">Prix croissant</option><option value="desc"${FP.tri === 'desc' ? ' selected' : ''}>Prix décroissant</option></select></label></div>`;
+  /* the voucher budget box has one dropdown, « Votre Style »: the dish types and « Sans porc » (owner, 29 Dec 2026) */
+  const fpStyle = () => FP.sansPorc && !FP.type ? 'sansporc' : FP.type;
+  const fpSync = sauf => $$('[data-fp]').forEach(x => { if (x === sauf) return; if (x.type === 'checkbox') x.checked = FP[x.dataset.fp]; else x.value = x.dataset.fp === 'style' ? fpStyle() : FP[x.dataset.fp]; });
+  const barreFP = cls => cls === 'fp-tr' ? `<div class="fp fp-tr" role="group" aria-label="Filtrer les plats"><label class="fp-type"><span class="hors-ecran">Votre Style</span><select data-fp="style">${[['', 'Votre Style'], ...FP_TYPES.slice(1), ['sansporc', 'Sans porc']].map(([v, t]) => `<option value="${v}"${fpStyle() === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="fp-tri"><span class="hors-ecran">Trier</span><select data-fp="tri"><option value="asc">Prix croissant</option><option value="desc"${FP.tri === 'desc' ? ' selected' : ''}>Prix décroissant</option></select></label></div>`
+    : `<div class="fp ${cls || ''}" role="group" aria-label="Filtrer les plats"><label class="fp-type"><span class="hors-ecran">Type de plat</span><select data-fp="type">${FP_TYPES.map(([v, t]) => `<option value="${v}"${FP.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="fp-porc"><input type="checkbox" data-fp="sansPorc"${FP.sansPorc ? ' checked' : ''}> <span>Sans porc</span></label><label class="fp-tri"><span class="hors-ecran">Trier</span><select data-fp="tri"><option value="asc">Prix croissant</option><option value="desc"${FP.tri === 'desc' ? ' selected' : ''}>Prix décroissant</option></select></label></div>`;
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.fp; if (!k) return;
-    FP[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-    $$('[data-fp]').forEach(x => { if (x === e.target) return; if (x.type === 'checkbox') x.checked = FP[x.dataset.fp]; else x.value = FP[x.dataset.fp]; });
+    if (k === 'style') { FP.sansPorc = e.target.value === 'sansporc'; FP.type = FP.sansPorc ? '' : e.target.value; } else FP[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    fpSync(e.target);
     fpAbonnes.forEach(f => { try { f(); } catch (err) { console.warn('filtre', err); } }); }); /* one tool missing from the page must not stop the others */
 
   /* ── « Toute la carte » (owner, 16 Dec 2026): V1 gets V2's menu layout (same families, search, diet, price order, coloured categories), and on V1, V2 and V3
@@ -529,6 +533,7 @@
   };
   /* choice or add-on changed: price, photo, remaining budget and basket button follow */
   const majFormule = (a, k) => {
+    if (a.dataset.combi) return majCombi(a, k);
     if (a.dataset.midi) return majMidi(a, k);
     const m = FORMULES.find(x => x.cle === a.dataset.f), bt = a.querySelector('[data-ajout]'), b = +a.dataset.budget || 0, r = a.querySelector('.reste-b');
     let prix = 0;
@@ -541,6 +546,24 @@
   };
   const blocIdees = () => { const l = IDEES.filter(m => m.choix.length); return `<details class="idees"><summary>Autres menus tout prêts</summary><ul>${l.map((m, i) => `<li data-idee="${i}"><span><b>${m.nom}</b>${m.choix.length > 1 ? `<select aria-label="Choisir un cơm">${m.choix.map((c, k) => `<option value="${k}">${c.court}</option>`).join('')}</select>` : ''}</span><strong>${euro(m.choix[0].prix)}</strong>${btnAjout(m.choix[0].ids.join(','), 'plus')}</li>`).join('')}</ul></details>`; };
   /* ── meal-voucher calculator ── */
+  /* what the visitor wants in the menu: tick boxes in a dropdown (owner, 29 Dec 2026). They follow the menu of the chosen budget until the visitor ticks something */
+  const TE = (f, e) => LANGUE === 'en' ? e : f, OPTS = [['p', 'Plat', 'Main'], ['e', 'Entrée', 'Starter'], ['d', 'Dessert', 'Dessert'], ['b', 'Boisson', 'Drink']];
+  let COMBIS = [], optTouche = false;
+  const optCoches = () => $$('#calc-opt input:checked').map(x => x.value);
+  const direOpt = () => { const c = optCoches(), z = $('#calc-opt summary span'); if (z) z.textContent = OPTS.filter(o => c.includes(o[0])).map((o, i) => { const n = TE(o[1], o[2]); return i ? n.toLowerCase() : n; }).join(' + ') || TE('Choisir', 'Choose'); };
+  const suivreBudget = () => { if (optTouche) return; const B = ct(lireBudget()), s = B && proposerPret(B, BUDGETS.find(x => x[0] * 100 === B))?.s; if (s) $$('#calc-opt input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(); };
+  /* every combination of the ticked courses within the budget (cents), one card per first course; prices = coutPret, what the shop accepts */
+  const combis = (B, C) => { const midi = midisPret(), t = C[0], L = Object.fromEntries(C.map(k => [k, listePret(k)])), V = k => C.includes(k) ? L[k].map(p => p.id) : [''];
+    return L[t].map(x => { const m = t === 'p' ? midi.filter(f => f.ids.includes(x.id)) : [], l = [], v = k => k === t ? [x.id] : k === 'b' && x.id === MENU_BANH_BAO.id ? [''] : V(k);
+      for (const p of v('p')) for (const e of v('e')) for (const d of v('d')) for (const b of v('b')) { const s = { p, e, d, b }, c = coutPret(s, m); if (c.t <= B) l.push({ s, c }); } return { t, id: x.id, l }; }).filter(m => m.l.length); };
+  const photosCombi = s => ['p', 'e', 'd', 'b'].map(k => s[k]).filter(Boolean).map(id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO.photo : photoPlat(platCarte(id))).filter(Boolean).slice(0, 2).map(u => `<span><img src="${esc(u)}" alt=""></span>`).join('');
+  const resteCombi = (B, t) => `<span class="ticket">${euro((B - t) / 100)}</span> <span>restent sur votre budget</span>`;
+  const carteCombi = (m, i, B, C) => { const eau = Math.min(...m.l.map(x => x.s.b ? platPret(x.s.b).prix : 0)) + .5, simples = m.l.filter(x => !x.s.b || platPret(x.s.b).prix <= eau), x = simples.reduce((a, b) => b.c.plein > a.c.plein || b.c.plein === a.c.plein && b.c.t < a.c.t ? b : a), bao = m.id === MENU_BANH_BAO.id;
+    const choix = C.slice(1).map(k => { const l = [...new Set(m.l.map(y => y.s[k]))].filter(Boolean).map(platPret).sort((a, b) => a.prix - b.prix); return l.length ? `<label class="f-sel"><span>${TE(...OPTS.find(o => o[0] === k).slice(1))}</span><select data-part="${k}">${l.map(p => `<option value="${p.id}"${p.id === x.s[k] ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></label>` : ''; }).join('');
+    return `<article class="formule midi combi" data-combi="${i}" data-budget="${B / 100}"><div class="f-photos n2">${photosCombi(x.s)}</div><div class="f-corps"><h4>${esc(platPret(m.id).nom)}</h4>${choix}${bao && C.includes('b') ? '<p>Thé glacé compris</p>' : ''}<p class="prix">${euro(x.c.t / 100)}</p><p class="reste-b">${resteCombi(B, x.c.t)}</p>${btnAjout(x.c.ids.join(','))}</div></article>`; };
+  /* a dish changed: keep it, and change the others as little as possible so that the menu stays within the budget */
+  const majCombi = (a, k) => { const m = COMBIS[a.dataset.combi], S = [...a.querySelectorAll('[data-part]')], B = ct(+a.dataset.budget); if (!m) return; const note = y => S.reduce((t, x) => t + (y.s[x.dataset.part] === x.value ? (x.dataset.part === k ? 10 : 1) : 0), 0);
+    const x = m.l.reduce((p, q) => note(q) > note(p) || note(q) === note(p) && q.c.plein > p.c.plein ? q : p); S.forEach(e => { e.value = x.s[e.dataset.part]; }); a.querySelector('.prix').textContent = euro(x.c.t / 100); a.querySelector('.reste-b').innerHTML = resteCombi(B, x.c.t); a.querySelector('.f-photos').innerHTML = photosCombi(x.s); a.querySelector('[data-ajout]').dataset.ajout = x.c.ids.join(','); tradPret(a); };
   const choisis = {};
   const platsChoix = () => CARTE.filter(s => ['entrees', 'boons', 'banhmi', 'coms', 'desserts', 'boissons'].includes(s.id)).map(s => ({ ...s, plats: s.plats.filter(p => p.prix && !p.indispo) })).filter(s => s.plats.length);
   const lireBudget = () => { const v = parseFloat(String($('#budget').value).replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 100) / 100 : 0; };
@@ -560,12 +583,9 @@
   function trouver() {
     const b = lireBudget(), z = $('#resultats'), msg = $('#calc-msg');
     if (!b) { msg.textContent = 'Indiquez votre budget en euros, par exemple 15.'; $('#budget').focus(); return; }
-    const l = formulesF().filter(m => m.prix <= b), M = midis(b), nm = l.length + M.length;
-    const seuls = nm ? [] : fpTri(platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).filter(p => p.prix <= b && fpOkPlat(p.id)), p => p.prix).map(p => ({ seul: true, nom: p.nom, prix: p.prix, choix: [{ court: '', ids: [p.id], prix: p.prix }] }));
-    const n = nm || seuls.length;
-    msg.textContent = nm ? `${n} menu${n > 1 ? 's' : ''} pour votre budget de ${euro(b)}` : seuls.length ? `Pas de menu complet à ce prix, mais ${n} plat${n > 1 ? 's' : ''} pour ${euro(b)}` : fpActif() ? fpVide() : `Le premier plat est à ${euro(Math.min(...platsChoix().filter(s => s.id !== 'boissons').flatMap(s => s.plats).map(p => p.prix)))}. Essayez un budget un peu plus grand.`;
-    z.innerHTML = n ? `${blocMidi(M, b)}<div class="formules">${(nm ? l : seuls).map(m => carteFormule(m, b)).join('')}</div><p class="tout"><button class="lien" id="voir-tout">Voir tous les menus</button></p>` : '';
-    $$('.formule', z).forEach(majFormule);
+    const C = optCoches(), B = ct(b); COMBIS = C.length ? fpTri(combis(B, C), m => Math.min(...m.l.map(x => x.c.t))) : []; const n = COMBIS.reduce((t, m) => t + m.l.length, 0), quoi = $('#calc-opt summary span').textContent.toLowerCase();
+    msg.textContent = !C.length ? TE('Cochez au moins un choix : plat, entrée, dessert ou boisson.', 'Tick at least one choice: main, starter, dessert or drink.') : n ? TE(`${n} possibilité${n > 1 ? 's' : ''} pour ${euro(b)} : ${quoi}`, `${n} option${n > 1 ? 's' : ''} for ${euro(b)}: ${quoi}`) : fpActif() && !combis(1e7, C).length ? fpVide() : TE(`Rien à ${euro(b)} avec : ${quoi}. Décochez un choix ou augmentez le budget.`, `Nothing for ${euro(b)} with: ${quoi}. Untick a choice or raise the budget.`);
+    z.innerHTML = n ? `<div class="formules">${COMBIS.map((m, i) => carteCombi(m, i, B, C)).join('')}</div><p class="tout"><button class="lien" id="voir-tout">Voir tous les menus</button></p>` : tousMenus(); tradPret(z);
     if ($('#voir-tout')) $('#voir-tout').onclick = () => { z.innerHTML = tousMenus(); msg.textContent = ''; };
     majChoix();
   }
@@ -580,9 +600,15 @@
   }
   const blocChoix = () => `<details class="composer-b" open><summary>Ou choisissez vos plats, le total se calcule tout seul</summary><div class="choix-zone"><div>${barreFP('fp-choix') /* owner 7 Dec 2026 */}${platsChoix().map(s => `<h3>${s.nom}</h3><div class="choix-grille">${s.plats.map(p => `<div class="choix-plat" data-plat="${p.id}"><button class="c-prendre" data-plus="${p.id}" aria-label="Ajouter ${esc(p.nom)}"><img src="${esc(photoPlat(p))}" alt="" loading="lazy"><span>${p.nom}</span><b>${euro(p.prix)}</b></button><div class="c-qte"><button data-moins="${p.id}" aria-label="Retirer ${esc(p.nom)}">−</button><span class="n">0</span><button data-plus="${p.id}" aria-label="Encore ${esc(p.nom)}">+</button></div></div>`).join('')}</div>`).join('')}</div><aside class="enseigne" id="recap" aria-live="polite" hidden></aside></div></details>`;
   /* the menus found are under the ready menu: go there, under the page's header; opened inside the home page, it is that page that scrolls (owner, 29 Dec 2026) */
-  const voirMenus = () => { const w = DANS ? parent : window, h = Math.max(96, parseFloat(w.getComputedStyle(w.document.documentElement).getPropertyValue('--v2-bande')) || 0) + 16, y = $('#resultats').getBoundingClientRect().top + (DANS ? window.frameElement.getBoundingClientRect().top : 0); w.scrollTo({ top: w.scrollY + y - h, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  const voirMenus = () => { const w = DANS ? parent : window; let libre = true; const stop = () => { libre = false; }; ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(k => { addEventListener(k, stop, { once: true, passive: true }); if (DANS) w.addEventListener(k, stop, { once: true, passive: true }); }); viserMenus(); [700, 1400, 2200, 3200].forEach(d => setTimeout(() => { if (libre) viserMenus(); }, d)); };
+  const viserMenus = () => { const w = DANS ? parent : window, h = Math.max(96, parseFloat(w.getComputedStyle(w.document.documentElement).getPropertyValue('--v2-bande')) || 0) + 16, y = $('#resultats').getBoundingClientRect().top + (DANS ? window.frameElement.getBoundingClientRect().top : 0); if (Math.abs(y - h) > 4) w.scrollTo({ top: w.scrollY + y - h, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
   function lancerCalcul() {
-    $('#calc').onsubmit = e => { e.preventDefault(); trouver(); if ($('#voir-tout')) voirMenus(); };
+    $('#calc').onsubmit = e => { e.preventDefault(); $('#calc-opt').open = false; trouver(); if ($('#voir-tout')) voirMenus(); };
+    /* ticks or budget changed while a list is shown: the list follows */
+    const relancer = () => { if ($('#voir-tout') && lireBudget()) trouver(); };
+    $('#calc-opt').addEventListener('change', () => { optTouche = true; direOpt(); relancer(); }); $('#budget').addEventListener('input', () => { suivreBudget(); relancer(); });
+    document.addEventListener('click', e => { const o = $('#calc-opt'); if (o?.open && !o.contains(e.target)) o.open = false; }); $('#calc-opt').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#calc-opt').open = false; $('#calc-opt summary').focus(); } });
+    suivreBudget();
     $('#budget').oninput = majChoix;
     $('#tickets').addEventListener('change', e => {
       const a = e.target.closest('.formule'), i = e.target.closest('[data-idee]');
@@ -761,11 +787,11 @@
     champ.addEventListener('input', refaire); fpAbonnes.push(refaire); PRETS.push({ maj }); refaire();
   }
   /* the meeting tray's « Préférence » is the same dish filter as the other tabs */
-  const regimePret = v => { FP.type = v === 'vege' ? 'vege' : FP.type === 'vege' ? '' : FP.type; FP.sansPorc = v === 'porc'; $$('[data-fp]').forEach(x => { if (x.type === 'checkbox') x.checked = FP[x.dataset.fp]; else x.value = FP[x.dataset.fp]; }); fpAbonnes.forEach(f => { try { f(); } catch (err) { console.warn('filtre', err); } }); };
+  const regimePret = v => { FP.type = v === 'vege' ? 'vege' : FP.type === 'vege' ? '' : FP.type; FP.sansPorc = v === 'porc'; fpSync(); fpAbonnes.forEach(f => { try { f(); } catch (err) { console.warn('filtre', err); } }); };
   const lancerPretEquipe = () => { const q = $('#q-budget'), z = $('#pret-equipe'), l = z && z.parentNode.querySelector('.bud-ligne'); if (!q || !z) return; if (l) l.after(z); lancerPret(z, q, q.closest('.bud-champ') || q, () => Number($('#q-n').value), 'Menu prêt à commander'); $('#q-n').addEventListener('input', majPrets); };
   /* the Ticket Resto menu: V1's Business page, and since 16 Dec 2026 (owner) V2 and V3 too */
   const blocTickets = () => `<div class="tr-titre centre">${logoTR}<h2>Ticket Resto Menu</h2></div>
-    <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" value="20" maxlength="7"> €</span>${barreFP('fp-tr')}<button class="btn lime">Trouver mon menu</button><span class="badge-livr">🛵 Livraison rapide</span><p id="calc-msg" role="status"></p></form>
+    <form class="calc enseigne" id="calc"><label for="budget">Mon budget Ticket Restaurant est de :</label><span class="saisie"><input id="budget" type="text" inputmode="decimal" autocomplete="off" placeholder="15" value="20" maxlength="7"> €</span>${barreFP('fp-tr')}<details class="calc-opt" id="calc-opt"><summary aria-label="${TE('Que voulez-vous dans votre menu ?', 'What would you like in your menu?')}"><span></span></summary><div>${OPTS.map(([k, f, e]) => `<label><input type="checkbox" value="${k}"><span>${TE(f, e)}</span></label>`).join('')}</div></details><button class="btn lime">Trouver mon menu</button><p id="calc-msg" role="status"></p></form>
     <div class="mpret" id="pret-ticket"></div><div id="resultats">${tousMenus()}</div>`;
   const traiteur = () => `${carrousel()}<section class="bande tickets" id="tickets">${blocTickets()}<p class="note note-sophia" hidden>À Sophia Antipolis, la carte et les prix peuvent différer : ils sont confirmés par la boutique.</p>${blocChoix()}
     <p class="note">Prix : somme des articles de la carte en ligne d’Antibes, à ajouter un par un au panier de commande. Titres-restaurant plafonnés par la loi à 25 € par personne et par jour ; Ticket Restaurant accepté dans les deux boutiques. Allergènes : voir chaque plat dans la carte.</p></section>`;

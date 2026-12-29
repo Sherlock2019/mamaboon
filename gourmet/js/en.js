@@ -627,6 +627,7 @@ Adresse (facultatif)=>Address (optional)
 Le Menu Croisière pour le port d’Antibes.=>The Cruise Menu for the port of Antibes.
 Pensée pour les plaisanciers, les équipages et les groupes en escale à Antibes, cette offre de planches apéritives vietnamiennes et de box à partager sur précommande ouvre la possibilité de capter des commandes de groupe pour les apéritifs et les repas à bord.=>Designed for yachtsmen, crews and groups stopping over in Antibes, this offer of Vietnamese aperitif boards and sharing boxes, pre-ordered, opens the way to group orders for aperitifs and meals on board.
 Tous les plats=>All dishes
+Votre Style=>Your style
 Sandwichs (bánh mì)=>Sandwiches (bánh mì)
 Riz (cơm)=>Rice (cơm)
 Salades=>Salads
