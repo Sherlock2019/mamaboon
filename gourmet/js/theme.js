@@ -121,15 +121,22 @@
       const tete = D.querySelector('#v2-tete'), b = tete.querySelector('.v2-barre'), s = Math.min(W / 839, .72); if (!bande || bande.parentNode !== tete) { bande?.remove(); bande = el('span', 'th-entete'); bande.setAttribute('aria-hidden', 'true'); tete.append(bande); }
       bande.hidden = false; bande.style.width = 839 * s + 'px'; bande.style.left = W / 2 - 425 * s + 'px'; bande.style.top = b.offsetTop + b.offsetHeight - (W < 700 ? 20 : 88 * s) + 'px';
     } else if (bande) { bande.remove(); bande = null; }
-    if (bande) { bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); allonger(long, W); } if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
+    if (bande) { bulbes(bande, 'entete', parseFloat(bande.style.width) / 839); const un = W >= 1000 && nav && [...nav.querySelectorAll('a,button')].find(visible); allonger(long, W, un ? Math.max(12, Math.round(un.getBoundingClientRect().left)) : 0); } if (!hero) return; if (T.id) garnir(W); const r = cadre().getBoundingClientRect(), tel = W < 700;
     if (points) { points.style.top = haut(r) + (tel ? vue === P ? 28 : r.height : 0) + 'px'; points.style.left = r.left + (tel && vue === P ? 158 + points.offsetWidth / 2 : r.width / 2) + 'px'; }
     recaler(); dispatchEvent(new Event('mb-place')); /* js/chanson.js */
   }
   /* phones, and computers in V2 and V3 (owner, 29 Dec 2026: « make the light strip longer »): the ribbon goes on to both edges of the screen with pieces of its own picture, one in two turned over so that the joins match, lights included */
-  function allonger(s, W) {
-    let z = bande.querySelector('.th-bouts'); if (!s) return z?.remove(); const g = bande.getBoundingClientRect().left, cle = [T.id, W, s.toFixed(3), Math.round(g)].join(); if (z?.dataset.cle === cle) return; z?.remove();
+  /* lo (computers; owner, 29 Dec 2026, evening, red marks on a screenshot: « shorten the top garland like this »): the garland is as wide as the menu, from its first button to the same distance from the right edge, and each side ends with the thin tip of the picture */
+  function allonger(s, W, lo = 0) {
+    let z = bande.querySelector('.th-bouts'); if (!s) return z?.remove(); const g = bande.getBoundingClientRect().left, cle = [T.id, W, s.toFixed(3), Math.round(g), lo].join(); if (z?.dataset.cle === cle) return; z?.remove();
     z = el('span', 'th-bouts'); z.dataset.cle = cle; Object.assign(z.style, { left: -g + 'px', width: W + 'px' }); const tet = T.id === 'tet', [a, b, c, d] = tet ? [0, 171, 640, 839] : [60, 230, 609, 779], fond = getComputedStyle(bande).backgroundImage;
     const bout = (x, de, fin, tourne) => { const l = fin - de, L = tet ? [] : BULBES.entete[2].filter(p => p[0] > de + 8 && p[0] < fin - 8), t = el('span', 'th-bout', L.length ? '<span class="th-lum" data-f="' + phase + '" style="--e:' + s.toFixed(3) + '">' + L.map(p => '<i style="left:' + ((p[0] - de) / l * 100).toFixed(2) + '%;top:' + (p[1] / 1.04).toFixed(2) + '%"></i>').join('') + '</span>' : ''); Object.assign(t.style, { left: x + 'px', width: l * s + 'px', backgroundImage: fond, backgroundSize: 839 * s + 'px ' + 104 * s + 'px', backgroundPosition: -de * s + 'px 0', transform: tourne ? 'scaleX(-1)' : '' }); z.append(t); };
+    if (lo) { /* n = what is missing beyond the joint, in points of the picture: whole pairs, then a piece turned over up to m and the picture from m to its tip */
+      let n = (g + a * s - lo) / s, x = g + a * s, m; const l = (b - a) * s, r = (d - c) * s;
+      if (n > a + 4) { for (; n > 2 * b - a; n -= 2 * (b - a)) { bout(x -= l, a, b, true); bout(x -= l, a, b, false); } m = (n + a) / 2; bout(x -= (m - a) * s, a, m, true); bout(x -= m * s, 0, m, false); }
+      n = (W - lo - g - d * s) / s; x = g + d * s;
+      if (n > 839 - d + 4) { for (; n > d + 839 - 2 * c; n -= 2 * (d - c)) { bout(x, c, d, true); bout(x + r, c, d, false); x += 2 * r; } m = (d + 839 - n) / 2; bout(x, m, d, true); bout(x + (d - m) * s, m, 839, false); }
+      return bande.prepend(z); }
     for (let x = g + a * s, t = true; x > 0; t = !t) { x -= (b - a) * s; bout(x, a, b, t); }
     for (let x = g + d * s, t = true; x < W; x += (d - c) * s, t = !t) bout(x, c, d, t);
     bande.prepend(z);
