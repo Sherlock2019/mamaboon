@@ -4,7 +4,7 @@
    portions back by itself. The kitchen confirms the portions before anything can be published; nothing is carried over to the next day. */
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 import { reglagesV2 } from './v2.mjs';
-import { ferme, heuresLe } from './enseigne.mjs';
+import { ferme, heuresLe, AVANT_FERMETURE } from './enseigne.mjs';
 
 export const NOM = 'Last Minute Promotion', SERVICES = { AFTER_LUNCH: 'Après le déjeuner', FROM_17H: 'Dès 17 h' };
 export const TRAJET = 30; /* minutes kept for the courier before the kitchen's limit */
@@ -30,7 +30,7 @@ export function creerPromos(C) {
   const lire = () => { try { const d = JSON.parse(fs.readFileSync(F, 'utf8')); return { listes: d.listes || [], reglages: d.reglages || {} }; } catch (e) { if (e.code === 'ENOENT') return { listes: [], reglages: {} }; throw e; } };
   const regle = (d, b) => ({ lunch: '', attente: 5, portClient: true, ...(d.reglages[b] || {}) });
   const boutiqueOk = b => { if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return b; };
-  const cadre = (b, s, date) => ({ heures: heuresLe(HEURES, b, date), prep: reglagesV2(s).boutiques[b].prep || 0, livraison: C.V2().livraisonOuverte(s, b) });
+  const cadre = (b, s, date) => ({ /* last pickup 15 min before closing, like every order (30 Dec 2026) */ heures: heuresLe(HEURES, b, date).map(([x, y]) => { const m = min(y) - AVANT_FERMETURE; return [x, String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')]; }), prep: reglagesV2(s).boutiques[b].prep || 0, livraison: C.V2().livraisonOuverte(s, b) });
   const jourOuvert = (b, date, s) => JOURS[b].includes(new Date(date + 'T12:00:00Z').getUTCDay()) && !ferme(s, b, date);
 
   /* ── sold and reserved, from the orders themselves ── */
