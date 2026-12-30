@@ -35,7 +35,10 @@ export function menuDe(o) { if (o.codes?.menuChoisi) return o.codes.menuChoisi; 
 const livree = o => !!o.mode && o.mode !== 'retrait' || !!o.coursier;
 export const receptionDe = o => o.service === 'place' ? 'SUR' : !livree(o) ? 'RET' : o.groupe && !o.groupe.seul ? 'GRP' : menuDe(o) === 'MC' ? 'MER' : o.mode === 'entreprise' || o.client?.societe ? 'ENT' : 'LIV';
 /** How it is paid, or will be: the customer's choice, or the cashier's. */
-export const moyenDe = o => o.encaisse ? MOYEN[o.encaisse] || 'ATT' : o.methode === 'facture' ? 'FAC' : o.moyenPrevu ? MOYEN[o.moyenPrevu] : o.mixte ? 'MIX' : o.titreResto ? 'TR' : ['boutique', 'coursier', '', undefined].includes(o.methode) ? 'ATT' : 'CB';
+/* paid with the QR code: what PayGreen says was used; a card when it does not say */
+const PLATEFORMES = { apple_pay: 'WAL', google_pay: 'WAL', conecs: 'TR', swile: 'TR', edenred: 'TR', restoflash: 'TR' };
+const moyenQR = o => { const l = [...new Set((o.qr?.par || []).map(p => PLATEFORMES[p] || 'CB'))]; return l.length > 1 ? 'MIX' : l[0] || 'CB'; };
+export const moyenDe = o => o.encaisse === 'qr' ? moyenQR(o) : o.encaisse ? MOYEN[o.encaisse] || 'ATT' : o.methode === 'facture' ? 'FAC' : o.moyenPrevu ? MOYEN[o.moyenPrevu] : o.mixte ? 'MIX' : o.titreResto ? 'TR' : ['boutique', 'coursier', '', undefined].includes(o.methode) ? 'ATT' : 'CB';
 export const statutDe = o => o.rembourseLe ? 'REFUNDED' : o.payeLe ? 'PAID' : (o.journal || []).some(j => /^Échec création paiement|^Paiement refusé/.test(j.texte || '')) ? 'FAILED' : o.acompte?.statut === 'paye' ? 'PARTIAL' : o.methode === 'boutique' && !livree(o) ? 'PAY_ON_PICKUP' : 'PENDING';
 export const codeDe = o => o.codes && o.num ? `${menuDe(o)}-${receptionDe(o)}-${moyenDe(o)}-${o.num.replace(/^\D+/, '')}` : '';
 export const interne = (s, o, nom) => `${interneDe(s, o.boutique, nom)}-${o.date.replace(/-/g, '')}-${o.test ? 'E' : ''}${o.num.replace(/^\D+/, '').padStart(4, '0')}`;

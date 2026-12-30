@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ferme, heuresLe } from './enseigne.mjs';
 
-const MOY = { carte: 'Carte', especes: 'Espèces', ticket: 'Ticket Restaurant', ligne: 'Carte en ligne', facture: 'Sur facture', autre: 'Autre' }, CANAL = { site: 'Site', borne: 'Borne', caisse: 'Comptoir' }, APRES = 60;
+const MOY = { carte: 'Carte', especes: 'Espèces', ticket: 'Ticket Restaurant', ligne: 'Carte en ligne', qr: 'Paiement QR', facture: 'Sur facture', autre: 'Autre' }, CANAL = { site: 'Site', borne: 'Borne', caisse: 'Comptoir' }, APRES = 60;
 const min = h => +h.slice(0, 2) * 60 + +h.slice(3), H = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const euro = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
@@ -23,7 +23,7 @@ export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
       if (le(o.rembourseLe) === date) r.rembourse += o.total;
       const canal = o.pos ? 'caisse' : o.source === 'kiosque' ? 'borne' : 'site';
       if (!o.payeLe) { if (o.statut !== 'annulee' && o.statut !== 'attente' && le(o.creeLe) === date) { r.aEncaisser.nb++; r.aEncaisser.total += o.total; } continue; }
-      if (le(o.payeLe) !== date || o.statut === 'annulee' && !o.rembourseLe && o.methode === 'boutique') continue;
+      if (le(o.payeLe) !== date || o.statut === 'annulee' && !o.rembourseLe && o.methode === 'boutique' && o.encaisse !== 'qr' /* that money is still at PayGreen until it is refunded */) continue;
       r.nb++; r.total += o.total; const c = r.canaux[canal] ||= { nb: 0, total: 0 }; c.nb++; c.total += o.total;
       const parts = Array.isArray(o.paiements) && o.paiements.length ? o.paiements : [{ moyen: o.encaisse || (o.methode === 'facture' ? 'facture' : o.methode === 'boutique' ? 'autre' : 'ligne'), cents: o.total }];
       for (const p of parts) { const k = MOY[p.moyen] ? p.moyen : 'autre'; r.moyens[k] = (r.moyens[k] || 0) + p.cents; }

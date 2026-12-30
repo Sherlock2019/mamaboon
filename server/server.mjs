@@ -328,6 +328,7 @@ const envoiAuto = (o, s) => { if (s.hubrise.actif && o.payeLe && o.statut === 'p
 const enCours = new Map(), vu = new Map();
 async function verifier(id, force = false) {
   const o = lireCmd(id);
+  if (o.qr) return CUISINE.qr.verifier(id, force); /* paid at the counter with the QR code */
   const fo = o.acompte ? o.acompte.fournisseur : o.methode;
   if (o.payeLe || !o.paiement?.ref || !FOURNISSEURS[fo] || (o.acompte && o.acompte.statut !== 'attente')) return o;
   if (!force && Date.now() - (vu.get(id) || 0) < 3000) return o;
@@ -722,7 +723,7 @@ const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSA
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
-const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT });
+const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
 const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
 const PROMOS = creerPromos({ reserves: () => GROUPES.reserves(), Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
@@ -860,6 +861,7 @@ async function route(req, res, u) {
     try { o = await verifier(o.id); } catch (e) { console.error(o.id, e.detail || e.message); }
     return envoyer(vuePublique(o));
   }
+  if (m === 'GET' && (r = p.match(/^\/api\/pay\/qr\/([^/]+)$/))) { limite('qr' + ip, 60, 6e5); return CUISINE.qr.scanner(r[1], u.searchParams.get('k'), res); }
   if (m === 'GET' && p === '/api/pay/mypos/start') {
     const o = lireCmd(u.searchParams.get('id')); if (o.methode !== 'mypos' || !egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
     if (o.payeLe || o.statut === 'annulee') { res.writeHead(302, { location: retour(o) }); return res.end(); }
@@ -871,7 +873,7 @@ async function route(req, res, u) {
     if (f === 'mollie') { const ref = new URLSearchParams(brut).get('id'); id = ref && toutes().find(o => o.methode === 'mollie' && o.paiement?.ref === ref)?.id; }
     else if (f === 'mypos') id = new URLSearchParams(brut).get('OrderID');
     else if (f === 'stancer') { const ref = brut.match(/pi_[A-Za-z0-9]{24}/)?.[0]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
-    else if (f === 'paygreen') { const ref = brut.match(/\bpo_[A-Za-z0-9]{8,64}\b/)?.[0]; id = ref && toutes().find(o => (o.methode === f || o.acompte?.fournisseur === f) && o.paiement?.ref === ref)?.id; }
+    else if (f === 'paygreen') { const ref = brut.match(/\bpo_[A-Za-z0-9]{8,64}\b/)?.[0]; id = ref && toutes().find(o => o.qr?.ref === ref || (o.methode === f || o.acompte?.fournisseur === f) && o.paiement?.ref === ref)?.id; }
     else if (f === 'square') { const ref = brut.match(/"order_id"\s*:\s*"([\w-]{6,192})"/)?.[1]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
     else {
       if (f === 'stripe') {
@@ -1258,7 +1260,7 @@ async function route(req, res, u) {
       return envoyer({ ...etatAdmin(n), id });
     }
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/orders\/([^/]+)$/))) {
-      const b = await lireJson(req), o = lireCmd(r[1]);
+      const b = await lireJson(req); if (['payee', 'retiree', 'annulee'].includes(b.statut)) await CUISINE.qr.fermer(r[1]); /* no second payment, no cancelled order paid later */ const o = lireCmd(r[1]);
       if (b.verifier) { const n = await verifier(o.id, true); const { jeton, ...x } = n; return envoyer(x); }
       if (!['payee', 'prete', 'retiree', 'annulee'].includes(b.statut)) throw new Err(400, 'Statut inconnu');
       if (o.coursier && !o.coursier.confirme && b.statut !== 'annulee') throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');

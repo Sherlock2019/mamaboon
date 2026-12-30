@@ -5,6 +5,7 @@
 import { creerRetrouver } from './retrouver.mjs';
 import { lettreDe, OFFICIELLES, marque } from './enseigne.mjs';
 import { partsMixte, barreDe, SITE_V3 } from './v2.mjs';
+import creerQR from './qr-paiement.mjs';
 import * as CODES from './codes.mjs';
 import { totalDe, pctTxt } from './bonus.mjs';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ export const RAISONS = {
 };
 const hote = (n, page) => base => /^https:\/\/new-mamaboon\./.test(base) ? base.replace('://new-mamaboon.', `://new-mamaboon-${n}.`) + '/admin.html' : base + page;
 export const adresseCuisine = hote('kitchenapp-v3', '/cuisine.html'), adresseCaisse = hote('pos', '/caisse.html');
-const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant' };
+const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant' }, LIBELLES = { ...MOYENS, qr: 'paiement QR' }; /* LIBELLES = names to show; MOYENS = what a cashier can say was received */
 /* the counter shows V3's menu (owner, 19 Dec 2026): same sections, same order, same dishes. Keep in step with SECS in gourmet/js/v2.js */
 const GROUPES = [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
 
@@ -31,18 +32,19 @@ const GROUPES = [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], 
 export const nomCourt = o => { const m = String(o.client?.nom || '').trim().split(/\s+/).filter(Boolean); if (!m.length || /^client (au comptoir|essai)$/i.test(m.join(' '))) return ''; const cap = w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr'); return (cap(m[0]).slice(0, 14) + (m.length > 1 && /^\d{1,3}$/.test(m.at(-1)) ? ' ' + m.at(-1) : m.length > 1 ? ' ' + m.at(-1).charAt(0).toLocaleUpperCase('fr') + '.' : '')); };
 
 export function creerCuisine(C) {
-  const { STOCK, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT } = C;
+  const { STOCK, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F, configure, modeTest } = C;
   const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
   const fM = id => path.join(DM, id + '.json'), lireM = id => { try { return JSON.parse(fs.readFileSync(fM(id), 'utf8')); } catch { return {}; } };
   const euros = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }).replace(/[\u00a0\u202f]/g, ' ');
   const mailBoutique = (s, b) => s.cuisine?.mails?.[b] || 'contact@mamaboon.fr';
+  const QR = creerQR({ lireCmd, ecrireCmd, toutes, journal, reglages, F, configure, modeTest, STOCK, Err, BASE, retour, egal, euros, mailBoutique });
   const livree = o => !!o.mode && o.mode !== 'retrait' || !!o.coursier;
   const jour = (o, l) => new Date(o.date + 'T12:00:00Z').toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   /* ── payment, in one word for the kitchen and one sentence for the customer ── */
   /* owner, 20 Dec 2026: mixed payment. o.encaisse = one way to pay, or « mixte » with o.paiements [{ moyen, cents }], which always add up to the total.
      Change is only ever given on cash (never on Ticket Restaurant): o.recu = cash handed over, o.rendu = change */
-  const moyenTxt = o => (o.paiements ? o.paiements.map(p => `${MOYENS[p.moyen]} ${euros(p.cents)}`).join(', ') : MOYENS[o.encaisse] || '') + (o.recu ? `, reçu ${euros(o.recu)}, rendu ${euros(o.rendu)}` : '');
+  const moyenTxt = o => (o.paiements ? o.paiements.map(p => `${MOYENS[p.moyen]} ${euros(p.cents)}`).join(', ') : LIBELLES[o.encaisse] || '') + (o.recu ? `, reçu ${euros(o.recu)}, rendu ${euros(o.rendu)}` : '');
   const reglement = (moyen, b, total) => {
     let L = [{ moyen, cents: total }];
     if (moyen === 'mixte') {
@@ -56,7 +58,7 @@ export function creerCuisine(C) {
   };
   /* chosen by the customer in the basket: Ticket Restaurant + cash or card */
   const mixteTxt = (o, en) => partsMixte(o).map(p => `${euros(p.cents)} ${en ? { ticket: 'with Ticket Restaurant', especes: 'in cash', carte: 'by card' }[p.moyen] : { ticket: 'en Ticket Restaurant', especes: 'en espèces', carte: 'par carte' }[p.moyen]}`).join(' + ');
-  const paiement = o => o.payeLe ? ['payee', 'Payée' + (moyenTxt(o) ? ' (' + moyenTxt(o) + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : o.mixte ? ['du', `Non payée : encaisser ${euros(o.total)}, soit ${mixteTxt(o)}`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
+  const paiement = o => QR.enAttente(o) && !o.payeLe ? ['du', `Paiement QR en attente : ${euros(o.total)}`] : o.payeLe ? ['payee', 'Payée' + (moyenTxt(o) ? ' (' + moyenTxt(o) + ')' : '')] : o.methode === 'facture' ? ['facture', 'Sur facture'] : o.acompte?.statut === 'paye' ? ['du', `Non payée : encaisser ${euros(o.total)} en Ticket Restaurant (acompte de ${euros(o.acompte.cents)} payé, rendu au client)`] : o.mixte ? ['du', `Non payée : encaisser ${euros(o.total)}, soit ${mixteTxt(o)}`] : ['du', `Non payée : encaisser ${euros(o.total)}${o.titreResto ? ' en Ticket Restaurant' : ''}`];
   const payeClient = (o, en) => o.payeLe ? (en ? 'Paid' : 'Payée') : o.methode === 'facture' ? (en ? 'On invoice' : 'Sur facture') : o.acompte?.statut === 'paye' ? (en ? `Deposit of ${euros(o.acompte.cents)} paid, refunded when you pay ${euros(o.total)} at pickup` : `Acompte de ${euros(o.acompte.cents)} payé, remboursé quand vous payez ${euros(o.total)} au retrait`) : (en ? `To pay: ${euros(o.total)}` : `À payer : ${euros(o.total)}`) + (o.mixte ? `${en ? ', that is' : ', soit'} ${mixteTxt(o, en)}` : '');
   const detail = (o, en) => [...o.lignes.map(l => `${l.q} x ${l.nom}${l.format ? ` (${l.format})` : ''} : ${euros(l.cents * l.q)}`), ...(o.remise ? [`${en ? 'Member bonus' : 'Bonus membre'} ${pctTxt(o.remise.pct)} : -${euros(o.remise.cents)}`] : []), ...(o.remiseGroupe ? [`${en ? 'Group discount' : 'Remise de groupe'} : -${euros(o.remiseGroupe.cents)}`] : []), ...(o.frais ? [`${en ? 'Delivery' : 'Livraison'} : ${euros(o.frais)}`] : []), `TOTAL : ${euros(o.total)}`].join('\n');
   const argentAnnule = (o, en) => o.acompte && o.acompte.statut === 'garde' ? (en ? `As stated in our terms of sale, the deposit of ${euros(o.acompte.cents)} is kept.` : `Comme indiqué dans nos conditions de vente, l’acompte de ${euros(o.acompte.cents)} est conservé.`)
@@ -130,7 +132,7 @@ export function creerCuisine(C) {
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
     return { id: o.id, num: o.num || '', ...CODES.vueCodes(o), par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, /* owner, 20 Dec 2026: source and how it is paid, on the kitchen card */
-      origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(o.paiements ? o.paiements.map(p => MOYENS[p.moyen]).join(' + ') : MOYENS[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.mixte ? partsMixte(o).map(p => MOYENS[p.moyen]).join(' + ').replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', ...(o.payeLe ? {} : o.mixte ? { prevu: partsMixte(o) } : o.titreResto ? { prevu: [{ moyen: 'ticket', cents: o.total }] } : {}), total: o.total, frais: o.frais || 0, remise: o.remise || null, remiseGroupe: o.remiseGroupe || null,
+      origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(o.paiements ? o.paiements.map(p => MOYENS[p.moyen]).join(' + ') : LIBELLES[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.mixte ? partsMixte(o).map(p => MOYENS[p.moyen]).join(' + ').replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', ...QR.vue(o), ...(QR.enAttente(o) ? { tenu: true } : {}), ...(o.payeLe ? {} : o.mixte ? { prevu: partsMixte(o) } : o.titreResto ? { prevu: [{ moyen: 'ticket', cents: o.total }] } : {}), total: o.total, frais: o.frais || 0, remise: o.remise || null, remiseGroupe: o.remiseGroupe || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, prixFixe: !!o.coursier?.prixFixe, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
       ...(o.groupe ? { groupe: { nom: o.groupe.nom || '', organisateur: o.groupe.organisateur || '', id: o.groupe.id, type: o.groupe.type || 'GROUP_DELIVERY', seul: !!o.groupe.seul, code: o.groupe.code, ord: o.groupe.ord, rang: o.groupe.rang, sur: o.groupe.sur, confirme: o.groupe.confirme } } : {}), note: o.note || '', ...(o.lignes.some(l => l.alcool) ? { alcool: true } : {}), etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents, ...(l.menu ? { menu: l.menu } : {}), ...(l.promo ? { promo: { lot: l.promo.lot } } : {}) })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
@@ -143,7 +145,7 @@ export function creerCuisine(C) {
   const FN = path.join(DATA, 'numeros.json');
   const visible = o => o.statut !== 'attente' && !o.groupe?.attente /* a paid share waits until the whole group is confirmed */ && o.acompte?.statut !== 'attente';
   function numeroter(o) {
-    if (o.num || !visible(o) || !o.date || !o.boutique) return false;
+    if (o.num || !visible(o) || o.statut === 'annulee' /* a sale dropped before its payment uses no number */ || !o.date || !o.boutique) return false;
     let d; try { d = JSON.parse(fs.readFileSync(FN, 'utf8')); } catch { d = {}; } d.n ||= {}; d.ids ||= {};
     const s = reglages(), coder = () => { const P = new Map(produits(s).map(p => [p.id, p.rayon])); for (const l of o.lignes) l.menu ||= CODES.menuLigne(l, id => P.get(id)); };
     if (d.ids[o.id]) { o.num = d.ids[o.id][0]; if (d.ids[o.id][2]) { coder(); o.codes = { interne: d.ids[o.id][2] }; o.codes.code = CODES.codeDe(o); } return true; }
@@ -183,7 +185,9 @@ export function creerCuisine(C) {
 
   async function agir(o, b, s, moi) {
     const S = o.suivi ||= { cuisine: 'recue' }, fini = ['annulee', 'retiree'].includes(o.statut);
-    if (o.statut === 'attente' || o.acompte?.statut === 'attente') throw new Err(400, 'Le client n’a pas terminé son paiement.');
+    /* a sale waiting for its QR payment: shown, paid another way or cancelled, nothing else */
+    const tenu = QR.enAttente(o) && (['encaisser', 'annuler', 'qr'].includes(b.action) || b.action === 'imprimer' && b.type === 'addition');
+    if (o.statut === 'attente' && !tenu || o.acompte?.statut === 'attente') throw new Err(400, 'Le client n’a pas terminé son paiement.');
     if (b.action === 'message') { const t = texteLong(b.texte); await envoyerCourriel(o.client.email, `MamaBoon, ${o.langue === 'en' ? 'your order' : 'votre commande'} ${o.id}`, `${o.langue === 'en' ? 'Hello' : 'Bonjour'} ${o.client.nom},\n\n${t}\n\nMamaBoon ${BOUTIQUES[o.boutique].nom}, ${BOUTIQUES[o.boutique].tel}`, mailBoutique(s, o.boutique)).catch(() => { throw new Err(502, 'E-mail non envoyé. Appelez le client.'); }); const n = lireCmd(o.id); journal(n, `Message envoyé au client par ${moi.nom} : ${t.slice(0, 200)}`); ecrireCmd(n); return n; }
     if (b.action === 'imprimer') { const voulu = b.type || (b.client === true ? 'client' : 'cuisine'), NOM = { cuisine: 'ticket cuisine', client: 'ticket client', addition: 'addition' }; if (!Object.hasOwn(NOM, voulu)) throw new Err(400, 'Ticket inconnu.');
       if (voulu !== 'cuisine' && o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.'); if (voulu === 'client' && !o.num) throw new Err(400, 'Cette commande n’a pas encore de numéro.');
@@ -191,8 +195,9 @@ export function creerCuisine(C) {
       /* before the payment it is another paper (« à payer »): the paid one that follows is not a DUPLICATA */ const note = voulu === 'addition' && !o.payeLe && o.methode !== 'facture', mot = note ? 'addition à payer' : NOM[voulu], sorties = (o.journal || []).filter(x => note ? /^Impression : addition à payer/.test(x.texte) : /^Impression : addition(?! à payer)/.test(x.texte)), parPC = sorties.some(x => / sur l’ordinateur/.test(x.texte)); if (b.ici === true) { if (voulu !== 'addition') throw new Err(400, 'Ticket inconnu.'); const d = sorties.length > 0; noterImpression(o, `Impression : ${mot}${d ? ', DUPLICATA' : ''} sur l’ordinateur (${moi.nom})`); b.fait = d ? 'duplicata' : 'imprime'; return o; }
       const r = b.fait = IMP.imprimer({ ...papier(o), ...(voulu === 'addition' && parPC ? { dejaSortie: true } : {}) }, note ? 'note' : voulu !== 'cuisine' ? voulu : o.statut === 'annulee' ? 'annule' : o.coursier && !o.coursier.confirme ? 'recue' : 'confirme', s, true); if (r !== 'attente') noterImpression(o, `Impression : ${mot}${r === 'duplicata' ? ', DUPLICATA' : ''} (${moi.nom})`); return o; }
     if (fini) throw new Err(400, o.statut === 'annulee' ? 'Cette commande est déjà annulée.' : 'Cette commande est déjà remise.');
+    if (b.action === 'qr') return QR.ouvrir(o.id);
     if (b.action === 'annuler') {
-      if (!Object.hasOwn(RAISONS, b.raison || '')) throw new Err(400, 'Choisissez une raison.');
+      if (!Object.hasOwn(RAISONS, b.raison || '')) throw new Err(400, 'Choisissez une raison.'); if (tenu) return QR.lacher(o, `Vente abandonnée avant le paiement par ${moi.nom} : ${RAISONS[b.raison][0]}`); /* the kitchen never saw it: no paper, no e-mail */
       const message = b.message ? texteLong(b.message) : '';
       if (o.acompte?.statut === 'paye') {
         if (b.raison === 'absent') { o.acompte.statut = 'garde'; journal(o, `Acompte de ${euros(o.acompte.cents)} conservé : commande non retirée`); }
@@ -211,7 +216,7 @@ export function creerCuisine(C) {
     const encaisser = async () => {
       if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); const R = b.moyen === undefined ? null : reglement(b.moyen, b, o.total);
       if (o.acompte?.statut === 'paye') try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé. Réessayez.'); }
-      o.payeLe = new Date().toISOString(); Object.assign(o, R); if (o.statut === 'a_payer') o.statut = 'payee'; journal(o, `Encaissée en boutique${R ? ', ' + moyenTxt(o) : ''} (${moi.nom})`);
+      o.payeLe = new Date().toISOString(); Object.assign(o, R); if (['a_payer', 'attente'].includes(o.statut)) o.statut = 'payee'; journal(o, `Encaissée en boutique${R ? ', ' + moyenTxt(o) : ''} (${moi.nom})`);
     };
     if (b.action === 'encaisser') { await encaisser(); ecrireCmd(o); return o; }
     /* the staff corrects the kind of menu, or notes how the customer will pay: the number, the QR code and the internal identifier stay */
@@ -254,24 +259,28 @@ export function creerCuisine(C) {
       ticket: FORMULES.map(f => ({ k: f.cle, nom: (f.id && v(f.id)?.nom) || f.nom, desc: f.desc, choix: f.choix.filter(c => c.ids.every(v)).map(c => ({ court: c.court, ids: [...c.ids], cents: c.ids.reduce((t, id) => t + ct(id), 0), photo: photoV3(v(c.ids[0]), s), indispo: absent(c.ids, s) })) })).filter(f => f.choix.length),
       equipe: MENUS_EQUIPE.filter(m => v(m.id) && m.ids.every(v)).map(m => ({ id: m.id, cat: m.cat || '', fam: m.ids[0].split('-')[0], nom: m.cat ? v(m.ids[0]).nom : m.formule, court: m.cat ? '' : m.court, long: v(m.id).nom, cents: ct(m.id), plein: m.ids.reduce((t, id) => t + ct(id), 0), photo: photoV3(v(m.ids[0]), s), indispo: absent(m.ids, s) })) };
   }
-  function commandeCaisse(b, s, bt, moi) {
+  const ventes = new Set(); /* sales waiting for PayGreen's answer: the same one is never made twice */
+  async function commandeCaisse(b, s, bt, moi) {
     const cle = texte(b.cle, 60, 'Clé'), deja = toutes().find(o => o.pos && o.cle === cle); if (deja) return [deja, true];
-    if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); if (b.paiement !== '' && b.paiement !== 'mixte' && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
+    if (!['place', 'emporter'].includes(b.service)) throw new Err(400, 'Choisissez sur place ou à emporter.'); const parQR = b.paiement === 'qr'; if (b.paiement !== '' && b.paiement !== 'mixte' && !parQR && !Object.hasOwn(MOYENS, b.paiement || '')) throw new Err(400, 'Choisissez le paiement.');
     const lignes = validerPanier({ ...b, boutique: bt }, s, true), total = lignes.reduce((t, l) => t + l.cents * l.q, 0); if (b.total !== total) throw new Err(409, 'Un prix a changé. Vérifiez le total puis envoyez à nouveau.');
-    const R = b.paiement ? reglement(b.paiement, b, total) : null;
+    const R = b.paiement && !parQR ? reglement(b.paiement, b, total) : null;
     const nom = texte(b.nom, 80, 'Nom ou table', false), tel = texte(b.tel, 25, 'Téléphone', false), email = texte(b.email, 120, 'E-mail', false).toLowerCase(), note = texte(b.note, 300, 'Note', false);
     if (email && !EMAIL.test(email)) throw new Err(400, 'E-mail invalide.'); if (tel && !/^[+\d][\d\s.()-]{7,}$/.test(tel)) throw new Err(400, 'Téléphone invalide.'); if (b.heure && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.heure)) throw new Err(400, 'Heure invalide.');
     /* Boon OS spec 3 (owner, 20 Dec 2026): take-away needs a first name and a mobile; dine-in: optional */
     if (b.service === 'emporter' && (!nom || !tel)) throw new Err(400, 'À emporter : prénom et téléphone obligatoires.');
     /* the counter sells for today only (owner, 20 Dec 2026: « the pos should order only today »); pickup up to J+3 stays on the website */
     const jour = paris().date;
-    STOCK.prendre(bt, lignes, reglages(), b.essai === true, { date: jour, heure: b.heure || paris().heure, mode: 'retrait' });
-    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: b.paiement ? 'payee' : 'a_payer', ...(R ? { payeLe: le, ...R } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
-      client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${R ? ', payée : ' + moyenTxt(R) : ', à encaisser'}` }] };
+    const prendre = () => STOCK.prendre(bt, lignes, reglages(), b.essai === true, { date: jour, heure: b.heure || paris().heure, mode: 'retrait' }); if (!parQR) prendre();
+    const ici = paris(), le = new Date().toISOString(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = { id: `MB-${ici.date.replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, pos: true, par: moi.nom, cle, test: b.essai === true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: le, statut: parQR ? 'attente' : b.paiement ? 'payee' : 'a_payer', ...(R ? { payeLe: le, ...R } : {}), methode: 'boutique', langue: b.langue === 'en' ? 'en' : 'fr', source: 'caisse', boutique: bt, date: jour, heure: b.heure || ici.heure, ...(b.heure ? {} : { asap: true }), mode: 'retrait', service: b.service,
+      client: { nom: nom || 'Client au comptoir', email, tel }, note, lignes, frais: 0, total, suivi: { cuisine: 'recue' }, journal: [{ a: le, texte: `Prise en boutique par ${moi.nom}, ${b.service === 'place' ? 'sur place' : 'à emporter'}${R ? ', payée : ' + moyenTxt(R) : parQR ? ', paiement QR demandé' : ', à encaisser'}` }] };
+    /* « Paiement QR »: PayGreen's page is opened first, so a problem shows before anything is saved. The sale waits, out of the kitchen's sight, until PayGreen confirms */
+    if (parQR) { const r = QR.refus(o, s); if (r) throw new Err(409, r); if (ventes.has(cle)) throw new Err(409, 'Déjà en cours. Patientez une seconde.'); ventes.add(cle);
+      try { let q; try { q = await QR.nouveau(o, s); } catch (e) { console.error(o.id, 'qr', e.detail || e.message); throw new Err(502, 'PayGreen n’a pas ouvert la page de paiement. Réessayez, ou choisissez un autre paiement.'); } const pris = prendre(); o.qr = { ...q, ...(o.test ? {} : { pris }) }; ecrireCmd(o); return [o, false]; } finally { ventes.delete(cle); } }
     ecrireCmd(o); return [o, false];
   }
 
-  const RETROUVER = creerRetrouver({ Err, DATA, BOUTIQUES, toutes, lireCmd, ecrire, reglages, limite, lireJson, texte, peut, boutiqueDe, retour, IMP, paris, vue, papier, nomCourt, MOYENS });
+  const RETROUVER = creerRetrouver({ Err, DATA, BOUTIQUES, toutes, lireCmd, ecrire, reglages, limite, lireJson, texte, peut, boutiqueDe, retour, IMP, paris, vue, papier, nomCourt, MOYENS: LIBELLES });
   let GROUPES_ = null;
   const occupe = new Set();
   async function route(req, u, s, ip, envoyer) {
@@ -288,9 +297,9 @@ export function creerCuisine(C) {
     const moi = qui(req, s), bq = boutiqueDe(moi), ici = paris();
     if (m === 'GET' && p === '/api/cuisine/commandes') {
       { const a = u.searchParams.get('app'), x = bq || u.searchParams.get('b'); if (['caisse', 'cuisine'].includes(a)) for (const k of Object.hasOwn(BOUTIQUES, x || '') ? [x] : Object.keys(BOUTIQUES)) C.SANTE?.battre(a + ':' + k); } /* a screen showing both shops counts for both */
-      const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && visible(o));
+      const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), duComptoir = u.searchParams.get('app') === 'caisse', l = toutes().filter(o => (!b || o.boutique === b) && (visible(o) || duComptoir && QR.enAttente(o)));
       const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
-      return envoyer({ ...(u.searchParams.get('app') === 'cuisine' ? (x => ({ groupes: x.groupes, ailleurs: bq ? [] : x.ailleurs }))(GROUPES_.cuisine(b)) : {}), moi: { nom: moi.nom, boutique: bq }, enseigne: marque(), boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, promos: b ? C.PROMO().signature(b) : '', routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
+      return envoyer({ paiementQR: QR.mode(s), ...(u.searchParams.get('app') === 'cuisine' ? (x => ({ groupes: x.groupes, ailleurs: bq ? [] : x.ailleurs }))(GROUPES_.cuisine(b)) : {}), moi: { nom: moi.nom, boutique: bq }, enseigne: marque(), boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, promos: b ? C.PROMO().signature(b) : '', routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(o => u.searchParams.get('app') !== 'tickets' ? vue(o) : { ...vue(o), photo: (l => { const x = l && produits(s).find(y => y.id === l.id); return x ? photoV3(x, s) : ''; })(o.lignes.filter(y => !y.alcool && y.cents > 0).sort((a, b) => b.cents - a.cents)[0]) /* printer app: the main dish's picture */ }) });
     }
     /* stock from the kitchen or the counter (owner, 20 Dec 2026): out of stock, back on sale, portions left (1 = last portion); same rules on the website */
@@ -315,7 +324,7 @@ export function creerCuisine(C) {
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/groupes\/([a-z0-9]{12})$/))) return envoyer(await GROUPES_.agir(r[1], await lireJson(req), moi, bq));
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
       return envoyer({ site: SITE_V3, barre: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, barreDe(s, k)])), restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), prix: Object.fromEntries(Object.keys(s.tarifs || {}).filter(k => Object.hasOwn(BOUTIQUES, k)).map(k => [k, Object.fromEntries(['place', 'retrait'].map(md => [md, Object.fromEntries(produits(s, k, md).filter(x => !x.masque && x.prix > 0).map(x => [x.id, Math.round(x.prix * 100)]))]))])), groupes: [...(o => o.length ? [{ k: 'lm', nom: 'Last Minute', plats: o.map(x => { const y = l.find(z => z.id === x.plat); return { id: x.id, nom: `${x.nom} −${String(x.bps / 100).replace('.', ',')} %`, desc: `${x.boutiqueNom}, ${x.reste} portion${x.reste > 1 ? 's' : ''}, au lieu de ${euros(x.ref)}`, indispo: [...Object.keys(BOUTIQUES).filter(k => k !== x.boutique), ...(x.reste && x.retrait ? [] : [x.boutique])], format: '', cents: x.cents, photo: y ? photoV3(y, s) : '' }; }) }] : [])(C.PROMO().offres(u.searchParams.get('b') || '')), ...GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length)] }); }
-    if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
+    if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = await commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
     if (p.startsWith('/api/cuisine/tickets/')) return RETROUVER.route(req, u, moi, envoyer);
     /* tickets sent to the printer, and those that never came out (owner, 30 Dec 2026: « be able to reprint if something goes wrong ») */
     if (p === '/api/cuisine/impressions') { if (m !== 'POST') { const v = u.searchParams.get('b'); return envoyer({ liste: IMP.liste(bq || (Object.hasOwn(BOUTIQUES, v || '') ? v : '')) }); }
@@ -328,9 +337,11 @@ export function creerCuisine(C) {
     /* the QR code of the customer's receipt, read by the counter (owner, 30 Dec 2026): the order number AND its secret key, so a made-up ticket opens nothing; both wrong cases say the same thing */
     if (m === 'POST' && p === '/api/cuisine/scan') { limite('cuscan' + moi.id, 1200, 36e5); const b = await lireJson(req); let o = null; try { o = lireCmd(String(b.id || '')); } catch { /* told below */ }
       if (!o?.jeton || typeof b.k !== 'string' || !egal(b.k, o.jeton)) throw new Err(404, 'Ticket inconnu. Demandez son numéro au client.'); if (bq && o.boutique !== bq) throw new Err(409, `Cette commande se retire à ${BOUTIQUES[o.boutique].nom}.`); return envoyer(vue(o)); }
+    /* the bill on the screen asks this every 3 seconds while its QR code is shown */
+    if (m === 'GET' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)\/qr$/))) { let o = lireCmd(r[1]); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); try { o = await QR.verifier(o.id); } catch (e) { console.error(o.id, 'qr', e.detail || e.message); } return envoyer(vue(o)); }
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {
       const b = await lireJson(req), id = r[1]; if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.');
-      occupe.add(id); try { const o = lireCmd(id); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); const n = await agir(o, b, s, moi); return envoyer({ ...vue(n), ...(b.action === 'imprimer' ? { impression: b.fait } : {}) }); } finally { occupe.delete(id); }
+      occupe.add(id); try { if (bq && lireCmd(id).boutique !== bq) throw new Err(404, 'Commande introuvable'); /* another payment, or a cancellation: the QR payment page is closed first */ if (['encaisser', 'annuler'].includes(b.action) || b.encaisse === true) await QR.fermer(id); const o = lireCmd(id); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); const n = await agir(o, b, s, moi); return envoyer({ ...vue(n), ...(b.action === 'imprimer' ? { impression: b.fait } : {}) }); } finally { occupe.delete(id); }
     }
     throw new Err(404, 'Introuvable');
   }
@@ -347,5 +358,5 @@ export function creerCuisine(C) {
     if ((o.journal || []).filter(x => /^Impression : ticket client.* depuis la borne$/.test(x.texte)).length >= 3) throw new Err(429, 'Ce ticket a déjà été imprimé. Demandez à la caisse.');
     const s = reglages(); let r; try { r = IMP.imprimer(papier(o), 'client', s, true); } catch (e) { if (e instanceof Err) throw new Err(400, 'L’imprimante n’est pas prête. Demandez à la caisse.'); throw e; }
     noterImpression(o, `Impression : ticket client${r === 'duplicata' ? ', DUPLICATA' : ''} depuis la borne`); return r; };
-  return { route, routeAdmin, imprimerBorne, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
+  return { qr: QR, route, routeAdmin, imprimerBorne, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
 }

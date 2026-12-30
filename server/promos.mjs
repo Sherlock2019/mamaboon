@@ -149,7 +149,7 @@ export function creerPromos(C) {
   let dernier = 0, encours = false;
   async function passage(force = false) {
     if (encours || (!force && Date.now() - dernier < 2e4)) return; dernier = Date.now(); const d = lire(); if (!d.listes.length) return; encours = true;
-    try { const n = paris(); for (const o of toutes()) { if (o.statut !== 'attente' || o.groupe || !(o.lignes || []).some(l => l.promo)) continue; const [l] = trouver(d, o.lignes.find(x => x.promo).promo.id), tard = Date.now() - Date.parse(o.creeLe) >= regle(d, o.boutique).attente * 6e4 || (l && (l.date < n.date || (l.date === n.date && n.heure >= l.fin))); if (!tard) continue;
+    try { const n = paris(); for (const o of toutes()) { if (o.statut !== 'attente' || o.groupe || o.qr /* counter sale: qr-paiement.mjs closes the payment page first */ || !(o.lignes || []).some(l => l.promo)) continue; const [l] = trouver(d, o.lignes.find(x => x.promo).promo.id), tard = Date.now() - Date.parse(o.creeLe) >= regle(d, o.boutique).attente * 6e4 || (l && (l.date < n.date || (l.date === n.date && n.heure >= l.fin))); if (!tard) continue;
       try { const x = await verifier(o.id, true); if (x.statut === 'attente' && !x.payeLe) { x.statut = 'annulee'; journal(x, `Paiement non terminé à temps : portions ${NOM} remises en vente`); ecrireCmd(x); } } catch (e) { console.error('promo', o.id, e.message); } } } finally { encours = false; }
   }
   return { ligne, prendre, filtrer, offres, une, signature, page, etat, agir, passage, portClient: b => regle(lire(), b).portClient };
