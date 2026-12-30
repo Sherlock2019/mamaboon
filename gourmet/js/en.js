@@ -1249,6 +1249,7 @@ Recette détaillée=>Detailed recipe
 Voir la vidéo sur YouTube=>Watch the video on YouTube
 Ce site=>This site
 Budgets proposés=>Suggested budgets
+Sans plat=>No main dish
 Autre budget=>Another budget
 9 € · Petit midi=>€9 · Small lunch
 10 € · Bánh mì=>€10 · Bánh mì
