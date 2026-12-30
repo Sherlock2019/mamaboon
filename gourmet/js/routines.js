@@ -1,8 +1,8 @@
-/* Opening and closing checklists of the kitchen app and the counter app (owner, 20 Dec 2026): a screen before the app. The list and its rules are on
+/* Opening and closing checklists of the kitchen app and the counter app (owner, 20 Dec 2026), opened on demand only since 30 Dec 2026. The list and its rules are on
    the server (routines.mjs). Answers typed so far stay on the tablet until « Terminé ». New orders keep ringing and are counted on top of the screen. */
 window.MBR = (() => {
   const { $, esc, api, dire, lire, garder } = window.MB, APP = document.body.dataset.app, NOM = { cuisine: 'la cuisine', caisse: 'la caisse' }[APP];
-  let L = null, R = {}, essai = false, rap = 0, etat = null, btq = '', nouvelles = 0, relire = () => {}, charge = false;
+  let L = null, R = {}, essai = false, etat = null, btq = '', nouvelles = 0, relire = () => {}, charge = false;
   const Z = document.createElement('section'); Z.id = 'rt'; Z.hidden = true; Z.setAttribute('role', 'dialog'); Z.setAttribute('aria-modal', 'true'); Z.setAttribute('data-brut', ''); document.body.append(Z);
   const B = document.createElement('div'); B.id = 'rt-b'; B.hidden = true; B.setAttribute('data-brut', ''); document.body.append(B);
   const cle = () => `rt-${L.boutique}-${L.date}-${L.moment}`, nb = v => { const s = String(v ?? '').trim().replace(',', '.').replace('−', '-'); return s && Number.isFinite(+s) ? +s : null; };
@@ -22,7 +22,7 @@ window.MBR = (() => {
       ${G.map(g => `<h2>${esc(g)}</h2><ul>${L.points.filter(p => p.groupe === g).map(ligne).join('')}</ul>`).join('')}
       <form id="rt-f"><h2>${sem ? 'Qui a vérifié ?' : o ? 'Qui ouvre ?' : 'Qui ferme ?'}</h2><div class="rt-2"><label>Votre nom<input name="nom" list="rt-e" autocomplete="off" maxlength="40" required value="${L.facile ? esc(L.moi) : ''}"></label><datalist id="rt-e">${L.equipe.map(n => `<option value="${esc(n)}">`).join('')}</datalist><label>Mot de passe de l’appli<input name="mdp" type="password" autocomplete="off" required value="${L.facile ? esc(L.moi) : ''}"></label></div>
       <label id="rt-r" hidden>Raison<input name="raison" maxlength="300"></label><p id="rt-m" class="ko" role="alert"></p>
-      <div class="rt-a"><button class="b plein" id="rt-ok">Terminé${sem ? '' : `, ${o ? 'ouvrir' : 'fermer'} ${NOM}`}</button>${sem ? '' : `<button type="button" class="b contour" id="rt-fo">${o ? 'Ouvrir' : 'Fermer'} quand même</button>`}${o && !essai && APP !== 'caisse' ? '' : `<button type="button" class="b contour" id="rt-pl">${essai ? 'Quitter l’essai' : !sem && !o && etat?.plein ? 'Encore des clients, rappeler dans 15 min' : 'Retour à l’appli'}</button>`}</div></form></main>`;
+      <div class="rt-a"><button class="b plein" id="rt-ok">Terminé${sem ? '' : `, ${o ? 'ouvrir' : 'fermer'} ${NOM}`}</button>${sem ? '' : `<button type="button" class="b contour" id="rt-fo">${o ? 'Ouvrir' : 'Fermer'} quand même</button>`}<button type="button" class="b contour" id="rt-pl">${essai ? 'Quitter l’essai' : 'Retour à l’appli'}</button></div></form></main>`;
     const garde = () => essai || garder(cle(), JSON.stringify(R)), re = id => { const l = Z.querySelector(`[data-id="${id}"]`), p = L.points.find(x => x.id === id); l.outerHTML = ligne(p); garde(); compte(); };
     Z.onclick = e => { const l = e.target.closest('.rt-l'), b = e.target.closest('button'); if (!l || !b) return; const id = l.dataset.id, r = R[id] ||= {};
       if ('ok' in b.dataset) r.ok = r.ok === true ? undefined : true; else if ('pb' in b.dataset) r.ok = r.ok === false ? (nb(r.v) !== null ? true : undefined) : false; else if ('signe' in b.dataset) { const v = String(r.v || '').trim(); r.v = /^[-−]/.test(v) ? v.slice(1) : '-' + v; if (nb(r.v) !== null) r.ok = true; }
@@ -31,7 +31,7 @@ window.MBR = (() => {
       else { r.v = e.target.value; if (r.ok !== false) r.ok = nb(r.v) === null ? undefined : true; if (r.ok === undefined) delete r.h; else r.h ||= heureMaint(); const pb = r.ok === false || hors(p); l.className = `rt-l${r.ok === undefined ? '' : pb ? ' pb' : ' bon'}`; l.querySelector('.rt-n').hidden = !pb; } garde(); compte(); };
     let force = false; const f = $('#rt-f');
     if ($('#rt-fo')) $('#rt-fo').onclick = () => { force = true; $('#rt-r').hidden = false; f.raison.required = true; const b = $('#rt-ok'); b.disabled = false; b.textContent = `${o ? 'Ouvrir' : 'Fermer'} sans finir la liste`; $('#rt-fo').remove(); f.raison.focus(); };
-    if ($('#rt-pl')) $('#rt-pl').onclick = () => { if (!essai) rap = Date.now() + 9e5; L = null; bloquer(false); suivre(); };
+    $('#rt-pl').onclick = () => { L = null; bloquer(false); suivre(); };
     f.onsubmit = async e => { e.preventDefault(); const b = $('#rt-ok'); b.disabled = true; $('#rt-m').textContent = '';
       try { await api('routine', { app: APP, boutique: L.boutique, moment: L.moment, nom: f.nom.value, motdepasse: f.mdp.value, points: R, essai, force, raison: f.raison.value }); if (essai) { dire('Essai terminé : rien n’a été enregistré.'); L = null; bloquer(false); return suivre(); } garder(cle(), ''); dire(sem ? 'Contrôle du stock enregistré.' : o ? 'Liste d’ouverture enregistrée. Bon service !' : 'Liste de fermeture enregistrée.'); etat = sem ? { ...etat, semaine: false } : { ...etat, moment: '', ferme: !o }; L = null; bloquer(false); suivre(); relire(); }
       catch (x) { $('#rt-m').textContent = x.message; b.disabled = false; } };
@@ -46,9 +46,8 @@ window.MBR = (() => {
     const e = etat; if (!e) { bloquer(false); B.hidden = true; return; }
     if (e.ferme) { B.hidden = true; if (lire('rt-rouvert') === btq + e.date) return bloquer(false); return ferme(); }
     if (!Z.hidden) bloquer(false);
-    /* at the counter the opening list never blocks the app any more: « Routines salle » opens it (owner, 30 Dec 2026: « do not force ouverture caisse, just on demand ») */
-    if (e.moment === 'ouverture' && APP !== 'caisse') return ouvrir('ouverture');
-    if (e.moment === 'fermeture' && e.plein && Date.now() > rap && !$('#dlg')?.open && !(window.mbOccupe && window.mbOccupe())) return ouvrir('fermeture'); /* never over an order being typed */
+    /* no list ever opens by itself, in the kitchen or at the counter, opening or closing: the « Routines » button and the closing strip open it
+       (owner, 30 Dec 2026: « do not force ouverture caisse, just on demand », then « disable forcing kitchen app opening and closing ») */
     B.hidden = e.moment !== 'fermeture' && !e.semaine; if (e.semaine && !B.hidden) { B.innerHTML = '<span>Stock de la semaine à vérifier</span><button type="button" class="b plein">Commencer</button>'; B.querySelector('button').onclick = () => ouvrir('semaine'); } else if (!B.hidden) { B.innerHTML = `<span>${e.reste ? `Fermeture dans ${e.reste} min` : 'Liste de fermeture à terminer'}</span><button type="button" class="b plein">Commencer la liste</button>`; B.querySelector('button').onclick = () => ouvrir('fermeture'); }
   }
   /** Called at every refresh of the app. D = the server's answer, b = the shop on screen ('' = both: no list), maj = refresh now */
@@ -70,6 +69,8 @@ window.MBR = (() => {
   /* never over the counter's bottom basket bar (phones and small tablets): sit just above it */
   function place() { const x = document.getElementById('barre'), r = x && x.offsetParent !== null ? x.getBoundingClientRect() : null; P.style.bottom = r && r.height && r.top < innerHeight ? `${Math.round(innerHeight - r.top + 10)}px` : ''; }
   addEventListener('resize', () => { if (!P.hidden) place(); });
+  /* the counter's orders table keeps a place for it in its foot; the page calls this each time it redraws */
+  const ranger = () => { const z = document.getElementById('tb-rt'), d = z || document.body; if (P.parentNode !== d) d.append(P); P.classList.toggle('pied', !!z); };
   const jourTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
   const etatTxt = r => r.force ? `<span class="ko">Passée sans finir</span>` : r.problemes ? `<span class="ko">${r.problemes} problème${r.problemes > 1 ? 's' : ''}</span>` : `<span class="ok">✓ ${r.faits}/${r.total}</span>`;
   let H = null;
@@ -108,5 +109,5 @@ window.MBR = (() => {
   const bouton = () => !btq || !etat?.date ? '' : `<h3>Ouverture et fermeture</h3><p>${etat.ferme ? '' : `<button type="button" class="b contour" data-rt-fermer>Fermer ${NOM}</button> `}<button type="button" class="b contour" data-rt-essai="ouverture">Essayer la liste d’ouverture</button> <button type="button" class="b contour" data-rt-essai="fermeture">Essayer la liste de fermeture</button>${APP === 'cuisine' ? ' <button type="button" class="b contour" data-rt-essai="semaine">Essayer le stock de la semaine</button>' : ''}</p><p class="aide">Un essai n’enregistre rien et n’envoie rien.</p>`;
   document.addEventListener('click', e => { if (e.target.closest('[data-rt-fermer]')) { window.MB.fermer(); ouvrir('fermeture'); } const t = e.target.closest('[data-rt-essai]'); if (t) { window.MB.fermer(); ouvrir(t.dataset.rtEssai, true); } });
   const partir = () => { L = null; etat = null; bloquer(false); B.hidden = true; P.hidden = true; };
-  return { voir, bouton, partir };
+  return { voir, bouton, partir, ranger };
 })();
