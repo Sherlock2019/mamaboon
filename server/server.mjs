@@ -852,6 +852,8 @@ async function route(req, res, u) {
     try { o.paiement = await FOURNISSEURS[o.methode].creer(o, s); journal(o, 'Page de paiement créée : ' + o.methode); ecrireCmd(o); return envoyer({ id: o.id, url: o.paiement.url }, 201); }
     catch (e) { console.error(o.id, o.methode, e.detail || e.message); o.statut = 'annulee'; journal(o, 'Échec création paiement : ' + (e.detail || e.message)); ecrireCmd(o); throw e; }
   }
+  if (m === 'POST' && (r = p.match(/^\/api\/orders\/([^/]+)\/imprimer$/))) { memeSite(req); limite('impb' + ip, 40, 6e5); const b = await lireJson(req), o = lireCmd(r[1]);
+    if (typeof b.k !== 'string' || !egal(b.k, o.jeton)) throw new Err(404, 'Commande introuvable'); return envoyer({ ok: true, impression: CUISINE.imprimerBorne(o.id) }); }
   if (m === 'GET' && (r = p.match(/^\/api\/orders\/([^/]+)$/))) {
     limite('lire' + ip, 240, 6e5);
     let o = lireCmd(r[1]); if (!egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');

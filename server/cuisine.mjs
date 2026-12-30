@@ -341,5 +341,11 @@ export function creerCuisine(C) {
       if (b.action) ({ s, fichier } = await IMP.admin(b, s)); else { for (const k of Object.keys(BOUTIQUES)) { if (b[k] === undefined && !OFFICIELLES.includes(k)) { if (s.cuisine?.mails?.[k]) mails[k] = s.cuisine.mails[k]; continue; } const e = texte(b[k], 120, 'E-mail ' + BOUTIQUES[k].nom).toLowerCase(); if (!EMAIL.test(e)) throw new Err(400, `E-mail ${BOUTIQUES[k].nom} invalide.`); mails[k] = e; } s = sauver(x => { x.cuisine = { ...(x.cuisine || {}), mails }; }); } }
     return envoyer({ ...(fichier ? { fichier } : {}), imprimantes: IMP.vueAdmin(s), cuisine: adresseCuisine(BASE), caisse: adresseCaisse(BASE), mails: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, mailBoutique(s, k)])) });
   }
-  return { route, routeAdmin, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
+  /** « Imprimer mon ticket » on the kiosk (owner, 30 Dec 2026): the caller has checked the secret key of the order. Orders of the kiosk only, for three hours, three times at most: nobody empties the paper roll */
+  const imprimerBorne = id => { if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.'); const o = lireCmd(id);
+    if (o.source !== 'kiosque' || !o.num || o.statut === 'annulee' || Date.now() - Date.parse(o.creeLe) > 3 * 36e5) throw new Err(400, 'Ce ticket ne s’imprime plus ici. Demandez à la caisse.');
+    if ((o.journal || []).filter(x => /^Impression : ticket client.* depuis la borne$/.test(x.texte)).length >= 3) throw new Err(429, 'Ce ticket a déjà été imprimé. Demandez à la caisse.');
+    const s = reglages(); let r; try { r = IMP.imprimer(papier(o), 'client', s, true); } catch (e) { if (e instanceof Err) throw new Err(400, 'L’imprimante n’est pas prête. Demandez à la caisse.'); throw e; }
+    noterImpression(o, `Impression : ticket client${r === 'duplicata' ? ', DUPLICATA' : ''} depuis la borne`); return r; };
+  return { route, routeAdmin, imprimerBorne, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
 }
