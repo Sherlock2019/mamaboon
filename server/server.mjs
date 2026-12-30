@@ -409,7 +409,7 @@ async function comptes(s) {
 const peut = (u, sec) => !!u && (u.role === 'admin' || (u.sections || []).includes(sec));
 const peutUn = (u, l) => l.some(x => peut(u, x));
 const THEMES_OS = ['pro', 'robot', 'mama']; /* look of the admin, « Boon OS », each account its own (owner, 30 Dec 2026) */
-const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut, boutique: boutiqueDe(u), os: THEMES_OS.includes(u.os) ? u.os : 'pro' });
+const vueU = u => ({ id: u.id, nom: u.nom, role: u.role, sections: u.role === 'admin' ? SECTIONS : u.sections || [], actif: u.actif !== false, defaut: !!u.defaut, boutique: boutiqueDe(u), os: THEMES_OS.includes(u.os) ? u.os : 'pro', langue: ['fr', 'en'].includes(u.langue) ? u.langue : '' });
 /* a store manager = a user tied to one shop (owner, 5 Dec 2026): sees and changes only that shop's team, counts, losses, requests and sales */
 const estBtq = b => Object.hasOwn(JOURS, b || ''), boutiqueDe = u => u && u.role !== 'admin' && estBtq(u.boutique) ? u.boutique : '';
 const btqChoix = (v, role, avant = '') => role === 'admin' ? '' : typeof v === 'string' ? (estBtq(v) ? v : '') : avant;
@@ -962,6 +962,7 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/v2/point') { const b = await lireJson(req); return envoyer(ENS.etat(sauver(x => ENS.ecrirePoint(x, b.boutique, b, Err)), BOUTIQUES)); }
     if (m === 'POST' && p === '/api/admin/v2/groupes') return envoyer({ ok: true, reglages: GROUPES.regler(await lireJson(req)) });
     if (p.startsWith('/api/admin/v2/') && await V2.routeAdmin(req, res, u, s, envoyer)) return;
+    if (m === 'POST' && p === '/api/admin/moi/langue') { const b = await lireJson(req); if (!['fr', 'en'].includes(b.langue)) throw new Err(400, 'Langue inconnue.'); sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === moi.id ? { ...u, langue: b.langue } : u); }); return envoyer({ langue: b.langue }); }
     if (m === 'POST' && p === '/api/admin/moi/theme') { const b = await lireJson(req); if (!THEMES_OS.includes(b.os)) throw new Err(400, 'Thème inconnu.'); sauver(x => { x.utilisateurs = x.utilisateurs.map(u => u.id === moi.id ? { ...u, os: b.os } : u); }); return envoyer({ os: b.os }); }
     /* own account: change one's password (clears the "default password" flag) */
     if (m === 'POST' && p === '/api/admin/moi/motdepasse') {
