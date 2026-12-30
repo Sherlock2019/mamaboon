@@ -1,6 +1,6 @@
 /* Shared by the kitchen app and the counter app: sign-in, server calls, sound, screen kept on, install. */
 window.MB = (() => {
-  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], APP = document.body.dataset.app, NOM = { cuisine: 'Cuisine', caisse: 'Caisse' }[APP];
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], APP = document.body.dataset.app, NOM = { cuisine: 'Cuisine', caisse: 'Caisse', tickets: 'Tickets' }[APP];
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), euro = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
   const lire = k => { try { return localStorage.getItem('mb-' + APP + '-' + k) || ''; } catch { return ''; } }, garder = (k, v) => { try { localStorage.setItem('mb-' + APP + '-' + k, v); } catch { /* private mode */ } };
   async function api(chemin, corps) {
@@ -46,7 +46,7 @@ window.MB = (() => {
   /* new release = the app updates itself (owner, 20 Dec 2026: the counter still showed a removed field). The apps stay open all day, so every 2 minutes
      they compare their own files with the server's; when one changed they reload, but only when nothing is being typed: no dialog open and an empty
      basket at the counter (window.mbOccupe, set by the page) */
-  { const F = ['/js/tablette.js', '/js/routines.js', '/js/' + (/cuisine/.test(location.pathname) ? 'cuisine' : 'caisse') + '.js', '/css/tablette.css'];
+  { const F = ['/js/tablette.js', '/js/routines.js', '/js/' + (APP === 'tickets' ? 'tickets' : /cuisine/.test(location.pathname) ? 'cuisine' : 'caisse') + '.js', '/css/tablette.css'];
     const sig = () => Promise.all(F.map(u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : ''))).then(l => l.join('|'));
     let vu = '', neuf = false; sig().then(s => { vu = s; }).catch(() => {});
     setInterval(async () => { try { if (!neuf) { const s = await sig(); if (vu && s && !s.split('|').includes('') && s !== vu) neuf = true; else if (!vu) vu = s; }

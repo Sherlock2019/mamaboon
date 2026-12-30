@@ -1,10 +1,11 @@
 /* MamaBoon admin › Apps (own section after Site web; owner, 30 Dec 2026, was on top of « Site »): the team's apps and their download links (owner, 27 Dec 2026: « add in site the list of apps, kitchen, pos, kiosk, pick up, and
    their link to download »). The Android files are made by android/build.sh, the same list is on applis.html. */
 window.mbAdminApplis = (() => {
-  const ip = (/([\d-]+\.sslip\.io)$/.exec(location.hostname) || [])[1], adr = (n, page) => ip ? `https://${n}.mamaboon.${ip}${page === '/' ? '/' : page}` : location.origin + ({ pos: '/caisse.html', kitchen: '/cuisine.html', kiosk: '/index.html?kiosque=1', pickup: '/retrait.html' })[n];
+  const ip = (/([\d-]+\.sslip\.io)$/.exec(location.hostname) || [])[1], adr = (n, page) => ip ? `https://${n}.mamaboon.${ip}${page === '/' ? '/' : page}` : location.origin + (page !== '/' ? page : { pos: '/caisse.html', kitchen: '/cuisine.html', kiosk: '/index.html?kiosque=1', pickup: '/retrait.html' }[n]);
   const L = [
     ['Cuisine', 'cuisine', 'kitchen', '/', 'Pour la cuisine : recevoir et préparer toutes les commandes. Imprime les tickets.', '/assets/cuisine-192.png'],
     ['Caisse', 'caisse', 'pos', '/', 'Pour le comptoir : prendre les commandes au restaurant. Imprime les tickets.', '/assets/caisse-192.png'],
+    ['Tickets', 'tickets', 'pos', '/tickets.html', 'L’imprimante à tickets du comptoir : chaque commande sort à l’écran, avec le nom, le téléphone, la date et l’heure. Imprime aussi sur papier.', '/assets/tickets-192.png'],
     ['Borne', 'borne', 'kiosk', '/', 'Pour les clients, en boutique : commander seul sur une tablette.', '/assets/borne-192.png'],
     ['Retrait', 'retrait', 'pickup', '/retrait.html', 'Écran tourné vers les clients : les commandes en préparation et prêtes.', '/assets/retrait-192.png']];
   const css = '#apl .apl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:14px 0}#apl .apl-a{border:1px solid #d9e2cf;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}#apl .apl-a h3{display:flex;align-items:center;gap:10px;margin:0}#apl .apl-a img{border-radius:12px}#apl .apl-a p{margin:0}#apl .apl-a .aide{flex:1}#apl .apl-a .btn{display:block;text-align:center}#apl .apl-b .lien{padding:0}#apl .apl-b{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#apl .apl-q{display:flex;gap:16px;align-items:center;flex-wrap:wrap}#apl .apl-q>div:first-child{width:128px;flex:none}#apl .apl-q svg{width:128px;height:128px;display:block}#apl .apl-q>div:last-child{flex:1;min-width:230px}';

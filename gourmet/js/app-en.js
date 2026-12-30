@@ -4,6 +4,7 @@
    Dish and section names come from the website's own English menu (catalogue.js + en.js), never a second list. */
 window.MB_EN = (() => {
   const U = {
+    'Tickets': 'Tickets', 'Prêt à imprimer': 'Ready to print', 'La prochaine commande sortira ici.': 'The next order will come out here.', 'Voir un ticket d’exemple': 'See a sample ticket', 'Imprimer sur papier': 'Print on paper', 'Rejouer': 'Play again', 'Appeler': 'Call', 'Exemple': 'Sample', 'Essai': 'Test', 'Commandée le': 'Ordered on', 'Pas de téléphone': 'No phone number', 'Aucune commande en ce moment.': 'No orders right now.', 'Sonner à chaque nouvelle commande': 'Ring for each new order', 'Le ticket papier sort tout seul quand une imprimante est réglée pour la boutique.': 'The paper ticket comes out by itself when a printer is set for the shop.',
     'Caissier': 'Cashier', 'Cuisine': 'Kitchen', 'Caisse': 'Counter', 'Site': 'Website', 'Boutique': 'Shop', 'Les deux boutiques': 'Both shops', 'Quelle boutique ?': 'Which shop?', 'Cette tablette affichera seulement ses commandes.': 'This tablet will show only its orders.',
     'Commandes en ligne': 'Online orders', 'Nouvelle commande': 'New order', 'Commandes': 'Orders', 'Commande': 'Order', 'Réglages': 'Settings',
     'Installer l’appli': 'Install the app', 'Installer l’application': 'Install the app', 'Installer la version simple': 'Install the simple version',

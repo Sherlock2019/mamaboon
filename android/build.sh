@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds and signs the four Android apps, without Gradle: aapt2, javac, d8, apksigner.
-#   bash android/build.sh                  -> gourmet/applis/MamaBoon-{Caisse,Cuisine,Borne,Retrait}.apk
+# Builds and signs the five Android apps, without Gradle: aapt2, javac, d8, apksigner.
+#   bash android/build.sh                  -> gourmet/applis/MamaBoon-{Caisse,Cuisine,Tickets,Borne,Retrait}.apk
 #   bash android/build.sh borne retrait    -> only these
 # The signing key is in ~/.mamaboon-android (never in the repo). Keep a copy: without it, installed apps cannot be updated.
 # New app version: raise VERSION. Page changes need no new app, the app shows the live site.
@@ -35,9 +35,10 @@ EOF
   "$BT/aapt2" dump badging "$SORTIE/MamaBoon-${2#MamaBoon }.apk" | grep -E "^package|^application-label:|launchable"
 }
 ECRANS="${MB_ECRANS:-mamaboon.${DOMAINE#fr.com.}}" # kiosk.… and pickup.…
-for a in ${@:-caisse cuisine borne retrait}; do case "$a" in
+for a in ${@:-caisse cuisine tickets borne retrait}; do case "$a" in
   caisse) construire caisse "MamaBoon Caisse" "new-mamaboon-pos.$DOMAINE" /admin.html false;;
   cuisine) construire cuisine "MamaBoon Cuisine" "new-mamaboon-kitchenapp-v3.$DOMAINE" /admin.html false;;
+  tickets) construire tickets "MamaBoon Tickets" "new-mamaboon-pos.$DOMAINE" /tickets.html false;;
   borne) construire borne "MamaBoon Borne" "kiosk.$ECRANS" / true;;
   retrait) construire retrait "MamaBoon Retrait" "pickup.$ECRANS" /retrait.html true;;
   *) echo "unknown app: $a"; exit 1;; esac; done
