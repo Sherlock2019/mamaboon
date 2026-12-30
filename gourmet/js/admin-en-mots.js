@@ -5670,7 +5670,6 @@ window.MB_ADMIN_MOTS = [
 ["La caisse refuse déjà une commande non payée, sauf sur facture, et une seconde remise. Elle ne bloque pas encore une commande qui n’est pas « Prête » : l’équipe le vérifie.","The counter already refuses an unpaid order, except on invoice, and a second handover. It does not block an order that is not “Ready” yet: the team checks it."],
 ["Ticket perdu · Téléphone et date","Lost ticket · Phone and date"],
 ["Retrouver une commande passée, même quand le service est clôturé.","Find a past order, even when the service is closed."],
-["Aujourd’hui : dans la caisse, ouvrez la commande du jour et touchez « Réimprimer ». La recherche par téléphone arrive.","Today: in the counter app, open today’s order and tap “Print again”. The search by phone is coming."],
 ["Ticket","Ticket"],
 ["Date et heure","Date and time"],
 ["Total","Total"],

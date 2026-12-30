@@ -38,8 +38,6 @@ window.mbAdminFlux = ({ $ }) => {
   const images = l => `<ol class="wf-p">${l.map(([c, d, qui, quoi, x], i) => `<li class="wf-b ${c}"><span class="wf-n" data-brut>${i + 1}</span><svg class="wf-img" viewBox="0 0 120 100" aria-hidden="true" data-brut>${DES[d]}</svg><div><em>${qui}</em><b><span>${quoi}</span></b><p>${x}</p></div></li>`).join('')}</ol>`;
   const oui = x => x ? 'OUI' : 'NON', q = (c, question, arret, titre, texte) => `<div class="wf-d"><div class="wf-b ${c}"><b><span>${question}</span></b></div><div class="wf-o"><span>${oui(arret)}</span></div><div class="wf-b gr"><b><span>${titre}</span></b><p>${texte}</p></div></div><div class="wf-e"><span>${oui(!arret)}</span></div>`;
   const liste = l => `<ul class="wf-k">${l.map(([a, x]) => `<li><b>${a}</b>${x}</li>`).join('')}</ul>`, note = x => `<p class="wf-note">${x}</p>`;
-  /* « Retrouver un ticket » is live in the counter app: false = pages 7 and 8 say « À venir » */
-  const RETROUVER = false, bientot = RETROUVER ? '' : 'Aujourd’hui : dans la caisse, ouvrez la commande du jour et touchez « Réimprimer ». La recherche par téléphone arrive.';
   const P = [
     ['circuit', 'Circuit', 'Du panier à la remise', 'Le chemin de chaque commande, quelle que soit l’appli qui la prend.', suite([
       [b('bl', 'tel', 'Site web'), b('vi', 'pos', 'Caisse POS'), b('ja', 'borne', 'Borne'), b('ro', 'bout', 'Plateformes', '', 'Uber Eats et Deliveroo n’arrivent pas encore ici.')],
@@ -65,14 +63,14 @@ window.mbAdminFlux = ({ $ }) => {
       [b('tu', 'scan', 'Pickup contrôle le groupe et le coursier', 'Scanner GO-001, puis S003, S004 et S005. Si un sac manque, suspendre la remise.', 'Aujourd’hui : ce contrôle se fait à la caisse, onglet Groupes.')],
       [b('li', 'stat', 'Confirmer la livraison et répartir le coût de la course dans Boon Brain.')]], true) + note('Si Uber Eats ou Deliveroo fournit le coursier, ne pas réserver une seconde course.')],
     ['recherche', 'Recherche', 'Ticket perdu · Téléphone et date', 'Retrouver une commande passée, même quand le service est clôturé.', suite([
-      [b('bl', 'loupe', 'Retrouver un ticket', 'Saisir le téléphone du client et la date de commande.', bientot)]], true) + lien(1, 1, true)
+      [b('bl', 'loupe', 'Retrouver un ticket', 'Saisir le téléphone du client et la date de commande.')]], true) + lien(1, 1, true)
       + q('bl', 'Commande trouvée ?', 0, 'Vérifier les critères', 'Contrôler le téléphone, la date et la boutique, puis chercher à nouveau.')
       + suite([[b('vi', 'tk', 'Sélectionner la commande', 'Faire confirmer l’heure et un plat commandé, puis ouvrir la fiche.')], [b('ve', 'cb', 'Quel est le statut du paiement ?')],
         [b('me', 'ok', 'Payé', 'Le solde est nul.'), b('ja', 'cb', 'Partiel ou impayé', 'Afficher le solde.'), b('ro', 'non', 'Incertain', 'Vérifier le paiement. Suspendre la demande : aucune copie.')]], true) + lien(3, 1, true, 2)
       + suite([[b('bl', 'tk', 'Payé, partiel ou impayé : choisir le document existant')], [b('bl', 'ok', 'Confirmer le duplicata', 'Choisir le motif et vérifier le destinataire.')], [b('li', 'imp', 'Réimprimer et journaliser', 'Une seule copie sort. La demande est enregistrée.')]], true)
       + '<h4>Exemple</h4>' + `<div class="wf-b" style="background:#edf1ec"><table class="wf-x"><thead><tr><th>Ticket</th><th class="t">Date et heure</th><th>Total</th><th>Réglé</th><th>Solde</th><th>Statut</th></tr></thead><tbody><tr class="oui"><td data-brut>S003</td><td class="t" data-brut>30/12/2026 12:15</td><td data-brut>24,30 €</td><td data-brut>24,30 €</td><td data-brut>0,00 €</td><td>Payé</td></tr><tr><td data-brut>S018</td><td class="t" data-brut>30/12/2026 12:45</td><td data-brut>18,90 €</td><td data-brut>0,00 €</td><td data-brut>18,90 €</td><td>À régler</td></tr></tbody></table><p>Exemple fictif : même téléphone, deux tickets. Ouvrir la fiche avant d’imprimer.</p></div>` + note('Sans téléphone : chercher par numéro de ticket, par référence ou avec le QR code.')],
     ['reimprimer', 'Réimprimer', 'Réimprimer sans doublon', 'Donner une copie sans toucher à la vente.', suite([
-      [b('ve', 'pos', 'POS / Réimprimer', 'Un employé habilité vérifie la référence et la date, puis choisit le document d’origine.', bientot)],
+      [b('ve', 'pos', 'POS / Réimprimer', 'Un employé habilité vérifie la référence et la date, puis choisit le document d’origine.')],
       [b('or', 'chef', 'Bon de commande ou de cuisine', 'Reprendre le bon d’origine et son numéro. La copie de cuisine porte « COPIE · NE PAS RELANCER ».'), b('bl', 'tk', 'Ticket de caisse ou facture', 'Garder le numéro et les montants d’origine. Ajouter « DUPLICATA ». Ne pas solder le ticket.', 'Aujourd’hui : ces deux documents sortent de votre caisse enregistreuse, pas d’ici.')],
       [b('ve', '', 'Impression en cours ou résultat incertain ?')],
       [b('ro', 'non', 'Oui · Suspendre la réimpression', 'Vérifier le papier, la file et la sortie du ticket. Reprendre le contrôle après correction.'), b('me', 'imp', 'Non · Imprimer une copie', 'Choisir le motif et l’imprimante. Le serveur bloque les demandes en double.')],

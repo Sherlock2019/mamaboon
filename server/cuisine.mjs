@@ -2,6 +2,7 @@
 // E-mails: the customer gets a confirmation when the order is firm (paid, or to pay at the shop) and a message when it is cancelled; the shop gets a copy
 // with the customer's details. What was sent is kept in DATA/mails/<order>.json, apart from the order, so nothing is sent twice.
 // Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
+import { creerRetrouver } from './retrouver.mjs';
 import { lettreDe, OFFICIELLES } from './enseigne.mjs';
 import { partsMixte } from './v2.mjs';
 import * as CODES from './codes.mjs';
@@ -268,6 +269,7 @@ export function creerCuisine(C) {
     ecrireCmd(o); return [o, false];
   }
 
+  const RETROUVER = creerRetrouver({ Err, DATA, BOUTIQUES, toutes, lireCmd, ecrire, reglages, limite, lireJson, texte, peut, boutiqueDe, retour, IMP, paris, vue, papier, nomCourt, MOYENS });
   let GROUPES_ = null;
   const occupe = new Set();
   async function route(req, u, s, ip, envoyer) {
@@ -312,6 +314,7 @@ export function creerCuisine(C) {
     if (m === 'GET' && p === '/api/cuisine/carte') { const l = enVente(s).filter(x => x.id !== AJOUT.id), ici = paris();
       return envoyer({ restes: Object.fromEntries(Object.keys(BOUTIQUES).map(k => [k, STOCK.restes(s, k)])), menus: menusCaisse(s), prix: Object.fromEntries(Object.keys(s.tarifs || {}).filter(k => Object.hasOwn(BOUTIQUES, k)).map(k => [k, Object.fromEntries(['place', 'retrait'].map(md => [md, Object.fromEntries(produits(s, k, md).filter(x => !x.masque && x.prix > 0).map(x => [x.id, Math.round(x.prix * 100)]))]))])), groupes: [...(o => o.length ? [{ k: 'lm', nom: 'Last Minute', plats: o.map(x => { const y = l.find(z => z.id === x.plat); return { id: x.id, nom: `${x.nom} −${String(x.bps / 100).replace('.', ',')} %`, desc: `${x.boutiqueNom}, ${x.reste} portion${x.reste > 1 ? 's' : ''}, au lieu de ${euros(x.ref)}`, indispo: [...Object.keys(BOUTIQUES).filter(k => k !== x.boutique), ...(x.reste && x.retrait ? [] : [x.boutique])], format: '', cents: x.cents, photo: y ? photoV3(y, s) : '' }; }) }] : [])(C.PROMO().offres(u.searchParams.get('b') || '')), ...GROUPES.map(([k, nom]) => ({ k, nom, plats: l.filter(x => x.rayon === 'trattoria' && x.sous === k).map(x => ({ id: x.id, nom: x.nom, desc: x.desc || '', indispo: absent([x.id], s), format: x.format || '', cents: Math.round(x.prix * 100), photo: photoV3(x, s) })) })).filter(g => g.plats.length)] }); }
     if (m === 'POST' && p === '/api/cuisine/caisse') { const b = await lireJson(req), bt = bq || b.boutique; if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); const [o, deja] = commandeCaisse(b, s, bt, moi); return envoyer({ ...vue(o), deja }, deja ? 200 : 201); }
+    if (p.startsWith('/api/cuisine/tickets/')) return RETROUVER.route(req, u, moi, envoyer);
     /* tickets sent to the printer, and those that never came out (owner, 30 Dec 2026: « be able to reprint if something goes wrong ») */
     if (p === '/api/cuisine/impressions') { if (m !== 'POST') { const v = u.searchParams.get('b'); return envoyer({ liste: IMP.liste(bq || (Object.hasOwn(BOUTIQUES, v || '') ? v : '')) }); }
       limite('cuimr' + moi.id, 300, 36e5); const b = await lireJson(req), j = IMP.trouver(String(b.id || '')); if (!j || bq && j.boutique !== bq) throw new Err(404, 'Ticket introuvable.');
