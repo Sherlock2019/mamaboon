@@ -10,7 +10,7 @@ import { RECEPTIONS, STATUTS } from './codes.mjs';
 /* the same barcode as on the screen: beside this file on the server, in gourmet/js here */
 await import(fs.existsSync(new URL('./code128.js', import.meta.url)) ? './code128.js' : '../gourmet/js/code128.js');
 
-const PRIVEE = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/, PERIME = 6 * 36e5;
+const PRIVEE = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/, PERIME = 6 * 36e5, JOUR = 24 * 36e5, GARDES = 1500;
 export const ipOk = ip => PRIVEE.test(ip) && ip.split('.').every(x => +x < 256);
 
 /* PC858 characters; Vietnamese and other letters lose their accents, the rest becomes « ? » */
@@ -35,8 +35,15 @@ export function creerImpression(C) {
   const F = path.join(DATA, 'impressions.json'), lire = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')); } catch { return { jobs: [], vu: {} }; } };
   const euros = c => (c / 100).toFixed(2).replace('.', ',') + ' €', conf = (s, b) => ({ actif: false, ip: '', port: 9100, large: 48, copies: 1, ...(s.imprimantes?.[b] || {}) });
 
+  /* a copy says so, with its time: the kitchen does not cook twice, the customer does not pay twice (owner, 30 Dec 2026) */
+  const copie = (v, cuisine = false) => v.duplicata ? [['DUPLICATA', { g: 1, c: 1 }], ['Réimprimé le ' + new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ''), { c: 1 }], ...(cuisine ? [['COPIE - NE PAS RELANCER', { c: 1, b: 1 }]] : []), ['-']] : [];
+  /* the bill: each line with its price. Not a receipt: the certified till stays the official one */
+  const addition = (v, large) => escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ...copie(v), [marque(), { c: 1, b: 1 }], [v.boutiqueNom, { c: 1 }], ['ADDITION', { g: 1, c: 1 }], ...(v.num ? [['N° ' + v.num, { b: 1, c: 1 }]] : []), [v.id, { c: 1 }], [`${v.date.split('-').reverse().join('/')} ${v.heure || ''}`.trim(), { c: 1 }], ['-'],
+    ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { d: euros(l.cents * l.q) }]), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' %', { d: '-' + euros(v.remise.cents) }]] : []), ...(v.remiseGroupe ? [['Remise de groupe', { d: '-' + euros(v.remiseGroupe.cents) }]] : []), ...(v.frais ? [['Livraison', { d: euros(v.frais) }]] : []), ['TOTAL', { b: 1, d: euros(v.total) }], [v.paiement.texte, { b: 1 }], ['-'],
+    ...(v.interne ? [['Identifiant', { d: v.interne }]] : []), ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large);
+
   const ticket = (v, type, large) => { const c = v.client, quand = new Date(v.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-    return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ...(v.num ? [['NUMERO ' + v.num, { g: 1, c: 1 }]] : []), ...(v.code ? [[v.code, { c: 1, b: 1 }]] : []), ...(type === 'annule' ? [['ANNULÉE', { g: 1, c: 1 }]] : []), ...(type === 'recue' ? [[v.prixFixe ? 'PAIEMENT À ORGANISER' : 'PRIX DE LIVRAISON À CONFIRMER', { c: 1, b: 1 }]] : []),
+    return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ...copie(v, true), ...(v.num ? [['NUMERO ' + v.num, { g: 1, c: 1 }]] : []), ...(v.code ? [[v.code, { c: 1, b: 1 }]] : []), ...(type === 'annule' ? [['ANNULÉE', { g: 1, c: 1 }]] : []), ...(type === 'recue' ? [[v.prixFixe ? 'PAIEMENT À ORGANISER' : 'PRIX DE LIVRAISON À CONFIRMER', { c: 1, b: 1 }]] : []),
       [v.livraison ? 'LIVRAISON' : v.service === 'place' ? 'SUR PLACE' : v.pos ? 'À EMPORTER' : 'RETRAIT', { g: 1, c: 1 }], [v.heure || '--:--', { g: 1, c: 1 }], [`${quand} - ${v.boutiqueNom}`, { c: 1 }], [v.id, { c: 1 }], ...(v.interne ? [[v.interne, { c: 1 }]] : []), ...(v.creeLe ? [[`Commandée le ${new Date(v.creeLe).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`, { c: 1 }]] : []) /* owner, 30 Dec 2026: date and time of the order */, ['-'],
       ...v.lignes.flatMap(l => [[`${l.q} x ${l.nom}`, { g: 1 }]]), ['-'], ...(v.alcool ? [['ALCOOL : VERIFIER L’AGE (18 ANS)', { b: 1 }], ['-']] : []), ...(v.note ? [['NOTE : ' + v.note, { b: 1 }], ['-']] : []), ...(v.etiquettes.length ? [['Étiquettes : ' + v.etiquettes.join(', ')]] : []),
       [c.nom + (c.societe ? ', ' + c.societe : ''), { b: 1 }], ...(c.tel ? [['Tél. ' + c.tel]] : []), ...(c.adresse ? [[c.adresse]] : []), ...(v.acces ? [['Accès : ' + v.acces]] : []), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' % : -' + euros(v.remise.cents)]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte, { b: 1 }], ...(v.lien ? [[v.lien, { qr: 1, c: 1 }]] : []), ...(v.interne ? [[v.interne, { barre: 1, c: 1 }]] : []), ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
@@ -44,15 +51,28 @@ export function creerImpression(C) {
   /* the customer's paper: no phone, no e-mail, no full name (it is left on the counter) */
   /* same order as the ticket on the screen (owner's model, 30 Dec 2026); an order from before the codes prints without them */
   const ticketClient = (v, large) => { const jour = new Date(v.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }), liv = ['LIV', 'GRP', 'ENT', 'MER'].includes(v.reception);
-    return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), [marque(), { c: 1, b: 1 }], [(v.reception && v.reception !== 'RET' ? RECEPTIONS[v.reception].replace(/^Consommation sur place$/, 'Sur place') : 'Retrait').toUpperCase(), { d: `${jour} ${v.heure || ''}`.trim().toUpperCase() }], ...(v.lien ? [[v.lien, { qr: 1, c: 1 }]] : []), [liv ? 'VOTRE NUMÉRO DE COMMANDE' : 'VOTRE NUMÉRO DE RETRAIT', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
+    return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ...copie(v), [marque(), { c: 1, b: 1 }], [(v.reception && v.reception !== 'RET' ? RECEPTIONS[v.reception].replace(/^Consommation sur place$/, 'Sur place') : 'Retrait').toUpperCase(), { d: `${jour} ${v.heure || ''}`.trim().toUpperCase() }], ...(v.lien ? [[v.lien, { qr: 1, c: 1 }]] : []), [liv ? 'VOTRE NUMÉRO DE COMMANDE' : 'VOTRE NUMÉRO DE RETRAIT', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
       ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { b: 1 }]), ['-'], [v.boutiqueNom.toUpperCase(), { c: 1 }], ...(v.statutPaiement ? [[v.moyenCode === 'FAC' && v.statutPaiement !== 'PAID' ? 'SUR FACTURE' : STATUTS[v.statutPaiement][1].toUpperCase(), { c: 1, b: 1 }]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte], [liv ? 'Gardez ce ticket : ce numéro est celui de votre commande.' : 'Votre numéro s’affiche à l’écran quand votre commande est prête.', { c: 1 }], ['-'],
       ...(v.code ? [['Code équipe', { d: v.code }], ['Identifiant', { d: v.interne }]] : []), [v.id, { c: 1 }], ...(v.interne ? [[v.interne, { barre: 1, c: 1 }]] : []), ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
 
-  const ajouter = (b, cle, commande, data, s, copies = conf(s, b).copies) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false;
-    d.jobs.push({ id: crypto.randomBytes(8).toString('hex'), cle, commande, boutique: b, le: new Date().toISOString(), etat: 'attente', data: Buffer.concat(Array(copies).fill(data)).toString('base64') }); d.jobs = d.jobs.slice(-400); ecrire(F, d); return true; };
-  /** Queue a ticket for an order, once per type (new, to confirm, cancelled, client = the customer's paper once paid). forcer = printed again on request. */
-  const imprimer = (v, type, s, forcer = false) => { const p = conf(s, v.boutique); if (!p.actif || !p.ip) { if (forcer) throw new Err(400, 'Aucune imprimante active pour cette boutique (administration, « Caisse & plateformes »).'); return false; } return ajouter(v.boutique, forcer ? '' : v.id + ':' + type, v.id, type === 'client' ? ticketClient(v, p.large) : ticket(v, type, p.large), s, type === 'client' ? 1 : undefined); };
-  const etat = (b, s) => { const p = conf(s, b), d = lire(), j = d.jobs.filter(x => x.boutique === b), att = j.filter(x => x.etat === 'attente' && Date.now() - Date.parse(x.le) < PERIME), vu = d.vu[b] || null; return { actif: p.actif, vu, enLigne: !!vu && Date.now() - Date.parse(vu) < 6e4, attente: att.length, erreur: att.find(x => x.erreur)?.erreur || '', dernier: j.filter(x => x.etat === 'ok').at(-1)?.fin || null }; };
+  const ajouter = (b, cle, commande, data, s, copies = conf(s, b).copies, plus = {}) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false;
+    d.jobs.push({ ...plus, id: crypto.randomBytes(8).toString('hex'), cle, commande, boutique: b, le: new Date().toISOString(), etat: 'attente', data: Buffer.concat(Array(copies).fill(data)).toString('base64') }); d.jobs = d.jobs.slice(-GARDES); ecrire(F, d); return true; };
+  const typeDe = j => j.type || String(j.cle || '').split(':').at(-1), frais = j => Date.now() - Date.parse(j.le) < PERIME, recent = j => Date.now() - Date.parse(j.le) < JOUR;
+  /** Queue a ticket for an order, once per type (new, to confirm, cancelled, client = the customer's paper once paid, addition = the bill). forcer = printed again on request:
+      a ticket still waiting is sent again, never doubled; one that came out already is marked DUPLICATA. */
+  const imprimer = (v, type, s, forcer = false) => { const p = conf(s, v.boutique); if (!p.actif || !p.ip) { if (forcer) throw new Err(400, 'Aucune imprimante active pour cette boutique (administration, « Caisse & plateformes »).'); return false; }
+    const faire = x => type === 'client' ? ticketClient(x, p.large) : type === 'addition' ? addition(x, p.large) : ticket(x, type, p.large), seul = ['client', 'addition'].includes(type) ? 1 : undefined, plus = { type, num: v.num || '' };
+    if (!forcer) return ajouter(v.boutique, v.id + ':' + type, v.id, faire(v), s, seul, plus);
+    const d = lire(), de = d.jobs.filter(j => j.commande === v.id && typeDe(j) === type), att = de.find(j => j.etat === 'attente' && frais(j));
+    if (att) { if (att.erreur && !(att.parti > Date.now() - 45e3)) { att.data = Buffer.concat(Array(seul || p.copies).fill(faire({ ...v, duplicata: att.duplicata }))).toString('base64'); att.apres = 0; ecrire(F, d); } return 'attente'; } /* no error yet, or handed to the printer a moment ago: leave it */
+    const duplicata = de.some(j => j.etat === 'ok') || !de.length && d.jobs.length >= GARDES && v.creeLe < d.jobs[0].le; let change = false; for (const j of de) if (j.etat === 'attente') { j.etat = 'remplace'; delete j.data; change = true; } if (change) ecrire(F, d);
+    const auto = v.id + ':' + type; ajouter(v.boutique, lire().jobs.some(j => j.cle === auto) ? '' : auto, v.id, faire({ ...v, duplicata }), s, duplicata ? 1 : seul, { ...plus, ...(duplicata ? { duplicata: true } : {}) }); return duplicata ? 'duplicata' : 'imprime'; };
+  /** What was sent to the printer in the last 24 hours, latest first: ok, attente, perdu (too old to come out by itself) */
+  const liste = b => lire().jobs.filter(j => j.commande && j.type && (!b || j.boutique === b) && ['ok', 'attente'].includes(j.etat) && recent(j)).slice(-60).reverse().map(j => ({ id: j.id, commande: j.commande, num: j.num || '', type: j.type, boutique: j.boutique, le: j.le, duplicata: !!j.duplicata, etat: j.etat === 'ok' ? 'ok' : frais(j) ? 'attente' : 'perdu', erreur: j.etat === 'ok' ? '' : j.erreur || '' }));
+  const trouver = id => lire().jobs.find(j => j.id === id && j.commande && j.type) || null;
+  /** staff: this ticket is no longer needed */
+  const abandonner = id => { const d = lire(), j = d.jobs.find(x => x.id === id && x.etat === 'attente'); if (!j) throw new Err(409, 'Ce ticket est déjà sorti.'); j.etat = 'abandonne'; delete j.data; ecrire(F, d); };
+  const etat = (b, s) => { const p = conf(s, b), d = lire(), j = d.jobs.filter(x => x.boutique === b), att = j.filter(x => x.etat === 'attente' && frais(x)), vu = d.vu[b] || null; return { actif: p.actif, vu, enLigne: !!vu && Date.now() - Date.parse(vu) < 6e4, attente: att.length, perdus: j.filter(x => x.etat === 'attente' && x.commande && x.type && !frais(x) && recent(x)).length, erreur: att.find(x => x.erreur)?.erreur || '', dernier: j.filter(x => x.etat === 'ok').at(-1)?.fin || null }; };
 
   /* ── the pont in the shop ── */
   const hache = t => crypto.createHash('sha256').update(t).digest('hex');
@@ -63,11 +83,11 @@ export function creerImpression(C) {
     const d = lire(), maintenant = Date.now();
     if (req.method === 'GET' && u.pathname === '/api/imprimante/suivant') {
       const p = conf(s, b), j = p.actif && p.ip ? d.jobs.find(x => x.boutique === b && x.etat === 'attente' && maintenant - Date.parse(x.le) < PERIME && !(x.apres > maintenant)) : null;
-      if (j) j.apres = maintenant + 45e3; const vu = x => maintenant - Date.parse(d.vu[x] || 0) > 2e4; if (j || vu(b) || appareil && vu(appareil.id)) { d.vu[b] = new Date().toISOString(); if (appareil) d.vu[appareil.id] = d.vu[b]; ecrire(F, d); }
+      if (j) { j.apres = maintenant + 45e3; j.parti = maintenant; } const vu = x => maintenant - Date.parse(d.vu[x] || 0) > 2e4; if (j || vu(b) || appareil && vu(appareil.id)) { d.vu[b] = new Date().toISOString(); if (appareil) d.vu[appareil.id] = d.vu[b]; ecrire(F, d); }
       return envoyer(j ? { id: j.id, ip: p.ip, port: p.port, data: j.data } : { id: '' });
     }
     if (req.method === 'POST' && u.pathname === '/api/imprimante/fait') { const r = await lireJson(req), e = lire(), j = e.jobs.find(x => x.id === r.id && x.boutique === b); if (!j) throw new Err(404, 'Ticket introuvable');
-      if (r.ok === true) { j.etat = 'ok'; j.fin = new Date().toISOString(); delete j.erreur; delete j.data; } else { j.erreur = texte(String(r.erreur || 'injoignable').slice(0, 160), 160, 'Erreur', false); j.apres = Date.now() + 15e3; } ecrire(F, e); return envoyer({ ok: true }); }
+      if (r.ok === true) { j.etat = 'ok'; j.fin = new Date().toISOString(); delete j.erreur; delete j.data; } else { delete j.parti; j.erreur = texte(String(r.erreur || 'injoignable').slice(0, 160), 160, 'Erreur', false); j.apres = Date.now() + 15e3; } ecrire(F, e); return envoyer({ ok: true }); }
     throw new Err(404, 'Introuvable');
   }
 
@@ -140,5 +160,5 @@ while True:
     if (b.action === 'essai') return { s: essayer(bt, s) };
     throw new Err(400, 'Action inconnue.');
   }
-  return { imprimer, etat, route, admin, vueAdmin, tablette, vueTablette };
+  return { imprimer, liste, trouver, abandonner, etat, route, admin, vueAdmin, tablette, vueTablette };
 }

@@ -131,3 +131,5 @@ body.telecharger{height:auto;min-height:100%;overflow:auto;display:block}.telech
 @media(max-width:720px){#scan{order:1;min-width:48px;padding:8px 10px}#scan::after{content:none}}
 /* names of the orders (owner, 30 Dec 2026) */
 .cod{display:inline-flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font:700 15px/1.25 ui-monospace,Menlo,Consolas,monospace;color:#053F2D}.cod i{font-style:normal;font-weight:400;font-size:12.500px;opacity:.75}.cmd>.cod{display:flex;padding:4px 14px 0}.rang .cod i{display:none}.cod-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.tk-p>.cod{display:grid;justify-items:center;margin:6px 0}
+/* printer alert with its button, and the list of the last prints (30 Dec 2026) */
+.imp-al{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px}#pan-i{flex:none}.i-liste i{font-style:normal}.i-liste li[data-etat=perdu]{border-color:var(--rouge)}
