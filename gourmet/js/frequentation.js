@@ -95,7 +95,7 @@
           <span class="v-per" role="group" aria-label="Écran">${Object.entries(LAYOUTS).map(([k, l]) => `<button type="button" data-dev="${k}" aria-pressed="${S.dev === k}">${l.nom}</button>`).join('')}</span>
           <span class="h-legende" aria-hidden="true">moins <i></i> plus de clics</span></div>
         <p class="aide" id="h-statut" aria-live="polite">Chargement de la page…</p>
-        <div class="h-boite" id="h-boite"><iframe id="h-frame" title="Carte des clics de ${esc(S.page)}" src="${esc(S.page)}"></iframe></div></section>
+        <div class="h-boite" id="h-boite"><iframe id="h-frame" name="mb-carte-clics" title="Carte des clics de ${esc(S.page)}" src="${esc(S.page)}"></iframe></div></section>
       <div class="v-grille">
         <section class="carte"><h2>Boutons et liens les plus cliqués</h2>${barres((d.boutons || []).map(x => ({ nom: x.k, n: x.n })), (r, t) => mix('#fec98a', '#c2410c', t))}<p class="aide">Ce que les visiteurs font : commander, ajouter au panier, appeler…</p></section>
         <section class="carte"><h2>Pages</h2>${barres((d.pages || []).map(x => ({ nom: nomPage(x.k), n: x.n, dep: x.dep })), (r, t) => bleu(t), x => `${nbf(x.n)} vues · lue à ${x.dep} %`)}<p class="aide">« Lue à » : jusqu’où les visiteurs descendent dans la page, en moyenne.</p></section>
