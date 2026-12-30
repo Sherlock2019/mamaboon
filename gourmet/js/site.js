@@ -54,6 +54,12 @@
   const enVente = id => !CONFIG.vente || ((MENUS_EQUIPE.find(m => m.id === id) || {}).ids || [id === AJOUT.id ? AJOUT.base : id]).every(x => CONFIG.vendables.includes(x) && !enRupture(x));
   const enRupture = id => ((CONFIG.ruptures || {})[boutique] || []).includes(id); /* sold out today at the chosen shop */
   const vendable = id => !enRupture(id) && (enVente(id) || !!platVente(id));
+  /* the pickup number of the order page as a ticket coming out of the printer (js/ticket.js; owner, 30 Dec 2026). Shown as the plain card when the ticket's files do not come: the number is never missing.
+     The paper comes out at the first view only, not at each change of the order */
+  window.MBRecu = async (z, o) => {
+    if (!z) return; const poser = () => { if (!z.isConnected) return; const l = o.lignes.find(x => typeof PHOTOS_REELLES !== 'undefined' && PHOTOS_REELLES.includes(x.id)); MBTicket.retrait(z, o, { en: LANGUE === 'en', photo: l ? `assets/carte-photo/${l.id}.webp` : '', anime: !window.MBRecu.vu }); window.MBRecu.vu = true; };
+    if (window.MBTicket && window.MBRecu.vu) return poser(); z.style.visibility = 'hidden'; const carte = setTimeout(() => { z.style.visibility = ''; }, 2500);
+    try { if (!window.MBTicket) await new Promise((ok, non) => { const s = document.createElement('script'); s.src = '/js/ticket.js'; s.onload = ok; s.onerror = non; document.head.append(s); }); await MBTicket.pret; poser(); } catch { /* the card */ } clearTimeout(carte); z.style.visibility = ''; };
   const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
   const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
   const params = new URLSearchParams(location.search);
@@ -1727,7 +1733,7 @@
           ${o.methode === 'boutique' && !o.coursier && !o.payee && !annulee ? (o.titreResto ? '<p>Réglez au retrait, en boutique, en Ticket Restaurant.' + (o.acompte ? ' ' + ({ paye: `Acompte de ${euro(o.acompte.cents / 100)} payé par carte : il vous est remboursé dès que vous réglez au retrait.`, rembourse: `Acompte de ${euro(o.acompte.cents / 100)} remboursé sur votre carte.`, a_rembourser: `Acompte de ${euro(o.acompte.cents / 100)} en cours de remboursement.`, garde: `Commande non retirée : l’acompte de ${euro(o.acompte.cents / 100)} est conservé.` }[o.acompte.statut] || `Acompte de ${euro(o.acompte.cents / 100)} par carte à payer pour confirmer la commande.`) : '') + '</p>' : o.mixte ? `<p class="notranslate" translate="no" data-brut>${mxT('À payer au retrait : ', 'To pay on pickup: ')}${o.mixte.map(p => `${euro(p.cents / 100)} ${{ ticket: mxT('en Ticket Restaurant', 'with Ticket Restaurant'), especes: mxT('en espèces', 'in cash'), carte: mxT('par carte', 'by card') }[p.moyen]}`).join(' + ')}.</p>` : '<p>Réglez au retrait, en boutique.</p>') : ''}
           <ul>${o.lignes.map(l => `<li><span>${l.q} × <span>${esc((produit(l.id) || l).nom)}</span></span><b>${euro(l.cents * l.q / 100)}</b></li>`).join('')}${o.remise ? `<li><span><span>Bonus membre</span> ${String(o.remise.pct).replace('.', ',')} %</span><b>−${euro(o.remise.cents / 100)}</b></li>` : ''}${o.remiseGroupe ? `<li><span>${T('Remise de groupe', 'Group discount')}</span><b>−${euro(o.remiseGroupe.cents / 100)}</b></li>` : ''}${o.coursier ? `<li><span>Livraison</span><b>${o.coursier.confirme ? euro(o.frais / 100) : 'à confirmer'}</b></li>` : ''}</ul><p class="total"><span>Total</span><b>${euro(o.total / 100)}</b></p>
           <div class="actions">${ok && !annulee ? '<button class="btn vert" id="imprimer">Imprimer</button>' : '<a class="btn vert" href="panier.html">Panier</a>'}<a class="btn contour-vert" href="index.html">Retour à l’accueil</a></div></div>`;
-        if ($('#imprimer')) $('#imprimer').onclick = () => print();
+        window.MBRecu($('.num-retrait'), o); if ($('#imprimer')) $('#imprimer').onclick = () => print();
         if (!ok && !annulee && essais++ < 40) setTimeout(voir, 4000);
       };
       voir();

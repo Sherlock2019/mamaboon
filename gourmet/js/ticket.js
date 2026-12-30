@@ -1,5 +1,5 @@
 /* The ticket printer (owner's own design, MamaBoon-Tickets.html, 30 Dec 2026): a green and copper printer, the paper comes out step by step.
-   Shared by the home page (js/dernieres.js), the admin preview (js/admin-dernieres.js) and the printer app (js/tickets.js). Styles: css/ticket.css.
+   Shared by the home page (js/dernieres.js), the admin preview (js/admin-dernieres.js) and the printer app (js/tickets.js), and the customer's receipt on the order page (js/site.js, js/v2.js). Styles: css/ticket.css.
    MBTicket.html(paper, { son }) = the markup; MBTicket.imprimer(element) = the animation; MBTicket.court(...) = the short paper of an order. */
 window.MBTicket = (() => {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/ticket.css';
@@ -18,7 +18,7 @@ window.MBTicket = (() => {
     for (let i = 0; i < l; i++) d[i] = ((Math.random() - .5) * .22 + .1 * Math.sin(2 * Math.PI * 850 * i / ctx.sampleRate)) * Math.exp(-4 * i / l);
     for (let j = 0; j < n; j++) { const a = ctx.createBufferSource(); a.buffer = b; a.connect(ctx.destination); a.start(ctx.currentTime + .028 * j + (j >= 11 ? .085 : 0) + (j >= 22 ? .075 : 0)); } }
   document.addEventListener('click', async e => { const b = e.target.closest?.('.tk-son'); if (!b || !window.AudioContext) return; ctx ??= new AudioContext(); await ctx.resume(); actif = !actif;
-    document.querySelectorAll('.tk-son').forEach(x => x.setAttribute('aria-pressed', String(actif))); if (actif) tic(3); else ctx.suspend(); });
+    document.querySelectorAll('.tk-son').forEach(x => x.setAttribute('aria-pressed', String(actif))); if (!actif) ctx.suspend(); else if (b.closest('.tk-recu')) imprimer(b.closest('.tk')); /* the receipt is printed once: with the sound on, print it again */ else tic(3); });
   /** The paper comes out in three goes, the green light blinks. On the slim version it comes out sideways. ecrire: called once the old paper is gone */
   async function imprimer(e, ecrire) {
     const tk = e.closest?.('.tk') || e.querySelector('.tk'), f = tk?.querySelector('.tk-f'); if (!f) return ecrire?.(); const cote = tk.classList.contains('tk-mini');
@@ -26,5 +26,14 @@ window.MBTicket = (() => {
     if (ecrire) { await f.animate([{ transform: 'none', opacity: 1 }, { transform: cote ? 'translateX(26%)' : 'translateY(-26%) rotate(-3deg)', opacity: 0 }], { duration: 240, easing: 'ease-in' }).finished.catch(() => { /* cancelled */ }); ecrire(); }
     tk.classList.add('tk-marche'); tic(31); const pas = (offset, n) => ({ offset, transform: cote ? `translateX(${-n}%)` : `translateY(${n}%)`, easing: 'steps(10,end)' });
     await f.animate([pas(0, 100), pas(.31, 66), pas(.39, 66), pas(.66, 30), pas(.73, 30), pas(.97, 0), pas(1, 0)], { duration: 1070 }).finished.catch(() => { /* cancelled */ }); tk.classList.remove('tk-marche'); }
-  return { html, court, imprimer, pret };
+  /** The customer's receipt (owner, 30 Dec 2026: « give the receipt this new ticket look »): the card .num-retrait of the order page becomes the paper of the printer.
+      Its texts are moved, not written again: number, name, dishes, payment, note. o = the order; en = English page; anime = the paper comes out */
+  function retrait(z, o, { en = false, photo = '', anime = true } = {}) {
+    const de = q => z.querySelector(':scope>' + q), r = document.createElement('div'), jour = o.date ? new Date(o.date + 'T12:00').toLocaleDateString(en ? 'en-GB' : 'fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    r.className = 'tk-recu'; r.innerHTML = html(`<div class="tk-i" data-brut><span>${en ? 'Pickup' : 'Retrait'}</span><span class="tkr-h"></span></div>${photo ? '<img class="tk-img" alt="">' : ''}<div class="tkr-c"></div><div class="tk-o" data-brut>${LIEU}<span class="tk-ville"></span></div><div class="tkr-c tkr-bas"></div><div class="tk-code" aria-hidden="true"></div>`);
+    r.querySelector('.tkr-h').textContent = [jour, o.heure].filter(Boolean).join(' '); r.querySelector('.tk-ville').textContent = o.boutique || '';
+    if (photo) { const i = r.querySelector('.tk-img'); i.onerror = () => i.remove(); i.src = photo; }
+    const [haut, bas] = r.querySelectorAll('.tkr-c'); for (const [c, q, n] of [[haut, 'span', 'tkr-t'], [haut, 'b', 'tkr-n'], [haut, 'strong', 'tkr-nom'], [haut, 'div', 'tkr-l'], [bas, 'em', 'tkr-p'], [bas, 'small', 'tkr-s']]) { const e = de(q); if (e) { e.classList.add(n); c.append(e); } }
+    const s = r.querySelector('.tk-son'); if (en) { s.title = 'Printer sound'; s.setAttribute('aria-label', s.title); } z.replaceWith(r); if (anime) imprimer(r); return r; }
+  return { html, court, imprimer, retrait, pret };
 })();

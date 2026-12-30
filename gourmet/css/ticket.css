@@ -47,3 +47,10 @@
 /* on the home page, instead of the card */
 .dc.dc-tk{min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}.dc-petit .dc.dc-tk{width:min(100%,372px)}
 @media(prefers-reduced-motion:reduce){.tk-marche .tk-led{animation:none}}
+/* the customer's receipt on the order page (owner, 30 Dec 2026); as long as the order, never cut */
+.tk-recu{width:min(100%,370px);margin:18px auto 26px}.tk-recu .tk-f{width:86%}.tk-recu .tk-v{min-height:0}.tk-recu .tk-v::after{left:7%;width:86%}.tk-recu .tk-p{padding:6cqw 5.4cqw 4.4cqw}.tk-recu .tk-m{height:35cqw}.tk-recu .tk-img{height:34cqw;object-position:50% 92%}
+.tkr-c{display:grid;justify-items:center;gap:1.6cqw}.tk-img+.tkr-c{margin-top:3.6cqw}.tkr-t{font:400 max(4.1cqw,14px)/1.3 MBMono,monospace}
+.tkr-c>.tkr-n{font:700 25cqw/1 MBSerif,Georgia,serif;letter-spacing:-.02em;color:#093f2b;white-space:nowrap}.tkr-c>.tkr-nom{font:700 8.4cqw/1.15 MBSerif,Georgia,serif;letter-spacing:-.03em;color:#093f2b;overflow-wrap:anywhere}
+.tkr-c>.tkr-l{display:grid;gap:1.7cqw;width:100%;margin:1.6cqw 0 3.4cqw;border:1px dashed #89958b;border-width:1px 0;padding:3cqw 0;font:600 max(4.3cqw,15px)/1.35 var(--texte,sans-serif);overflow-wrap:anywhere;text-wrap:balance}
+.tkr-bas{margin-top:3cqw}.tkr-c>.tkr-p{padding:5px 18px;border-radius:99px;background:#093f2b;color:#fff;font:700 max(4.2cqw,15px)/1.4 var(--texte,sans-serif)}.tkr-c>.tkr-s{font:500 max(3.8cqw,14px)/1.45 var(--texte,sans-serif);color:#38503f;text-wrap:balance}.tk-recu .tk-o{font-size:max(3.9cqw,14px)}
+@media print{.tk-recu .tk-m{display:none}}
