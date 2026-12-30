@@ -1717,11 +1717,11 @@ body:not([data-alcool=oui]) .cas-alcool{display:none!important}
 
 /* lunch formulas (Jeff, 25 Dec 2026) */.midi-t{margin:22px 0 0;font-size:22px}.f-sel{display:grid;gap:4px;margin:10px 0 0;font-weight:700;min-width:0}.f-sel select{width:100%;min-width:0;min-height:46px;padding:8px 10px;border:2px solid var(--filet);border-radius:12px;background:#fff;color:inherit;font:inherit;text-overflow:ellipsis}.formule.midi .prix{margin-top:14px}
 /* last orders card, home page of computers (js/dernieres.js; owner, 26 Dec 2026) */
-.dc{position:absolute;z-index:4;box-sizing:border-box;min-height:94px;padding:10px 12px;overflow:hidden;border:2px solid #8cc152;border-radius:16px;background:#d3efb2;color:#032F17;box-shadow:0 8px 22px #03321733} /* light green (owner, 30 Dec 2026) */.dc[hidden]{display:none}
-.dc-l{display:flex;align-items:center;gap:12px}.dc img{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover}.dc p{min-width:0;margin:0;font:600 15px/1.3 var(--texte)}.dc p>*{display:block}.dc b{color:#075e45;font:800 17px/1.25 var(--titre)}
+.dc{position:absolute;z-index:4;box-sizing:border-box;min-height:94px;padding:10px 12px;overflow:hidden;border:2px solid var(--lime);border-radius:16px;background:var(--lime);color:#032F17;box-shadow:0 8px 22px #03321733} /* the green of « Commander maintenant » (owner, 30 Dec 2026) */.dc[hidden]{display:none}
+.dc-l{display:flex;align-items:center;gap:12px}.dc img{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover}.dc p{min-width:0;margin:0;font:600 15px/1.3 var(--texte)}.dc p>*{display:block}.dc b{color:#032F17;font:800 17px/1.25 var(--titre)}
 /* bottom left corner, above the snow button (or alone), above the basket bar when it shows */
 .dc-coin{position:fixed;bottom:86px;z-index:42;transition:opacity .3s}body:not(:has(.ng-r)) .dc-coin{bottom:16px}/* down in the corner, also with something in the basket: its bar is on the right (owner, 27 Dec 2026, red box) */.dc-loin{opacity:0;visibility:hidden}
-.dc time{color:#2c5540;font:600 12.500px/1.5 var(--texte);font-variant-numeric:tabular-nums}.dc time[hidden]{display:none}.dc i{font-style:normal}
+.dc time{color:#1c4330;font:600 12.500px/1.5 var(--texte);font-variant-numeric:tabular-nums}.dc time[hidden]{display:none}.dc i{font-style:normal}
 .dc-serre img{width:52px;height:52px}.dc-serre .dc-l{gap:9px}.dc-serre p{font-size:14px}.dc-serre b{font-size:15.500px}@media print{.dc{display:none}}
 /* phones: a slim strip under the radio */
 .dc-bande[hidden]{display:none!important}
