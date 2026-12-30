@@ -208,7 +208,7 @@
     $('#app').innerHTML = `<header><a href="index.html"><img src="/api/logo" width="200" alt="MamaBoon"></a><nav aria-label="Menu">${groupesVisibles().map(([g, l]) => `<button data-o="${l.includes(onglet) ? onglet : l[0]}" class="grp"${l.includes(onglet) ? ' aria-current="page"' : ''}>${g}</button>`).join('')}</nav><span class="moi"><button class="lien" data-o="guide"${onglet === 'guide' ? ' aria-current="page"' : ''}>Mode d’emploi</button><button class="lien" data-o="compte" title="Mon compte">${esc(moi().nom || 'admin')}</button><button class="lien" id="sortir">Se déconnecter</button></span></header>
       <main>${bandeOS()}${sousMenu()}${moi().defaut ? '<p class="v-demo">Vous utilisez le mot de passe par défaut : changez-le dans <button type="button" class="lien" data-o="compte">Mon compte</button>.</p>' : ''}<p id="msg" role="status"></p>${/<\/h1>/.test(contenu) ? contenu.replace(/<\/h1>/, '</h1>' + blocGuide()) : blocGuide() + contenu}</main>`;
     poserOS();
-    $$('[data-o]').forEach(b => { b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
+    $$('button[data-o]').forEach(b => { /* buttons only: a page's own fields may carry data-o too */ b.onclick = () => { onglet = b.dataset.o; menuEd = null; brouillon = null; afficher(); }; });
     /* what sticks under the header needs its real height, on every tab */
     const hE = $('#app>header'), hM = () => document.documentElement.style.setProperty('--haut-entete', hE.offsetHeight + 'px'); hM(); window.mbHautRO?.disconnect(); window.mbHautRO = new ResizeObserver(hM); window.mbHautRO.observe(hE);
     $('#sortir').onclick = async () => { await api('logout', {}); connexion(); };
