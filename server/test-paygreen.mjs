@@ -1,7 +1,7 @@
 // node server/test-paygreen.mjs — PayGreen (bank card + online meal vouchers) against a fake PayGreen server: no real money, no network
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import paygreen from './paygreen.mjs';
 { const f = globalThis.fetch; globalThis.fetch = (u, o = {}) => f(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), connection: 'close' } }); }
-const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbpg-')), PORT = 18970, U = `http://127.0.0.1:${PORT}`, F = 'http://127.0.0.1:18971', SHOP = 'sh_9cc7d137d12f4c7b9d72ef4a279b3d2d', CLE = 'sk_0123456789abcdef';
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbpg-')), PORT = 18970, U = `http://127.0.0.1:${PORT}`, F = 'http://127.0.0.1:18969', SHOP = 'sh_9cc7d137d12f4c7b9d72ef4a279b3d2d', CLE = 'sk_0123456789abcdef';
 let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)?.slice(0, 700)); };
 const E = { po: {}, n: 0, jetons: 0, moyens: ['bank_card', 'conecs', 'swile'] };
 const faux = http.createServer(async (q, r) => {
@@ -11,7 +11,7 @@ const faux = http.createServer(async (q, r) => {
   if (p === '/payment/payment-configs') return rep(['bank_card', 'conecs', 'swile', 'edenred'].map(m => ({ platform: m, status: E.moyens.includes(m) ? 'enabled' : 'pending' })));
   if (p === '/payment/payment-orders' && q.method === 'POST') { const o = JSON.parse(b), id = 'po_' + String(++E.n).padStart(32, '0'); E.po[id] = { ...o, id, status: 'pending', original_amount: o.amount, hosted_payment_url: `${F}/hosted/${id}` }; return rep(E.po[id]); }
   const m = p.match(/^\/payment\/payment-orders\/(po_\w+)$/); if (m && E.po[m[1]]) return rep(E.po[m[1]]); rep({ detail: 'Not found' }, 404);
-}).listen(18971);
+}).listen(18969);
 const srv = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT, MB_DATA: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ZELTY: '0', MB_PAYGREEN_API: F } }); let err = ''; srv.stderr.on('data', x => { err += x; });
 let cookie = '', ip = 0, nc = 0; const post = async (p, b, adm) => { const r = await fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1', 'x-real-ip': '10.1.0.' + (++ip % 250), ...(adm ? { cookie } : {}) }, body: JSON.stringify(b) }); return { s: r.status, b: await r.json().catch(() => ({})), r }; }, A = (p, b) => post('/api/admin/' + p, b, true), get = async p => (await fetch(U + p)).json();
 const cmd = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`)), avis = (ref, plus = {}) => post('/api/pay/paygreen/webhook', { id: 'evt', type: 'payment_order.authorized', data: { id: ref, ...plus } });
