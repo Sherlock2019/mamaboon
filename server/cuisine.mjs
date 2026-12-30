@@ -4,6 +4,7 @@
 // Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
 import { lettreDe, OFFICIELLES } from './enseigne.mjs';
 import { partsMixte } from './v2.mjs';
+import * as CODES from './codes.mjs';
 import { totalDe, pctTxt } from './bonus.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -101,7 +102,9 @@ export function creerCuisine(C) {
   }
   const prevoir = (id, ms, essai = 0) => { clearTimeout(prevus.get(id)); const t = setTimeout(() => traiter(id, essai), ms); t.unref?.(); prevus.set(id, t); };
   /** Called after every order save. */
-  const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages());
+  const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; }
+    /* the payment or the delivery changed: only the operational code follows, and the change is written down */
+    if (o.codes) { const c = CODES.codeDe(o); if (c !== o.codes.code) { journal(o, `Code : ${o.codes.code} → ${c}`); o.codes.code = c; ecrireCmd(o); return; } } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages());
     /* owner, 20 Dec 2026: « have each order print also a pickup ticket after payment »: one paper for the customer (number, first name, dishes), once, as soon as it is paid */
     if (t === 'confirme' && o.payeLe && o.num && !livree(o)) IMP.imprimer({ ...vue(o), appel: nomCourt(o) }, 'client', reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
 
@@ -121,10 +124,10 @@ export function creerCuisine(C) {
   const paris = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` }; };
   const etapeDe = o => o.statut === 'prete' ? 'prete' : o.statut === 'retiree' ? 'remise' : o.statut === 'annulee' ? 'annulee' : ['acceptee', 'preparation'].includes(o.suivi?.cuisine) ? o.suivi.cuisine : ['prete', 'remise'].includes(o.suivi?.cuisine) ? 'preparation' : 'recue';
   const vue = o => { const M = lireM(o.id), [pe, pt] = paiement(o), e = Object.keys(M.envoyes || {}).filter(x => x.endsWith('>client'));
-    return { id: o.id, num: o.num || '', par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, /* owner, 20 Dec 2026: source and how it is paid, on the kitchen card */
+    return { id: o.id, num: o.num || '', ...CODES.vueCodes(o), par: o.par || '', test: !!o.test, boutique: o.boutique, boutiqueNom: BOUTIQUES[o.boutique].nom, pos: !!o.pos, service: o.service || '', attend: o.asap ? Math.max(0, Math.round((Date.now() - Date.parse(o.creeLe)) / 6e4)) : null, date: o.date, heure: o.heure || '', creeLe: o.creeLe, livraison: livree(o), etape: etapeDe(o), paiement: { etat: pe, texte: pt }, /* owner, 20 Dec 2026: source and how it is paid, on the kitchen card */
       origine: o.pos ? 'Comptoir' : o.source === 'kiosque' ? 'Borne' : 'En ligne', moyen: o.encaisse ? String(o.paiements ? o.paiements.map(p => MOYENS[p.moyen]).join(' + ') : MOYENS[o.encaisse] || o.encaisse).replace(/^./, c => c.toUpperCase()) : o.mixte ? partsMixte(o).map(p => MOYENS[p.moyen]).join(' + ').replace(/^./, c => c.toUpperCase()) : o.titreResto ? 'Ticket Restaurant' : o.methode === 'facture' ? 'Sur facture' : o.methode === 'boutique' ? 'À payer en boutique' : o.methode === 'coursier' ? 'Coursier' : 'Carte en ligne', encaisser: !o.payeLe && o.methode === 'boutique', ...(o.payeLe ? {} : o.mixte ? { prevu: partsMixte(o) } : o.titreResto ? { prevu: [{ moyen: 'ticket', cents: o.total }] } : {}), total: o.total, frais: o.frais || 0, remise: o.remise || null, remiseGroupe: o.remiseGroupe || null,
       client: { nom: o.client.nom, tel: o.client.tel, email: o.client.email, adresse: o.client.adresse || '', societe: o.client.societe || '' }, acces: o.livraison?.acces || '', livreur: LIVREURS[o.suivi?.livreur || o.coursier?.livreur] || '', prixAConfirmer: !!o.coursier && !o.coursier.confirme, prixFixe: !!o.coursier?.prixFixe, acompte: o.acompte?.statut === 'paye' ? o.acompte.cents : 0,
-      ...(o.groupe ? { groupe: { nom: o.groupe.nom || '', organisateur: o.groupe.organisateur || '', id: o.groupe.id, type: o.groupe.type || 'GROUP_DELIVERY', seul: !!o.groupe.seul, code: o.groupe.code, ord: o.groupe.ord, rang: o.groupe.rang, sur: o.groupe.sur, confirme: o.groupe.confirme } } : {}), note: o.note || '', ...(o.lignes.some(l => l.alcool) ? { alcool: true } : {}), etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents, ...(l.promo ? { promo: { lot: l.promo.lot } } : {}) })),
+      ...(o.groupe ? { groupe: { nom: o.groupe.nom || '', organisateur: o.groupe.organisateur || '', id: o.groupe.id, type: o.groupe.type || 'GROUP_DELIVERY', seul: !!o.groupe.seul, code: o.groupe.code, ord: o.groupe.ord, rang: o.groupe.rang, sur: o.groupe.sur, confirme: o.groupe.confirme } } : {}), note: o.note || '', ...(o.lignes.some(l => l.alcool) ? { alcool: true } : {}), etiquettes: o.etiquettes || [], lignes: o.lignes.map(l => ({ q: l.q, nom: l.nom, format: l.format || '', cents: l.cents, ...(l.menu ? { menu: l.menu } : {}), ...(l.promo ? { promo: { lot: l.promo.lot } } : {}) })),
       annulation: o.statut === 'annulee' ? { raison: RAISONS[o.annulation?.raison]?.[0] || '', rembourser: !!o.payeLe && !o.rembourseLe || o.acompte?.statut === 'a_rembourser' } : null,
       mail: M.erreurs?.client ? { etat: 'erreur', texte: M.erreurs.client.texte } : e.length ? { etat: 'ok', type: e.at(-1).split(/[:>]/)[0] } : null }; };
   const finLe = o => o.annulation?.le || (o.journal || []).at(-1)?.a || o.creeLe;
@@ -137,11 +140,13 @@ export function creerCuisine(C) {
   function numeroter(o) {
     if (o.num || !visible(o) || !o.date || !o.boutique) return false;
     let d; try { d = JSON.parse(fs.readFileSync(FN, 'utf8')); } catch { d = {}; } d.n ||= {}; d.ids ||= {};
-    if (d.ids[o.id]) { o.num = d.ids[o.id][0]; return true; }
-    const L = o.test ? 'E' : lettreDe(reglages(), o.boutique), k = `${L}|${o.boutique}|${o.date}`, n = (d.n[k] || 0) + 1, vieux = paris(Date.now() - 7 * 864e5).date;
+    const s = reglages(), coder = () => { const P = new Map(produits(s).map(p => [p.id, p.rayon])); for (const l of o.lignes) l.menu ||= CODES.menuLigne(l, id => P.get(id)); };
+    if (d.ids[o.id]) { o.num = d.ids[o.id][0]; if (d.ids[o.id][2]) { coder(); o.codes = { interne: d.ids[o.id][2] }; o.codes.code = CODES.codeDe(o); } return true; }
+    const L = o.test ? 'E' : lettreDe(s, o.boutique), k = `${L}|${o.boutique}|${o.date}`, n = Math.max(0, ...Object.entries(d.n).filter(([x]) => x.endsWith(`|${o.boutique}|${o.date}`) && x.startsWith('E|') === !!o.test).map(([, y]) => y)) /* the count goes on when the letter of the shop changes during the day */ + 1, vieux = paris(Date.now() - 7 * 864e5).date;
     for (const x of Object.keys(d.n)) if (x.split('|')[2] < vieux) delete d.n[x];
     for (const [x, [, j]] of Object.entries(d.ids)) if (j < vieux) delete d.ids[x];
-    o.num = L + String(n).padStart(3, '0'); d.n[k] = n; d.ids[o.id] = [o.num, o.date]; ecrire(FN, d); return true;
+    o.num = L + String(n).padStart(3, '0'); d.n[k] = n;
+    coder(); o.codes = { interne: CODES.interne(s, o, BOUTIQUES[o.boutique].nom) }; o.codes.code = CODES.codeDe(o); d.ids[o.id] = [o.num, o.date, o.codes.interne]; ecrire(FN, d); return true;
   }
   /* pickup screen (retrait.html): numbers only, never a name, a phone or an amount; orders picked up at the shop today */
   function ecranRetrait(b, essai) {
@@ -200,6 +205,11 @@ export function creerCuisine(C) {
       o.payeLe = new Date().toISOString(); Object.assign(o, R); if (o.statut === 'a_payer') o.statut = 'payee'; journal(o, `Encaissée en boutique${R ? ', ' + moyenTxt(o) : ''} (${moi.nom})`);
     };
     if (b.action === 'encaisser') { await encaisser(); ecrireCmd(o); return o; }
+    /* the staff corrects the kind of menu, or notes how the customer will pay: the number, the QR code and the internal identifier stay */
+    if (b.action === 'codes') { if (!o.codes) throw new Err(400, 'Commande enregistrée avant les nouveaux codes : elle garde son numéro.');
+      if (b.menu !== undefined) { if (typeof b.menu !== 'string' || !Object.hasOwn(CODES.MENUS, b.menu)) throw new Err(400, 'Type de menu inconnu.'); if (b.menu !== CODES.menuDe(o)) o.codes.menuChoisi = b.menu; }
+      if (b.moyen !== undefined) { if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Le paiement de cette commande ne change plus.'); if (b.moyen !== '' && b.moyen !== 'mixte' && !Object.hasOwn(MOYENS, String(b.moyen))) throw new Err(400, 'Moyen de paiement inconnu.'); if (b.moyen) o.moyenPrevu = b.moyen; else delete o.moyenPrevu; }
+      journal(o, `Codes modifiés par ${moi.nom}`); ecrireCmd(o); return lireCmd(o.id); }
     if (b.action !== 'etape' || !ETAPES.includes(b.etape)) throw new Err(400, 'Action inconnue.');
     if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.');
     if (o.groupe && !o.groupe.confirme) throw new Err(400, `Attendez que le groupe ${o.groupe.code} soit confirmé.`);

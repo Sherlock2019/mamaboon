@@ -90,7 +90,7 @@
   if (MARQUE !== 'MamaBoon') document.title = document.title.replace(/\| MamaBoon$/, () => '| ' + MARQUE);
   /* « Last Minute Promotion » (V3 only): the offers of js/promos.js, kept here so a basket with one always has a name and a price */
   window.MB_PROMOS = window.MB_V3 ? lire('lm', {}) || {} : {};
-  const ecrire = (k, v) => { mem[k] = v; try { localStorage.setItem('mbg-' + k, JSON.stringify(v)); } catch { /* memory only */ } if (k === 'panier') marquerAlcool(v); };
+  const ecrire = (k, v) => { mem[k] = v; try { localStorage.setItem('mbg-' + k, JSON.stringify(v)); } catch { /* memory only */ } if (k === 'panier') { marquerAlcool(v); const m = lire('menus', {}) || {}, g = Object.fromEntries(Object.entries(m).filter(([id]) => v[id])); if (Object.keys(g).length !== Object.keys(m).length) ecrire('menus', g); } };
 
   /* arriving from another version of the site to order in a group: its shop, and its basket when it has one (prices are always the server's) */
   if (window.MB_V3 && (/^(retrait|livraison)$/.test(params.get('groupe') || '') || params.get('promo') === '1') && Object.hasOwn(BOUTIQUES, params.get('gb') || '') && POINT(params.get('gb')).actif !== false) {
@@ -1230,7 +1230,9 @@
       const b = e.target.closest('[data-ajout]');
       if (b) {
         const champ = b.dataset.qte && $(b.dataset.qte), n = champ ? Math.max(1, parseInt(champ.value, 10) || 1) : 1;
-        b.dataset.ajout.split(',').filter(vendable).forEach(id => fixer(id, (panier[id] || 0) + n));
+        const ids = b.dataset.ajout.split(',').filter(vendable); ids.forEach(id => fixer(id, (panier[id] || 0) + n));
+        /* which business menu the dish comes from, for the order's code (server/codes.mjs): BR = Plateau réunion, BT = Ticket Restaurant; team menus are known by their id */
+        const mn = b.closest('#pret-plateau,#plateau-reunion,#v2-p-eq') ? 'BR' : b.closest('#tickets,#pret-ticket,#resultats,#v2-p-tk,[data-f]') ? 'BT' : ''; if (mn) ecrire('menus', { ...(lire('menus', {}) || {}), ...Object.fromEntries([...new Set(ids)].map(id => [id, mn])) });
         toast(`Ajouté au panier. <a href="panier.html">Voir le panier</a>`);
       }
       const q = e.target.closest('[data-fixer]');
@@ -1307,7 +1309,7 @@
     if (!livre() && !moyens().length) { $('#erreur').textContent = 'Le paiement en ligne ouvre bientôt. En attendant, commandez par WhatsApp ou par téléphone à la boutique.'; return; }
       const d = Object.fromEntries(new FormData(f)), b = $('#payer'), mx = !livre() && d.methode === 'mixte' ? mxCents(d.mxTicket) : 0; if (!livre() && d.methode === 'mixte' && !(mx > 0 && mx < net().cents)) { $('#erreur').textContent = mxT(`Indiquez le montant en Ticket Restaurant, inférieur au total de ${euro(net().cents / 100)}.`, `Enter the Ticket Restaurant amount, less than the total of ${euro(net().cents / 100)}.`); f.elements.mxTicket.focus(); return; } b.disabled = true; $('#erreur').textContent = '';
       try {
-        const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...d, ...(mx ? { mixte: { ticket: mx, reste: d.mxReste } } : {}), ...(livre() ? { coursier: livre(), methode: 'coursier', adresse: d.livadr } : {}), cgv: true, majeur: !!d.majeur, items: panier, boutique, langue: LANGUE, source: SOURCE, total: net().cents }) });
+        const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1' }, body: JSON.stringify({ ...d, ...(mx ? { mixte: { ticket: mx, reste: d.mxReste } } : {}), ...(livre() ? { coursier: livre(), methode: 'coursier', adresse: d.livadr } : {}), cgv: true, majeur: !!d.majeur, items: panier, menus: lire('menus', {}) || {}, boutique, langue: LANGUE, source: SOURCE, total: net().cents }) });
         const x = await r.json().catch(() => ({})); if (r.status === 409) window.MBCompte?.actualiser(); if (!r.ok) throw new Error(x.erreur || 'Erreur du serveur. Réessayez.');
         location.href = x.url;
       } catch (x) { $('#erreur').textContent = x.message === 'Failed to fetch' ? 'Connexion impossible. Réessayez.' : x.message; b.disabled = false; }

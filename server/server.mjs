@@ -25,6 +25,7 @@ import { envoyerCourriel } from './courriel.mjs';
 import { creerCuisine, nomCourt } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
 import { creerSante } from './sante.mjs';
+import * as CODES from './codes.mjs';
 import * as ENS from './enseigne.mjs'; import * as LEGAL from './legal.mjs'; import * as TARIFS from './tarifs.mjs'; import * as MENUS_EXT from './menus-externes.mjs';
 
 const env = process.env;
@@ -352,7 +353,7 @@ function validerPanier(b, s, promo = false) {
     const p = liste.find(x => x.id === id);
     if (!p || p.masque || !venteOk(id, s)) throw new Err(409, `Plus en vente : ${p ? p.nom : 'un article'}. Retirez-le du panier.`);
     if (!Number.isInteger(q) || q < 1 || q > 99) throw new Err(400, 'Quantité invalide.');
-    return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix), ...tva(p), ...(LEGAL.alcool(s, id, p.nom) ? { alcool: true } : {}) };
+    return { id, nom: p.nom, format: p.format, q, cents: cents(p.prix), ...CODES.indice(b.menus, id), ...tva(p), ...(LEGAL.alcool(s, id, p.nom) ? { alcool: true } : {}) };
   });
   if ((b.items[AJOUT.id] || 0) > NB_FORMULES(b.items)) throw new Err(409, 'Le dessert au prix formule : un par formule. Corrigez le panier.');
   if (!EQUIPE_OK(NB_EQUIPE(b.items))) throw new Err(409, 'Les menus équipe se commandent pour 4, 6, 8 ou 10 personnes.');
@@ -389,7 +390,7 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), ...(mixte ? { mixte } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, ...(!viaCoursier && b.service === 'place' ? { service: 'place' } : {}), client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
 }
-const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.mixte ? { mixte: partsMixte(o) } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), ...(o.remiseGroupe ? { remiseGroupe: o.remiseGroupe } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), ...(o.groupe ? { groupe: { code: o.groupe.code, ord: o.groupe.ord, confirme: o.groupe.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
+const vuePublique = o => ({ id: o.id, ...(o.num ? { num: o.num, appel: nomCourt(o), ...CODES.vueCodes(o) } : {}), statut: o.statut, payee: !!o.payeLe, methode: o.methode, ...(o.titreResto ? { titreResto: true } : {}), ...(o.mixte ? { mixte: partsMixte(o) } : {}), ...(o.acompte ? { acompte: { cents: o.acompte.cents, statut: o.acompte.statut } } : {}), test: o.test, boutique: BOUTIQUES[o.boutique].nom, adresse: BOUTIQUES[o.boutique].adresse, date: o.date, heure: o.heure, lignes: o.lignes, ...(o.remise ? { remise: o.remise } : {}), ...(o.remiseGroupe ? { remiseGroupe: o.remiseGroupe } : {}), total: o.total, ...(o.v2 ? { v2: true, mode: o.mode, frais: o.frais, suivi: o.suivi, ...(o.coursier ? { coursier: { nom: LIVREURS[o.suivi?.livreur] || LIVREURS[o.coursier.livreur], confirme: o.coursier.confirme, ...(o.coursier.prixFixe ? { prixFixe: true } : {}) } } : {}), ...(o.groupe ? { groupe: { code: o.groupe.code, ord: o.groupe.ord, confirme: o.groupe.confirme } } : {}), boutiqueId: o.boutique, client: { nom: o.client.nom, adresse: o.client.adresse || '' } } : {}) });
 const toutes = () => fs.readdirSync(path.join(DATA, 'orders')).filter(f => ID.test(f.slice(0, -5)) && f.endsWith('.json')).map(f => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'orders', f), 'utf8')); } catch { return null; } }).filter(Boolean).sort((a, b) => b.creeLe.localeCompare(a.creeLe));
 
 /* ── admin session ── */
@@ -944,6 +945,7 @@ async function route(req, res, u) {
         const E = TARIFS.etat(s, bt, C).plats, A = TARIFS.apercu(s, bt, MENUS_EXT.enCsv(l, E), C, Err), pris = new Set(A.lignes.map(x => x.id)); for (const x of A.lignes) if (MENUS_EXT.pareil(x, E.find(p => p.id === x.id))) { x.pareil = true; x.coche = false; } return envoyer({ ...A, menu: true, source: Object.hasOwn(MENUS_EXT.PLATEFORMES, d.source || '') ? d.source : '', horsMenu: E.filter(p => p.vendu && p.enVente && p.retrait !== null && !p.menus && !/^menu-/.test(p.id) && !pris.has(p.id)).map(p => ({ ...p, enMenu: C.enMenu.has(p.id) })) }); }
       if (m === 'POST' && !k) return envoyer(etatT(sauver(x => TARIFS.ecrire(x, bt, d.plats, C, Err)))); if (m === 'POST' && k === '/apercu') return envoyer(TARIFS.apercu(s, bt, d.csv, C, Err)); if (m === 'POST' && k === '/publier') return envoyer(etatT(sauver(x => { TARIFS.publier(x, bt, d.lignes, C, Err); MENUS_EXT.noter(x, bt, d.source); }))); }
     if (p === '/api/admin/v2/fiches') { if (m === 'POST') { const d = await lireJson(req); return envoyer(LEGAL.etat(sauver(x => LEGAL.ecrire(x, d, CARTE, PLATS, Err)), CARTE, PLATS)); } return envoyer(LEGAL.etat(s, CARTE, PLATS)); }
+    if (p === '/api/admin/v2/codes') { if (m === 'POST') { const d = await lireJson(req); return envoyer(CODES.etat(sauver(x => CODES.regler(x, d, BOUTIQUES, Err)), BOUTIQUES)); } return envoyer(CODES.etat(s, BOUTIQUES)); }
     if (p === '/api/admin/v2/enseigne') { if (m === 'POST') { const n = ENS.lireEnseigne(await lireJson(req), Err); return envoyer(ENS.etat(sauver(x => { x.enseigne = n; }), BOUTIQUES)); } return envoyer(ENS.etat(s, BOUTIQUES)); }
     /* add, change or remove a shop (Jeff, 25 Dec 2026). The address is looked up on the national address base for the delivery distances. */
     if (m === 'POST' && p === '/api/admin/v2/adresses') { const d = await lireJson(req); return envoyer({ lieux: await V2.chercherLieux(d.q, d.ville) }); }

@@ -11,7 +11,7 @@ export const DEPART = { antibes: { jours: [2, 3, 4, 5, 6], heures: [['11:30', '1
    the shops knows it. For Sophia and Antibes the same entry only changes the address and the phone. */
 export const OFFICIELLES = ['antibes', 'sophia'], COORD = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; /* [lon, lat], French national address base */
 const ORIGINE = {}, COORD0 = structuredClone(COORD), LETTRES = 'BCDFGHJKLMNPQRTUVWXYZ', RESERVES = ['deux', 'site', 'test', 'essai', 'toutes', 'tous', 'autre', 'null', 'undefined', 'constructor', 'prototype'];
-export const lettreDe = (s, b) => ({ antibes: 'A', sophia: 'S' })[b] || s.boutiques?.[b]?.lettre || String(b)[0].toUpperCase();
+import { lettreDe } from './codes.mjs'; export { lettreDe }; /* prefixes of the shops: admin › Apps (owner, 30 Dec 2026) */
 const IDF = ['jour-an', 'paques', 'travail', 'victoire', 'ascension', 'pentecote', 'nationale', 'assomption', 'toussaint', 'armistice', 'noel'];
 const PHOTO = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/, H = /^([01]\d|2[0-3]):(00|15|30|45)$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 const memo = {}; export const feriesDe = an => memo[an] ||= feries(an).map((f, i) => ({ id: IDF[i], nom: f.titre, date: f.debut }));
@@ -108,7 +108,7 @@ export function lireCoordonnees(d, Err, avecNom = true) {
 export function ajouterBoutique(x, c, point, BOUTIQUES, Err) {
   const B = x.boutiques || {}, net = t => t.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase(), pris = new Set([...Object.keys(DEPART), ...RESERVES, ...Object.getOwnPropertyNames(Object.prototype).map(y => y.toLowerCase())]);
   if (Object.values(BOUTIQUES).some(y => net(y.nom) === net(c.nom))) throw new Err(409, 'Une boutique porte déjà ce nom.');
-  const libres = [...LETTRES].filter(l => !Object.values(B).some(y => y.lettre === l)); if (!libres.length) throw new Err(409, 'Vous avez atteint le nombre maximum de boutiques.');
+  const libres = [...LETTRES].filter(l => (l !== 'C' || net(c.nom).startsWith('cannes')) /* kept for Cannes */ && !Object.values(B).some(y => y.lettre === l) && !Object.values(x.codes || {}).some(y => y.lettre === l)); if (!libres.length) throw new Err(409, 'Vous avez atteint le nombre maximum de boutiques.');
   let racine = net(c.nom).slice(0, 16); if (!/^[a-z]/.test(racine) || racine.length < 3) racine = 'b' + racine + 'tq'; let id = racine; for (let i = 2; pris.has(id); i++) id = racine + i;
   const lettre = [...net(c.nom).toUpperCase()].find(l => libres.includes(l)) || libres[0];
   x.boutiques = { ...B, [id]: { ...c, point, lettre } }; x.points = { ...(x.points || {}), [id]: { actif: false, jours: [1, 2, 3, 4, 5], heures: [['11:30', '14:30']], feries: [], surPlace: false } };
@@ -118,4 +118,4 @@ export function modifierBoutique(x, b, c, point) {
   const avant = x.boutiques?.[b] || {}; x.boutiques = { ...(x.boutiques || {}), [b]: { ...avant, ...c, point } };
   if (!point && !OFFICIELLES.includes(b)) { x.v2 ||= {}; x.v2.boutiques ||= {}; const V = x.v2.boutiques[b] || {}; x.v2.boutiques[b] = { ...V, livraison: { ...(V.livraison || {}), suspendu: true } }; } }
 /** Removes an added shop and its settings. The caller has checked that it never had an order and that nobody works there. */
-export function retirerBoutique(x, b) { for (const o of [x.boutiques, x.points, x.v2?.boutiques, x.tarifs, x.barre, x.livraisonAuto, x.imprimantes, x.cuisine?.mails, x.hubrise?.boutiques, x.caissePush, x.caisse?.liens]) if (o) delete o[b]; }
+export function retirerBoutique(x, b) { if (x.codes) delete x.codes[b]; for (const o of [x.boutiques, x.points, x.v2?.boutiques, x.tarifs, x.barre, x.livraisonAuto, x.imprimantes, x.cuisine?.mails, x.hubrise?.boutiques, x.caissePush, x.caisse?.liens]) if (o) delete o[b]; }

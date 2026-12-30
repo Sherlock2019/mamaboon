@@ -2,7 +2,7 @@
    Same sign-in, same server routes and same paper printer as the counter app (js/tablette.js). Each new order comes out of the printer on the screen (js/ticket.js) with
    the customer's name and phone, the date and time of the order, the dishes and the payment. Staff only: these details never reach the public home page. */
 (() => {
-  const { $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, connexion, sortir, tel, type, etat, boutonTete, boutonQui, brancherQui, boutonLangue, boutonImprimante, brancherImprimante, boutonInstaller } = window.MB, T = window.MBTicket;
+  const { $, $$, esc, euro, lire, garder, api, dire, sonner, sonPret, dialogue, connexion, sortir, tel, type, etat, codes, boutonTete, boutonQui, brancherQui, boutonLangue, boutonImprimante, brancherImprimante, boutonInstaller } = window.MB, T = window.MBTicket;
   let D = null, btq = lire('btq'), choisi = '', connues = null, brut = '', minuteur = 0, son = lire('son') !== 'non', dernierOk = Date.now(), montre = '';
   const file = []; let presse = false;
   const EXEMPLE = { id: 'EXEMPLE', exemple: true, num: 'A042', boutiqueNom: 'Antibes', service: '', livraison: false, date: '', heure: '', creeLe: new Date().toISOString(), etape: 'recue', photo: '/assets/ticket/banhmi.webp', client: { nom: 'Inès Exemple', tel: '06 00 00 00 00', adresse: '', societe: '' }, lignes: [{ q: 1, nom: 'Bánh mì Hoï An', format: '', cents: 0 }, { q: 2, nom: 'Nems de porc', format: '', cents: 0 }], etiquettes: [], note: '', total: 0, paiement: { etat: 'payee', texte: 'Payée' } };
@@ -17,7 +17,7 @@
     <p class="tkt-type"><b>${type(o)}</b>${pour(o) ? ` <b>${esc(pour(o))}</b>` : ''}<br><span>${esc(o.boutiqueNom)}</span></p>
     <ul class="tkt-l">${o.lignes.map(l => `<li><b>${l.q}</b><span>${esc(l.nom)}${l.format && l.format !== '1 part' ? ` <small>${esc(l.format)}</small>` : ''}</span>${l.cents ? `<i>${euro(l.cents * l.q)}</i>` : ''}</li>`).join('')}${o.remise ? `<li><b></b><span>Bonus membre</span><i>−${euro(o.remise.cents)}</i></li>` : ''}${o.remiseGroupe ? `<li><b></b><span>Remise de groupe</span><i>−${euro(o.remiseGroupe.cents)}</i></li>` : ''}${o.frais ? `<li><b></b><span>Livraison</span><i>${euro(o.frais)}</i></li>` : ''}</ul>
     ${o.exemple ? '' : `<p class="tkt-total"><span>Total</span><b>${euro(o.total)}</b></p>`}<p class="tkt-paye">${esc(o.paiement.texte)}</p>${o.alcool ? '<p class="tkt-note">Alcool : vérifier l’âge du client (18 ans)</p>' : ''}${o.note ? `<p class="tkt-note">${esc(o.note)}</p>` : ''}${o.client.adresse ? `<p>${esc(o.client.adresse)}</p>` : ''}${o.acces ? `<p>${esc(o.acces)}</p>` : ''}
-    <div class="tk-code" aria-hidden="true"></div><p class="tkt-id">${o.exemple ? '' : esc(o.id)}</p>`;
+    ${codes(o)}<div class="tk-code" aria-hidden="true"></div><p class="tkt-id">${o.exemple || o.interne ? '' : esc(o.id)}</p>`;
   const vide = '<div class="tk-i"><span>MamaBoon</span><span></span></div><div class="tk-d">Prêt à imprimer</div><p>La prochaine commande sortira ici.</p><div class="tk-code" aria-hidden="true"></div>';
 
   /* puts one order on the printer. anime: the old paper goes, the new one comes out */
