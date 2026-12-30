@@ -3,7 +3,7 @@
 @font-face{font-family:MBSerif;font-weight:700;font-display:swap;src:url(../assets/polices/fraunces.woff2) format('woff2')}
 .tk{container-type:inline-size;position:relative;isolation:isolate;width:100%;color:#113e31;text-align:center}.tk *{box-sizing:border-box}
 .tk-v{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;min-height:93cqw;padding-top:2cqw;overflow:hidden;pointer-events:none}
-.tk-f{width:78%;filter:drop-shadow(1cqw .7cqw 2.6cqw #56331532)}
+.dc-coin .tk-f{width:88%!important}.dc-coin .tk-f{width:88%!important}.dc-coin .tk-f{width:88%!important}.tk-f{width:78%;filter:drop-shadow(1cqw .7cqw 2.6cqw #56331532)}
 .tk-p{position:relative;padding:5.8cqw 5cqw 4cqw;color:#182f26;background:linear-gradient(90deg,#ebe9e1,#fffefb 4%,#fff 44%,#fcfbf6 92%,#eae8df);-webkit-mask:conic-gradient(from 135deg at top,#000 90deg,transparent 0) top left/3cqw 1.52cqw repeat-x,linear-gradient(#000 0 0) bottom/100% calc(100% - 1.45cqw) no-repeat;mask:conic-gradient(from 135deg at top,#000 90deg,transparent 0) top left/3cqw 1.52cqw repeat-x,linear-gradient(#000 0 0) bottom/100% calc(100% - 1.45cqw) no-repeat}
 .tk-p::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 2px,#65532d05 2px 3px)}
 .tk-v::after{content:"";position:absolute;bottom:0;left:11%;width:78%;height:6cqw;background:linear-gradient(transparent,#120e0744)}
@@ -16,7 +16,7 @@
 .tk-code{margin:3cqw auto 0;border-top:1px dashed #859586;padding-top:2.8cqw}
 .tk-code::after{content:"";display:block;width:70%;height:5cqw;margin:auto;background:repeating-linear-gradient(90deg,#172b23 0 1px,transparent 1px 3px,#172b23 3px 5px,transparent 5px 6px,#172b23 6px 10px,transparent 10px 13px,#172b23 13px 14px,transparent 14px 16px,#172b23 16px 19px,transparent 19px 21px,#172b23 21px 22px,transparent 22px 23px,#172b23 23px 25px,transparent 25px 29px)}
 /* the smaller ticket of the home page (30 Dec 2026): number and time stay inside the paper */
-@container (max-width:215px){.tk-i{letter-spacing:0}}@container (max-width:178px){.tk-i{font-size:9.5px}}
+/* the time is never cut (31 Dec 2026) */@container (max-width:215px){.tk-i{font-size:9.5px;letter-spacing:-.05em;gap:3px}}@container (max-width:178px){.tk-i{font-size:8.6px}}
 /* the machine */
 .tk-m{position:relative;height:38cqw;margin-top:-10cqw;border-radius:9cqw 9cqw 8cqw 8cqw;background:linear-gradient(90deg,#081c18,#1e4d41 3%,#34584f 6%,#143d33 11%,#10342e 70%,#12382f 90%,#06201b 98%,#102720);box-shadow:inset 0 -1.8cqw 0 #091e19,inset 0 -2.1cqw .2cqw #627168,inset 0 -3cqw 3cqw #091911,0 1.4cqw 1.2cqw #331e0e30,0 4cqw 6cqw -2cqw #2b200e54}
 .tk-couvercle{position:absolute;inset:0 0 auto;height:15cqw;border-radius:9cqw 9cqw 2cqw 2cqw;background:linear-gradient(180deg,#58796c,#203d34 10%,#264d42 37%,#42685a 80%,#17322c);box-shadow:inset 0 .45cqw .7cqw #fffffe88,inset 0 -1cqw .6cqw #0006,0 .55cqw .3cqw #00150f,0 .9cqw .1cqw #386254}
