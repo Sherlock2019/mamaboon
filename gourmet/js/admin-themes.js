@@ -8,6 +8,8 @@ window.mbAdminThemes = async A => {
       <section class="carte"><p class="${E.actif ? 'ok' : ''}" role="status">${E.actif ? `En ligne maintenant : <b>${esc(nom(E.actif))}</b>${E.choix === 'auto' ? ' (automatique)' : ''}` : 'Aucune décoration en ligne aujourd’hui.'}</p>
         <form id="tm-f"><div class="tm-g">${carte('auto', 'Automatique', 'Chaque fête s’affiche à ses dates, puis s’enlève seule.')}${E.liste.map(t => carte(t.id, esc(t.nom), `En automatique : du ${fr(t.du)} au ${fr(t.au)}`, t.id)).join('')}${carte('aucun', 'Aucun thème', 'Le site sans décoration.')}</div>
         <label class="bascule"><input type="checkbox" name="vol"${E.vol ? ' checked' : ''}> Mama survole la page d’accueil</label>
+        <div class="tm-t"><label for="tm-taille">Taille de la carriole de Mama : <output id="tm-pc" for="tm-taille"></output></label><input type="range" id="tm-taille" name="taille" min="50" max="200" step="5" value="${E.taille}">
+          <p class="aide">100 % = la taille d’origine. L’image montre la vraie taille sur cet écran ; sur téléphone, elle reste plus petite que l’écran.</p><div class="tm-v"><img alt="Aperçu de la carriole" src="assets/themes/${E.liste.some(t => t.id === E.choix) ? E.choix : E.actif || 'noel'}-vol.webp"></div></div>
         <label class="bascule"><input type="checkbox" name="video"${E.video ? ' checked' : ''}> Carrousel d’accueil (ses vidéos et photos se changent dans l’onglet Site)</label>
         <label class="bascule"><input type="checkbox" name="musique"${E.musique ? ' checked' : ''}> Musique de Noël sur l’accueil : elle démarre au premier clic du visiteur, le bouton ♪ la coupe</label>
         <label class="bascule"><input type="checkbox" name="projecteur"${E.projecteur ? ' checked' : ''}> Petit projecteur et son faisceau de lumière sur la vidéo du haut de l’accueil (ordinateurs)</label>
@@ -21,6 +23,8 @@ window.mbAdminThemes = async A => {
         <p class="aide">La carte des dernières commandes se règle dans l’onglet Site.</p>
         <p class="rang"><button class="btn lime">Enregistrer</button></p></form>
         <p class="aide">Voir sans rien changer pour vos clients : ${E.liste.map(t => `<a href="/?theme=${t.id}" target="_blank" rel="noopener">${esc(t.nom)}</a>`).join(' · ')} · <a href="/?theme=off" target="_blank" rel="noopener">fin de l’aperçu</a></p></section>`);
-    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked, projecteur: f.projecteur.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
+    /* same sum as trajet() in theme.js */
+    const taille = () => { const v = +$('#tm-taille').value; $('#tm-pc').textContent = v + ' %'; $('.tm-v img').style.width = Math.min(innerWidth * .9, v / 100 * .8 * Math.min(300, Math.max(165, innerWidth * .17))) + 'px'; }; $('#tm-taille').oninput = taille; taille();
+    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, taille: +f.taille.value, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked, projecteur: f.projecteur.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
   dessiner();
 };
