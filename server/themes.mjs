@@ -1,5 +1,5 @@
 /* Seasonal themes (Jeff, 26 Dec 2026): Christmas, New Year and Tet decorations on the public site, chosen in Admin › Thèmes et fêtes.
-   Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, taille (the flying cart, 50 to 200 %), video, musique, neige, force, curseur, bonshommes, ciel, projecteur }. Without a saved setting: automatic, everything on, light snow.
+   Setting: s.theme = { choix: 'auto' | 'aucun' | a theme id, vol, taille (the flying cart, 50 to 200 %), tailleBonhomme and tailleLuge (the snowman, the children on the sled, 50 to 160 %), video, musique, neige, force, curseur, bonshommes, ciel, projecteur }. Without a saved setting: automatic, everything on, light snow.
    Winter themes (hiver) carry the snow and the snowmen: neige = strength at the start (0 none, 1 light, 2 strong, 3 storm), curseur = the visitor's slider, Christmas theme only (js/neige.js, js/bonshommes.js).
    The active theme is sent with /api/ui.js; the drawing is in gourmet/js/theme.js, gourmet/css/theme.css and gourmet/assets/themes/<id>-*.
    To add an event: one line in THEMES, its dates in periodes(), and its pictures (gauche, droite, entete, vol). */
@@ -23,9 +23,9 @@ const periodes = an => [['noel', `${an}-12-01`, `${an}-12-28`], ['nouvelan', `${
 export const auCalendrier = date => (periodes(+date.slice(0, 4)).find(([, de, a]) => date >= de && date <= a) || [null])[0];
 /** Current or next period of a theme. */
 export const prochaine = (id, date) => { const an = +date.slice(0, 4), [, du, au] = [...periodes(an), ...periodes(an + 1)].filter(([k, , a]) => k === id && a >= date).sort((x, y) => x[1] < y[1] ? -1 : 1)[0]; return { du, au }; };
-const reglage = s => ({ choix: 'auto', vol: true, taille: 100, video: true, musique: true, neige: true, force: 1, curseur: true, bonshommes: true, ciel: true, projecteur: true, ...(s.theme || {}) });
+const reglage = s => ({ choix: 'auto', vol: true, taille: 100, tailleBonhomme: 100, tailleLuge: 100, video: true, musique: true, neige: true, force: 1, curseur: true, bonshommes: true, ciel: true, projecteur: true, ...(s.theme || {}) });
 /* id null = no theme: the carousel alone. diapos = its slides (carrousel.mjs); the ♪ button sits on the carousel */
-const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l, ...(id && r.taille !== 100 ? { taille: r.taille } : {}), ...(id && THEMES[id].hiver ? { neige: r.neige ? r.force : 0, curseur: id === 'noel' && r.neige && r.curseur, bonshommes: r.bonshommes } : {}) }; };
+const vue = (id, r, s) => { const l = r.video ? diapos(s, id) : []; return { id, vol: !!id && r.vol, video: l.length > 0, musique: !!id && r.musique && l.length > 0 && THEMES[id].musique, diapos: l, ...(id && r.taille !== 100 ? { taille: r.taille } : {}), ...(id && THEMES[id].hiver ? { neige: r.neige ? r.force : 0, curseur: id === 'noel' && r.neige && r.curseur, bonshommes: r.bonshommes, ...Object.fromEntries(['tailleBonhomme', 'tailleLuge'].filter(k => r[k] !== 100).map(k => [k, r[k]])) } : {}) }; };
 /** The theme shown today, or null. */
 export function actif(s, date) { const r = reglage(s), id = r.choix === 'auto' ? auCalendrier(date) : r.choix; return Object.hasOwn(THEMES, id || '') ? vue(id, r, s) : null; }
 const seul = s => { const v = vue(null, reglage(s), s); return v.video ? v : null; };
@@ -42,6 +42,6 @@ export function lire(b, Err) {
   if (['vol', 'video', 'musique'].some(k => typeof b[k] !== 'boolean')) throw new Err(400, 'Réglages incomplets.');
   /* the winter options may be missing (a page opened before them): the saved ones stay (route in v2.mjs) */
   const hiver = ['neige', 'curseur', 'bonshommes', 'ciel', 'projecteur'].filter(k => b[k] !== undefined); if (hiver.some(k => typeof b[k] !== 'boolean') || (b.force !== undefined && ![1, 2, 3].includes(b.force))) throw new Err(400, 'Réglages de la neige inconnus.');
-  /* size of the flying cart, in % (owner, 30 Dec 2026); missing: the saved one stays */
-  if (b.taille !== undefined && !(Number.isInteger(b.taille) && b.taille >= 50 && b.taille <= 200)) throw new Err(400, 'Taille de la carriole : entre 50 et 200 %.');
-  return { choix: b.choix, vol: b.vol, ...(b.taille !== undefined ? { taille: b.taille } : {}), video: b.video, musique: b.musique, ...Object.fromEntries(hiver.map(k => [k, b[k]])), ...(b.force !== undefined ? { force: b.force } : {}) }; }
+  /* sizes of the flying cart, the snowman and the children, in % (owner, 30 Dec 2026); missing: the saved one stays */
+  const tailles = ['taille', 'tailleBonhomme', 'tailleLuge'].filter(k => b[k] !== undefined); if (tailles.some(k => !Number.isInteger(b[k]) || b[k] < 50 || b[k] > (k === 'taille' ? 200 : 160))) throw new Err(400, 'Tailles : carriole de 50 à 200 %, bonhomme et enfants de 50 à 160 %.');
+  return { choix: b.choix, vol: b.vol, ...Object.fromEntries(tailles.map(k => [k, b[k]])), video: b.video, musique: b.musique, ...Object.fromEntries(hiver.map(k => [k, b[k]])), ...(b.force !== undefined ? { force: b.force } : {}) }; }

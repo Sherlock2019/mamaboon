@@ -17,7 +17,11 @@ window.mbAdminThemes = async A => {
           <label class="bascule"><input type="checkbox" name="neige"${E.neige ? ' checked' : ''}> Il neige sur l’accueil</label>
           <label>Force au départ<select name="force">${['Légère', 'Forte', 'Tempête'].map((n, i) => `<option value="${i + 1}"${E.force === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="bascule"><input type="checkbox" name="curseur"${E.curseur ? ' checked' : ''}> Curseur pour les visiteurs (thème Noël seulement) : aucune, légère, forte, tempête</label>
-          <label class="bascule"><input type="checkbox" name="bonshommes"${E.bonshommes ? ' checked' : ''}> Bonhomme de neige et enfants en luge</label></fieldset>
+          <label class="bascule"><input type="checkbox" name="bonshommes"${E.bonshommes ? ' checked' : ''}> Bonhomme de neige et enfants en luge</label>
+          <div class="tm-t"><label for="tm-bonhomme">Taille du bonhomme de neige : <output for="tm-bonhomme"></output></label><input type="range" id="tm-bonhomme" name="tailleBonhomme" min="50" max="160" step="5" value="${E.tailleBonhomme}">
+            <label for="tm-luge">Taille des enfants en luge : <output for="tm-luge"></output></label><input type="range" id="tm-luge" name="tailleLuge" min="50" max="160" step="5" value="${E.tailleLuge}">
+            <p class="aide">100 % = la taille d’origine. Sur ordinateur seulement. En grand, ils passent derrière les guirlandes et s’arrêtent avant la vidéo. Sur un ordinateur portable, le bonhomme est debout sur la carte des commandes : il n’a pas la place de grandir.</p>
+            <div class="tm-v tm-v2"><img id="tm-ib" alt="Aperçu du bonhomme de neige" src="assets/themes/bonhomme-bol.webp"><img id="tm-il" alt="Aperçu des enfants en luge" src="assets/themes/enfants-luge.webp"></div></div></fieldset>
         <label class="bascule"><input type="checkbox" name="ciel"${E.ciel ? ' checked' : ''}> Fond de l’accueil selon l’heure du visiteur : matin, jour, soir, nuit</label>
         <p class="aide">Voir : ${[['aube', 'matin'], ['jour', 'jour'], ['soir', 'soir'], ['nuit', 'nuit']].map(([c, n]) => `<a href="/?ciel=${c}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}</p>
         <p class="aide">La carte des dernières commandes se règle dans l’onglet Site.</p>
@@ -25,6 +29,8 @@ window.mbAdminThemes = async A => {
         <p class="aide">Voir sans rien changer pour vos clients : ${E.liste.map(t => `<a href="/?theme=${t.id}" target="_blank" rel="noopener">${esc(t.nom)}</a>`).join(' · ')} · <a href="/?theme=off" target="_blank" rel="noopener">fin de l’aperçu</a></p></section>`);
     /* same sum as trajet() in theme.js */
     const taille = () => { const v = +$('#tm-taille').value; $('#tm-pc').textContent = v + ' %'; $('.tm-v img').style.width = Math.min(innerWidth * .9, v / 100 * .8 * Math.min(300, Math.max(165, innerWidth * .17))) + 'px'; }; $('#tm-taille').oninput = taille; taille();
-    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, taille: +f.taille.value, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked, projecteur: f.projecteur.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
+    /* snowman 200 px, children 290 px wide at 100 % on a large screen (js/bonshommes.js) */
+    for (const [c, i, l] of [['#tm-bonhomme', '#tm-ib', 200], ['#tm-luge', '#tm-il', 290]]) { const e = $(c), o = $(`output[for="${c.slice(1)}"]`), f = () => { o.textContent = e.value + ' %'; $(i).style.width = `min(${l * e.value / 100}px, ${l * e.value / 100 / 9.8}%)`; }; e.oninput = f; f(); }
+    $('#tm-f').onsubmit = action(async e => { e.preventDefault(); const f = $('#tm-f'); E = await api('v2/theme', { choix: f.tm.value, vol: f.vol.checked, taille: +f.taille.value, tailleBonhomme: +f.tailleBonhomme.value, tailleLuge: +f.tailleLuge.value, video: f.video.checked, musique: f.musique.checked, neige: f.neige.checked, force: +f.force.value, curseur: f.curseur.checked, bonshommes: f.bonshommes.checked, ciel: f.ciel.checked, projecteur: f.projecteur.checked }); dessiner(); dire(E.actif ? `Enregistré. Le site porte le thème « ${nom(E.actif)} ».` : 'Enregistré. Le site est sans décoration.'); }); };
   dessiner();
 };

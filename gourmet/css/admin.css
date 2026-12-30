@@ -601,5 +601,5 @@ main>.sous button:hover{background:#eef5d6}main>.sous button[aria-current="page"
 #app .car-c label>input[type=text]{display:block;margin-top:4px}.car-c audio{width:100%;max-width:420px}.car-c h3{margin:6px 0 0}
 
 /* Thèmes et fêtes: snow and snowmen */
-.tm-t{margin:4px 0 14px;padding:12px 18px;border:2px solid #cfdccb;border-radius:16px;background:#fffdf4}.tm-t output{font-weight:800}#app .tm-t input{display:block;width:min(100%,420px);height:32px;margin:6px 0;padding:0;accent-color:var(--vert)}.tm-v{display:flex;align-items:center;height:clamp(124px,12.5vw,226px);overflow:hidden}.tm-v img{height:auto;flex:none}
+.tm-t{margin:4px 0 14px;padding:12px 18px;border:2px solid #cfdccb;border-radius:16px;background:#fffdf4}.tm-t output{font-weight:800}#app .tm-t input{display:block;width:min(100%,420px);height:32px;margin:6px 0;padding:0;accent-color:var(--vert)}.tm-v{display:flex;align-items:center;height:clamp(124px,12.5vw,226px);overflow:hidden}.tm-v img{height:auto;flex:none}.tm-v2{align-items:flex-end;justify-content:space-between;height:auto}
 .tm-h{margin:18px 0 0;padding:6px 18px 16px;border:2px solid #a5cdea;border-radius:16px;background:#f4faff}.tm-h legend{padding:0 8px;font-weight:800}.tm-h .bascule{display:flex}#app .tm-h select{max-width:260px}#app .tm-h label:not(.bascule){margin-top:12px}
