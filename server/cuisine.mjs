@@ -300,6 +300,9 @@ export function creerCuisine(C) {
     if (p === '/api/cuisine/imprimante') { const b = m === 'POST' ? await lireJson(req) : {}, bt = bq || (m === 'POST' ? b.boutique : u.searchParams.get('b')); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); if (m !== 'POST') return envoyer(IMP.vueTablette(bt, s));
       limite('cuimp' + moi.id, 60, 36e5); const { s: n, cle, id } = IMP.tablette(b, bt, moi); return envoyer({ ...IMP.vueTablette(bt, n), ...(cle ? { cle, id } : {}) }); }
     if (m === 'POST' && p === '/api/cuisine/essai') { limite('cuess' + moi.id, 20, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : 'antibes'), o = commandeEssai(b, bt); ecrireCmd(o); return envoyer(vue(o), 201); }
+    /* the QR code of the customer's receipt, read by the counter (owner, 30 Dec 2026): the order number AND its secret key, so a made-up ticket opens nothing; both wrong cases say the same thing */
+    if (m === 'POST' && p === '/api/cuisine/scan') { limite('cuscan' + moi.id, 1200, 36e5); const b = await lireJson(req); let o = null; try { o = lireCmd(String(b.id || '')); } catch { /* told below */ }
+      if (!o?.jeton || typeof b.k !== 'string' || !egal(b.k, o.jeton)) throw new Err(404, 'Ticket inconnu. Demandez son numéro au client.'); if (bq && o.boutique !== bq) throw new Err(409, `Cette commande se retire à ${BOUTIQUES[o.boutique].nom}.`); return envoyer(vue(o)); }
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {
       const b = await lireJson(req), id = r[1]; if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.');
       occupe.add(id); try { const o = lireCmd(id); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); return envoyer(vue(await agir(o, b, s, moi))); } finally { occupe.delete(id); }

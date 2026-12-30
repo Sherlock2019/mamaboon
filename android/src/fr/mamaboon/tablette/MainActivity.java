@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +15,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -28,7 +30,7 @@ import org.json.JSONObject;
 
 /** The counter or kitchen page of the site, plus what a web page cannot do: reach the printer. The kiosk and the pickup screen (public_) face the customers: whole screen, no printer, back never leaves. */
 public class MainActivity extends Activity {
-    private WebView vue; private String site, page; private boolean client;
+    private WebView vue; private String site, page; private boolean client; private PermissionRequest camera;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle b) {
@@ -37,7 +39,13 @@ public class MainActivity extends Activity {
         vue = new WebView(this); vue.setBackgroundColor(0xFF033217); setContentView(vue);
         WebSettings r = vue.getSettings(); r.setJavaScriptEnabled(true); r.setDomStorageEnabled(true); r.setMediaPlaybackRequiresUserGesture(false); r.setAllowFileAccess(false); r.setAllowContentAccess(false); r.setTextZoom(100);
         if (!client) vue.addJavascriptInterface(new Pont(), "MBNatif");
-        vue.setWebChromeClient(new WebChromeClient());
+        vue.setWebChromeClient(new WebChromeClient() {
+            /* the counter reads the QR codes of the tickets: camera only, for our own page only, once the person has said yes to Android */
+            @Override public void onPermissionRequest(PermissionRequest q) { runOnUiThread(() -> {
+                String[] l = q.getResources(); if (client || !Uri.parse(site).getHost().equals(q.getOrigin().getHost()) || l.length != 1 || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(l[0])) { q.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) q.grant(l); else { if (camera != null) camera.deny(); camera = q; requestPermissions(new String[] { Manifest.permission.CAMERA }, 2); }
+            }); }
+        });
         vue.setWebViewClient(new WebViewClient() {
             /* only our own address opens inside the app; calls, e-mails and other sites go to their own apps */
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
@@ -51,6 +59,11 @@ public class MainActivity extends Activity {
         });
         vue.loadUrl(site + page);
         if (client) plein(); else ServiceImpression.lancer(this);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r); if (code != 2 || camera == null) return; PermissionRequest q = camera; camera = null;
+        if (r.length == 1 && r[0] == PackageManager.PERMISSION_GRANTED) q.grant(q.getResources()); else q.deny();
     }
 
     /* whole screen for the customers' apps; Android shows its bars again after each change of window */

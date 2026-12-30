@@ -118,3 +118,14 @@ body.telecharger{height:auto;min-height:100%;overflow:auto;display:block}.telech
 .cmd.grp{border-left:8px solid #7fd8ba}.cmd.grp.lg{border-left-color:#b9a4ff}.cmd.grp .t{background:#A7E9D2;color:#064C39}.cmd.grp.lg .t{background:#E0D4FF}.bandeau.ail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#E0D4FF;color:#064C39}.gs-f{display:flex;flex-wrap:wrap;gap:8px}
 .cmd .grp-m{display:grid;gap:8px;margin:0;padding:10px 0 0;border-top:1px solid #dde3d8}.cmd .grp-m p{margin:0;font-size:16px;line-height:1.35}.cmd .grp-m b{font-size:17px}
 .cmd.grp.lot{border-left-color:#032F17}.cmd.grp.lot .t{background:#032F17;color:#fff}.cmd .gr-m.cg{background:#A7E9D2}.cmd .grp-m em{font-style:normal;font-weight:700}
+/* « Scanner QR » (owner, 30 Dec 2026), js/scan-ticket.js */
+#scan{display:inline-flex;align-items:center;gap:8px;background:var(--lime);color:var(--vert);white-space:nowrap}#scan svg{flex:none}
+.sc{display:grid;gap:12px;width:min(560px,100%);margin:auto}.sc h2,.sc p{margin:0}.sc-v{position:relative;aspect-ratio:4/3;max-height:46vh;border-radius:16px;overflow:hidden;background:#0b1f16}.sc-v[hidden]{display:none}.sc-v video{width:100%;height:100%;object-fit:cover}.sc-miroir{transform:scaleX(-1)}
+.sc-v i{position:absolute;inset:50% auto auto 50%;width:min(56%,38vh);aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid var(--lime);border-radius:20px;box-shadow:0 0 0 999px #0006}#sc-m{min-height:1.5em;font-weight:700;text-align:center}
+#sc-f{display:flex;gap:10px;align-items:end}#sc-f label{flex:1;min-width:0;margin:0}.sc-p{position:relative;display:inline-flex;align-items:center;cursor:pointer}.sc-p input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sc-etat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0;padding:14px 18px;border-radius:14px;background:#FFE9A8;color:#032F17;font-size:18px}.sc-etat b{font-size:26px}.sc-etat strong{font-size:22px}.sc-etat em{margin-left:auto;font-style:normal;font-weight:700}.sc-etat.ok{background:#C9F2C7}.sc-etat.ko{background:#FBD0CC}.sc-etat.fait{background:#DDE3E8}
+.sc-etat .b{flex:1 1 100%}
+@media(max-width:1300px){#scan span{display:none}#scan::after{content:"QR"}[data-app=caisse] .tete [data-p=suivi]{flex-direction:column;gap:0;line-height:1.1}}
+/* portrait tablet: two rows, every label inside its button */
+@media(min-width:721px) and (max-width:1100px){[data-app=caisse] .tete{flex-wrap:wrap}[data-app=caisse] .tete .esp{display:none}[data-app=caisse] .tete :is(select,.lieu){flex:1 1 calc(100% - 480px);max-width:none}[data-app=caisse] .tete [data-p]{order:2;flex:1 1 20%;min-height:44px}#scan span{display:inline}#scan::after{content:none}}
+@media(max-width:720px){#scan{order:1;min-width:48px;padding:8px 10px}#scan::after{content:none}}

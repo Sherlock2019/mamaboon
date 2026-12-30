@@ -78,6 +78,12 @@ try {
   /* short service numbers and the pickup screen (Boon OS spec 3.1, 20 Dec 2026) */
   { const n1 = (await req('POST', '/api/cuisine/caisse', vente({ nom: 'Mme Secret', tel: '0699887766' }), K)).b, n2 = (await req('POST', '/api/cuisine/caisse', vente(), K)).b, nb = x => +x.slice(1);
     t('counter order gets a short number A###', /^A\d{3}$/.test(n1.num), n1.num); t('next order, next number', nb(n2.num) === nb(n1.num) + 1, [n1.num, n2.num]); t('test orders use their own series E###', /^E\d{3}$/.test(e1.num) && /^E\d{3}$/.test(e5.num), [e1.num, e5.num]);
+    /* QR code of the receipt read by the counter (30 Dec 2026) */
+    { const v = (await req('POST', '/api/cuisine/caisse', vente({ paiement: '' }), K)).b, k = lu(v.id).jeton, scan = (b, q = K) => req('POST', '/api/cuisine/scan', b, q), s1 = await scan({ id: v.id, k });
+      t('scan: the ticket opens its order, still to pay', s1.s === 200 && s1.b.id === v.id && s1.b.num === v.num && s1.b.encaisser === true && !JSON.stringify(s1.b).includes(k), s1.b);
+      const faux = [{ id: v.id, k: k.slice(0, -1) + (k.endsWith('A') ? 'B' : 'A') }, { id: v.id }, { id: v.id, k: '' }, { id: 'MB-261230-ZZZZZZ', k }, { id: '../../reglages', k }, {}]; const rep = []; for (const b of faux) rep.push(await scan(b)); t('scan: a made-up ticket opens nothing, always the same answer', rep.every(x => x.s === 404 && x.b.erreur === 'Ticket inconnu. Demandez son numéro au client.'), rep);
+      t('scan: only signed in', (await scan({ id: v.id, k }, null)).s === 401); const s2 = await scan({ id: v.id, k }, 'chef'); t('scan: a ticket of another shop says where to go', s2.s === 409 && /Antibes/.test(s2.b.erreur), s2);
+      await agir(v.id, { action: 'encaisser', moyen: 'carte' }); const s3 = await scan({ id: v.id, k }); t('scan: once paid, says paid', s3.b.paiement?.etat === 'payee' && s3.b.encaisser === false, s3.b); }
     t('Sophia orders start with S', /^S\d{3}$/.test((await req('POST', '/api/cuisine/caisse', vente(), 'chef')).b.num));
     t('number in the confirmation e-mail', mails().some(x => x.a === 'client@example.com' && x.corps.includes('Votre numéro de retrait : ' + e1.num))); t('number on the customer order page', (await req('GET', `/api/orders/${n1.id}?k=${lu(n1.id).jeton}`)).b.num === n1.num);
     const E = (q = 'b=antibes') => req('GET', '/api/cuisine/retrait?' + q), nums = l => l.map(o => o.num), s1 = await E(); t('pickup screen open without sign-in', s1.s === 200 && nums(s1.b.prep).includes(n1.num) && !nums(s1.b.pretes).includes(n1.num), s1.b);

@@ -5,7 +5,7 @@
 # The signing key is in ~/.mamaboon-android (never in the repo). Keep a copy: without it, installed apps cannot be updated.
 # New app version: raise VERSION. Page changes need no new app, the app shows the live site.
 set -euo pipefail
-VERSION=3
+VERSION=4 # 4: the counter app may use the camera (QR codes of the tickets, 30 Dec 2026)
 ICI="$(cd "$(dirname "$0")" && pwd)"; SDK="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"; BT="$SDK/build-tools/36.0.0"; JAR="$SDK/platforms/android-36/android.jar"
 DOMAINE="${MB_DOMAINE:-fr.com.15-237-116-247.sslip.io}"; SORTIE="$ICI/../gourmet/applis"; CLES="$HOME/.mamaboon-android"
 [ -f "$JAR" ] && [ -x "$BT/aapt2" ] || { echo "Android SDK not found in $SDK (platform 36, build-tools 36.0.0)"; exit 1; }
@@ -24,7 +24,9 @@ EOF
   echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/vert"/><foreground><inset android:inset="14%" android:drawable="@drawable/ic_plein"/></foreground></adaptive-icon>' > "$T/res/mipmap-anydpi-v26/ic.xml"
   cp "$ICI/../gourmet/assets/$1-192.png" "$T/res/mipmap-xxxhdpi/ic.png"; cp "$ICI/../gourmet/assets/$1-512.png" "$T/res/drawable-nodpi/ic_plein.png"
   "$BT/aapt2" compile --dir "$T/res" -o "$T/res.zip"
-  "$BT/aapt2" link -o "$T/a.apk" -I "$JAR" --manifest "$ICI/AndroidManifest.xml" --java "$T/gen" --rename-manifest-package "fr.mamaboon.$1" --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSION --version-name "$VERSION" "$T/res.zip"
+  cp "$ICI/AndroidManifest.xml" "$T/AndroidManifest.xml"
+  if [ "$1" = caisse ]; then sed -i '0,/<uses-permission /s//<uses-permission android:name="android.permission.CAMERA"\/><uses-feature android:name="android.hardware.camera" android:required="false"\/><uses-feature android:name="android.hardware.camera.autofocus" android:required="false"\/>\n  <uses-permission /' "$T/AndroidManifest.xml"; grep -q permission.CAMERA "$T/AndroidManifest.xml" || { echo "camera permission not added"; exit 1; }; fi
+  "$BT/aapt2" link -o "$T/a.apk" -I "$JAR" --manifest "$T/AndroidManifest.xml" --java "$T/gen" --rename-manifest-package "fr.mamaboon.$1" --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSION --version-name "$VERSION" "$T/res.zip"
   javac -nowarn -source 11 -target 11 -encoding UTF-8 -classpath "$JAR" -d "$T/classes" $(find "$ICI/src" "$T/gen" -name '*.java') 2> "$T/javac.log" || { cat "$T/javac.log"; exit 1; }
   "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$T/dex" $(find "$T/classes" -name '*.class')
   (cd "$T/dex" && python3 -c 'import zipfile; zipfile.ZipFile("../a.apk","a",zipfile.ZIP_DEFLATED).write("classes.dex")')

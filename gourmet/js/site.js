@@ -57,9 +57,9 @@
   /* the pickup number of the order page as a ticket coming out of the printer (js/ticket.js; owner, 30 Dec 2026). Shown as the plain card when the ticket's files do not come: the number is never missing.
      The paper comes out at the first view only, not at each change of the order */
   window.MBRecu = async (z, o) => {
-    if (!z) return; const poser = () => { if (!z.isConnected) return; const l = o.lignes.find(x => typeof PHOTOS_REELLES !== 'undefined' && PHOTOS_REELLES.includes(x.id)); MBTicket.retrait(z, o, { en: LANGUE === 'en', photo: l ? `assets/carte-photo/${l.id}.webp` : '', anime: !window.MBRecu.vu }); window.MBRecu.vu = true; };
+    if (!z) return; const poser = () => { if (!z.isConnected) return; const id = params.get('id'), k = params.get('k'), lien = window.MBQR && id && k ? `${location.origin}/commande.html?id=${encodeURIComponent(id)}&k=${encodeURIComponent(k)}` : ''; MBTicket.retrait(z, o, { en: LANGUE === 'en', lien, borne: !!document.documentElement.dataset.kiosque, anime: !window.MBRecu.vu }); window.MBRecu.vu = true; };
     if (window.MBTicket && window.MBRecu.vu) return poser(); z.style.visibility = 'hidden'; const carte = setTimeout(() => { z.style.visibility = ''; }, 2500);
-    try { if (!window.MBTicket) await new Promise((ok, non) => { const s = document.createElement('script'); s.src = '/js/ticket.js'; s.onload = ok; s.onerror = non; document.head.append(s); }); await MBTicket.pret; poser(); } catch { /* the card */ } clearTimeout(carte); z.style.visibility = ''; };
+    try { const js = u => new Promise((ok, non) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = non; document.head.append(s); }); await Promise.all([window.MBTicket || js('/js/ticket.js'), window.MBQR || js('/js/qr.js').catch(() => { /* the ticket without its code */ })]); await MBTicket.pret; poser(); } catch { /* the card */ } clearTimeout(carte); z.style.visibility = ''; };
   const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
   const sansAccent = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
   const params = new URLSearchParams(location.search);
