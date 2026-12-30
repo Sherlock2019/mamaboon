@@ -1,0 +1,74 @@
+/* The kiosk's own look (owner, 30 Dec 2026: « redesign top header », « make kiosk ui beautiful »). Loaded by js/v2.js on the kiosk only (html[data-borne]), never in the counter app or on the website. */
+html[data-borne]{--bo-v:#053f2d;--bo-f:#032f17;--bo-l:#c6e212;--bo-j:#f7c934;scroll-padding-top:calc(var(--v2-bande,150px) + 16px)!important}
+
+/* header: two lines, like the counter's */
+html[data-borne] .v2-tete{background:var(--bo-v);box-shadow:0 4px 18px rgba(3,47,23,.28)}
+html[data-borne] .v2-tete .v2-barre{max-width:1680px;gap:10px;min-height:80px;padding:8px 20px;justify-content:flex-start}
+html[data-borne] .v2-barre .v2-logo{flex:none;display:grid;place-items:center;padding:4px 10px;border-radius:16px;background:#FCEFD0}html[data-borne] .v2-barre .v2-logo img{height:52px;width:auto!important;max-width:none}
+.bo-h{flex:none;width:58px;height:58px}.bo-h .hl{position:static;width:100%;height:100%}
+html[data-borne] .v2-barre .v2-btq{flex:0 1 auto;min-width:0;margin:0 auto 0 0;min-height:52px;padding:0 10px 0 14px}html[data-borne] .v2-barre .v2-btq select{min-height:50px;max-width:none;font-size:18px}
+.bo-outils{display:contents}
+html[data-borne] :is(.v2-selfie,.v2-inst-borne,.v2-imp-borne){flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:52px;min-height:52px;padding:0 16px;border:2px solid rgba(255,255,255,.35);border-radius:99px;background:transparent;color:#fff;font:800 17px var(--texte);cursor:pointer}
+html[data-borne] .v2-selfie{border-color:#ffb8cf;background:#ffb8cf;color:var(--bo-f)}html[data-borne] .v2-selfie.faite{border-color:var(--bo-l);background:var(--bo-l)}
+html[data-borne] .v2-imp-borne.fort{border-color:var(--bo-l);background:var(--bo-l);color:var(--bo-f)}
+html[data-borne] .v2-inst-borne[hidden]{display:none}
+html[data-borne] .v2-barre .v2-lang{margin:0}
+html[data-borne] .v2-barre .v2-pan{width:60px;height:60px;flex:none}html[data-borne] .v2-barre .v2-pan svg{width:30px;height:30px}
+.bo-rang{display:flex;align-items:center;gap:14px;max-width:1680px;margin:auto;padding:0 20px 10px}
+.bo-pas{display:flex;gap:8px;margin:0;padding:0;list-style:none}.bo-pas li{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 6px;border-radius:99px;background:rgba(255,255,255,.1);color:#d6e8dd;font:700 16px var(--texte);white-space:nowrap}
+.bo-pas b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.18);font-size:15px}.bo-pas li[aria-current]{background:var(--bo-l);color:var(--bo-f)}.bo-pas li[aria-current] b{background:var(--bo-f);color:#fff}
+html[data-borne] :is(.radio,.v2-rtop,#v2-radio){display:none!important}
+@media(max-width:1279px){html[data-borne] .v2-inst-borne span{display:none}html[data-borne] .v2-inst-borne{padding:0}}
+@media(max-width:900px){html[data-borne] .v2-tete .v2-barre{gap:8px;padding:8px 12px}.bo-rang{padding:0 12px 8px;gap:10px}html[data-borne] .v2-imp-borne span{display:none}html[data-borne] .v2-imp-borne{padding:0}.bo-pas li{padding-right:12px;font-size:15px}}
+@media(max-width:620px){html[data-borne] .v2-tete .v2-barre{flex-wrap:wrap;min-height:0}html[data-borne] .v2-barre .v2-logo img{height:36px}.bo-h{display:none}html[data-borne] .v2-barre .v2-btq{flex:1 1 0;overflow:hidden}html[data-borne] .v2-barre .v2-btq select{max-width:100%;font-size:16px}
+  html[data-borne] .v2-barre .v2-pan{width:50px;height:50px}.bo-outils{display:flex;gap:8px;order:9;flex:1 1 100%}html[data-borne] .bo-outils>button{min-height:44px;min-width:48px}html[data-borne] .bo-outils>.v2-selfie{flex:1}.bo-rang{display:none}}
+
+/* page */
+html[data-borne] body{background:#fffdf4}
+html[data-borne] .v2-page{max-width:1680px;padding:16px 20px 120px}
+html[data-borne] #la-carte{display:grid;grid-template-columns:176px minmax(0,1fr);gap:14px 20px;max-width:none;margin:0;padding:0}
+html[data-borne] #la-carte>*{grid-column:1/-1;min-width:0;margin:0}
+/* welcome banner; no overflow:hidden, « Menu Business » opens a list under its button */
+html[data-borne] #la-carte .tc-tete{position:relative;z-index:21;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 24px;padding:22px 28px;border-radius:28px;background:linear-gradient(110deg,#f7c934,#ffdf74)}
+html[data-borne] #la-carte .tc-tete h2{display:block;margin:0!important;color:var(--bo-f)!important;font-size:clamp(26px,3.4vw,44px);line-height:1.1;text-wrap:balance}html[data-borne] #la-carte .tc-tete h2::before{display:none}html[data-borne] #la-carte .tc-tete h2 small{display:block;margin-bottom:4px;font-size:.55em;font-weight:800;color:#0b5a34}
+html[data-borne] #la-carte .tc-menus{grid-column:1;gap:12px}html[data-borne] #la-carte .tc-menus :is(a,button){min-height:62px;padding:8px 24px;border-radius:20px;font-size:19px;box-shadow:0 3px 0 rgba(3,47,23,.18)}html[data-borne] #la-carte .tc-menus .tc-ent>button{background:var(--bo-v);color:#fff;padding-inline:24px}html[data-borne] #la-carte .tc-menus .tc-lm{background:#fff}
+.bo-ronds{grid-column:2;grid-row:1/span 2;display:flex}.bo-ronds i{width:clamp(110px,12vw,168px);aspect-ratio:1;box-sizing:border-box;border:6px solid #fff;border-radius:50%;background:#dff0d8 50% 58%/175% no-repeat;box-shadow:0 8px 20px rgba(3,47,23,.22)}.bo-ronds i+i{margin-left:-34px}
+html[data-borne] #la-carte .v2-outils{grid-template-columns:minmax(0,1fr) auto}html[data-borne] .v2-cherche{border-radius:99px}html[data-borne] .v2-cherche input{min-height:54px;font-size:18px}
+
+/* categories: pictures on the left, always in view */
+html[data-borne] #la-carte .v2-cats{grid-column:1;align-self:start;position:sticky;top:calc(var(--v2-bande,150px) + 14px);display:grid;gap:10px;max-height:calc(100vh - var(--v2-bande,150px) - 122px);padding:4px;overflow:hidden auto;background:none;scrollbar-width:none}
+html[data-borne] #la-carte .v2-cats a{display:grid;justify-items:center;gap:6px;min-height:0;padding:8px;border:3px solid transparent;border-radius:22px;background:#fff;color:var(--bo-f);font-size:17px;text-align:center;box-shadow:0 2px 10px rgba(3,47,23,.1)}html[data-borne] #la-carte .v2-cats a[hidden]{display:none}
+.v2-cats a img,.v2-cats a>i{width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;object-fit:cover;object-position:50% 55%;background:#dff0d8}.v2-cats a>i{display:grid;place-items:center;color:#0b6b3a}
+html[data-borne] #la-carte .v2-cats a.on{border-color:var(--bo-v);background:var(--bo-l)}
+html[data-borne] #v2-liste{grid-column:2}
+
+/* dishes: the whole photo, big price, big + */
+html[data-borne] .v2-sec h3{margin:6px 0 12px;padding:8px 22px;font-size:24px;background:var(--bo-v)}
+@media(min-width:621px){html[data-borne] .v2-plats{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:18px}
+  html[data-borne] .v2-plats .v2-plat{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border:0;border-radius:24px;overflow:hidden;box-shadow:0 4px 16px rgba(3,47,23,.12)}
+  html[data-borne] .v2-plats .v2-voir{display:flex;flex:1;flex-direction:column;align-items:stretch;gap:0;padding:0}html[data-borne] .v2-plats .v2-img{width:100%}html[data-borne] .v2-plats .v2-img :is(img,.v2-sansphoto){display:block;width:100%;height:auto;aspect-ratio:4/3;border-radius:0;object-fit:cover;object-position:50% 0}html[data-borne] .v2-plats .v2-img .v2-sansphoto{display:grid}
+  html[data-borne] .v2-plats .v2-tx{flex:1;display:grid;grid-template-rows:auto 1fr auto;gap:5px;padding:14px 16px 16px}html[data-borne] .v2-plats .v2-tx b{font-size:20px}html[data-borne] .v2-plats .v2-desc{font-size:15px}html[data-borne] .v2-plats .v2-prix{display:flex;align-items:center;min-height:56px;padding:0;font-size:24px}
+  html[data-borne] .v2-plats .v2-plat>:is(.v2-plus,.v2-pas,[data-v2-pas],.v2-off){position:absolute;right:14px;bottom:16px}}
+html[data-borne] .v2-plats .v2-plus{min-width:58px;min-height:56px;border-radius:18px;font-size:28px}html[data-borne] .v2-plats .v2-pas button{width:48px;height:56px;font-size:26px}html[data-borne] .v2-plats .v2-pas b{min-width:28px;font-size:21px}
+html[data-borne] .v2-plats .v2-plat:active{transform:scale(.985)}
+
+/* basket: one wide bar along the bottom */
+html[data-borne] .v2-bas{left:20px;right:20px;bottom:calc(16px + env(safe-area-inset-bottom));width:auto;max-width:1640px;margin:auto;min-height:76px;padding:10px 28px;border-radius:26px;background:var(--bo-l);color:var(--bo-f);font-size:23px;box-shadow:0 10px 30px rgba(3,47,23,.35)}html[data-borne] .v2-bas .v2-bn{min-width:42px;height:42px;border-radius:21px;background:var(--bo-f);color:#fff}
+
+@media(min-width:1400px){html[data-borne] .v2-plats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:699px){html[data-borne] #la-carte{grid-template-columns:minmax(0,1fr)}html[data-borne] #v2-liste{grid-column:1}html[data-borne] .v2-page{padding-inline:12px}
+  html[data-borne] #la-carte .v2-cats{z-index:20;top:var(--v2-bande,150px);display:flex;max-height:none;overflow:auto hidden;margin:0 -12px;padding:8px 12px;background:#fffdf4}html[data-borne] #la-carte .v2-cats a{flex:0 0 104px;font-size:15px}
+  html[data-borne] #la-carte .tc-tete{grid-template-columns:minmax(0,1fr);padding:18px}.bo-ronds{display:none}html[data-borne] #la-carte .v2-outils{grid-template-columns:minmax(0,1fr)}html[data-borne] .v2-bas{left:12px;right:12px;min-height:64px;font-size:19px}}
+
+/* the photo on the left of the ticket */
+.bo-duo{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:24px 48px;margin:8px 0 20px}.bo-tk{flex:0 1 440px;min-width:0;display:grid;gap:16px;justify-items:center}.bo-tk>:is(.num-retrait,.tk-recu){width:100%;max-width:400px;min-width:0;margin:0}.bo-imp{display:inline-flex;align-items:center;gap:10px;min-height:62px;font-size:20px}
+.bo-photo{flex:0 1 360px;display:grid;gap:14px;justify-items:center}.bo-photo img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border:12px solid #fff;border-bottom-width:44px;border-radius:10px;background:#fff;box-shadow:0 12px 34px rgba(3,47,23,.28);transform:rotate(-2deg)}
+.bo-inv{display:grid;justify-items:center;align-content:center;gap:10px;width:100%;min-height:300px;padding:24px;border:3px dashed #0b6b3a;border-radius:28px;background:#eef8e6;color:#032f17;font:600 16px var(--texte);cursor:pointer}.bo-inv svg{width:64px;height:64px}.bo-inv b{font-size:22px}.bo-inv small{font-size:15px}
+
+/* selfie window */
+.bo-dlg{width:min(560px,94vw);box-sizing:border-box;padding:24px;text-align:center}.bo-dlg h2{margin:0 0 14px;font-size:28px;color:#032f17}
+.bo-vue{position:relative;width:min(400px,100%,48vh);margin:auto;aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#032f17}.bo-vue :is(video,img){display:block;width:100%;height:100%;object-fit:cover}.bo-vue video{transform:scaleX(-1)}
+.bo-n{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:900 150px var(--titre);text-shadow:0 4px 24px #000a}.bo-n[hidden]{display:none}.bo-vide{display:grid;place-items:center;height:100%;color:#fff}.bo-vide svg{width:90px;height:90px}
+.bo-mot{margin:14px 0;font-size:17px}.bo-fin{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.bo-b{min-height:56px;padding:0 24px;border:2px solid #032f17;border-radius:99px;background:#fff;color:#032f17;font:800 18px var(--texte);cursor:pointer}.bo-b.fort{border-color:#c6e212;background:#c6e212}.bo-b:disabled{opacity:.5}
+@media(prefers-reduced-motion:reduce){.bo-photo img{transform:none}html[data-borne] .v2-plats .v2-plat:active{transform:none}}
