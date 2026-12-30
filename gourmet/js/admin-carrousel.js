@@ -77,7 +77,6 @@ window.mbAdminCarrousel = async A => {
     $('#car-ok').onclick = action(async () => { if (occupe) throw new Error('Attendez la fin de l’envoi.'); lire(); E = await api('v2/carrousel', { liste: L }); L = structuredClone(E.liste); change = false; dessiner(); dire('Carrousel enregistré : il est en ligne.'); });
     window.mbAdminRadio?.({ $, esc, api, dire, action }); /* look of the radio: js/admin-radio.js */
     window.mbAdminDernieres?.({ $, esc, api, dire, action }); /* last orders card: js/admin-dernieres.js */
-    window.mbAdminApplis?.({ $, esc, dire }); /* the team's apps, on top: js/admin-applis.js */
   };
   dessiner();
 };
