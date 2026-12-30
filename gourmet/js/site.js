@@ -559,6 +559,7 @@
   const combis = (B, C) => { const midi = midisPret(), t = C[0], L = Object.fromEntries(C.map(k => [k, listePret(k)])), V = k => C.includes(k) ? L[k].map(p => p.id) : [''];
     return L[t].map(x => { const m = t === 'p' ? midi.filter(f => f.ids.includes(x.id)) : [], l = [], v = k => k === t ? [x.id] : k === 'b' && x.id === MENU_BANH_BAO.id ? [''] : V(k);
       for (const p of v('p')) for (const e of v('e')) for (const d of v('d')) for (const b of v('b')) { const s = { p, e, d, b }, c = coutPret(s, m); if (c.t <= B) l.push({ s, c }); } return { t, id: x.id, l }; }).filter(m => m.l.length); };
+  const nbCombis = (b, C) => combis(ct(b), C).reduce((t, m) => t + m.l.length, 0);
   const photosCombi = s => ['p', 'e', 'd', 'b'].map(k => s[k]).filter(Boolean).map(id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO.photo : photoPlat(platCarte(id))).filter(Boolean).slice(0, 2).map(u => `<span><img src="${esc(u)}" alt=""></span>`).join('');
   const resteCombi = (B, t) => `<span class="ticket">${euro((B - t) / 100)}</span> <span>restent sur votre budget</span>`;
   const prixCombi = (t, N) => euro(t / 100) + (N ? ` <small>${TE('par personne', 'per person')}</small>` : ''), totalCombi = (t, N) => `<span>${N} ${TE('personnes', 'people')}</span> <b>${euro(t * N / 100)}</b>`, foisN = (ids, N) => ids.flatMap(id => Array(N || 1).fill(id)).join(',');
@@ -1770,7 +1771,7 @@
     cadre();
     lancerApp(); /* owner, 15 Dec 2026: the install offer on V2 and V3 too (their header skips the V1 one) */
     const page = document.body.dataset.page;
-    if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, waBoutique, lienCmd, cartes,chercher, fpPorc, fpVege, fpTexte, autresMenus, teteBusiness, filtresCarte, trierPrix, blocTickets, lancerCalcul, calcEquipe, lancerCalcEquipe, budHaut, lancerPret, lancerPretEquipe, majPrets, regimePret, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa, drapeau });
+    if (V2()) await window.MBV2.lancer({ $, $$, esc, euro, LANGUE, GT, LANGUES, AUTRES, choisirLangue, CONFIG, SOURCE, page, vue: document.body.dataset.vue || '', params, lire, ecrire, sansAccent, produit, vendable, photoPlat, toast, shop, plan, tel, waBoutique, lienCmd, cartes,chercher, fpPorc, fpVege, fpTexte, autresMenus, teteBusiness, filtresCarte, trierPrix, blocTickets, nbCombis, lancerCalcul, calcEquipe, lancerCalcEquipe, budHaut, lancerPret, lancerPretEquipe, majPrets, regimePret, blocRadio, lancerRadio, boutique: () => boutique, panier: () => panier, viderPanier: () => { panier = {}; ecrire('panier', panier); majCompteur(); }, majCompteur, plafonner, MARKET_VISIBLE, MENUS_PERSO, YACHT: YACHT_BIENTOT, LIVREURS, appelOuWa, drapeau });
     if (!(V2() && window.MBV2.prise)) pages[page]();
     /* owner 8 Dec 2026 ("where is my radio ?"): the radio band on every public page, both shops;
        owner 19 Dec 2026 ("have tuner on in all pages"): the cart, order and sign-up pages too (nginx allows the radio there); not the admin */

@@ -12,7 +12,7 @@ import { CIBLES, adresse, etatBascule, ipPublique, ligne, script, verifierBascul
 import { ferme, publique, refus, visible, heuresLe, DEPART, COORD } from './enseigne.mjs';
 /* the folder of the release (20261227-144014); empty on a computer: no self-update there */
 const VERSION = (process.env.MB_VERSION || path.basename(fs.realpathSync(path.dirname(new URL(import.meta.url).pathname)))).match(/^\d{8}-\d{6}$/)?.[0] || '';
-import * as THEMES from './themes.mjs'; import * as CHANSON from './chanson.mjs'; import * as DERNIERES from './dernieres.mjs';
+import * as THEMES from './themes.mjs'; import * as PAGEB from './page-business.mjs'; import * as CHANSON from './chanson.mjs'; import * as DERNIERES from './dernieres.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const JOUR_MS = 864e5;
@@ -362,6 +362,7 @@ export function creerV2(C) {
     }
     /* Website Switch: the line pasted in the current WordPress site asks here on every page */
     if (m === 'GET' && p === '/api/bascule.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' }); res.end(script(C.BASE, s)); return true; }
+    if (m === 'GET' && p === '/api/v2/page-business') { envoyer(PAGEB.publique(s)); return true; }
     if (m === 'GET' && p === '/api/v2/dernieres') { envoyer(DERNIERES.pub(toutes, s, b => BOUTIQUES[b]?.nom, req.headers.host)); return true; }
     if (m === 'GET' && p === '/api/v2/config') { const moi = admin(req, s); envoyer({ ...vuePub(s, uiDe(req, s) !== 'v2' && !!moi, uiDe(req, s)), admin: !!moi, reglages: !!moi && (moi.role === 'admin' || (moi.sections || []).includes('paiements')) }); return true; }
     if (m === 'GET' && p === '/api/v2/creneaux') {
@@ -442,6 +443,8 @@ export function creerV2(C) {
     if (m === 'POST' && p === '/api/admin/v2/v1haut') { const b = await lireJson(req); if (!['etapes', 'carte'].includes(b.v)) throw new Err(400, 'Choix inconnu.'); sauver(x => { x.v1Haut = b.v; }); envoyer({ v1Haut: b.v }); return true; }
     /* last orders card (owner, 26 Dec 2026): mockup or real orders, Admin › Site web › Site */
     if (p === '/api/admin/v2/dernieres') { if (m === 'POST') { const n = DERNIERES.lire(await lireJson(req), Err); s = sauver(x => { x.dernieres = { ...x.dernieres, ...n }; }); } envoyer(DERNIERES.etat(toutes, s, b => BOUTIQUES[b]?.nom)); return true; }
+    /* text of the Menu Business page (owner, 30 Dec 2026): Admin › Menus › Menu Ticket Restaurant et Business; { texte: null } = the original text */
+    if (p === '/api/admin/v2/page-business') { if (m === 'POST') { const n = PAGEB.lire((await lireJson(req)).texte, Err); s = sauver(x => { if (n) x.pageBusiness = n; else delete x.pageBusiness; }); } envoyer(PAGEB.etat(s)); return true; }
     /* seasonal themes (Jeff, 26 Dec 2026): Admin › Thèmes et fêtes */
     if (p === '/api/admin/v2/theme') { if (m === 'POST') { const n = THEMES.lire(await lireJson(req), Err); s = sauver(x => { x.theme = { ...x.theme, ...n }; }); } envoyer(THEMES.etat(s, paris().date)); return true; }
     if (m === 'POST' && p === '/api/admin/v2/ui') { const b = await lireJson(req); if (!['v1', 'v2', 'v3', 'v4'].includes(b.ui)) throw new Err(400, 'Version inconnue.'); sauver(x => { x.ui = b.ui; x.uiLe = new Date().toISOString(); }); envoyer({ ui: b.ui }); return true; }
