@@ -349,7 +349,7 @@ dl{border-top:2px solid var(--filet);padding-top:14px}dt{font-weight:800}dd{marg
 @media(max-width:620px){.ouverture .inscription{font-size:14px;background:var(--lime);border-color:var(--lime)}}
 
 .champ{min-width:0}.c-tete{display:flex;justify-content:space-between;align-items:center;gap:8px}.compose .avec{display:inline-flex;align-items:center;gap:6px;font-size:15px;cursor:pointer}.compose .avec input{width:20px;height:20px;margin:0;padding:0;accent-color:var(--lime)}.compose .avec:has(:disabled){opacity:.45}
-.champ select{margin-top:5px}.auto{background:#F58A1F;color:#032F17}.auto:hover{background:#ffa24a}#c-auto-msg{font-weight:700;color:var(--lime);margin-top:6px}#c-auto-msg:empty{display:none}
+.champ select{margin-top:5px}#c-auto-msg{font-weight:700;color:var(--lime);margin-top:6px}#c-auto-msg:empty{display:none}
 .champs{align-items:start}.reception{border:0;margin:16px 0 0;padding:0;display:grid;gap:8px}.reception legend{color:var(--creme);float:none;margin-bottom:8px}.reception label{padding:0;display:flex}
 
 #pause{display:grid;place-items:center}#pause svg{width:22px}.resume .liv{margin-top:24px}
@@ -1083,7 +1083,7 @@ h2.yt-enseigne img{display:block;width:min(460px,92vw);height:auto;filter:drop-s
 @media(min-width:861px){#yacht-titre .yt-photo-bloc{align-self:end;max-width:740px;margin:0 0 4px}}@media(max-width:860px){.yt-photo-bloc{margin-top:18px}.yt-saison-info{border-radius:16px}}
 /* yt95 */ a.inscription.grande{position:relative;z-index:6}[data-gm-sans-lien]{cursor:default}[data-gm-sans-lien]:hover{transform:none!important}.yt-webcam{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#0b2545;color:#fff!important;font-weight:700;font-size:.9rem;text-decoration:none}.yt-webcam:hover{background:#1d63b4}.yt-live{width:9px;height:9px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 0 rgba(255,59,48,.6);animation:yt-pulse 1.6s infinite}@keyframes yt-pulse{70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}@media (prefers-reduced-motion:reduce){.yt-live{animation:none}}
 /* yt97 */ iframe.yt-cam{display:block;width:100%;height:auto;aspect-ratio:16/9!important;border:0;background:#0b2545}
-/* yt99 */ .compose .bud-haut .bud-champ{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}.compose .bud-haut .auto-haut{margin-left:12px;min-height:46px;padding:0 22px;font-size:17px;line-height:1}#calc-equipe,#composer{scroll-margin-top:12px}
+/* yt99 */ .compose .bud-haut .bud-champ{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}#calc-equipe,#composer{scroll-margin-top:12px}
 
 /* franchise hero "Ouvrez votre MamaBoon": owner's colour table (7 Dec 2026) - forest green, cream text, lime CTA */
 .fr-hero:not(.fr-hero-ant){background:#116C42;color:#FFF8E8}
@@ -1546,7 +1546,7 @@ html:not([data-ui=v2]) body[data-vue=business] #contenu .btn.vert{background:var
 body[data-vue=business] .eqc.enseigne,body[data-vue=business] #recap.enseigne{background:#eef6c4;color:var(--encre);border-radius:22px}body[data-vue=business] #recap.enseigne{background:var(--creme)}
 body[data-vue=business] .eqc.enseigne::before,body[data-vue=business] #recap.enseigne::before{display:none}body[data-vue=business] .eqc h2,body[data-vue=business] .eqc .pos-col h3,body[data-vue=business] #recap h2{color:var(--vert)}
 body[data-vue=business] .eqc .bud-haut,body[data-vue=business] .eqc .fin b,body[data-vue=business] #recap .etat{color:var(--vert)}body[data-vue=business] .eqc select,body[data-vue=business] .eqc input:not([type=checkbox]){border:1.5px solid #c6d59a;border-radius:12px}
-body[data-vue=business] .eqc .avec input{accent-color:var(--vert)}body[data-vue=business] .eqc .auto{background:#f7c934;color:var(--vert)}body[data-vue=business] .eqc .auto:hover{background:#ffd84d}
+body[data-vue=business] .eqc .avec input{accent-color:var(--vert)}
 body[data-vue=business] .eqc .pos{background:#fff;border:1.5px solid #dfe8cf;color:var(--encre)}body[data-vue=business] .eqc .pos b{color:var(--vert)}body[data-vue=business] .eqc .pos:hover{border-color:var(--chapeau)}body[data-vue=business] .eqc .pos[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--vert)}
 body[data-vue=business] .eqc .pos-col li{color:var(--encre);border-bottom-color:#03321726}body[data-vue=business] .eqc .pos-col summary,body[data-vue=business] .eqc .pos-col li small{color:#8a3a10!important}body[data-vue=business] .eqc #q-msg.non,body[data-vue=business] #recap.depasse .etat{color:#a3231b}
 body[data-vue=business] .eqc .compose-tr{box-shadow:0 3px 10px #03321714}body[data-vue=business] .eqc #q-ajout:disabled{background:#e6eadf;color:#5b675f;opacity:1}body[data-vue=business] #recap .total{border-top-color:#03321726}body[data-vue=business] #recap .btn.contour{color:var(--vert);border-color:var(--vert)}
