@@ -9,7 +9,7 @@
   const b = (i, t, d, plus = '', cl = '', s = '') => `<div class="ar-b ${cl}"${s ? ` data-s="${s}"` : ''}>${ic(i)}<div><b>${t}</b><span>${d}</span>${plus ? `<em>${plus}</em>` : ''}</div></div>`;
   const bas = t => `<p class="ar-v"><i aria-hidden="true">↓</i>${t}</p>`;
   const ETAPES = [
-    ['Commande', 'sac', ['Site, borne ou caisse', 'Prix et stock vérifiés par le serveur']], ['Paiement', 'carte', ['Au comptoir : actif', 'En ligne (Stancer) : à activer']], ['Serveur', 'serveur', ['Une seule liste de commandes', 'Numéro court pour le client']],
+    ['Commande', 'sac', ['Site, borne ou caisse', 'Prix et stock vérifiés par le serveur']], ['Paiement', 'carte', ['Au comptoir : actif', 'En ligne (PayGreen) : à activer']], ['Serveur', 'serveur', ['Une seule liste de commandes', 'Numéro court pour le client']],
     ['Cuisine', 'marmite', ['La tablette reçoit la commande', 'En préparation, puis prête']], ['Ticket', 'imprimante', ['Préparé sur le serveur', 'Imprimé par l’appli, sur le Wi-Fi']], ['Retrait', 'ecran', ['Le numéro s’affiche', 'Remise au client']],
     ['Stock et comptes', 'stock', ['Ventes et stock à jour', 'Résultat par boutique']], ['Équipe IA', 'cerveau', ['Lit les chiffres toutes les 5 min', 'Prépare commandes, campagnes, relances']], ['Validation', 'coche', ['Vous dites oui ou non', 'Rien ne part sans vous']]];
   /* ── live health: sante() gives the state of server/sante.mjs. A failed call is itself the alarm: the server does not answer ── */
@@ -60,7 +60,7 @@
         ${b('cadenas', 'Porte d’entrée (nginx)', 'Adresses sécurisées ; envoie vers la bonne copie', '', '', 'certificats')}${bas('')}
         <div class="ar-g"><h3>Serveur de commandes, en deux copies A et B</h3><div class="ar-2">${b('serveur', 'Commandes', 'Site, borne, caisse', '', '', 'serveur')}${b('graphe', 'Boon Brain', 'Le back office')}${b('stock', 'Stock et menus', 'Les deux boutiques')}${b('gens', 'Club et équipe', 'Clients, planning')}</div><small>Une copie sert, l’autre attend : une mise à jour ne coupe jamais le site.</small></div>${bas('')}
         <div class="ar-2">${b('base', 'Données', 'Fichiers du serveur : la référence')}${b('base', 'PostgreSQL', 'Copie pour l’analyse, toutes les 5 min', '', '', 'postgres')}</div>
-        <div class="ar-g ext"><h3>Services extérieurs</h3><div class="ar-2">${b('lettre', 'E-mails (Gmail)', 'Confirmations aux clients', '', '', 'courriels')}${b('carte', 'Paiement en ligne', 'Stancer', 'à activer : clé à saisir', '', 'paiement')}</div></div></div></section>
+        <div class="ar-g ext"><h3>Services extérieurs</h3><div class="ar-2">${b('lettre', 'E-mails (Gmail)', 'Confirmations aux clients', '', '', 'courriels')}${b('carte', 'Paiement en ligne', 'PayGreen', 'à activer : clé à saisir', '', 'paiement')}</div></div></div></section>
       <p class="ar-l"><span><i aria-hidden="true">→</i>chiffres, sans coordonnées</span><span><i aria-hidden="true">←</i>propositions à valider</span><small>toutes les 5 min</small></p>
       <section class="ar-z ia"><header>${ic('cerveau')}<div><h2>Équipe IA et mises à jour</h2><p>MamaBoon Team, GitHub, sauvegarde</p></div></header><div class="ar-c">
         <div class="ar-g"><h3>MamaBoon Team (même serveur Amazon)</h3>${b('gens', '8 membres', 'Gérant, comptable, marketing, vente, cuisine, RH, conformité, vérification', '', '', 'equipe')}${b('cerveau', 'Claude (Anthropic)', 'Fait réfléchir l’équipe ; limite d’usage par compte')}${b('coche', 'À valider, par membre', 'Vous gardez la décision')}</div>

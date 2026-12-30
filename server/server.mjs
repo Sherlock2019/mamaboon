@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs';
+import { creerClub } from './club.mjs'; import paygreen, { TITRES } from './paygreen.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
 import { creerQuotidien } from './quotidien.mjs';
@@ -79,7 +79,7 @@ const abonnes = () => { try { return JSON.parse(fs.readFileSync(FA, 'utf8')); } 
 const FAV = path.join(DATA, 'avis.json');
 const avisL = () => { try { return JSON.parse(fs.readFileSync(FAV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
-const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', bande: '', photos: {} }, v: 1 };
+const DEFAUT = { vente: false, methodes: {}, keys: {}, paypalMode: 'sandbox', squareMode: 'sandbox', myposMode: 'sandbox', paygreenMode: 'sandbox', hubrise: { actif: false, boutiques: {} }, prix: {}, produits: {}, vendables: [], admin: {}, croisiere: { theme: 'azur', fond: '', bande: '', photos: {} }, v: 1 };
 const CR_THEMES = ['azur', 'marine', 'lagon', 'coucher'], IMG_UP = /^\/api\/photos\/[0-9a-f]{24}\.(webp|jpg|png)$/;
 const lireReglages = () => { try { return { ...structuredClone(DEFAUT), ...JSON.parse(fs.readFileSync(F, 'utf8')) }; } catch (e) { if (e.code === 'ENOENT') return structuredClone(DEFAUT); throw e; } };
 const reglages = () => ENS.appliquer(lireReglages(), { HEURES, JOURS, BOUTIQUES });
@@ -98,12 +98,15 @@ const chiffrer = t => { const iv = crypto.randomBytes(12), c = crypto.createCiph
 const dechiffrer = b => { try { const u = Buffer.from(b, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', cle, u.subarray(0, 12)); d.setAuthTag(u.subarray(12, 28)); return Buffer.concat([d.update(u.subarray(28)), d.final()]).toString('utf8'); } catch { return ''; } };
 const egal = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 const signer = t => crypto.createHmac('sha256', SECRET + ':session').update(t).digest('base64url');
-const CHAMPS = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey', 'webhookSecret'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
-const OBLIG = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'] };
+const CHAMPS = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey', 'webhookSecret'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'], paygreen: ['shopId', 'secretKey'] };
+const OBLIG = { openai: ['apiKey'], anthropic: ['apiKey'], hubrise: ['clientId', 'clientSecret'], stancer: ['secretKey'], mypos: ['configPack'], square: ['accessToken', 'locationId'], stripe: ['secretKey'], paypal: ['clientId', 'clientSecret'], mollie: ['apiKey'], paygreen: ['shopId', 'secretKey'] };
 const k = (p, f, s = reglages()) => s.keys[p]?.[f] ? dechiffrer(s.keys[p][f]) : '';
 const configure = (p, s) => p === 'boutique' || OBLIG[p].every(f => k(p, f, s));
-const METHODES = ['stancer', 'mypos', 'square', 'stripe', 'paypal', 'mollie', 'boutique'];
-const modeTest = (p, s = reglages()) => p === 'stripe' ? !/^(sk|rk)_live_/.test(k('stripe', 'secretKey', s)) : p === 'paypal' ? s.paypalMode !== 'live' : p === 'stancer' ? !k('stancer', 'secretKey', s).startsWith('sprod_') : p === 'square' ? s.squareMode !== 'live' : p === 'mypos' ? s.myposMode !== 'live' : p === 'mollie' ? !k('mollie', 'apiKey', s).startsWith('live_') : false;
+/* PayGreen first, our chosen gateway, then by cost (owner, 30 Dec 2026): the order of the admin cards and of the checkout */
+const METHODES = ['paygreen', 'stancer', 'mypos', 'mollie', 'square', 'stripe', 'paypal', 'boutique'];
+/* meal vouchers PayGreen really opens for us, read from their side at « Tester la connexion »: the site never promises one that is not open */
+const titresEnLigne = s => methodesActives(s).includes('paygreen') ? (s.paygreenMoyens || []).filter(m => TITRES[m]) : [];
+const modeTest = (p, s = reglages()) => p === 'stripe' ? !/^(sk|rk)_live_/.test(k('stripe', 'secretKey', s)) : p === 'paypal' ? s.paypalMode !== 'live' : p === 'stancer' ? !k('stancer', 'secretKey', s).startsWith('sprod_') : p === 'square' ? s.squareMode !== 'live' : p === 'mypos' ? s.myposMode !== 'live' : p === 'mollie' ? !k('mollie', 'apiKey', s).startsWith('live_') : p === 'paygreen' ? s.paygreenMode !== 'live' : false;
 /* paying in the shop at pickup, without a deposit: back for the test period (owner, 19 Dec 2026), switch in Paiements */
 const surPlace = s => s.paieBoutique !== false && !!s.methodes.boutique;
 const methodesActives = s => METHODES.filter(m => s.methodes[m] && configure(m, s));
@@ -111,7 +114,7 @@ const methodesActives = s => METHODES.filter(m => s.methodes[m] && configure(m, 
    deposit paid at checkout, refunded when the customer pays at pickup, kept when the order is not collected (no free cancellation).
    Only while a card provider that charges the amount it is given is live (not myPOS: its page rereads the full order).
    Courier orders (price confirmed by the shop) and invoices are not concerned. */
-const ACOMPTE_FOURN = ['stripe', 'mollie', 'paypal', 'square', 'stancer'], ACOMPTE_PART = 0.5;
+const ACOMPTE_FOURN = ['stripe', 'mollie', 'paypal', 'square', 'stancer', 'paygreen'], ACOMPTE_PART = 0.5;
 const fournisseurAcompte = s => { const l = methodesActives(s).filter(m => ACOMPTE_FOURN.includes(m)); return l.includes('stripe') ? 'stripe' : l[0] || null; };
 const acompteDe = total => Math.min(total, Math.max(50, Math.ceil(total * ACOMPTE_PART)));
 /* the deposit's own payment: one line, and the amount the provider has to confirm */
@@ -258,6 +261,7 @@ const FOURNISSEURS = {
 };
 /* V2: payment simulator for an admin's test orders (see v2.mjs) */
 FOURNISSEURS.simu = SIMU(BASE);
+FOURNISSEURS.paygreen = paygreen({ appel, json, k, retour, urlSure, marque: () => ENS.marque(), BASE, SECURE, API: env.MB_PAYGREEN_API });
 /* a failed Mollie payment is closed for good: a new one is made only once Mollie says the old one is dead */
 FOURNISSEURS.mollie.relancer = async (o, s) => { const b = await appel(`${API.mollie}/v2/payments/${encodeURIComponent(o.paiement.ref)}`, json(k('mollie', 'apiKey', s))); return ['failed', 'canceled', 'expired'].includes(b.status) ? FOURNISSEURS.mollie.creer({ ...o, essais: (o.essais || 0) + 1 }, s) : null; };
 /* V2 delivery fee: its own line on the provider's page, so the amounts always add up */
@@ -280,7 +284,7 @@ function isoParis(date, heure) {
   for (const d of ['+01:00', '+02:00']) { const t = new Date(`${date}T${heure}:00${d}`); if (t.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) === heure) return `${date}T${heure}:00${d}`; }
   throw new Err(500, 'Heure invalide');
 }
-const NOMS_PAIE = { stancer: 'Stancer', mypos: 'myPOS', square: 'Square', stripe: 'Stripe', paypal: 'PayPal', mollie: 'Mollie' };
+const NOMS_PAIE = { stancer: 'Stancer', mypos: 'myPOS', square: 'Square', stripe: 'Stripe', paypal: 'PayPal', mollie: 'Mollie', paygreen: 'PayGreen' };
 function corpsHub(o, s) {
   const c = s.hubrise.boutiques[o.boutique] || {}, refs = c.refs || {}, sans = o.lignes.filter(l => !refs[l.id]).map(l => l.nom);
   if (sans.length) throw new Err(409, 'Code Zelty manquant : ' + sans.join(', ').slice(0, 250));
@@ -465,9 +469,9 @@ const CANAUX_IMPORT = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', '
 const CHAMPS_IMPORT = ['date', 'heure', 'produit', 'qte', 'montant', 'cmd'];
 /* online meal-voucher cards (owner, 19 Dec 2026): the routes the owner studies, with progress, identifiers and a note.
    A record only: no route takes money until its contract is signed and its connector is coded. */
-const TR_ROUTES = ['passerelle', 'conecs', 'lyra', 'edenred', 'clickeat'], TR_ETATS = ['etudier', 'demande', 'contrat', 'identifiants', 'abandon'];
-const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', paieBoutique: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', methode: 'paiements' };
-const etatAdmin = s => ({ boutiques: Object.fromEntries(Object.keys(JOURS).map(b => [b, BOUTIQUES[b].nom])), hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
+const TR_ROUTES = ['paygreen', 'passerelle', 'conecs', 'lyra', 'edenred', 'clickeat'], TR_ETATS = ['etudier', 'demande', 'contrat', 'identifiants', 'abandon'];
+const SETTINGS_SECTION = { titresResto: 'paiements', caisse: 'zelty', presetsImport: 'ventes', croisiere: 'croisiere', menus: 'croisiere', franchise: 'franchise', market: 'catalogue', imagesPlats: 'croisiere', remiseEquipe: 'paiements', paieBoutique: 'paiements', vente: 'paiements', paypalMode: 'paiements', squareMode: 'paiements', myposMode: 'paiements', paygreenMode: 'paiements', methode: 'paiements' };
+const etatAdmin = s => ({ boutiques: Object.fromEntries(Object.keys(JOURS).map(b => [b, BOUTIQUES[b].nom])), hubrise: { actif: !!s.hubrise.actif, configure: configure('hubrise', s), boutiques: Object.fromEntries(Object.keys(JOURS).map(b => { const c = s.hubrise.boutiques[b] || {}; return [b, { nom: BOUTIQUES[b].nom, relie: !!c.jeton, lieu: c.lieu || '', refs: c.refs || {}, refPaiement: c.refPaiement || '' }]; })) }, zelty: ZELTY, fort: true, inscrits: abonnes().length, avis: (() => { const l = avisL(), n = l.filter(a => a.note); return { n: l.length, notes: n.length, moyenne: n.length ? Math.round(n.reduce((t, a) => t + a.note, 0) / n.length * 10) / 10 : 0 }; })(), vente: s.vente, paypalMode: s.paypalMode, squareMode: s.squareMode, myposMode: s.myposMode, paygreenMode: s.paygreenMode || 'sandbox', paygreenMoyens: s.paygreenMoyens || [], base: BASE, methodes: METHODES.map(id => ({ id, actif: !!s.methodes[id], configure: configure(id, s), test: id !== 'boutique' && configure(id, s) && modeTest(id, s) })),
   cles: Object.fromEntries(Object.entries(CHAMPS).map(([p, fs]) => [p, fs.map(f => { const v = k(p, f, s); return { champ: f, defini: !!v, fin: v ? v.slice(-4) : '' }; })])),
   rayons: RAYONS.map(r => ({ id: r.id, nom: r.nom, sous: r.sous })),
   croisiere: s.croisiere, titresResto: s.titresResto || {}, franchise: s.franchise || {}, market: s.market || {}, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: s.menus || [], caisse: s.caisse || {}, presetsImport: s.presetsImport || {}, remiseEquipe: remise(s), paieBoutique: s.paieBoutique !== false, produits: produits(s).filter(p => !equipeDe(p.id)).map(p => ({ id: p.id, nom: p.nom, vn: p.vn, desc: p.desc, nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format, prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', masque: !!p.masque, base: !!p.base, vendable: venteOk(p.id, s) })) });
@@ -743,7 +747,7 @@ async function route(req, res, u) {
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
   /* « Configurer » links next to each payment option in the basket, for a signed-in account that may open Paiements (owner, 19 Dec 2026) */
   const reglagesPaie = () => { try { const u = exigerAdmin(req, s); return u.role === 'admin' || (u.sections || []).includes('paiements'); } catch { return false; } };
-  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, tarifs: TARIFS.publique(s), formulesMidi: TARIFS.formulesPubliques(s), menusBudget: TARIFS.budgetsPublics(s), ruptures: Object.fromEntries(Object.keys(JOURS).map(b => [b, s.v2?.boutiques?.[b]?.indispo || []])), vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
+  if (m === 'GET' && p === '/api/config') return envoyer({ reglages: reglagesPaie(), zelty: ZELTY, vente: !ZELTY && s.vente && methodesActives(s).length > 0 && s.vendables.length > 0, methodes: methodesActives(s), titresEnLigne: titresEnLigne(s), surPlace: surPlace(s), acompte: fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0, coursiers: Object.fromEntries(Object.keys(JOURS).map(b => [b, V2.coursiersOuverts(s, b)])), prix: s.prix, tarifs: TARIFS.publique(s), formulesMidi: TARIFS.formulesPubliques(s), menusBudget: TARIFS.budgetsPublics(s), ruptures: Object.fromEntries(Object.keys(JOURS).map(b => [b, s.v2?.boutiques?.[b]?.indispo || []])), vendables: s.vendables, produits: s.produits, fiches: LEGAL.publique(s, CARTE, PLATS), remiseEquipe: remise(s), croisiere: s.croisiere, franchise: s.franchise || {}, market: s.market || {}, barre: Object.fromEntries(Object.keys(JOURS).map(b => [b, barreDe(s, b).filter(x => x === 'livraison' ? !ENS.refus(s, b, 'livraison') : x === 'groupe' ? !ENS.refus(s, b, 'retrait') : true)])) /* no button for a mode that is closed */, imagesPlats: s.imagesPlats === 'dessins' ? 'dessins' : 'photos', menus: (s.menus || []).filter(mn => mn.publie), caisse: s.caisse || {} });
   /* one address for the current logo: apps, admin, link previews */
   { const r = m === 'GET' && p.match(/^\/api\/icone\/(app|caisse|cuisine|fav)-(180|192|512|masque)\.png$/); if (r) { res.writeHead(302, { location: ENS.iconeDe(s, r[1], r[2]), 'cache-control': 'no-cache' }); return res.end(); } }
   if (m === 'GET' && p === '/api/logo') { res.writeHead(302, { location: ENS.logoDe(s), 'cache-control': 'no-cache' }); return res.end(); }
@@ -859,12 +863,13 @@ async function route(req, res, u) {
     if (o.payeLe || o.statut === 'annulee') { res.writeHead(302, { location: retour(o) }); return res.end(); }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(formulaireMypos(o, s));
   }
-  if (m === 'POST' && (r = p.match(/^\/api\/pay\/(stancer|square|mypos|stripe|paypal|mollie)\/webhook$/))) {
+  if (m === 'POST' && (r = p.match(/^\/api\/pay\/(stancer|square|mypos|stripe|paypal|mollie|paygreen)\/webhook$/))) {
     limite('wh' + ip, 600, 6e5);
     const brut = (await corps(req, 300000)).toString('utf8'), f = r[1]; let id;
     if (f === 'mollie') { const ref = new URLSearchParams(brut).get('id'); id = ref && toutes().find(o => o.methode === 'mollie' && o.paiement?.ref === ref)?.id; }
     else if (f === 'mypos') id = new URLSearchParams(brut).get('OrderID');
     else if (f === 'stancer') { const ref = brut.match(/pi_[A-Za-z0-9]{24}/)?.[0]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
+    else if (f === 'paygreen') { const ref = brut.match(/\bpo_[A-Za-z0-9]{8,64}\b/)?.[0]; id = ref && toutes().find(o => (o.methode === f || o.acompte?.fournisseur === f) && o.paiement?.ref === ref)?.id; }
     else if (f === 'square') { const ref = brut.match(/"order_id"\s*:\s*"([\w-]{6,192})"/)?.[1]; id = ref && toutes().find(o => o.methode === f && o.paiement?.ref === ref)?.id; }
     else {
       if (f === 'stripe') {
@@ -875,7 +880,7 @@ async function route(req, res, u) {
       let e; try { e = JSON.parse(brut); } catch { throw new Err(400, 'Illisible'); }
       const x = e?.resource || e?.data?.object || {}; id = x.client_reference_id || x.metadata?.commande || x.custom_id || x.purchase_units?.[0]?.custom_id;
     }
-    if (id && ID.test(id)) { try { await verifier(id, f === 'stripe' || f === 'mollie'); } catch (e) { if (e.status !== 404) throw e; } }
+    if (id && ID.test(id)) { try { await verifier(id, f === 'stripe' || f === 'mollie' || f === 'paygreen'); } catch (e) { if (e.status !== 404) throw e; } }
     if (f === 'mypos') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('OK'); }
     return envoyer({ ok: true });
   }
@@ -1097,12 +1102,12 @@ async function route(req, res, u) {
         if (b.remiseEquipe !== undefined) x.remiseEquipe = b.remiseEquipe; if (typeof b.paieBoutique === 'boolean') x.paieBoutique = b.paieBoutique;
         if (typeof b.vente === 'boolean') { if (b.vente) exigerFort(); x.vente = b.vente; }
         if (b.paypalMode === 'live' || b.paypalMode === 'sandbox') x.paypalMode = b.paypalMode;
-        for (const c of ['squareMode', 'myposMode']) if (b[c] === 'live' || b[c] === 'sandbox') x[c] = b[c];
+        for (const c of ['squareMode', 'myposMode', 'paygreenMode']) if (b[c] === 'live' || b[c] === 'sandbox') { if (c === 'paygreenMode' && x[c] !== b[c]) delete x.paygreenMoyens; x[c] = b[c]; }
         if (b.methode && METHODES.includes(b.methode.id) && typeof b.methode.actif === 'boolean') { if (b.methode.actif && !configure(b.methode.id, x)) throw new Err(400, 'Enregistrez d’abord les clés.'); x.methodes[b.methode.id] = b.methode.actif; }
       });
       return envoyer({ ...etatAdmin(n), moi: vueU(moi) });
     }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie|openai|anthropic)$/))) {
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/keys\/(hubrise|stancer|square|mypos|stripe|paypal|mollie|paygreen|openai|anthropic)$/))) {
       const b = await lireJson(req), f = r[1]; if (['hubrise', 'openai', 'anthropic'].includes(f)) exigerFort();
       const n = sauver(x => { const cl = { ...(x.keys[f] || {}) };
         for (const c of CHAMPS[f]) { if (b[c] === null) delete cl[c]; else if (typeof b[c] === 'string' && b[c].trim()) { const v = b[c].trim(); if ((c !== 'configPack' && /\s/.test(v)) || v.length > (c === 'configPack' ? 12000 : 400)) throw new Err(400, 'Clé illisible : recopiez-la sans espace.');
@@ -1111,15 +1116,17 @@ async function route(req, res, u) {
           if (f === 'stripe' && c === 'secretKey' && !/^(sk|rk)_(test|live)_/.test(v)) throw new Err(400, 'Une clé secrète Stripe commence par sk_test_ ou sk_live_.');
           if (c === 'webhookSecret' && !v.startsWith('whsec_')) throw new Err(400, 'Un secret de webhook commence par whsec_.');
           if (f === 'mollie' && c === 'apiKey' && !/^(test|live)_/.test(v)) throw new Err(400, 'Une clé Mollie commence par test_ ou live_.');
+          if (f === 'paygreen' && c === 'shopId' && !/^sh_[A-Za-z0-9]{8,64}$/.test(v)) throw new Err(400, 'L’identifiant de boutique PayGreen commence par sh_.');
+          if (f === 'paygreen' && c === 'secretKey' && !/^sk_[\w-]{8,}$/.test(v)) throw new Err(400, 'La clé secrète PayGreen commence par sk_ (pas la clé publique pk_).');
           if (f === 'openai' && !/^sk-[\w-]{16,}$/.test(v)) throw new Err(400, 'Une clé OpenAI commence par sk-.');
           if (f === 'anthropic' && !/^sk-ant-[\w-]{16,}$/.test(v)) throw new Err(400, 'Une clé Anthropic commence par sk-ant-.');
           cl[c] = chiffrer(c === 'configPack' ? v.replace(/\s/g, '') : v); } }
-        x.keys[f] = cl; if (!configure(f, x)) x.methodes[f] = false; });
+        x.keys[f] = cl; if (f === 'paygreen') delete x.paygreenMoyens; if (!configure(f, x)) x.methodes[f] = false; });
       return envoyer({ ...etatAdmin(n), moi: vueU(moi) });
     }
-    if (m === 'POST' && (r = p.match(/^\/api\/admin\/test\/(stancer|square|mypos|stripe|paypal|mollie)$/))) {
+    if (m === 'POST' && (r = p.match(/^\/api\/admin\/test\/(stancer|square|mypos|stripe|paypal|mollie|paygreen)$/))) {
       if (!configure(r[1], s)) return envoyer({ ok: false, message: 'Clés manquantes.' });
-      try { return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
+      try { if (r[1] === 'paygreen') { const e = await FOURNISSEURS.paygreen.essai(s); sauver(x => { x.paygreenMoyens = e.moyens; }); return envoyer({ ok: e.moyens.length > 0, message: e.message }); } return envoyer({ ok: true, message: await FOURNISSEURS[r[1]].test(s) }); } catch (e) { return envoyer({ ok: false, message: e.detail || e.message }); }
     }
     if (m === 'GET' && p === '/api/admin/suivi') { const moi = hashIp(ip); return envoyer({ ...rapportSuivi(Math.min(400, Math.max(1, parseInt(u.searchParams.get('jours'), 10) || 30))), exclus: (s.suiviExclus || []).map(x => ({ id: x.h.slice(0, 8), le: x.le, moi: x.h === moi })) }); }
     /* "don't count my address" and "erase the recorded visits" (owner, 3 Dec 2026) */

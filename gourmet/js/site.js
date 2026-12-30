@@ -1242,7 +1242,7 @@
   }
 
   /* ── checkout ── */
-  const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', boutique: 'Paiement en boutique, au retrait (carte ou espèces)', ticket: 'Ticket Restaurant papier, au retrait en boutique', mixte: 'Ticket Restaurant + espèces ou carte, au retrait' };
+  const LIBELLES = { stancer: 'Carte bancaire (Stancer)', mypos: 'Carte bancaire (myPOS)', square: 'Carte bancaire (Square)', stripe: 'Carte bancaire, Apple Pay, Google Pay', paypal: 'PayPal', mollie: 'Carte bancaire (Mollie)', get paygreen() { return CONFIG.titresEnLigne?.length ? 'Carte bancaire ou carte titres-restaurant' : 'Carte bancaire'; }, boutique: 'Paiement en boutique, au retrait (carte ou espèces)', ticket: 'Ticket Restaurant papier, au retrait en boutique', mixte: 'Ticket Restaurant + espèces ou carte, au retrait' };
   /* Ticket Restaurant is offered wherever paying at pickup is open (owner, 14 Dec 2026) */
   /* cash at pickup removed; Ticket Restaurant secured by a 50 % card deposit while a card provider is live (owner, 18-19 Dec 2026) */
   const moyens = () => CONFIG.methodes.flatMap(m => m === 'boutique' ? [...(CONFIG.surPlace ? ['boutique', 'mixte'] : []), ...(CONFIG.acompte || CONFIG.surPlace ? ['ticket'] : [])] : [m]) /* paying in the shop: back for the test period (owner, 19 Dec 2026) */ /* paper Ticket Restaurant: 50 % card deposit once a card provider is live; until then without, with paying in the shop (owner, 24 Dec 2026) */, ACOMPTE_V1 = c => Math.min(c, Math.max(50, Math.ceil(c * 0.5))),

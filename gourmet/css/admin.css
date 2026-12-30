@@ -631,3 +631,4 @@ html[data-os] #app>header nav .grp:focus-visible{outline:3px solid #fff;outline-
 /* FR / EN switch of the admin (js/admin-langue.js; owner, 30 Dec 2026) */
 .lg-choix{display:inline-flex;flex:none;padding:2px;border:1.5px solid currentColor;border-radius:99px}#app>header .moi .lg-choix button{min-width:32px;min-height:30px;padding:3px 8px;border:0;border-radius:99px;background:none;box-shadow:none;color:inherit;font:800 13px/1.2 var(--titre);text-decoration:none;cursor:pointer}#app>header .moi .lg-choix button[aria-pressed=true]{background:#ffe500;color:#06302a}#app>header .moi .lg-choix button:focus-visible{outline:3px solid #f7c934;outline-offset:2px}
 /* the logo already says it in English */html[lang=en] .os-logo p{display:none}
+/* PayGreen, our chosen gateway: block at the top of Paiements, its rows marked in the price table (30 Dec 2026) */.pf-haut{border-color:#0a7a4b}.pf-haut .pf-tab{min-width:520px}.pf-choix td{background:#eafbd0}

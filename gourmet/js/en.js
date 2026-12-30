@@ -921,6 +921,7 @@ Message (facultatif)=>Message (optional)
 Paiement=>Payment
 Carte bancaire, Apple Pay, Google Pay=>Bank card, Apple Pay, Google Pay
 Carte bancaire (Mollie)=>Bank card (Mollie)
+Carte bancaire ou carte titres-restaurant=>Bank card or meal-voucher card
 PayPal=>PayPal
 Ticket Restaurant + espèces ou carte, au retrait=>Ticket Restaurant (meal voucher) + cash or card, on pickup
 Paiement en boutique, au retrait (carte ou espèces)=>Pay in the shop, on pickup (card or cash)
