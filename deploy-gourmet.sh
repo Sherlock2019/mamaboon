@@ -25,12 +25,14 @@ EOF
 fi
 
 # every suite, side by side (own ports and data folders); one failure stops the deploy
-TL=$(mktemp -d); PIDS=()
-lancer() { timeout 170 node "$1" > "$TL/$(basename "$1").log" 2>&1 & PIDS+=($!); }
+TL=$(mktemp -d); PIDS=(); KO=0
+lancer() { MB_PARTIE="${2:-}" timeout 170 node "$1" > "$TL/$(basename "$1")${2:+-$2}.log" 2>&1 & PIDS+=($!); }
 for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*test-budget*) ;; *) lancer "$f";; esac; done
 # the suites that open a browser start once most of the others are over: all at once, its pages time out on a busy PC (29 Dec 2026)
-for i in $(seq 1 60); do [ "$(jobs -rp | wc -l)" -le 3 ] && break; sleep 1; done; lancer "$ICI/server/test-accueil-video.mjs"; lancer "$ICI/server/test-budget.mjs"
-KO=0; for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
+for i in $(seq 1 60); do [ "$(jobs -rp | wc -l)" -le 3 ] && break; sleep 1; done; lancer "$ICI/server/test-budget.mjs"
+# its four parts, two at a time: in one piece it was cut at 170 s when the PC was busy (30 Dec 2026)
+for p in 1 2 3 4; do lancer "$ICI/server/test-accueil-video.mjs" $p; [ $p = 2 ] && { wait "${PIDS[-1]}" || KO=1; wait "${PIDS[-2]}" || KO=1; }; done
+for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
 tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; echo "TESTS FAILED, nothing deployed ($TL)"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
 tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-tarifs.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/test-themes.mjs --exclude=server/test-carrousel.mjs --exclude=server/test-chanson.mjs --exclude=server/test-accueil-video.mjs --exclude=server/test-dernieres.mjs --exclude=server/test-budget.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
