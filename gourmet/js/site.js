@@ -554,7 +554,7 @@
   let COMBIS = [], COMBIS_EQ = [], optTouche = false;
   const optCoches = (o = '#calc-opt') => $$(o + ' input:checked').map(x => x.value);
   const direOpt = (o = '#calc-opt') => { const c = optCoches(o), z = $(o + ' summary span'); if (z) z.textContent = OPTS.filter(o => c.includes(o[0])).map((o, i) => { const n = TE(o[1], o[2]); return i ? n.toLowerCase() : n; }).join(' + ') || TE('Choisir', 'Choose'); };
-  const suivreBudget = () => { if (optTouche) return; const B = ct(lireBudget()), s = B && proposerPret(B, preDe(B, $('#calc .bud-pre')?.value))?.s; if (s) $$('#calc-opt input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(); };
+  const suivreBudget = () => { if (optTouche) return; const B = ct(lireBudget()), s = B && proposerPret(B, preDe(B, $('#calc .bud-pre')?.value, 'ticket'))?.s; if (s) $$('#calc-opt input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(); };
   /* every combination of the ticked courses within the budget (cents), one card per first course; prices = coutPret, what the shop accepts */
   const combis = (B, C) => { const midi = midisPret(), t = C[0], L = Object.fromEntries(C.map(k => [k, listePret(k)])), V = k => C.includes(k) ? L[k].map(p => p.id) : [''];
     return L[t].map(x => { const m = t === 'p' ? midi.filter(f => f.ids.includes(x.id)) : [], l = [], v = k => k === t ? [x.id] : k === 'b' && x.id === MENU_BANH_BAO.id ? [''] : V(k);
@@ -748,9 +748,11 @@
   /* the shop's own list (Admin › Catalogue par boutique); none saved = the seven above. [budget, name, automatic choice, dishes chosen by the shop] */
   const REGLES_B = Object.fromEntries([...['banhbao', 'banhmi', 'banhmi-b', 'com-b', 'boon-b', 'plat-d-b', 'complet'].map((k, i) => [k, BUDGETS.filter(x => !x[4])[i][2]]), ...BUDGETS.filter(x => x[4]).map(x => [x[4], x[2]])]);
   /* several menus may share a budget: the first is « 18 », the next « 18-1 », « 18-2 ». An amount typed by hand takes the first */
-  const clePre = (x, l) => { const i = l.filter(y => y[0] === x[0]).indexOf(x); return x[0] + (i > 0 ? '-' + i : ''); }, preDe = (B, v) => { const l = budgets(), m = l.filter(x => x[0] * 100 === B), x = m.find(y => clePre(y, l) === v) || m[0]; return x && Object.assign([...x], { cle: clePre(x, l) }); };
+  const clePre = (x, l) => { const i = l.filter(y => y[0] === x[0]).indexOf(x); return x[0] + (i > 0 ? '-' + i : ''); }, preDe = (B, v, ou) => { const l = budgets(ou), m = l.filter(x => x[0] * 100 === B), x = m.find(y => clePre(y, l) === v) || m[0]; return x && Object.assign([...x], { cle: clePre(x, l) }); };
   const sansBoisson = p => !!(p && p[2] && p[2].every(([c]) => c.length > 1 && !c.includes('b')));
-  const budgets = () => { const l = (CONFIG.menusBudget || {})[boutique]; return l && l.length ? l.map(m => [m.budget, m.nom, REGLES_B[m.regle] || null, m.regle ? null : m.plats]) : BUDGETS; };
+  /* ou = the tab: ticket, equipe or plateau; a menu may be for some of them only (owner, 30 Dec 2026) */
+  const OU_PRET = { 'pret-ticket': 'ticket', 'pret-equipe': 'equipe', 'pret-plateau': 'plateau' };
+  const budgets = ou => { const l = (CONFIG.menusBudget || {})[boutique]; return l && l.length ? l.filter(m => !m.onglets || !ou || m.onglets.includes(ou)).map(m => [m.budget, m.nom, REGLES_B[m.regle] || null, m.regle ? null : m.plats]) : BUDGETS; };
   const PRETS = [], COURS = [['e', 'Entrée', 'Sans entrée', 'entrees'], ['p', 'Plat', ''], ['d', 'Dessert', 'Sans dessert', 'desserts'], ['b', 'Boisson', 'Sans boisson', 'boissons']];
   const ct = n => Math.round(n * 100), platPret = id => id === MENU_BANH_BAO.id ? MENU_BANH_BAO : platCarte(id);
   const listePret = k => { const sec = COURS.find(x => x[0] === k)[3], S = [...CARTE, ...HORS_CARTE], l = k === 'p' ? [...S.flatMap(s => s.plats).filter(p => /^(banhmi|coms|boons|jour)-/.test(p.id)), MENU_BANH_BAO] : S.filter(s => s.id === sec).flatMap(s => s.plats);
@@ -779,8 +781,8 @@
   /** z: the card, champ: the budget field next to which the dropdown goes, avant: where, nb: number of people */
   function lancerPret(z, champ, avant, nb, titre, complet) {
     if (!z || !champ || z.dataset.pret) return; z.dataset.pret = '1';
-    const sel = document.createElement('select'); sel.className = 'bud-pre'; sel.setAttribute('aria-label', 'Budgets proposés'); sel.innerHTML = budgets().map((x, i, l) => `<option value="${clePre(x, l)}">${x[0]} € · ${esc(x[1])}</option>`).join('') + '<option value="">Autre budget</option>'; avant.before(sel); tradPret(champ.form || avant.parentNode);
-    const lu = () => { const v = parseFloat(String(champ.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; }, preset = () => preDe(lu(), sel.value); let s = null;
+    const sel = document.createElement('select'); sel.className = 'bud-pre'; sel.setAttribute('aria-label', 'Budgets proposés'); sel.innerHTML = budgets(OU_PRET[z.id]).map((x, i, l) => `<option value="${clePre(x, l)}">${x[0]} € · ${esc(x[1])}</option>`).join('') + '<option value="">Autre budget</option>'; avant.before(sel); tradPret(champ.form || avant.parentNode);
+    const lu = () => { const v = parseFloat(String(champ.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; }, preset = () => preDe(lu(), sel.value, OU_PRET[z.id]); let s = null;
     const refaire = () => { const p = preset(); sel.value = p ? p.cle : ''; s = lu() ? proposerPret(lu(), p, complet)?.s : null; maj(); };
     const maj = () => { const B = lu(), N = Math.max(1, nb()); if (!s) { z.innerHTML = B && fpActif() ? `<p class="fp-vide">${fpVide()}</p>` : ''; return; }
       const midi = midisPret(), c = coutPret(s, midi), L = Object.fromEntries(COURS.map(([k]) => [k, listePret(k)])), avec = (k, id) => coutPret({ ...s, [k]: id, ...(k === 'p' && id === MENU_BANH_BAO.id ? { b: '' } : {}) }, midi).t, reste = B - c.t, bao = s.p === MENU_BANH_BAO.id, foc = z.contains(document.activeElement) ? document.activeElement.dataset.k : '';
@@ -809,7 +811,7 @@
     const o = '#eq-opt', box = $(o), q = $('#q-budget'), msg = $('#eq-msg'), dj = $('#v2-dj'); if (!box || box.dataset.pret) return; box.dataset.pret = '1';
     const z = Object.assign(document.createElement('div'), { id: 'eq-resultats' }); if (dj) dj.before(z); else $('#pret-equipe').after(z); let touche = false;
     const lu = () => { const v = parseFloat(String(q.value).replace(',', '.')); return v > 0 && v < 1000 ? ct(v) : 0; };
-    const suivre = () => { if (touche) return; const B = lu(), s = B && proposerPret(B, preDe(B, (box.closest('.bud-ligne') || document).querySelector('.bud-pre')?.value))?.s; if (s) $$(o + ' input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(o); };
+    const suivre = () => { if (touche) return; const B = lu(), s = B && proposerPret(B, preDe(B, (box.closest('.bud-ligne') || document).querySelector('.bud-pre')?.value, 'equipe'))?.s; if (s) $$(o + ' input').forEach(x => { x.checked = !!s[x.value] || x.value === 'b' && s.p === MENU_BANH_BAO.id; }); direOpt(o); };
     const chercher = () => { const B = lu(), C = optCoches(o), N = Number($('#q-n').value); if (!B) { msg.textContent = 'Indiquez votre budget en euros, par exemple 15.'; tradPret(msg); q.focus(); return; }
       COMBIS_EQ = C.length ? fpTri(combis(B, C), m => Math.min(...m.l.map(x => x.c.t))) : []; const n = COMBIS_EQ.reduce((t, m) => t + m.l.length, 0); msg.textContent = motCombis(n, B, $(o + ' summary span').textContent.toLowerCase(), C); tradPret(msg);
       z.innerHTML = n ? `<div class="formules">${COMBIS_EQ.map((m, i) => carteCombi(m, i, B, C, N)).join('')}</div>` : ''; tradPret(z); }, suite = () => { if (msg.textContent) chercher(); };
