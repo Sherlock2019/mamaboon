@@ -457,7 +457,10 @@
   const KIOSQUE_ICI = /(^|\.)kiosk\./i.test(location.hostname) || params.get('kiosque') === '1';
   const marquer = c => $$('.tc-menus .tc-vu').forEach(x => x.classList.remove('tc-vu')) || (c && $$('.tc-menus ' + c).forEach(x => (x.closest('.tc-ent')?.querySelector('button') || x).classList.add('tc-vu')));
   const montrerBarre = t => { const y = t.getBoundingClientRect().top, h = Math.max(96, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--v2-bande')) || 0) + 12); if (y < h - 26 || y > innerHeight * .6) scrollTo({ top: scrollY + y - h, behavior: 'instant' }); };
-  const fermerMenu = () => { const z = $('#la-carte.sous-ouvert'); if (!z) return; z.classList.remove('sous-ouvert'); $('.sous-menu', z)?.remove(); marquer(); };
+  /* the way back sits in the shop bar, after « Commander pour plus tard »; without that bar it stays above the menu. js/groupe.js redraws the bar, hence the event */
+  let retour = null; const placerRetour = () => { const z = $('#la-carte.sous-ouvert'), m = z && $('.sous-menu', z); if (!retour || !m) return; const p = $('.g-bande:not([hidden]) .g-pills>div', z); retour.classList.toggle('g-pill', !!p); if (p) { if (retour.parentNode !== p) p.append(retour); } else if (retour.parentNode !== m) m.prepend(retour); };
+  addEventListener('mb-bandes', placerRetour);
+  const fermerMenu = () => { const z = $('#la-carte.sous-ouvert'); if (!z) return; retour?.remove(); retour = null; z.classList.remove('sous-ouvert'); $('.sous-menu', z)?.remove(); marquer(); };
   const fermerPanneaux = sauf => $$('dialog.sous[open]').forEach(d => { if (d !== sauf) d.close(); });
   /** Shows a dialog under the bar. False when the page has no bar (basket): the caller opens it as a pop-up. */
   window.MB_SOUS = (d, bouton) => { const t = laBarre(); if (!t || DANS || KIOSQUE_ICI) { d.classList.remove('sous'); if (d.parentElement !== document.body) document.body.append(d); return false; }
@@ -471,7 +474,7 @@
       const haut = () => { const h = Math.ceil(c.getBoundingClientRect().height) + 8; if (h > 100 && Math.abs(h - f.offsetHeight) > 3) f.style.height = h + 'px'; }; haut(); new w.ResizeObserver(haut).observe(c); };
     /* sized as soon as its text is there, without waiting for the photos; while it settles its own anchor must not push the bar off the screen */
     const garde = setInterval(() => { poser(); if (suivi) montrerBarre(t); }, 120), lacher = () => clearInterval(garde); f.onload = poser; setTimeout(lacher, 6000); ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(n => addEventListener(n, lacher, { passive: true, once: true }));
-    sousQuoi(t).after(d); z.classList.add('sous-ouvert'); marquer('.' + a.classList[0]); montrerBarre(t); }
+    sousQuoi(t).after(d); z.classList.add('sous-ouvert'); retour = $('.sous-x', d); placerRetour(); marquer('.' + a.classList[0]); montrerBarre(t); }
   document.addEventListener('click', e => { if (DANS || KIOSQUE_ICI) return; const c = e.target.closest?.bind(e.target); if (!c) return;
     if (c('.sous-x') || (c('#la-carte.sous-ouvert .tc-tete h2'))) { fermerMenu(); return; }
     const a = c('#la-carte .tc-menus :is(a.tc-cr,a.tc-tr,a.tc-eq)'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); ouvrirMenu(a); } });
