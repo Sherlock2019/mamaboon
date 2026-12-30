@@ -101,12 +101,14 @@ export function creerCuisine(C) {
     if (rate && essai < ESSAIS.length) prevoir(id, ESSAIS[essai], essai + 1);
   }
   const prevoir = (id, ms, essai = 0) => { clearTimeout(prevus.get(id)); const t = setTimeout(() => traiter(id, essai), ms); t.unref?.(); prevus.set(id, t); };
+  /* what goes on paper: with the link of the QR code, never sent to the screens */
+  const papier = o => ({ ...vue(o), appel: nomCourt(o), lien: retour(o) });
   /** Called after every order save. */
   const apresCmd = o => { try { if (numeroter(o)) { journal(o, `Numéro de service : ${o.num}`); ecrireCmd(o); return; }
     /* the payment or the delivery changed: only the operational code follows, and the change is written down */
-    if (o.codes) { const c = CODES.codeDe(o); if (c !== o.codes.code) { journal(o, `Code : ${o.codes.code} → ${c}`); o.codes.code = c; ecrireCmd(o); return; } } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(vue(o), t, reglages());
+    if (o.codes) { const c = CODES.codeDe(o); if (c !== o.codes.code) { journal(o, `Code : ${o.codes.code} → ${c}`); o.codes.code = c; ecrireCmd(o); return; } } } catch (e) { console.error(o.id, 'numéro', e.message); } prevoir(o.id, 300); try { const t = du(o, lireM(o.id)); if (t && (t !== 'annule' || o.annulation)) IMP.imprimer(papier(o), t, reglages());
     /* owner, 20 Dec 2026: « have each order print also a pickup ticket after payment »: one paper for the customer (number, first name, dishes), once, as soon as it is paid */
-    if (t === 'confirme' && o.payeLe && o.num && !livree(o)) IMP.imprimer({ ...vue(o), appel: nomCourt(o) }, 'client', reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
+    if (t === 'confirme' && (o.payeLe || o.source === 'kiosque' /* the kiosk gives its ticket at once, paid or not (30 Dec 2026) */) && o.num && !livree(o)) IMP.imprimer(papier(o), 'client', reglages()); } catch (e) { console.error(o.id, 'impression', e.message); } };
 
   /* ── sign-in of both apps: accounts with « Commandes » or the « Caissier » right ── */
   const droit = u => peut(u, 'commandes') || peut(u, 'appcaisse');
@@ -180,7 +182,7 @@ export function creerCuisine(C) {
     const S = o.suivi ||= { cuisine: 'recue' }, fini = ['annulee', 'retiree'].includes(o.statut);
     if (o.statut === 'attente' || o.acompte?.statut === 'attente') throw new Err(400, 'Le client n’a pas terminé son paiement.');
     if (b.action === 'message') { const t = texteLong(b.texte); await envoyerCourriel(o.client.email, `MamaBoon, ${o.langue === 'en' ? 'your order' : 'votre commande'} ${o.id}`, `${o.langue === 'en' ? 'Hello' : 'Bonjour'} ${o.client.nom},\n\n${t}\n\nMamaBoon ${BOUTIQUES[o.boutique].nom}, ${BOUTIQUES[o.boutique].tel}`, mailBoutique(s, o.boutique)).catch(() => { throw new Err(502, 'E-mail non envoyé. Appelez le client.'); }); const n = lireCmd(o.id); journal(n, `Message envoyé au client par ${moi.nom} : ${t.slice(0, 200)}`); ecrireCmd(n); return n; }
-    if (b.action === 'imprimer') { IMP.imprimer(vue(o), o.statut === 'annulee' ? 'annule' : 'confirme', s, true); return o; }
+    if (b.action === 'imprimer') { IMP.imprimer(papier(o), b.client === true && o.num && o.statut !== 'annulee' ? 'client' : o.statut === 'annulee' ? 'annule' : 'confirme', s, true); return o; }
     if (fini) throw new Err(400, o.statut === 'annulee' ? 'Cette commande est déjà annulée.' : 'Cette commande est déjà remise.');
     if (b.action === 'annuler') {
       if (!Object.hasOwn(RAISONS, b.raison || '')) throw new Err(400, 'Choisissez une raison.');

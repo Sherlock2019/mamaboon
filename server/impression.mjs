@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { marque } from './enseigne.mjs';
+import { RECEPTIONS, STATUTS } from './codes.mjs';
+/* the same barcode as on the screen: beside this file on the server, in gourmet/js here */
+await import(fs.existsSync(new URL('./code128.js', import.meta.url)) ? './code128.js' : '../gourmet/js/code128.js');
 
 const PRIVEE = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/, PERIME = 6 * 36e5;
 export const ipOk = ip => PRIVEE.test(ip) && ip.split('.').every(x => +x < 256);
@@ -17,10 +20,13 @@ const net = t => [...String(t)].map(c => NET[c] ?? c).join('');
 const octets = t => [...net(t)].flatMap(c => { if (c === '\n') return [10]; if (CP[c]) return [CP[c]]; const k = c.charCodeAt(0); if (k >= 32 && k < 127) return [k]; const s = c.normalize('NFD').replace(/[^\x20-\x7e]/g, ''); return s ? [...s].map(x => x.charCodeAt(0)) : [63]; });
 const couper = (t, l) => { const out = []; for (const p of net(t).split('\n')) { let c = ''; for (let m of p.split(' ')) { while (m.length > l) { if (c) { out.push(c); c = ''; } out.push(m.slice(0, l)); m = m.slice(l); } if (c && (c + ' ' + m).length > l) { out.push(c); c = m; } else c = c ? c + ' ' + m : m; } out.push(c); } return out; };
 
-/** Lines [text, { g: big, c: centred, b: bold }] -> ESC/POS bytes, ending with a cut. */
+/* QR code (model 2, level M) and Code 128, drawn by the printer itself. 58 mm paper is too narrow for the barcode: the QR code does the same there */
+const octetsQR = (t, large) => { const d = [...Buffer.from(t, 'latin1')], n = d.length + 3; return [29, 40, 107, 4, 0, 49, 65, 50, 0, 29, 40, 107, 3, 0, 49, 67, large >= 42 ? 6 : 5, 29, 40, 107, 3, 0, 49, 69, 49, 29, 40, 107, n & 255, n >> 8, 49, 80, 48, ...d, 29, 40, 107, 3, 0, 49, 81, 48, 10]; };
+const octetsBarre = t => { const d = globalThis.MBCode128.epson(t); return [29, 104, 64, 29, 119, 2, 29, 72, 0, 29, 107, 73, d.length, ...d, 10]; };
+/** Lines [text, { g: big, c: centred, b: bold, d: text on the right, qr, barre }] -> ESC/POS bytes, ending with a cut. */
 export function escpos(lignes, large) {
   const b = [27, 64, 27, 116, 19];
-  for (const [t, f = {}] of lignes) { b.push(27, 97, f.c ? 1 : 0, 27, 69, f.b || f.g ? 1 : 0, 29, 33, f.g ? 0x11 : 0); if (t === '-') b.push(...octets('-'.repeat(large)), 10); else for (const x of couper(t, f.g ? large >> 1 : large)) b.push(...octets(x), 10); }
+  for (const [t, f = {}] of lignes) { b.push(27, 97, f.c ? 1 : 0, 27, 69, f.b || f.g ? 1 : 0, 29, 33, f.g ? 0x11 : 0); if (f.qr) b.push(...octetsQR(t, large)); else if (f.barre) { if (large >= 42) b.push(...octetsBarre(t)); } else if (f.d) { const g = net(t), d = net(f.d); if (g.length + d.length < large) b.push(...octets(g + ' '.repeat(large - g.length - d.length) + d), 10); else b.push(...octets(g), 10, ...octets(d.padStart(large)), 10); } else if (t === '-') b.push(...octets('-'.repeat(large)), 10); else for (const x of couper(t, f.g ? large >> 1 : large)) b.push(...octets(x), 10); }
   b.push(27, 97, 0, 27, 69, 0, 29, 33, 0, 10, 10, 10, 29, 86, 66, 0); return Buffer.from(b);
 }
 
@@ -33,11 +39,14 @@ export function creerImpression(C) {
     return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), ...(v.num ? [['NUMERO ' + v.num, { g: 1, c: 1 }]] : []), ...(v.code ? [[v.code, { c: 1, b: 1 }]] : []), ...(type === 'annule' ? [['ANNULÉE', { g: 1, c: 1 }]] : []), ...(type === 'recue' ? [[v.prixFixe ? 'PAIEMENT À ORGANISER' : 'PRIX DE LIVRAISON À CONFIRMER', { c: 1, b: 1 }]] : []),
       [v.livraison ? 'LIVRAISON' : v.service === 'place' ? 'SUR PLACE' : v.pos ? 'À EMPORTER' : 'RETRAIT', { g: 1, c: 1 }], [v.heure || '--:--', { g: 1, c: 1 }], [`${quand} - ${v.boutiqueNom}`, { c: 1 }], [v.id, { c: 1 }], ...(v.interne ? [[v.interne, { c: 1 }]] : []), ...(v.creeLe ? [[`Commandée le ${new Date(v.creeLe).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`, { c: 1 }]] : []) /* owner, 30 Dec 2026: date and time of the order */, ['-'],
       ...v.lignes.flatMap(l => [[`${l.q} x ${l.nom}`, { g: 1 }]]), ['-'], ...(v.alcool ? [['ALCOOL : VERIFIER L’AGE (18 ANS)', { b: 1 }], ['-']] : []), ...(v.note ? [['NOTE : ' + v.note, { b: 1 }], ['-']] : []), ...(v.etiquettes.length ? [['Étiquettes : ' + v.etiquettes.join(', ')]] : []),
-      [c.nom + (c.societe ? ', ' + c.societe : ''), { b: 1 }], ...(c.tel ? [['Tél. ' + c.tel]] : []), ...(c.adresse ? [[c.adresse]] : []), ...(v.acces ? [['Accès : ' + v.acces]] : []), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' % : -' + euros(v.remise.cents)]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte, { b: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
+      [c.nom + (c.societe ? ', ' + c.societe : ''), { b: 1 }], ...(c.tel ? [['Tél. ' + c.tel]] : []), ...(c.adresse ? [[c.adresse]] : []), ...(v.acces ? [['Accès : ' + v.acces]] : []), ['-'], ...(v.remise ? [['Bonus membre ' + String(v.remise.pct).replace('.', ',') + ' % : -' + euros(v.remise.cents)]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte, { b: 1 }], ...(v.lien ? [[v.lien, { qr: 1, c: 1 }]] : []), ...(v.interne ? [[v.interne, { barre: 1, c: 1 }]] : []), ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
 
   /* the customer's paper: no phone, no e-mail, no full name (it is left on the counter) */
-  const ticketClient = (v, large) => escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), [marque(), { c: 1, b: 1 }], [v.boutiqueNom, { c: 1 }], ['-'], ['VOTRE NUMÉRO', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
-    ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { b: 1 }]), ['-'], ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte], [`${v.date.split('-').reverse().join('/')} ${v.heure || ''}`.trim()], ...(v.code ? [[v.code], [v.interne]] : []), [v.id], ['-'], ['Votre numéro s’affiche à l’écran quand votre commande est prête.', { c: 1 }], ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large);
+  /* same order as the ticket on the screen (owner's model, 30 Dec 2026); an order from before the codes prints without them */
+  const ticketClient = (v, large) => { const jour = new Date(v.date + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }), liv = ['LIV', 'GRP', 'ENT', 'MER'].includes(v.reception);
+    return escpos([...(v.test ? [['*** ESSAI ***', { c: 1, b: 1 }]] : []), [marque(), { c: 1, b: 1 }], [(v.reception && v.reception !== 'RET' ? RECEPTIONS[v.reception].replace(/^Consommation sur place$/, 'Sur place') : 'Retrait').toUpperCase(), { d: `${jour} ${v.heure || ''}`.trim().toUpperCase() }], ...(v.lien ? [[v.lien, { qr: 1, c: 1 }]] : []), [liv ? 'VOTRE NUMÉRO DE COMMANDE' : 'VOTRE NUMÉRO DE RETRAIT', { c: 1, b: 1 }], [v.num, { g: 1, c: 1 }], ...(v.appel ? [[v.appel, { g: 1, c: 1 }]] : []), ['-'],
+      ...v.lignes.map(l => [`${l.q} x ${l.nom}`, { b: 1 }]), ['-'], [v.boutiqueNom.toUpperCase(), { c: 1 }], ...(v.statutPaiement ? [[v.moyenCode === 'FAC' && v.statutPaiement !== 'PAID' ? 'SUR FACTURE' : STATUTS[v.statutPaiement][1].toUpperCase(), { c: 1, b: 1 }]] : []), ...(v.remiseGroupe ? [['Remise de groupe : -' + euros(v.remiseGroupe.cents)]] : []), ['TOTAL ' + euros(v.total), { b: 1 }], [v.paiement.texte], [liv ? 'Gardez ce ticket : ce numéro est celui de votre commande.' : 'Votre numéro s’affiche à l’écran quand votre commande est prête.', { c: 1 }], ['-'],
+      ...(v.code ? [['Code équipe', { d: v.code }], ['Identifiant', { d: v.interne }]] : []), [v.id, { c: 1 }], ...(v.interne ? [[v.interne, { barre: 1, c: 1 }]] : []), ['Ceci n’est pas un ticket de caisse', { c: 1 }]], large); };
 
   const ajouter = (b, cle, commande, data, s, copies = conf(s, b).copies) => { const d = lire(); if (cle && d.jobs.some(j => j.cle === cle)) return false;
     d.jobs.push({ id: crypto.randomBytes(8).toString('hex'), cle, commande, boutique: b, le: new Date().toISOString(), etat: 'attente', data: Buffer.concat(Array(copies).fill(data)).toString('base64') }); d.jobs = d.jobs.slice(-400); ecrire(F, d); return true; };
