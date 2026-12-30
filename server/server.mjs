@@ -862,6 +862,8 @@ async function route(req, res, u) {
     limite('lire' + ip, 240, 6e5);
     let o = lireCmd(r[1]); if (!egal(u.searchParams.get('k') || '', o.jeton)) throw new Err(404, 'Commande introuvable');
     try { o = await verifier(o.id); } catch (e) { console.error(o.id, e.detail || e.message); }
+    /* kiosk (owner, 30 Dec 2026: « QR code for payment, Google Pay, Apple Pay »): the unpaid order's payment code, next to the ticket; nothing while PayGreen has no keys */
+    if (o.source === 'kiosque' && !o.payeLe) { try { if (o.qr) o = await CUISINE.qr.verifier(o.id); } catch (e) { console.error(o.id, 'qr', e.detail || e.message); } return envoyer({ ...vuePublique(o), ...CUISINE.qr.vue(o) }); }
     return envoyer(vuePublique(o));
   }
   if (m === 'GET' && (r = p.match(/^\/api\/pay\/qr\/([^/]+)$/))) { limite('qr' + ip, 60, 6e5); return CUISINE.qr.scanner(r[1], u.searchParams.get('k'), res); }
