@@ -78,3 +78,5 @@ html[data-borne] .v2-bas{left:20px;right:20px;bottom:calc(16px + env(safe-area-i
 @media(min-width:1000px){html[data-borne] .v2-tete .v2-selfie{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:84px;padding:0 30px;gap:12px;font-size:24px;border-radius:26px;box-shadow:0 6px 18px rgba(0,0,0,.28)}html[data-borne] .v2-tete .v2-selfie svg{width:36px;height:36px}html[data-borne] .v2-tete .v2-inst-borne{margin-left:auto}}
 /* agreement before a selfie goes on Instagram; the team's switch in the printer window */
 .v2-dlg .bo-ok,.v2-dlg .bi-ig{display:flex;flex-direction:row;align-items:center;gap:12px;margin:14px auto 0;max-width:460px;font-weight:700;text-align:left;cursor:pointer}:is(.bo-ok,.bi-ig) input{width:28px;height:28px;flex:none;accent-color:#053f2d}
+/* Antibes: « Menu Croisière » was yellow on the yellow banner */
+html[data-borne] #la-carte .tc-menus a[href*="croisiere"]{background:#fff;color:var(--bo-f)}
