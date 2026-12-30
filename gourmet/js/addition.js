@@ -1,0 +1,46 @@
+/* Counter app: the bill after the payment (owner, 30 Dec 2026: « print bill button after payment, that prints on screen and on the printer configured »).
+   Wide screens: a panel between the dishes and the order, with the printer button at the bottom right. Smaller screens: the same thing in a window.
+   One press = the paper on the screen AND one paper on the printer: the shop's (server/impression.mjs) or the one of this computer, chosen in « Imprimante ».
+   A bill never creates an order nor a payment; a second one says DUPLICATA. The paper on the screen stays in French, like the printed one. */
+window.MBAddition = (() => {
+  const { $, esc, euro, api, lire, dialogue, fermer, imprimante } = window.MB, natif = !!window.MBNatif;
+  let S = null, X = null, tour = 0; /* S = { o, sorti, copie, occupe, msg, ok } ; X = { D(), btq(), perdu } */
+  const large = () => !!$('#fac')?.getClientRects().length, ici = () => !natif && lire('addition-pc') === '1';
+  const ICO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7Z"/></svg>';
+  const heure = () => new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  /* same lines, same order as the printed bill: addition() in server/impression.mjs */
+  const papier = (o, copie) => { const l = (a, b, c = '') => `<tr class="${c}"><td>${a}</td><td>${b}</td></tr>`; return `<div class="fac-p" data-brut>${o.test ? '<b>*** ESSAI ***</b>' : ''}${copie ? `<b class="fac-dup">DUPLICATA</b><span>Réimprimé le ${heure()}</span>` : ''}<b>${esc(X.D().enseigne || 'MamaBoon')}</b><span>${esc(o.boutiqueNom)}</span><strong>Addition</strong>${o.num ? `<b class="fac-n">${esc(o.num)}</b>` : ''}<span>${esc(o.id)}</span><span>${esc(o.date.split('-').reverse().join('/'))} ${esc(o.heure || '')}</span>
+    <table><tbody>${o.lignes.map(x => l(`${x.q} × ${esc(x.nom)}`, euro(x.cents * x.q))).join('')}${o.remise ? l(`Bonus membre ${String(o.remise.pct).replace('.', ',')} %`, '−' + euro(o.remise.cents)) : ''}${o.remiseGroupe ? l('Remise de groupe', '−' + euro(o.remiseGroupe.cents)) : ''}${o.frais ? l('Livraison', euro(o.frais)) : ''}${l('TOTAL', euro(o.total), 'fac-tot')}</tbody></table>
+    <b>${esc(o.paiement.texte)}</b>${o.interne ? `<span>${esc(o.interne)}</span>` : ''}<small>Ceci n’est pas un ticket de caisse</small></div>`; };
+  const machine = () => window.MBTicket ? MBTicket.html(S?.sorti ? papier(S.o, S.copie) : '', { son: false }) : S?.sorti ? papier(S.o, S.copie) : '';
+  const reglee = () => { const b = S?.o.boutique || X.btq(), i = X.D()?.imprimante?.[b]; return ici() || !!i?.actif; };
+  const contenu = () => { const o = S?.o; return `<div class="fac-h">${o ? `<div><b class="num" data-brut>${esc(o.num || o.id)}</b> <span data-brut>${esc(o.client.nom)}</span></div><div><b data-brut>${euro(o.total)}</b> <span class="paye ${o.paiement.etat}">${o.paiement.etat === 'payee' ? 'Payée' : 'Non payée'}</span></div>` : '<p>L’addition sort ici après le paiement.</p>'}</div>
+      <div class="fac-c${S?.sorti ? '' : ' vide-p'}">${machine()}</div><p class="fac-m ${S?.msg ? S.ok ? 'ok' : 'ko' : ''}" role="status">${esc(S?.msg || '')}</p>
+      <div class="fac-b">${o ? `<button type="button" class="b plein" data-fac-i ${S.occupe ? 'disabled' : ''}>${ICO}${S.sorti ? 'Réimprimer l’addition' : 'Imprimer l’addition'}</button>` : ''}<button type="button" class="b contour" data-fac-r>${ICO}Imprimante<i class="fac-v${reglee() ? ' on' : ''}" aria-hidden="true"></i></button></div>`; };
+  const zones = () => [$('#fac'), $('#fac-d')].filter(Boolean), maj = () => zones().forEach(z => { z.innerHTML = contenu(); });
+  /** the panel, drawn with the sales page */
+  const vue = () => { if (S && S.o.boutique !== X.btq()) S = null; return `<aside class="fac" id="fac" aria-label="Addition">${contenu()}</aside>`; };
+  const fenetre = () => { if (large() && !$('#dlg').open) return; dialogue(`<div class="fac fac-d" id="fac-d">${contenu()}</div><div class="fin"><button type="button" class="b contour" data-fermer>Fermer</button></div>`); };
+  /** an order has just been paid: its bill is ready */
+  const poser = o => { tour++; S = { o, sorti: false, copie: false, occupe: false, msg: '', ok: true }; maj(); fenetre(); };
+  const dit = (msg, ok) => { if (!S) return; S.msg = msg; S.ok = ok; zones().forEach(z => { const p = z.querySelector('.fac-m'); p.textContent = msg; p.className = 'fac-m ' + (ok ? 'ok' : 'ko'); }); };
+  /* the paper of this computer: the browser's own print window */
+  function surOrdinateur(html) { let z = document.getElementById('papier'); if (!z) { z = document.createElement('div'); z.id = 'papier'; document.body.append(z); } z.setAttribute('data-brut', ''); z.innerHTML = html; document.body.classList.add('imprime'); const fin = () => { document.body.classList.remove('imprime'); z.innerHTML = ''; }; addEventListener('afterprint', fin, { once: true }); print(); }
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  /* sent is not printed: say what the printer really did */
+  async function suivre(o, n) { for (let i = 0; i < 14 && n === tour; i++) { await pause(i ? 1500 : 500); let j; try { j = (await api('impressions?b=' + encodeURIComponent(o.boutique))).liste.find(x => x.commande === o.id && x.type === 'addition'); } catch (e) { if (e.code === 401) return X.perdu(e); continue; } if (n !== tour) return;
+      if (j?.etat === 'ok') return dit('Addition sortie de l’imprimante.', true); if (j?.erreur) return dit('Pas encore sortie : l’imprimante ne répond pas. Vérifiez qu’elle est allumée et qu’elle a du papier.', false); }
+    if (n === tour) dit('Pas encore sortie : aucun appareil ne relie l’imprimante en ce moment. Touchez « Imprimante ».', false); }
+  async function sortir() { if (!S || S.occupe) return; const o = S.o, n = ++tour, pc = ici(), regle = pc || !!X.D()?.imprimante?.[o.boutique]?.actif; S.occupe = true; maj(); let r = null;
+    try { if (regle) r = await api('commandes/' + encodeURIComponent(o.id), { action: 'imprimer', type: 'addition', ...(pc ? { ici: true } : {}) }); } catch (e) { if (n !== tour) return; S.occupe = false; maj(); if (e.code === 401) return X.perdu(e); return dit(e.message, false); }
+    if (n !== tour) return; S.copie = r ? r.impression === 'duplicata' : false; S.sorti = true; S.occupe = false; S.msg = regle ? pc ? 'Choisissez l’imprimante dans la fenêtre qui s’ouvre.' : 'Envoyée à l’imprimante…' : 'Affichée à l’écran seulement : aucune imprimante réglée. Touchez « Imprimante ».'; S.ok = regle; maj();
+    const z = large() && !$('#dlg').open ? $('#fac') : $('#fac-d') || $('#fac'); if (z && window.MBTicket) { z.querySelector('.fac-c').scrollTop = 0; await Promise.race([MBTicket.imprimer(z), pause(1600)]); }
+    if (n !== tour) return; if (pc) surOrdinateur(papier(o, S.copie)); else if (regle) suivre(o, n); }
+  document.addEventListener('click', e => { const t = e.target.closest?.('[data-fac-i],[data-fac-r],[data-fac]'); if (!t || !X) return; if ('facI' in t.dataset) return void sortir(); if ('facR' in t.dataset) { const D = X.D(); return void imprimante(D.moi.boutique ? { [D.moi.boutique]: D.boutiques[D.moi.boutique] } : D.boutiques, X.btq()); }
+    const o = X.commande(t.dataset.fac); if (o) { fermer(); poser(o); if (!$('#fac-d')) $('#fac')?.scrollIntoView({ block: 'nearest' }); } });
+  /* a sample for « Essayer » in the printer window */
+  const essayer = () => surOrdinateur(`<div class="fac-p" data-brut><b>${esc(X?.D()?.enseigne || 'MamaBoon')}</b><strong>Essai</strong><span>${heure()}</span><small>Imprimante de cet ordinateur : essai réussi.</small></div>`);
+  /* the printer window has just read or changed the printer: no wait for the next refresh of the app */
+  const regler = (b, etat) => { const D = X?.D(); if (D?.imprimante) { D.imprimante[b] = etat; zones().forEach(z => z.querySelector('.fac-v')?.classList.toggle('on', reglee())); } };
+  return { vue, regler, poser, essayer, maj, brancher: x => { X = x; }, partir: () => { tour++; S = null; } };
+})();

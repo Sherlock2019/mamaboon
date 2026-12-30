@@ -71,7 +71,7 @@ export function creerImpression(C) {
     if (!forcer) return ajouter(v.boutique, v.id + ':' + type, v.id, faire(v), s, seul, plus);
     const d = lire(), de = d.jobs.filter(j => j.commande === v.id && typeDe(j) === type), att = de.find(j => j.etat === 'attente' && frais(j));
     if (att) { if (att.erreur && !(att.parti > Date.now() - 45e3)) { att.data = Buffer.concat(Array(seul || p.copies).fill(faire({ ...v, duplicata: att.duplicata }))).toString('base64'); att.apres = 0; ecrire(F, d); } return 'attente'; } /* no error yet, or handed to the printer a moment ago: leave it */
-    const duplicata = de.some(j => j.etat === 'ok') || !de.length && d.jobs.length >= GARDES && v.creeLe < d.jobs[0].le; let change = false; for (const j of de) if (j.etat === 'attente') { j.etat = 'remplace'; delete j.data; change = true; } if (change) ecrire(F, d);
+    const duplicata = !!v.dejaSortie || de.some(j => j.etat === 'ok') || !de.length && d.jobs.length >= GARDES && v.creeLe < d.jobs[0].le; let change = false; for (const j of de) if (j.etat === 'attente') { j.etat = 'remplace'; delete j.data; change = true; } if (change) ecrire(F, d);
     const auto = v.id + ':' + type; ajouter(v.boutique, lire().jobs.some(j => j.cle === auto) ? '' : auto, v.id, faire({ ...v, duplicata }), s, duplicata ? 1 : seul, { ...plus, ...(duplicata ? { duplicata: true } : {}) }); return duplicata ? 'duplicata' : 'imprime'; };
   /* one copy = one job, handed out once: without an answer from the printer it stays « envoye » and is never handed out again by itself */
   const copier = (v, doc, s) => { const p = conf(s, v.boutique); if (!p.actif || !p.ip) throw new Err(400, 'Aucune imprimante active pour cette boutique (administration, « Caisse & plateformes »).'); const d = lire(), id = crypto.randomBytes(8).toString('hex');
@@ -145,15 +145,19 @@ while True:
   const reglage = b => { const ip = String(b.ip || '').trim(), port = Number(b.port); if (!ipOk(ip)) throw new Err(400, 'Adresse IP de l’imprimante : une adresse du réseau de la boutique, par exemple 192.168.1.50.');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Err(400, 'Port : 9100 pour presque toutes les imprimantes.'); if (![32, 48].includes(b.large) || ![1, 2, 3].includes(b.copies)) throw new Err(400, 'Choix inconnu.'); return { ip, port, large: b.large, copies: b.copies }; };
   const appareils = (b, s) => { const d = lire(); return (conf(s, b).appareils || []).map(({ cle, ...a }) => ({ ...a, vu: d.vu[a.id] || null })); };
-  const vueTablette = (b, s) => { const { ip, port, large, copies, actif } = conf(s, b); return { ip, port, large, copies, actif, etat: etat(b, s), appareils: appareils(b, s) }; };
+  const vueTablette = (b, s) => { const { ip, port, large, copies, actif } = conf(s, b); return { ip, port, large, copies, actif, etat: etat(b, s), appareils: appareils(b, s), essai: (j => j ? { id: j.id, etat: j.etat, erreur: j.erreur || '' } : null)(lire().jobs.filter(x => x.boutique === b && !x.commande).at(-1)) /* the last test ticket, not an older stuck one */ }; };
   const retirer = (x, bt, id) => { const p = x.imprimantes?.[bt]; if (p?.appareils) p.appareils = p.appareils.filter(a => a.id !== id); };
   /** One tablet of a shop: b.action = associer (printer chosen on the tablet; gives its key), retirer, essai. */
   function tablette(b, bt, moi) {
     if (b.action === 'retirer') return { s: sauver(x => retirer(x, bt, String(b.appareil || ''))) };
     if (b.action === 'essai') return { s: essayer(bt, reglages()) };
-    if (b.action !== 'associer') throw new Err(400, 'Action inconnue.');
+    /* from a browser (owner, 30 Dec 2026: « choose or connect printer using its ip address »): the address of the shop's printer, then the small program of
+       this PC, which carries the tickets to it. Each PC has its own key, so a program already running in the shop keeps working */
+    if (b.action === 'regler') { const r = reglage(b); return { s: sauver(x => { (x.imprimantes ||= {})[bt] = { ...conf(x, bt), ...r, actif: true }; }) }; }
+    const pc = b.action === 'pont'; if (!pc && b.action !== 'associer') throw new Err(400, 'Action inconnue.'); if (pc) { const p = conf(reglages(), bt); if (!p.actif || !p.ip) throw new Err(400, 'Enregistrez d’abord l’adresse IP de l’imprimante.'); b = { ...p, nom: 'Ordinateur', app: 'caisse', systeme: b.systeme }; }
     const r = reglage(b), k = 'mbp_' + crypto.randomBytes(30).toString('base64url'), id = crypto.randomBytes(8).toString('hex'), nom = texte(String(b.nom || 'Tablette').slice(0, 60), 60, 'Nom'), app = b.app === 'cuisine' ? 'cuisine' : 'caisse';
     const s = sauver(x => { if (b.appareil) retirer(x, bt, String(b.appareil)); const p = (x.imprimantes ||= {})[bt] = { ...conf(x, bt), ...r, actif: true }; if ((p.appareils ||= []).length >= 12) throw new Err(400, 'Déjà 12 tablettes pour cette boutique : retirez-en une dans l’administration.'); p.appareils.push({ id, nom, app, par: moi.nom, le: new Date().toISOString(), cle: hache(k) }); });
+    if (pc) { const py = b.systeme === 'python'; return { s, fichier: { nom: py ? 'pont-mamaboon.py' : `pont-mamaboon-${bt}.cmd`, contenu: py ? pontPython(k) : pontWindows(k, bt) } }; }
     return { s, cle: k, id };
   }
 

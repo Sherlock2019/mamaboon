@@ -22,7 +22,7 @@ window.MBR = (() => {
       ${G.map(g => `<h2>${esc(g)}</h2><ul>${L.points.filter(p => p.groupe === g).map(ligne).join('')}</ul>`).join('')}
       <form id="rt-f"><h2>${sem ? 'Qui a vérifié ?' : o ? 'Qui ouvre ?' : 'Qui ferme ?'}</h2><div class="rt-2"><label>Votre nom<input name="nom" list="rt-e" autocomplete="off" maxlength="40" required value="${L.facile ? esc(L.moi) : ''}"></label><datalist id="rt-e">${L.equipe.map(n => `<option value="${esc(n)}">`).join('')}</datalist><label>Mot de passe de l’appli<input name="mdp" type="password" autocomplete="off" required value="${L.facile ? esc(L.moi) : ''}"></label></div>
       <label id="rt-r" hidden>Raison<input name="raison" maxlength="300"></label><p id="rt-m" class="ko" role="alert"></p>
-      <div class="rt-a"><button class="b plein" id="rt-ok">Terminé${sem ? '' : `, ${o ? 'ouvrir' : 'fermer'} ${NOM}`}</button>${sem ? '' : `<button type="button" class="b contour" id="rt-fo">${o ? 'Ouvrir' : 'Fermer'} quand même</button>`}${o && !essai ? '' : `<button type="button" class="b contour" id="rt-pl">${essai ? 'Quitter l’essai' : !sem && etat?.plein ? 'Encore des clients, rappeler dans 15 min' : 'Retour à l’appli'}</button>`}</div></form></main>`;
+      <div class="rt-a"><button class="b plein" id="rt-ok">Terminé${sem ? '' : `, ${o ? 'ouvrir' : 'fermer'} ${NOM}`}</button>${sem ? '' : `<button type="button" class="b contour" id="rt-fo">${o ? 'Ouvrir' : 'Fermer'} quand même</button>`}${o && !essai && APP !== 'caisse' ? '' : `<button type="button" class="b contour" id="rt-pl">${essai ? 'Quitter l’essai' : !sem && !o && etat?.plein ? 'Encore des clients, rappeler dans 15 min' : 'Retour à l’appli'}</button>`}</div></form></main>`;
     const garde = () => essai || garder(cle(), JSON.stringify(R)), re = id => { const l = Z.querySelector(`[data-id="${id}"]`), p = L.points.find(x => x.id === id); l.outerHTML = ligne(p); garde(); compte(); };
     Z.onclick = e => { const l = e.target.closest('.rt-l'), b = e.target.closest('button'); if (!l || !b) return; const id = l.dataset.id, r = R[id] ||= {};
       if ('ok' in b.dataset) r.ok = r.ok === true ? undefined : true; else if ('pb' in b.dataset) r.ok = r.ok === false ? (nb(r.v) !== null ? true : undefined) : false; else if ('signe' in b.dataset) { const v = String(r.v || '').trim(); r.v = /^[-−]/.test(v) ? v.slice(1) : '-' + v; if (nb(r.v) !== null) r.ok = true; }
@@ -46,7 +46,8 @@ window.MBR = (() => {
     const e = etat; if (!e) { bloquer(false); B.hidden = true; return; }
     if (e.ferme) { B.hidden = true; if (lire('rt-rouvert') === btq + e.date) return bloquer(false); return ferme(); }
     if (!Z.hidden) bloquer(false);
-    if (e.moment === 'ouverture') return ouvrir('ouverture');
+    /* at the counter the opening list never blocks the app any more: « Routines salle » opens it (owner, 30 Dec 2026: « do not force ouverture caisse, just on demand ») */
+    if (e.moment === 'ouverture' && APP !== 'caisse') return ouvrir('ouverture');
     if (e.moment === 'fermeture' && e.plein && Date.now() > rap && !$('#dlg')?.open && !(window.mbOccupe && window.mbOccupe())) return ouvrir('fermeture'); /* never over an order being typed */
     B.hidden = e.moment !== 'fermeture' && !e.semaine; if (e.semaine && !B.hidden) { B.innerHTML = '<span>Stock de la semaine à vérifier</span><button type="button" class="b plein">Commencer</button>'; B.querySelector('button').onclick = () => ouvrir('semaine'); } else if (!B.hidden) { B.innerHTML = `<span>${e.reste ? `Fermeture dans ${e.reste} min` : 'Liste de fermeture à terminer'}</span><button type="button" class="b plein">Commencer la liste</button>`; B.querySelector('button').onclick = () => ouvrir('fermeture'); }
   }

@@ -3,7 +3,7 @@
 // with the customer's details. What was sent is kept in DATA/mails/<order>.json, apart from the order, so nothing is sent twice.
 // Kitchen app (cuisine.html): its own long sign-in (90 days), for accounts that may open « Commandes ». It gives access to these routes only, never to the admin.
 import { creerRetrouver } from './retrouver.mjs';
-import { lettreDe, OFFICIELLES } from './enseigne.mjs';
+import { lettreDe, OFFICIELLES, marque } from './enseigne.mjs';
 import { partsMixte } from './v2.mjs';
 import * as CODES from './codes.mjs';
 import { totalDe, pctTxt } from './bonus.mjs';
@@ -187,7 +187,9 @@ export function creerCuisine(C) {
     if (b.action === 'message') { const t = texteLong(b.texte); await envoyerCourriel(o.client.email, `MamaBoon, ${o.langue === 'en' ? 'your order' : 'votre commande'} ${o.id}`, `${o.langue === 'en' ? 'Hello' : 'Bonjour'} ${o.client.nom},\n\n${t}\n\nMamaBoon ${BOUTIQUES[o.boutique].nom}, ${BOUTIQUES[o.boutique].tel}`, mailBoutique(s, o.boutique)).catch(() => { throw new Err(502, 'E-mail non envoyé. Appelez le client.'); }); const n = lireCmd(o.id); journal(n, `Message envoyé au client par ${moi.nom} : ${t.slice(0, 200)}`); ecrireCmd(n); return n; }
     if (b.action === 'imprimer') { const voulu = b.type || (b.client === true ? 'client' : 'cuisine'), NOM = { cuisine: 'ticket cuisine', client: 'ticket client', addition: 'addition' }; if (!Object.hasOwn(NOM, voulu)) throw new Err(400, 'Ticket inconnu.');
       if (voulu !== 'cuisine' && o.statut === 'annulee') throw new Err(400, 'Cette commande est annulée.'); if (voulu === 'client' && !o.num) throw new Err(400, 'Cette commande n’a pas encore de numéro.');
-      const r = IMP.imprimer(papier(o), voulu !== 'cuisine' ? voulu : o.statut === 'annulee' ? 'annule' : o.coursier && !o.coursier.confirme ? 'recue' : 'confirme', s, true); if (r !== 'attente') noterImpression(o, `Impression : ${NOM[voulu]}${r === 'duplicata' ? ', DUPLICATA' : ''} (${moi.nom})`); return o; }
+      /* the bill printed by the computer of the counter itself (owner, 30 Dec 2026): written in the history like the others, so the next one says DUPLICATA */
+      const parPC = (o.journal || []).some(x => /^Impression : addition.* sur l’ordinateur/.test(x.texte)); if (b.ici === true) { if (voulu !== 'addition') throw new Err(400, 'Ticket inconnu.'); const d = (o.journal || []).some(x => /^Impression : addition/.test(x.texte)); noterImpression(o, `Impression : addition${d ? ', DUPLICATA' : ''} sur l’ordinateur (${moi.nom})`); b.fait = d ? 'duplicata' : 'imprime'; return o; }
+      const r = b.fait = IMP.imprimer({ ...papier(o), ...(voulu === 'addition' && parPC ? { dejaSortie: true } : {}) }, voulu !== 'cuisine' ? voulu : o.statut === 'annulee' ? 'annule' : o.coursier && !o.coursier.confirme ? 'recue' : 'confirme', s, true); if (r !== 'attente') noterImpression(o, `Impression : ${NOM[voulu]}${r === 'duplicata' ? ', DUPLICATA' : ''} (${moi.nom})`); return o; }
     if (fini) throw new Err(400, o.statut === 'annulee' ? 'Cette commande est déjà annulée.' : 'Cette commande est déjà remise.');
     if (b.action === 'annuler') {
       if (!Object.hasOwn(RAISONS, b.raison || '')) throw new Err(400, 'Choisissez une raison.');
@@ -288,7 +290,7 @@ export function creerCuisine(C) {
       { const a = u.searchParams.get('app'), x = bq || u.searchParams.get('b'); if (['caisse', 'cuisine'].includes(a)) for (const k of Object.hasOwn(BOUTIQUES, x || '') ? [x] : Object.keys(BOUTIQUES)) C.SANTE?.battre(a + ':' + k); } /* a screen showing both shops counts for both */
       const voulu = u.searchParams.get('b'), b = bq || (Object.hasOwn(BOUTIQUES, voulu || '') ? voulu : ''), l = toutes().filter(o => (!b || o.boutique === b) && visible(o));
       const fin = l.filter(o => ['annulee', 'retiree'].includes(o.statut) && (o.statut === 'retiree' || o.annulation) && paris(Date.parse(finLe(o))).date === ici.date).slice(0, 40);
-      return envoyer({ ...(u.searchParams.get('app') === 'cuisine' ? (x => ({ groupes: x.groupes, ailleurs: bq ? [] : x.ailleurs }))(GROUPES_.cuisine(b)) : {}), moi: { nom: moi.nom, boutique: bq }, boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, promos: b ? C.PROMO().signature(b) : '', routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
+      return envoyer({ ...(u.searchParams.get('app') === 'cuisine' ? (x => ({ groupes: x.groupes, ailleurs: bq ? [] : x.ailleurs }))(GROUPES_.cuisine(b)) : {}), moi: { nom: moi.nom, boutique: bq }, enseigne: marque(), boutiques: Object.fromEntries(Object.entries(BOUTIQUES).map(([k, x]) => [k, x.nom])), aujourdhui: ici.date, heure: ici.heure, promos: b ? C.PROMO().signature(b) : '', routine: C.ROUTINES?.ou(u.searchParams.get('app'), b) || null, imprimante: Object.fromEntries(Object.keys(BOUTIQUES).filter(k => !b || k === b).map(k => [k, IMP.etat(k, s)])), raisons: Object.fromEntries(Object.entries(RAISONS).map(([k, x]) => [k, x[0]])),
         commandes: [...l.filter(o => !['annulee', 'retiree'].includes(o.statut)), ...fin].map(o => u.searchParams.get('app') !== 'tickets' ? vue(o) : { ...vue(o), photo: (l => { const x = l && produits(s).find(y => y.id === l.id); return x ? photoV3(x, s) : ''; })(o.lignes.filter(y => !y.alcool && y.cents > 0).sort((a, b) => b.cents - a.cents)[0]) /* printer app: the main dish's picture */ }) });
     }
     /* stock from the kitchen or the counter (owner, 20 Dec 2026): out of stock, back on sale, portions left (1 = last portion); same rules on the website */
@@ -321,14 +323,14 @@ export function creerCuisine(C) {
       if (b.action !== 'abandonner') throw new Err(400, 'Action inconnue.'); IMP.abandonner(j.id); const o = lireCmd(j.commande); noterImpression(o, `Impression abandonnée (${moi.nom})`); return envoyer({ liste: IMP.liste(bq || j.boutique) }); }
     /* printer set from the tablet itself (Android apps): the key goes to that tablet only */
     if (p === '/api/cuisine/imprimante') { const b = m === 'POST' ? await lireJson(req) : {}, bt = bq || (m === 'POST' ? b.boutique : u.searchParams.get('b')); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); if (m !== 'POST') return envoyer(IMP.vueTablette(bt, s));
-      limite('cuimp' + moi.id, 60, 36e5); const { s: n, cle, id } = IMP.tablette(b, bt, moi); return envoyer({ ...IMP.vueTablette(bt, n), ...(cle ? { cle, id } : {}) }); }
+      limite('cuimp' + moi.id, 60, 36e5); const { s: n, cle, id, fichier } = IMP.tablette(b, bt, moi); return envoyer({ ...IMP.vueTablette(bt, n), ...(cle ? { cle, id } : {}), ...(fichier ? { fichier } : {}) }); }
     if (m === 'POST' && p === '/api/cuisine/essai') { limite('cuess' + moi.id, 20, 36e5); const b = await lireJson(req), bt = bq || (Object.hasOwn(BOUTIQUES, b.boutique || '') ? b.boutique : 'antibes'), o = commandeEssai(b, bt); ecrireCmd(o); return envoyer(vue(o), 201); }
     /* the QR code of the customer's receipt, read by the counter (owner, 30 Dec 2026): the order number AND its secret key, so a made-up ticket opens nothing; both wrong cases say the same thing */
     if (m === 'POST' && p === '/api/cuisine/scan') { limite('cuscan' + moi.id, 1200, 36e5); const b = await lireJson(req); let o = null; try { o = lireCmd(String(b.id || '')); } catch { /* told below */ }
       if (!o?.jeton || typeof b.k !== 'string' || !egal(b.k, o.jeton)) throw new Err(404, 'Ticket inconnu. Demandez son numéro au client.'); if (bq && o.boutique !== bq) throw new Err(409, `Cette commande se retire à ${BOUTIQUES[o.boutique].nom}.`); return envoyer(vue(o)); }
     if (m === 'POST' && (r = p.match(/^\/api\/cuisine\/commandes\/([^/]+)$/))) {
       const b = await lireJson(req), id = r[1]; if (occupe.has(id)) throw new Err(409, 'Déjà en cours. Patientez une seconde.');
-      occupe.add(id); try { const o = lireCmd(id); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); return envoyer(vue(await agir(o, b, s, moi))); } finally { occupe.delete(id); }
+      occupe.add(id); try { const o = lireCmd(id); if (bq && o.boutique !== bq) throw new Err(404, 'Commande introuvable'); if (b.action === 'message') limite('cumsg' + moi.id, 60, 36e5); const n = await agir(o, b, s, moi); return envoyer({ ...vue(n), ...(b.action === 'imprimer' ? { impression: b.fait } : {}) }); } finally { occupe.delete(id); }
     }
     throw new Err(404, 'Introuvable');
   }
