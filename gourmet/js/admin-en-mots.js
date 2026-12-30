@@ -5935,5 +5935,7 @@ window.MB_ADMIN_MOTS = [
 ["Texte enregistré.","Text saved."],
 ["La connexion à Instagram a expiré. Collez un nouveau jeton.","The connection to Instagram has expired. Paste a new token."],
 ["Instagram ne répond pas. Réessayez dans un instant.","Instagram is not answering. Try again in a moment."],
-["Jeton illisible : recopiez-le en entier, sans espace.","Unreadable token: copy all of it, without spaces."]
+["Jeton illisible : recopiez-le en entier, sans espace.","Unreadable token: copy all of it, without spaces."],
+["Pour les clients, sur leur téléphone : commander, écouter la radio, se connecter à leur compte. Le client scanne le code, puis touche « Installer l’app ».","For customers, on their phone: order, listen to the radio, sign in to their account. The customer scans the code, then taps “Install the app”."],
+["Ouvrir l’appli","Open the app"]
 ];

@@ -57,7 +57,7 @@
   /* the pickup number of the order page as a ticket coming out of the printer (js/ticket.js; owner, 30 Dec 2026). Shown as the plain card when the ticket's files do not come: the number is never missing.
      The paper comes out at the first view only, not at each change of the order */
   window.MBRecu = async (z, o) => {
-    if (!z) return; const poser = () => { if (!z.isConnected) return; const id = params.get('id'), k = params.get('k'), lien = window.MBQR && id && k ? `${location.origin}/commande.html?id=${encodeURIComponent(id)}&k=${encodeURIComponent(k)}` : ''; MBTicket.retrait(z, o, { en: LANGUE === 'en', lien, borne: !!document.documentElement.dataset.kiosque, anime: !window.MBRecu.vu }); window.MBRecu.vu = true; };
+    if (!z) return; const poser = () => { if (!z.isConnected) return; const id = params.get('id'), k = params.get('k'), lien = window.MBQR && id && k ? `${location.origin}/commande.html?id=${encodeURIComponent(id)}&k=${encodeURIComponent(k)}` : ''; MBTicket.retrait(z, o, { en: LANGUE === 'en', lien, borne: !!document.documentElement.dataset.kiosque && !window.MB_MINI, anime: !window.MBRecu.vu }); window.MBRecu.vu = true; };
     if (window.MBTicket && window.MBRecu.vu) return poser(); z.style.visibility = 'hidden'; const carte = setTimeout(() => { z.style.visibility = ''; }, 2500);
     try { const js = u => new Promise((ok, non) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = non; document.head.append(s); }); await Promise.all([window.MBTicket || js('/js/ticket.js'), window.MBQR || js('/js/qr.js').catch(() => { /* the ticket without its code */ }), window.MBCode128 || js('/js/code128.js').catch(() => { /* without the barcode */ })]); await MBTicket.pret; poser(); } catch { /* the card */ } clearTimeout(carte); z.style.visibility = ''; };
   const euro = n => n.toLocaleString(LANGUE === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
@@ -460,7 +460,7 @@
   const DANS = params.get('dans') === '1' && window.self !== window.top;
   const laBarre = () => $$('.tc-tete').find(t => $('.tc-menus', t) && t.offsetParent !== null);
   const sousQuoi = t => { const b = t.nextElementSibling; return b?.classList.contains('g-bande') ? b : t; };
-  const KIOSQUE_ICI = /(^|\.)kiosk\./i.test(location.hostname) || params.get('kiosque') === '1';
+  const KIOSQUE_ICI = !!window.MB_MINI || /(^|\.)kiosk\./i.test(location.hostname) || params.get('kiosque') === '1';
   const marquer = c => $$('.tc-menus .tc-vu').forEach(x => x.classList.remove('tc-vu')) || (c && $$('.tc-menus ' + c).forEach(x => (x.closest('.tc-ent')?.querySelector('button') || x).classList.add('tc-vu')));
   const montrerBarre = t => { const y = t.getBoundingClientRect().top, h = Math.max(96, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--v2-bande')) || 0) + 12); if (y < h - 26 || y > innerHeight * .6) scrollTo({ top: scrollY + y - h, behavior: 'instant' }); };
   /* the way back sits in the shop bar, after « Commander pour plus tard »; without that bar it stays above the menu. js/groupe.js redraws the bar, hence the event */

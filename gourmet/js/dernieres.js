@@ -8,7 +8,7 @@
    Design (owner, 30 Dec 2026: « add this live order ui as option in back end and use it with animation », « on mobile compact version »): the ticket printer (js/ticket.js) unless
    the owner picked the card in Admin › Site web › Site. */
 (() => {
-  if (!/^\/(index\.html)?$/.test(location.pathname) || /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1') return;
+  if (!/^\/(index\.html)?$/.test(location.pathname) || window.MB_MINI || /(^|\.)kiosk\./i.test(location.hostname) || new URLSearchParams(location.search).get('kiosque') === '1') return;
   /* first name, dish or menu (fr, en when it differs), town (Antibes or Sophia only: no shop in Cannes yet; owner, 27 Dec 2026), picture in assets/traiteur */
   const EXEMPLES = [['Justin', 'Boon Saïgon', 'Antibes', 'boon-saigon-photo'], ['Camille', 'Phở bò', 'Sophia Antipolis', 'pho-bo'], ['Karim', ['le menu Midi Bánh mì', 'the Bánh mì lunch menu'], 'Sophia Antipolis', 'banhmi-saigon'], ['Léa', ['des nems de porc', 'pork nems'], 'Antibes', 'nems'],
     ['Thomas', ['le menu Midi Cơm', 'the Cơm lunch menu'], 'Sophia Antipolis', 'com-saigon'], ['Inès', 'Bánh mì Hoï An', 'Antibes', 'banhmi-hoian'], ['Hugo', 'Boon Hanoï', 'Antibes', 'boon-hanoi-photo'], ['Linh', 'Cơm Saïgon', 'Antibes', 'com-saigon'],

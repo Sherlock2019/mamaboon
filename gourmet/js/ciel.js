@@ -3,7 +3,7 @@
    To see one: ?ciel=aube, jour, soir or nuit. */
 (() => {
   const D = document, H = D.documentElement, u = new URLSearchParams(location.search), voulu = u.get('ciel'), PHASES = ['aube', 'jour', 'soir', 'nuit'];
-  if (!/^\/(index\.html)?$/.test(location.pathname) || /(^|\.)kiosk\./i.test(location.hostname) || u.get('kiosque') === '1' || (window.MB_CIEL === false && !PHASES.includes(voulu))) return;
+  if (!/^\/(index\.html)?$/.test(location.pathname) || window.MB_MINI || /(^|\.)kiosk\./i.test(location.hostname) || u.get('kiosque') === '1' || (window.MB_CIEL === false && !PHASES.includes(voulu))) return;
   /* tick box under the clock (owner, same day, red box): unticked, the page keeps its day look; the choice is remembered */
   const CLE = 'mb-ciel'; let suivi = true; try { suivi = localStorage.getItem(CLE) !== '0'; } catch { /* private window */ }
   const phase = () => { if (!suivi || (window.MB_UI !== 'v2' && innerWidth < 1000)) return 'jour'; /* V1 in a narrow window writes everything straight on the page */ if (PHASES.includes(voulu)) return voulu; const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 6 || h >= 19.5 ? 'nuit' : h < 8.5 ? 'aube' : h < 17 ? 'jour' : 'soir'; };

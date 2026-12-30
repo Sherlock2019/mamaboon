@@ -32,7 +32,7 @@ export function histoire(s) { const L = pub(s)?.videos.filter(x => !x.quand) || 
 /** Added to /api/ui.js: home page and story page only, never on the kiosk. */
 export function script(s) {
   const m = pub(s); if (!m) return ''; const h = histoire(s), sur = x => JSON.stringify(x).replace(/</g, '\\u003c');
-  return `${h ? `;(function(){if(/\\/culture(\\.html)?$/.test(location.pathname))window.MB_HISTOIRE=${sur(h)}})();` : ''};(function(){if(!/^\\/(index\\.html)?$/.test(location.pathname)||/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1')return;window.MB_SONS=${JSON.stringify(m).replace(/</g, '\\u003c')};var l=document.createElement('link');l.rel='stylesheet';l.href='css/chanson.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/chanson.js';document.head.appendChild(c)})();`; }
+  return `${h ? `;(function(){if(/\\/culture(\\.html)?$/.test(location.pathname))window.MB_HISTOIRE=${sur(h)}})();` : ''};(function(){if(!/^\\/(index\\.html)?$/.test(location.pathname)||/(^|\\.)kiosk\\./i.test(location.hostname)||new URLSearchParams(location.search).get('kiosque')==='1'||window.MB_MINI)return;window.MB_SONS=${JSON.stringify(m).replace(/</g, '\\u003c')};var l=document.createElement('link');l.rel='stylesheet';l.href='css/chanson.css';document.head.appendChild(l);var c=document.createElement('script');c.src='js/chanson.js';document.head.appendChild(c)})();`; }
 
 /* the title, and whether YouTube lets other sites show the video. YouTube out of reach: accepted without a title */
 async function verifier(id, Err) {
