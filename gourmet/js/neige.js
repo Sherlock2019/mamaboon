@@ -33,7 +33,7 @@
     trace(1, 0); k2.fillStyle = fond('#fff', '#c9deee'); k2.strokeStyle = '#a9cbe4'; k2.lineWidth = 1.5; k2.fill(); k2.stroke();
     trace(.64, 150); k2.fillStyle = fond('#fff', '#e6f1f9'); k2.fill(); }
   /* snow on the big panel, the last orders card and the basket button (owner, 29 Dec 2026, red lines), computers: one small canvas each, placed on its top edge; it grows in about ten seconds, thin at both ends, under the carousel's dots */
-  const CAPS = TEL ? [] : [['.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)', 38, 4], ['.dc', 22, 42], ['.v2-bas', 20, 81]].map(([s, h, z], i) => { const e = D.createElement('canvas'); e.className = 'ng-cap'; e.hidden = true; e.setAttribute('aria-hidden', 'true'); e.style.cssText = `pointer-events:none;z-index:${z}`; return { s, h, e, i, k: e.getContext('2d'), t: [], w: 0, r: null }; });
+  const CAPS = TEL ? [] : [['.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)', 38, 4], ['.dc:not(.dc-tk)', 22, 42], ['.v2-bas', 20, 81]].map(([s, h, z], i) => { const e = D.createElement('canvas'); e.className = 'ng-cap'; e.hidden = true; e.setAttribute('aria-hidden', 'true'); e.style.cssText = `pointer-events:none;z-index:${z}`; return { s, h, e, i, k: e.getContext('2d'), t: [], w: 0, r: null }; });
   const fixe = e => { for (; e && e !== D.body; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return true; return false; };
   function coiffer(d) { for (const b of CAPS) {
     const e = force ? [...D.querySelectorAll(b.s)].find(x => x.offsetWidth > 120 && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden') : null; b.r = e ? e.getBoundingClientRect() : null; b.e.hidden = !e; if (!e) { b.t = []; continue; }
