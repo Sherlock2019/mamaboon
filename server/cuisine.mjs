@@ -214,7 +214,7 @@ export function creerCuisine(C) {
     }
     /* money taken at the counter, before or when the order is handed over */
     const encaisser = async () => {
-      if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); const R = b.moyen === undefined ? null : reglement(b.moyen, b, o.total);
+      if (o.payeLe && o.encaisse === 'qr') throw new Err(409, 'Le client vient de payer avec le QR. Ne prenez pas d’autre paiement.'); /* the confirmation came just before the cashier's tap */ if (o.payeLe || o.methode !== 'boutique') throw new Err(400, 'Rien à encaisser.'); if (o.coursier && !o.coursier.confirme) throw new Err(400, 'Confirmez d’abord le prix de la livraison avec le client.'); const R = b.moyen === undefined ? null : reglement(b.moyen, b, o.total);
       if (o.acompte?.statut === 'paye') try { await rembourserAcompte(o, s); } catch (e) { console.error(o.id, 'remboursement', e.detail || e.message); throw new Err(502, 'Remboursement de l’acompte refusé. Réessayez.'); }
       o.payeLe = new Date().toISOString(); Object.assign(o, R); if (['a_payer', 'attente'].includes(o.statut)) o.statut = 'payee'; journal(o, `Encaissée en boutique${R ? ', ' + moyenTxt(o) : ''} (${moi.nom})`);
     };
