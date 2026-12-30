@@ -107,7 +107,7 @@ export const barreDe = (s, b) => Array.isArray(s.barre?.[b]) ? s.barre[b].filter
 /** The list sent by the admin, or null when it is not valid. The cruise menu is only made at Antibes. */
 export const lireBarre = (b, l) => Object.hasOwn(DEPART, b || '') && Array.isArray(l) && new Set(l).size === l.length && l.every(k => BOUTONS.includes(k) && (k !== 'croisiere' || b === 'antibes')) ? [...l] : null;
 /* the group baskets live on V3: the other versions send people there (owner, 24 Dec 2026) */
-const SITE_V3 = (l => l.find(x => /^https:\/\/website-v3\./.test(x)) || l.find(x => /^https:\/\/new-mamaboon-v3\.fr\.com\./.test(x)) || '')(String(process.env.MB_ORIGINS || '').split(/[\s,]+/).map(x => x.replace(/\/$/, '')).filter(x => /^https:\/\/[a-z0-9.-]+$/i.test(x)));
+export const SITE_V3 = (l =>l.find(x => /^https:\/\/website-v3\./.test(x)) || l.find(x => /^https:\/\/new-mamaboon-v3\.fr\.com\./.test(x)) || '')(String(process.env.MB_ORIGINS || '').split(/[\s,]+/).map(x => x.replace(/\/$/, '')).filter(x => /^https:\/\/[a-z0-9.-]+$/i.test(x)));
 const HOTE_V2 = /^(new-mamaboon-v2|website-v2)\./, HOTE_V3 = /^(new-mamaboon-v3|website-v3|kiosk)\./, uiDe = (req, s) => telephone(req) || HOTE_V2.test(req.headers.host || '') || HOTE_V3.test(req.headers.host || '') ? 'v2' : uiActive(s);
 
 const km = ([a, b], [c, d]) => { const r = x => x * Math.PI / 180, h = Math.sin(r(d - b) / 2) ** 2 + Math.cos(r(b)) * Math.cos(r(d)) * Math.sin(r(c - a) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };

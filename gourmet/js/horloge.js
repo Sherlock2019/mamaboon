@@ -12,6 +12,7 @@
     const ici = heure(d), la = heure(d, 'Europe/Paris'), en = /^en/.test(H.lang), x = (en ? `Local time: ${ici}` : `Heure locale : ${ici}`) + (ici === la ? '' : en ? ` · in our shops: ${la}` : ` · dans nos boutiques : ${la}`); if (x !== dit) { dit = x; txt.textContent = ici; h.title = x; h.setAttribute('aria-label', x); } }
   /* between the edge of the screen and the first thing of the header */
   function placer() {
+    /* a page may keep a place for it: the counter app's header (owner, 30 Dec 2026) */ const z = D.querySelector('[data-horloge]'); if (z) { h.hidden = false; h.style.cssText = ''; if (h.parentNode !== z) z.append(h); return; }
     const b = D.querySelector('.v2-tete .v2-barre,.tete'), tete = b?.closest('.v2-tete') || b, premier = b && [...b.children].find(e => e !== h && e.getClientRects().length); h.hidden = !premier || H.clientWidth < 1000; if (h.hidden) return; if (h.parentNode !== tete) tete.append(h);
     const t = b.getBoundingClientRect(), q = premier.getBoundingClientRect(), libre = q.left, c = Math.min(78, t.height - 14, libre - 8); h.hidden = c < 44; h.style.cssText = `width:${Math.round(c)}px;height:${Math.round(c)}px;left:${Math.round(Math.max(6, libre - c - 22))}px;top:${Math.round(t.top - tete.getBoundingClientRect().top + (t.height - c) / 2)}px`; }
   const partir = () => { const f = () => { placer(); battre(); }; f(); for (const e of ['resize', 'load', 'mb-place']) addEventListener(e, f); D.addEventListener('visibilitychange', battre); setInterval(battre, 1000); };
