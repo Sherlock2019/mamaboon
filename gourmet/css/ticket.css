@@ -41,6 +41,9 @@
 .tk-mini .tk-d{grid-area:d;align-self:start;margin:0;font-size:16.5px;line-height:1.25;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tk-mini .tk-h{display:none}.tk-mini .tk-age{grid-area:h;align-self:end;font:400 11.5px/1.3 MBMono,monospace;text-align:right;white-space:nowrap}
 .tk-mini .tk-ville{grid-area:o;font:700 12px/1.3 var(--texte,sans-serif);letter-spacing:0;text-transform:none;text-align:right;white-space:nowrap}.tk-mini .tk-ville i{display:none}.tk-ville i{font-style:normal}
+/* narrow and slim, 200 to 300 px, left of the video on laptops: no picture, three lines */
+.tk-etroit{height:94px}.tk-etroit .tk-m{width:58px;height:78px}.tk-etroit .tk-logo{left:5px;top:12px;width:42px;height:32px}.tk-etroit .tk-led{left:23px;top:57px}.tk-etroit .tk-v{height:92px}
+.tk-etroit .tk-p{grid-template:"q q" auto "d d" auto "o h" auto / auto 1fr;align-content:center;gap:2px 7px;height:88px;padding:4px 11px 4px 10px}.tk-etroit.tk-mini .tk-p .tk-img{display:none}.tk-etroit .tk-d{font-size:15.5px;line-height:1.15;white-space:normal}.tk-etroit .tk-age{text-align:left;font-size:11px}
 /* on the home page, instead of the card */
 .dc.dc-tk{min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}.dc-petit .dc.dc-tk{width:min(100%,372px)}
 @media(prefers-reduced-motion:reduce){.tk-marche .tk-led{animation:none}}
