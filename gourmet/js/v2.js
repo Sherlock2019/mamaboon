@@ -275,7 +275,7 @@ window.MBV2 = (() => {
       ${blocTR()}${secondaire()}</div>`;
     const aff = () => { const q = X.sansAccent(etat.q.trim()).split(/\s+/).filter(Boolean); let n = 0;
       $('#v2-liste').innerHTML = SECS().map(([k, nom]) => { const l = PLATS().filter(p => p.sec === k && (!etat.vege || cote(p) || estVege(p)) && (!(etat.sansPorc || etat.vege) || cote(p) || !aPorc(p)) && q.every(m => X.sansAccent(nom + ' ' + txt(p)).includes(m))); n += l.length; return l.length ? `<section class="v2-sec" id="${k}"><h3>${nom}</h3><ul class="v2-plats">${X.trierPrix(l, etat.tri).map(carte).join('')}</ul></section>` : ''; }).join('') || `<p class="v2-non">${T('Aucun plat ne correspond. Essayez un autre mot ou retirez un filtre.', 'Nothing matches. Try another word or remove a filter.')}</p>`;
-      $$('.v2-cats a').forEach(a => { a.hidden = !$(a.getAttribute('href')); }); };
+      $$('.v2-cats>a').forEach(a => { a.hidden = !$(a.getAttribute('href')); }); };
     $('#v2-q').oninput = e => { etat.q = e.target.value; aff(); };
     $$('[data-tc]').forEach(x => { x.onchange = () => { if (x.dataset.tc === 'tri') etat.tri = x.value; else { etat.vege = x.value === 'vege'; etat.sansPorc = x.value === 'sansPorc'; } aff(); }; });
     aff(); if (BORNE) window.MBBorne?.accueil({ photo, plats: PLATS().filter(p => p.prix && dispo(p.id)) }); brancherMode(); brancherTR(); brancherRadio(); brancherAvis(); brancherCaro(); placerPill();
