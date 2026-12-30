@@ -20,6 +20,8 @@ let nom = NOM; /* the current name, for e-mails, tickets and payment labels */
 /* hours that differ on some days (Jeff, 25 Dec 2026): s.points[shop].parJour = { 6: [['10:00','14:00']] }; the other days keep the common hours */
 let parJour = {};
 /** Opening hours of a shop on one date. HEURES = the shared common hours. */
+/* owner, 30 Dec 2026: « the order should stop 15 min before closing hours »: last order and last pickup, site and kiosk */
+export const AVANT_FERMETURE = 15;
 export const heuresLe = (HEURES, b, date) => parJour[b]?.[new Date(date + 'T12:00:00Z').getUTCDay()] || HEURES[b];
 const heuresPoint = (p, date) => p.parJour?.[new Date(date + 'T12:00:00Z').getUTCDay()] || p.heures;
 export const marque = () => nom;

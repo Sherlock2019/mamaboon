@@ -89,7 +89,9 @@ const fichier = id => { if (!ID.test(id || '')) throw new Err(404, 'Commande int
 const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(404, 'Commande introuvable'); } };
 /* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
 let apresCmd = () => {};
-const ecrireCmd = o => { TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
+/* portions reserved by an order follow its life in one place: every save goes through here (30 Dec 2026) */
+let suivreStock = () => {};
+const ecrireCmd = o => { suivreStock(o); TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -390,7 +392,7 @@ function nouvelleCommande(b, s, viaCoursier = false, membre = null) {
   const j = new Date(b.date + 'T12:00:00Z'), auj = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'), ecart = Math.round((j - auj) / 864e5);
   if (Number.isNaN(+j) || j.toISOString().slice(0, 10) !== b.date || ecart < 1 || ecart > 21) throw new Err(400, 'Choisissez un jour de retrait entre demain et dans trois semaines.');
   if (!JOURS[b.boutique].includes(j.getUTCDay()) || ENS.ferme(s, b.boutique, b.date)) throw new Err(400, 'La boutique est fermée ce jour-là.');
-  if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !ENS.heuresLe(HEURES, b.boutique, b.date).some(([x, y]) => b.heure >= x && b.heure <= y)) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture.');
+  if (!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(b.heure || '') || !ENS.heuresLe(HEURES, b.boutique, b.date).some(([x, y]) => { const [h, mi] = y.split(':').map(Number), f = h * 60 + mi - ENS.AVANT_FERMETURE; return b.heure >= x && b.heure <= `${String(Math.floor(f / 60)).padStart(2, '0')}:${String(f % 60).padStart(2, '0')}`; })) throw new Err(400, 'Choisissez une heure de retrait pendant l’ouverture, au plus tard 15 minutes avant la fermeture.');
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.randomBytes(6)].map(x => A[x % 32]).join('');
   const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '').slice(2);
   return { id: `MB-${d}-${code}`, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: b.methode === 'boutique' ? 'a_payer' : 'attente', methode: b.methode, ...(titreResto ? { titreResto } : {}), ...(mixte ? { mixte } : {}), test: modeTest(b.methode, s), langue: b.langue === 'en' ? 'en' : 'fr', source: typeof b.source === 'string' && /^[a-z0-9._-]{1,40}$/.test(b.source) ? b.source : 'direct', boutique: b.boutique, date: b.date, heure: b.heure, ...(!viaCoursier && b.service === 'place' ? { service: 'place' } : {}), client: { nom, email, tel, ...(societe ? { societe } : {}), ...(adresse ? { adresse } : {}) }, note, lignes, ...(bonus ? { remise: bonus } : {}), total, journal: [] };
@@ -728,6 +730,7 @@ const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EM
 CUISINE.brancherGroupes(GROUPES);
 const PROMOS = creerPromos({ reserves: () => GROUPES.reserves(), Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
+suivreStock = V2.suivreStock;
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
 apresCmd = CUISINE.apresCmd;
