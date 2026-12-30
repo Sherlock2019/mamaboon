@@ -571,6 +571,10 @@ Reprenez une boutique en activité, avec la cuisine centrale MamaBoon sur place,
 Formules du midi=>Lunch formulas
 Midi Cơm Hanoï bœuf · 4 à 10 personnes=>Hanoi beef Cơm lunch · 4 to 10 people
 Chercher une radio=>Search a radio
+Modèle de radio=>Radio design
+Bois=>Wood
+Cassette=>Cassette
+Bleu=>Blue
 Un écosystème riche d’entreprises=>A rich business ecosystem
 Travailler à Sophia Antipolis=>Working in Sophia Antipolis
 entreprises=>companies
