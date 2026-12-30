@@ -303,7 +303,7 @@
     themes() { window.mbAdminThemes({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
     points() { window.mbAdminPoints({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api: apiOnglet(), cadre, dire, action, etat }); },
-    applis() { window.mbAdminApplis({ $, esc, cadre, dire }); window.mbAdminFlux({ $ }); window.mbAdminCodes({ $, esc, api, dire }); },
+    applis() { window.mbAdminApplis({ $, esc, cadre, dire }); window.mbAdminFlux({ $ }); window.mbAdminCodes({ $, esc, api, dire }); window.mbAdminInstagram({ $, esc, api, dire }); },
     stats() { window.mbAdminCarrousel({ $, $$, esc, api: apiOnglet(), cadre, dire, action, envoyerPhoto }); },
     commandes() {
       const actives = commandes.filter(o => !['retiree', 'annulee', 'attente'].includes(o.statut)), reste = commandes.filter(o => !actives.includes(o));

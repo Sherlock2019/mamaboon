@@ -358,5 +358,5 @@ export function creerCuisine(C) {
     if ((o.journal || []).filter(x => /^Impression : ticket client.* depuis la borne$/.test(x.texte)).length >= 3) throw new Err(429, 'Ce ticket a déjà été imprimé. Demandez à la caisse.');
     const s = reglages(); let r; try { r = IMP.imprimer(papier(o), 'client', s, true); } catch (e) { if (e instanceof Err) throw new Err(400, 'L’imprimante n’est pas prête. Demandez à la caisse.'); throw e; }
     noterImpression(o, `Impression : ticket client${r === 'duplicata' ? ', DUPLICATA' : ''} depuis la borne`); return r; };
-  return { qr: QR, route, routeAdmin, imprimerBorne, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
+  return { qr: QR, qui, route, routeAdmin, imprimerBorne, apresCmd, brancherGroupes: g => { GROUPES_ = g; } };
 }
