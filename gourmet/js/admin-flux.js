@@ -43,12 +43,13 @@ window.mbAdminFlux = ({ $ }) => {
   const compare = l => `<table class="wf-q wf-c"><thead><tr><th>Fonctionnalité</th><th>Caisse POS</th><th>Borne</th></tr></thead><tbody>${l.map(([n, a, z]) => a === undefined ? `<tr class="gr"><td colspan="3">${n}</td></tr>` : `<tr><td>${n}</td>${etatC(a)}${etatC(z)}</tr>`).join('')}</tbody></table>`;
   const rangAr = l => g(l).replace('class="wf-g"', 'class="wf-g wf-ar"');
   const P = [
-    ['archi', 'Architecture', 'Architecture MamaBoon', 'Une seule plateforme, trois interfaces de vente, une seule cuisine connectée.',
-      g([b('bl', 'tel', 'Site web', 'Générer des commandes avant l’arrivée du client.'), b('ja', 'borne', 'Borne client', 'Réduire les files d’attente et les besoins en personnel.'), b('vi', 'pos', 'POS caissier', 'Optimiser la productivité du personnel.')])
-      + lien(3, 1, true).replace('</div>', '<i class="ht" style="left:83.33%"></i></div>') + g([b('ve', 'tk', 'BoonOS', 'Centraliser les commandes, les paiements, les factures et les stocks.')])
-      + lien(1, 2, true) + rangAr([b('or', 'chef', 'Kitchen', 'La cuisine reçoit et prépare toutes les commandes.'), b('li', 'stat', 'Boon Brain', 'Les ventes, les stocks et les marges.')])
-      + lien(2, 2, true, 1) + rangAr([b('tu', 'cloche', 'Pickup', 'L’écran appelle le numéro du client.'), ''])
-      + note('La flèche double du POS : il envoie ses commandes et reçoit aussi celles du site et de la borne. Aujourd’hui, les factures et les tickets de caisse sortent encore de votre caisse enregistreuse.')],
+    /* the owner's third diagram, 30 Dec 2026 */ ['archi', 'Architecture', 'De la commande au retrait chez MamaBoon', 'Architecture cible : trois canaux de vente, la cuisine et Boon Brain reliés par BoonOS.',
+      g([b('bl', 'tel', 'Site web', 'Le client commande à l’avance et choisit son heure de retrait.'), b('ja', 'borne', 'Borne client', 'Le client compose son menu sans attendre à la caisse.'), b('vi', 'pos', 'Caisse POS', 'Le caissier prend la commande et encaisse au comptoir.')])
+      + lien(3, 1, true) + g([b('ve', 'tk', 'BoonOS centralise les commandes de chaque boutique', 'BoonOS vérifie le stock, réserve les portions et envoie la commande en cuisine. La caisse retrouve le même ticket, le solde à payer et la facture.')])
+      + lien(1, 2, true) + g([b('or', 'chef', 'Kitchen App', 'La cuisine prépare les plats et signale à la caisse et à Pickup que tout est prêt.'), b('li', 'stat', 'Boon Brain', 'Les ventes et les stocks permettent de prévoir les besoins sur sept jours.')])
+      + lien(2, 2, true) + g([b('tu', 'sac', 'Pickup App', 'La caisse scanne le QR et vérifie le paiement avant de remettre le sac.'), b('vi', 'cam', 'Réassort', 'La cuisine valide les achats et ajoute au stock les quantités reçues.')])
+      + `<p class="wf-fin" style="margin:14px 0;padding:12px 16px;border-radius:12px;background:#cdf04a;color:#053F2D;font-weight:800;text-align:center">Trois canaux de vente, une seule file de commandes par boutique.</p>`
+      + note('Architecture cible : la réservation des portions entre les trois canaux est en construction. Aujourd’hui, les factures et les tickets de caisse sortent encore de votre caisse enregistreuse.')],
     ['compare', 'POS ou borne', 'POS et borne : qui fait quoi ?', 'Le POS est la caisse du personnel. La borne est utilisée directement par le client.', compare([
       ['Vendre'], ['Utilisateur', 'Caissier, responsable', 'Client'], ['Prise de commande', 'Par le caissier', 'Par le client'], ['Suggestions', 1, 1], ['Promotions automatiques', 1, 1], ['Fidélité MamaBoon Club', 2, 1],
       ['Payer'], ['Carte et mobile', 'Sur votre terminal', 2], ['Titres-restaurant', 1, 'Passage en caisse'], ['Paiement mixte', 1, 'Passage en caisse'], ['Espèces', 1, 'Passage en caisse'], ['Payer au retrait', 1, 1], ['Impression du ticket', 1, 1], ['Facture entreprise', 2, 'Avec un code entreprise'],
