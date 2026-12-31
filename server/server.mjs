@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
+import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
@@ -444,7 +444,7 @@ function exigerAdmin(req, s) {
 const SECTIONS_GESTION = { demandes: ['boutique', 'atelier', 'pilotage'], comptesPlats: ['atelier', 'stock', 'boutique'], commandes: ['atelier', 'stock'], fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier', 'boutique'], ecarts: ['atelier', 'stock', 'boutique'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
 const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta', 'boutique'];
 const droitsRoute = (m, p) => {
-  if (p === '/api/admin/ventes-jour') return ['compta']; /* daily sales: accounting right only */
+  if (p === '/api/admin/ventes-jour' || p === '/api/admin/cloture') return ['compta']; /* daily sales: accounting right only */
   if (/^\/api\/admin\/(state|logout|moi)(\/|$)/.test(p)) return null;
   if (/^\/api\/admin\/utilisateurs/.test(p)) return 'admin';
   if (/^\/api\/admin\/(v2\/)?orders/.test(p) || p === '/api/admin/v2/promos') return ['commandes'];
@@ -706,7 +706,7 @@ const seaux = new Map();
 function limite(cle, max, ms) { const t = Date.now(); if (seaux.size > 20000) seaux.clear(); const b = (seaux.get(cle) || []).filter(x => t - x < ms); if (b.length >= max) throw new Err(429, 'Trop de tentatives. Patientez quelques minutes.'); b.push(t); seaux.set(cle, b); }
 
 async function corps(req, max = 60000) { const b = []; let n = 0; for await (const c of req) { n += c.length; if (n > max) throw new Err(413, 'Demande trop grande'); b.push(c); } return Buffer.concat(b); }
-const lireJson = async (req, max) => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req, max)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); return o; };
+const lireJson = async (req, max) => { if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new Err(415, 'Format non accepté'); let o; try { o = JSON.parse((await corps(req, max)).toString('utf8')); } catch (e) { if (e instanceof Err) throw e; throw new Err(400, 'Demande illisible'); } if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Err(400, 'Demande illisible'); req.corpsLu = o; return o; };
 /* extra site addresses allowed to call the API (MB_ORIGINS, comma/space separated https origins), e.g. the shop's own
    domains while MB_BASE still names the old address (owner, 7 Dec 2026) */
 const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).map(x => x.replace(/\/$/, '')).filter(x => /^https:\/\/[a-z0-9.-]+$/i.test(x))]);
@@ -716,7 +716,7 @@ const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw
 const BONUS = creerBonus({ Err, toutes, reglages, sauver, offre: id => CAMPAGNES.pour(id) });
 const MARGES = creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, produits, venteOk, tva: (s, b, p) => TARIFS.tva(s, b, p, 'retrait').taux });
 const CLUB = creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
-const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
+const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES, reglages });
 const V2 = creerV2({ MARGES, PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
@@ -728,6 +728,9 @@ const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSA
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const CAMPAGNES = creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
+const ACTIVITE = creerActivite({ DATA, maintenant: () => Date.now() + DECALE });
+const ENQUETES = creerEnquetes({ DATA, BASE, BOUTIQUES, ecrire, reglages, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
+const CLOTURES = creerClotures({ Err, DATA, ecrire, ventes: (d, b) => QUOTIDIEN.ventes(d, b), maintenant: () => Date.now() + DECALE });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const VISAGES = creerVisages({ Err, DATA, lireCmd, ecrireCmd, toutes, journal, egal, corps, limite, memeSite, PAUSE: Number(env.MB_VISAGES_PAUSE) || undefined }); /* the kiosk's selfie on the pickup screen (owner, 31 Dec 2026) */
 const CUISINE = creerCuisine({ INSTA: () => INSTA, VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
@@ -750,7 +753,7 @@ async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
-  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); CAMPAGNES.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
+  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); CAMPAGNES.passage(); ENQUETES.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|version$|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (p !== '/api/health') { GROUPES.passage(); PROMOS.passage().catch(e => console.error('promos', e.message)); }
@@ -831,7 +834,9 @@ async function route(req, res, u) {
     if (/[<>]/.test(prenom)) throw new Err(400, 'Prénom invalide.');
     if (rappel && !email) throw new Err(400, 'Indiquez votre e-mail pour que nous puissions vous répondre.');
     const page = texte(b.page, 200, 'Page', false);
-    const l = avisL(); l.push({ id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: estBtq(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
+    const commande = b.enquete ? ENQUETES.repondre(b.enquete, note) : ''; /* the answer to « votre repas était comment ? » */
+    if (commande === null) throw new Err(409, 'Vous avez déjà répondu pour cette commande. Merci !');
+    const l = avisL(); l.push({ ...(commande ? { commande } : {}), id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: estBtq(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
     const vieux = new Date(Date.now() - 730 * 864e5).toISOString(); // kept 2 years at most (privacy page)
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
@@ -853,7 +858,7 @@ async function route(req, res, u) {
   if (m === 'POST' && p === '/api/desinscription') {
     memeSite(req); limite('des' + ip, 30, 36e5);
     const j = texte((await lireJson(req)).jeton, 60, 'Lien'), l = abonnes(), r2 = l.filter(a => !egal(a.jeton, j));
-    if (r2.length !== l.length) ecrire(FA, r2); COMPTES.desabonner(j);
+    if (r2.length !== l.length) ecrire(FA, r2); COMPTES.desabonner(j); ENQUETES.stop(j);
     return envoyer({ ok: true });
   }
   if (m === 'POST' && p === '/api/orders') {
@@ -940,10 +945,10 @@ async function route(req, res, u) {
       const h = await scrypt(String(b.motdepasse || '').slice(0, 200), u ? u.sel : 'x');
       if (!u || !egal(h, u.hash)) throw new Err(401, 'Nom d’utilisateur ou mot de passe incorrect.');
       if (caissier(u)) throw new Err(403, 'Compte caissier : il ouvre seulement les applis Caisse et Cuisine.');
-      return envoyer({ ok: true }, 200, { 'set-cookie': session(s, u) });
+      req.moi = u; return envoyer({ ok: true }, 200, { 'set-cookie': session(s, u) });
     }
     if (m === 'POST' && p === '/api/admin/logout') return envoyer({ ok: true }, 200, { 'set-cookie': cookieDe('', 0) });
-    const moi = exigerAdmin(req, s); marquerEquipe(req, res);
+    const moi = req.moi = exigerAdmin(req, s); marquerEquipe(req, res);
     /* tab permissions, checked on the server for every admin route (owner, 3 Dec 2026) */
     { const dr = droitsRoute(m, p), refus = () => { throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.'); };
       if (dr === 'admin' && moi.role !== 'admin') refus();
@@ -1049,6 +1054,10 @@ async function route(req, res, u) {
       const t = '\ufeff' + [['email', 'prenom', 'langue', 'inscrit_le', 'lien_desinscription'], ...abonnes().map(a => [a.email, a.prenom, a.langue, a.le, BASE + '/inscription.html?d=' + a.jeton])].map(l => l.map(cel).join(';')).join('\r\n');
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscrits-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
     }
+    if (p === '/api/admin/avis/enquete') { if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean') throw new Err(400, 'Réglage incorrect.'); sauver(x => { x.enquete = { actif: b.actif }; }); } return envoyer({ ...ENQUETES.etat(), courriel: courrielActif() }); }
+    if (m === 'GET' && p === '/api/admin/activite') { const j = u.searchParams.get('jour') || ''; if (!/^\d{4}-\d\d-\d\d$/.test(j)) throw new Err(400, 'Jour incorrect.'); return envoyer(ACTIVITE.liste(j, u.searchParams.get('qui') || '')); }
+    if (p === '/api/admin/cloture') { const q = m === 'POST' ? await lireJson(req) : { boutique: u.searchParams.get('b') || '', mois: u.searchParams.get('mois') || '' }, bm = boutiqueDe(moi); if (!Object.hasOwn(BOUTIQUES, q.boutique || '') || bm && bm !== q.boutique) throw new Err(400, 'Jour ou boutique incorrect.');
+      if (m === 'POST') return envoyer(CLOTURES.fermer(q, moi), 201); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois)) throw new Err(400, 'Mois incorrect.'); return envoyer(CLOTURES.mois(q.mois, q.boutique)); }
     if (m === 'GET' && p === '/api/admin/avis') { exigerFort(); return envoyer(avisL().reverse()); }
     if (m === 'GET' && p === '/api/admin/avis.csv') {
       exigerFort(); const cel = v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"';
@@ -1318,7 +1327,7 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/g/')) return GROUPES.page(req, res);
     if (u.pathname.startsWith('/offres/')) return PROMOS.page(req, res, u.pathname);
     if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
-    await route(req, res, u);
+    await route(req, res, u); if (req.method === 'POST' && req.moi && res.statusCode < 400) ACTIVITE.noter(req.moi, u.pathname, req.corpsLu, req.cible); /* who did what: only what succeeded */
   } catch (e) {
     const code = e instanceof Err ? e.status : 500; if (code === 500) console.error(e);
     if (!res.headersSent) { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify({ erreur: code === 500 ? 'Erreur du serveur. Réessayez.' : e.message })); }
