@@ -35,12 +35,20 @@ for p in 1 2 3 4 5 6; do lancer "$ICI/server/test-accueil-video.mjs" $p; case $p
 for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
 tail -n 1 "$TL"/*.log; [ "$KO" = 0 ] || { grep -h '^FAIL' "$TL"/*.log || true; echo "TESTS FAILED, nothing deployed ($TL)"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -C "$ICI" --exclude=gourmet/README.md --exclude=gourmet/assets/logo-source-en.png --exclude=server/test.mjs --exclude=server/parcours.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-tarifs.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/test-themes.mjs --exclude=server/test-carrousel.mjs --exclude=server/test-chanson.mjs --exclude=server/test-accueil-video.mjs --exclude=server/test-dernieres.mjs --exclude=server/test-budget.mjs --exclude=server/data -cz gourmet server db | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
-$SSH "sudo STAMP=$STAMP bash -s" <<'EOF'
+# only the files that differ from the live copy are sent (deploy-assembler.sh): the server's list, ours, and the difference
+P=$(mktemp -d); mkdir "$P/gourmet"
+(cd "$ICI/gourmet" && find . -type f ! -path ./README.md ! -path ./assets/logo-source-en.png -print0 | sort -z | xargs -0 sha256sum) > "$P/liste.sha256"
+$SSH 'cd "$(readlink -f /var/www/mamaboon-gourmet/current)" && find . -type f -print0 | xargs -0 nice -n 10 sha256sum' > "$P/vif.txt" || { echo "the live copy cannot be read, nothing deployed"; exit 1; }
+sort "$P/liste.sha256" > "$P/a"; sort "$P/vif.txt" > "$P/b"; comm -23 "$P/a" "$P/b" | sed -E 's/^[0-9a-f]{64} [ *]//' > "$P/change.txt"
+tar -C "$ICI/gourmet" -c --verbatim-files-from -T "$P/change.txt" | tar -C "$P/gourmet" -x; echo "$(wc -l < "$P/change.txt") files changed of $(wc -l < "$P/liste.sha256"), $(du -sh "$P/gourmet" | cut -f1)"
+tar -C "$ICI" --exclude=server/test.mjs --exclude=server/parcours.mjs --exclude=server/test-v2.mjs --exclude=server/test-enseigne.mjs --exclude=server/test-tarifs.mjs --exclude=server/test-livraison.mjs --exclude=server/test-groupes.mjs --exclude=server/test-promos.mjs --exclude=server/test-cuisine.mjs --exclude=server/test-bonus.mjs --exclude=server/test-sante.mjs --exclude=server/test-routines.mjs --exclude=server/test-quotidien.mjs --exclude=server/test-themes.mjs --exclude=server/test-carrousel.mjs --exclude=server/test-chanson.mjs --exclude=server/test-accueil-video.mjs --exclude=server/test-dernieres.mjs --exclude=server/test-budget.mjs --exclude=server/data --exclude=server/test-remise.mjs -cz server db -C "$P" gourmet liste.sha256 | $SSH "cat > /tmp/mamaboon-$STAMP.tgz"
+rm -rf "$P"
+{ cat "$ICI/deploy-assembler.sh"; cat <<'EOF'
 set -e; trap 'echo "STOPPED (code $?), live copy untouched unless a live: line is above, at: $BASH_COMMAND"' ERR
 R=/var/www/mamaboon-gourmet; S=/etc/nginx/sites-available/mamaboon-gourmet; N=$R/releases/$STAMP; A=/opt/mamaboon/releases/$STAMP; T=$(mktemp -d)
 tar -xzf /tmp/mamaboon-$STAMP.tgz -C $T --no-same-owner; rm /tmp/mamaboon-$STAMP.tgz
-mkdir -p $A; mv $T/gourmet $N; cp $T/server/*.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $N/js/gestion.js $N/js/code128.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
+assembler "$(readlink -f $R/current)" $N $T || exit 1
+mkdir -p $A; cp $T/server/*.mjs $T/server/tz-pays.json $A/; cp $N/js/catalogue.js $N/js/gestion.js $N/js/code128.js $N/js/fiches.js $A/; cp $T/db/sync-pg.mjs $T/db/schema.sql $A/ 2>/dev/null || true; rm -rf $T
 for k in $(grep -m1 'const MENU' $N/js/admin.js | grep -oP "\['\K[a-z0-9]+(?=', )"); do cp $N/admin.html $N/admin.$k.html; done  # one address per admin section: admin.ventes.html (owner, 20 Dec 2026)
 chown -R root:root $N $A; chmod -R a+rX $N $A
 # videos have no weight limit (owner, 26 Dec 2026): one copy of each (hard link, no extra space), not one in every archive
@@ -62,5 +70,6 @@ if [ -n "$NOW" ]; then sed -i "s/server 127.0.0.1:$NOW;/server 127.0.0.1:$NEW;/"
 ln -sfn $N $R/current.new; mv -T $R/current.new $R/current
 echo "live: $N, server port $NEW (previous copy still running for rollback)"
 EOF
+} | $SSH "sudo STAMP=$STAMP bash -s"
 # push the same version to the stopped copy on 100-31, /opt/mamaboon-backup (owner, 8 Dec 2026); never fails the deploy
 bash "$ICI/backup-100.sh" || echo "note: the 100-31 copy was not updated (the live deploy is fine)"
