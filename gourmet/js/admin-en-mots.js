@@ -2038,6 +2038,7 @@ window.MB_ADMIN_MOTS = [
 ["iPad ou télé : « Ouvrir dans le navigateur », puis Partager › « Sur l’écran d’accueil » sur iPad.","iPad or TV: “Open in the browser”, then Share › “Add to Home Screen” on iPad."],
 ["Télécharger","Download"],
 ["Ouvrir dans le navigateur","Open in the browser"],
+["Scannez pour télécharger","Scan to download"],
 ["Copier le lien","Copy the link"],
 ["Lien copié.","Link copied."],
 ["Copiez ce lien :","Copy this link:"],
