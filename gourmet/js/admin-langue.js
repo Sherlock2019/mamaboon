@@ -51,7 +51,7 @@ window.MBLangue = (() => {
   async function dictionnaire() {
     if (mots) return; await Promise.all([charger('js/admin-en-mots.js'), charger('js/en.js')]);
     try { const n = EN.noms(), un = p => { const e = n[p.id]; if (e) { if (e[0]) plats[p.nom] = e[0]; if (e[1] && p.desc) plats[p.desc] = e[1]; } }; if (typeof CARTE !== 'undefined') CARTE.forEach(s => s.plats.forEach(un)); if (typeof PRODUITS !== 'undefined') PRODUITS.forEach(un); } catch { /* dish names stay French */ }
-    preparer(window.MB_ADMIN_MOTS); }
+    preparer([...(window.MB_SOLUTION_MOTS || []), ...window.MB_ADMIN_MOTS]); /* same French sentence twice: the general list wins */ }
   /* the questions of the browser */
   const NATIF = Object.fromEntries(['confirm', 'prompt', 'alert'].map(k => [k, window[k].bind(window)])), dit = t => String(t).split('\n').map(x => { const v = x.trim(); return v && langue === 'en' ? tr(v) ?? x : x; }).join('\n');
   for (const k in NATIF) window[k] = (t, ...x) => NATIF[k](langue === 'en' && mots ? dit(t) : t, ...x);

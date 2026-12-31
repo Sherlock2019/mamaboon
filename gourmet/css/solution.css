@@ -1,0 +1,53 @@
+/* Admin › Boon POS Factory › « La solution » (owner, 31 Dec 2026). Page: js/admin-solution.js. Everything starts with so-; the preview reuses .us / #us-v (admin.css). */
+.so-vues{display:flex;flex-wrap:wrap;gap:4px 26px;margin:14px 0 20px;border-bottom:2px solid #c9d6bf}
+#app .so-vues button{min-height:46px;margin:0 0 -2px;padding:8px 2px;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:#033217;font:700 17px/1.2 var(--titre);cursor:pointer}
+#app .so-vues button:hover{border-color:#9dbb7c}#app .so-vues button[aria-current=page]{border-color:#033217}
+#app .so-vues button:focus-visible,#app .so-m:has(:focus-visible){outline:3px solid #1a5fb4;outline-offset:2px}
+.so-inv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#so h2{margin-top:0}#so .carte{margin-bottom:18px}#so .carte>h2+p{margin-top:0}
+/* templates */
+.so-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px;margin-bottom:16px}
+#app .so-m{position:relative;display:block;margin:0;padding:6px 6px 10px;border:2px solid #d3decb;border-radius:12px;background:#fff;cursor:pointer;font-weight:400}
+#app .so-m:hover{border-color:#6f8f57}#app .so-m:has(:checked){border-color:#033217;box-shadow:0 0 0 2px #033217}
+.so-m input{position:absolute;opacity:0;width:1px;height:1px}
+.so-v{display:grid;justify-items:center;align-content:center;gap:4px;height:104px;margin-bottom:8px;border-radius:8px;overflow:hidden;background:var(--f);color:var(--p)}
+.so-v i{font-size:16px;line-height:1.1;font-style:normal;text-align:center}.so-v svg{height:62px;width:auto}
+.so-m b,.so-m small{display:block;padding:0 2px;line-height:1.3}.so-m b{font-size:15px}.so-m small{font-size:14px;color:#3d5244}
+/* fields */
+.so-ch{display:grid;grid-template-columns:1fr 1fr;gap:12px}.so-ch .so-l{grid-column:1/-1}
+#app #so :is(.so-ch,.so-c,.so-si,.so-of) label,#app #so label.so-l{display:grid;gap:4px;align-content:end;margin:0;min-width:0;font-weight:700;font-size:15px}
+#app #so :is(input:not([type=radio]):not([type=color]),select,textarea){box-sizing:border-box;width:100%;min-height:46px;margin:0;padding:9px 12px;border:2px solid #033217;border-radius:10px;background:#fff;color:#1c2b20;font:500 16px/1.4 var(--texte)}
+#app #so textarea{resize:vertical}#app #so-f textarea[name=menu]{margin-top:6px}
+#so ::placeholder{color:#5a6b5f;opacity:1}
+.so-lu{margin:8px 0 4px;min-height:1.5em}.so-lu.so-err,.so-err{color:#a32a12;font-weight:700}
+.so-b{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+#app #so .btn.contour-vert{background:#fff;color:var(--vert)}#app #so .btn.contour-vert:hover{background:var(--lime)}
+.so-us{grid-template-columns:minmax(0,520px) minmax(0,1fr)}
+/* saved restaurants */
+.so-rl{list-style:none;margin:0;padding:0}.so-rl li{display:grid;grid-template-columns:76px minmax(140px,1fr) 180px auto;gap:8px 18px;align-items:center;padding:12px 0;border-top:1px solid #d6decf}
+.so-rl li:first-child{border-top:0}.so-rl svg{width:76px;height:60px;color:var(--p)}.so-rl b{display:block;font-size:18px;overflow-wrap:anywhere}.so-rl small{font-size:15px;color:#3d5244}
+#app .so-rl label{display:grid;gap:2px;margin:0;font-size:14px;font-weight:700}.so-a{display:flex;flex-wrap:wrap}#app .so-a .lien{color:#033217;font:600 15px/1.3 var(--texte);cursor:pointer}
+/* plans */
+.so-of{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}.so-of .carte{position:relative}
+.so-of h2{font-size:26px}#app #so .so-of label{margin-top:12px}.so-of label span{display:flex;align-items:center;gap:8px;font-size:18px}#app #so .so-of input{max-width:140px;font-size:22px;font-weight:700;text-align:right}
+#so .so-star{background:#033217;color:#fff}#so .so-star h2{color:#fff}.so-ph{position:absolute;top:18px;right:18px;margin:0;padding:3px 12px;border-radius:99px;background:#ffd23f;color:#17200f;font-weight:800;font-size:14px}
+.so-t{width:100%;border-collapse:collapse;font-size:16px;line-height:1.4}.so-t :is(th,td){padding:10px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid #d6decf}.so-t thead th{border-bottom:2px solid #033217}
+.so-t tbody th{min-width:180px;font-weight:700}.so-t .lien{padding:2px 0!important;border:0!important;min-height:0!important;font-size:14px!important;font-weight:500!important}.so-n :is(td,th:not(:first-child)){text-align:right!important;font-variant-numeric:tabular-nums}
+.so-ok{color:#0f6b34;font-size:19px}.so-no{color:#5a6b5f}.g-faire{background:#e2e6ee;color:#2d3950}
+.so-p{list-style:none;margin:0;padding:0;columns:2 340px;column-gap:44px}.so-p li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #d6decf;break-inside:avoid}.so-p b{text-align:right;white-space:nowrap}
+/* products */
+.so-pr{list-style:none;margin:16px 0 22px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.so-pr li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:16px;border:1px solid #c9d6bf;border-radius:14px;background:#fff}.so-pr li>b{font:700 20px/1.2 var(--titre)}.so-pr p{grid-column:1/-1;margin:0;min-height:2.8em;line-height:1.4}.so-pr li>b{grid-column:1/-1}.so-pr .g-etat{justify-self:start}
+/* revenue */
+.so-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;margin:6px 0 16px}.so-k div{display:grid;gap:2px;align-content:start;padding-left:14px;border-left:4px solid #9dbb3c}.so-k b{font:700 clamp(24px,2.6vw,34px)/1.1 var(--titre);font-variant-numeric:tabular-nums}
+.so-si{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px;max-width:760px}
+/* launch: a real order, so real numbers */
+.so-ph5{list-style:none;margin:16px 0 22px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}.so-ph5 li{position:relative;padding:44px 16px 0 0}.so-ph5 li:before{content:"";position:absolute;top:15px;left:0;right:0;height:3px;background:#9dbb3c}.so-ph5 li:last-child:before{right:60%}
+.so-ph5 em{position:absolute;top:0;left:0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#033217;color:#fff;font:700 16px/1 var(--titre)}.so-ph5 b{font-size:18px}.so-ph5 p{margin:2px 0 6px;line-height:1.4}.so-ph5 small{display:block;font-size:15px}.so-av{display:block;margin-top:6px}.so-av b{font-size:16px}
+.so-ck{list-style:none;margin:0;padding:0}.so-ck li{display:grid;grid-template-columns:136px minmax(0,1fr);gap:14px;align-items:start;padding:12px 0;border-top:1px solid #d6decf}.so-ck li:first-child{border-top:0}.so-ck .g-etat{justify-self:start}.so-ck p{margin:2px 0 0;max-width:75ch}
+@media(max-width:1100px){.so-us{grid-template-columns:minmax(0,1fr)}.so-us .us-d{position:static;order:-1;margin-bottom:18px}.so-rl li{grid-template-columns:76px minmax(0,1fr)}.so-rl label,.so-a{grid-column:1/-1}#app #so .so-rl select{max-width:240px}}
+@media(max-width:860px){.so-of{grid-template-columns:minmax(0,1fr)}.so-ph5{grid-template-columns:minmax(0,1fr);gap:18px}.so-ph5 li{padding:2px 0 0 48px}.so-ph5 li:before{top:32px;bottom:-18px;left:15px;right:auto;width:3px;height:auto}.so-ph5 li:last-child:before{display:none}.so-si{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.so-ch,.so-k{grid-template-columns:minmax(0,1fr)}.so-vues{gap:2px 18px}.so-ck li{grid-template-columns:minmax(0,1fr);gap:4px}.so-g,.so-c{grid-template-columns:1fr 1fr}.so-c label:last-child{grid-column:1/-1}.so-p li{align-items:baseline}.so-p b{white-space:normal}}
+
+/* admin.css stacks table cells on phones: here a table stays a table and slides */
+@media(max-width:640px){.so-t tr{display:table-row;border:0;padding:0}.so-t td{display:table-cell;padding:10px;border-bottom:1px solid #d6decf}.so-t tbody th{min-width:150px}}

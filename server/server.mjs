@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs'; import { creerCanaux } from './canaux.mjs'; import { creerPrevisions } from './previsions.mjs'; import { creerReseau } from './reseau.mjs'; import { creerEntreprises } from './entreprises.mjs'; import { creerPartenaires } from './partenaires.mjs';
+import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs'; import { creerSolution } from './solution.mjs'; import { creerCanaux } from './canaux.mjs'; import { creerPrevisions } from './previsions.mjs'; import { creerReseau } from './reseau.mjs'; import { creerEntreprises } from './entreprises.mjs'; import { creerPartenaires } from './partenaires.mjs';
 import { creerPoints } from './points.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs'; import { creerReappro } from './reappro.mjs';
 import { creerEquipe } from './equipe.mjs';
@@ -735,6 +735,7 @@ const MARGES = creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, pro
 const POINTS = creerPoints({ Err, SECRET, toutes, reglages, comptes: () => COMPTES.lire(), maintenant: () => Date.now() + DECALE });
 const CLUB = creerClub({ solde: (id, L) => POINTS.solde(id, L), toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
 const COMPTES = creerComptes({ POINTS, BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES, reglages });
+const SOLUTION = creerSolution({ Err, DATA, ecrire, limite, JS: env.MB_CATALOGUE ? path.dirname(env.MB_CATALOGUE) : new URL('../gourmet/js', import.meta.url).pathname }); /* Boon POS Factory › La solution (owner, 31 Dec 2026) */
 const STUDIO = creerStudio({ Err, reglages, sauver, maintenant: () => Date.now() });
 const V2 = creerV2({ STUDIO, INGREDIENTS: (b, l, s) => REMISE.verifier(b, l, s), MARGES, PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
@@ -1107,6 +1108,9 @@ async function route(req, res, u) {
       if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1500, system: AISIGHT_SYS, messages: [{ role: 'user', content: q }] }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
       else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: AISIGHT_SYS }, { role: 'user', content: q }] }); t = r2.choices?.[0]?.message?.content || ''; }
       return envoyer({ texte: String(t).slice(0, 8000) || 'Pas de réponse.' }); }
+    if (p === '/api/admin/solution') return envoyer(m === 'POST' ? SOLUTION.agir(await lireJson(req), moi) : SOLUTION.etat());
+    if (m === 'GET' && p === '/api/admin/solution/site') { const f = u.searchParams.get('fichier') === '1', x = SOLUTION.site(u.searchParams.get('id') || '', f);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(f ? { 'content-disposition': `attachment; filename="${x.nom}"` } : {}), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' }); return res.end(x.html); }
     if (p === '/api/admin/studio') return envoyer(m === 'POST' ? STUDIO.agirSite(await lireJson(req), moi) : STUDIO.etat());
     if (m === 'POST' && p === '/api/admin/studio/applis') return envoyer(STUDIO.agirApplis(await lireJson(req), moi));
     if (p === '/api/admin/ingredients-reserves') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(REMISE.reglerReserves(await lireJson(req))); } return envoyer(REMISE.reserves()); }
