@@ -145,3 +145,6 @@ html.bo-cote dialog#lm-dlg:not(.sous){position:fixed;z-index:30;inset:var(--v2-b
 .bo-panier.fixe h3{white-space:nowrap}
 @media(max-width:1699px){.bo-panier.fixe h3{font-size:23px;gap:10px}.bo-panier.fixe h3 svg,.bo-panier.fixe .bo-valider svg{display:none}.bo-panier.fixe .bo-valider{font-size:19px;white-space:nowrap}}
 @media(max-width:1199px){.bo-panier.fixe .bo-lignes li{grid-template-columns:52px minmax(0,1fr) auto;gap:2px 8px}.bo-panier.fixe .bo-lignes :is(img,.v2-sansphoto){width:52px;height:52px}.bo-panier.fixe .bo-lignes .bo-nm,.bo-panier.fixe .bo-lignes .bo-pr{font-size:16px}}
+/* Menu Business beside the panel: the chooser takes the whole width, its photo goes under it; the choice boxes stay readable (31 Dec 2026) */
+@media(min-width:760px) and (max-width:1399px){html.bo-cote .tc-page{grid-template-columns:minmax(0,1fr)}html.bo-cote .tc-page>.tc-photo{max-width:none;height:260px;object-fit:cover;object-position:50% 30%}}
+@media(min-width:760px) and (max-width:959px){html.bo-cote #pret-ticket .mpret,html.bo-cote #pret-equipe .mpret,html.bo-cote #pret-plateau .mpret,html.bo-cote .mpret{grid-template-columns:minmax(0,1fr)}}
