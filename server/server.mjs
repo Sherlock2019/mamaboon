@@ -16,13 +16,13 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
+import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
 import { creerQuotidien } from './quotidien.mjs';
 import { creerCalendrier } from './calendrier.mjs';
-import { envoyerCourriel } from './courriel.mjs';
+import { envoyerCourriel, courrielActif } from './courriel.mjs';
 import { creerCuisine, nomCourt } from './cuisine.mjs';
 import { creerImpression } from './impression.mjs';
 import { creerSante } from './sante.mjs';
@@ -713,10 +713,11 @@ const ORIGINES = new Set([BASE, ...String(env.MB_ORIGINS || '').split(/[\s,]+/).
 const origineOk = o => !o || ORIGINES.has(o);
 const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw new Err(403, 'Origine refusée'); if (req.headers['x-mb'] !== '1') throw new Err(403, 'Demande refusée'); };
 
-const BONUS = creerBonus({ Err, toutes, reglages, sauver });
+const BONUS = creerBonus({ Err, toutes, reglages, sauver, offre: id => CAMPAGNES.pour(id) });
+const MARGES = creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, produits, venteOk, tva: (s, b, p) => TARIFS.tva(s, b, p, 'retrait').taux });
 const CLUB = creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
 const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES });
-const V2 = creerV2({ PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const V2 = creerV2({ MARGES, PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
@@ -726,6 +727,7 @@ const SANTE = creerSante({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, IMP
 const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSAI) - Date.now() : 0;
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
+const CAMPAGNES = creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const VISAGES = creerVisages({ Err, DATA, lireCmd, ecrireCmd, toutes, journal, egal, corps, limite, memeSite, PAUSE: Number(env.MB_VISAGES_PAUSE) || undefined }); /* the kiosk's selfie on the pickup screen (owner, 31 Dec 2026) */
 const CUISINE = creerCuisine({ VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
@@ -748,7 +750,7 @@ async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
-  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
+  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); CAMPAGNES.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
   if (/^\/api\/(ui\.js|version$|bascule\.js|v2\/|pay\/simu\/)/.test(p) && await V2.route(req, res, u, s, ip, envoyer)) return;
   if (p !== '/api/health') { GROUPES.passage(); PROMOS.passage().catch(e => console.error('promos', e.message)); }
@@ -851,7 +853,7 @@ async function route(req, res, u) {
   if (m === 'POST' && p === '/api/desinscription') {
     memeSite(req); limite('des' + ip, 30, 36e5);
     const j = texte((await lireJson(req)).jeton, 60, 'Lien'), l = abonnes(), r2 = l.filter(a => !egal(a.jeton, j));
-    if (r2.length !== l.length) ecrire(FA, r2);
+    if (r2.length !== l.length) ecrire(FA, r2); COMPTES.desabonner(j);
     return envoyer({ ok: true });
   }
   if (m === 'POST' && p === '/api/orders') {
@@ -1037,6 +1039,9 @@ async function route(req, res, u) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) throw new Err(400, 'Dates invalides.'); return envoyer({ ...CAL.etat(), evenements: CAL.liste({ de, a }) }); }
     if (m === 'POST' && p === '/api/admin/calendrier') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAL.ajouter(await lireJson(req))); }
     if (m === 'POST' && p === '/api/admin/calendrier/retirer') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); CAL.retirer(String((await lireJson(req)).id || '')); return envoyer({ ok: true }); }
+    /* automatic e-mails to members, and suggestions by margin (owner, 31 Dec 2026) */
+    if (p === '/api/admin/club/campagnes') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAMPAGNES.regler(await lireJson(req))); } return envoyer(CAMPAGNES.etat()); }
+    if (p === '/api/admin/marges') { const d = m === 'POST' ? await lireJson(req) : null, bt = d ? d.boutique : u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer(d ? MARGES.regler(d, bt) : MARGES.etat(s, bt)); }
     if (m === 'POST' && p === '/api/admin/club/regles') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CLUB.regler(await lireJson(req))); }
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }
     if (m === 'GET' && p === '/api/admin/abonnes.csv') {

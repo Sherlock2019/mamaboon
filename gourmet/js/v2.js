@@ -42,7 +42,11 @@ window.MBV2 = (() => {
   /* add-ons, always the customer's choice */
   const idees = id => { const p = P(), s = (id ? baseDe(id)[0] : '').split('-')[0], o = []; if (NB_FORMULES(p) > (p[AJOUT.id] || 0) && X.produit(AJOUT.id)) o.push(AJOUT.id);
     o.push(...({ boons: ['entrees-1', 'desserts-1', 'boissons-9'], banhmi: ['boissons-12', 'entrees-1', 'desserts-1'], coms: ['entrees-1', 'boissons-9', 'desserts-1'] }[s] || ['desserts-1', 'boissons-0', 'entrees-1']));
-    const pork = etat.sansPorc || etat.vege; return o.map(x => pork && x === 'entrees-1' ? 'entrees-0' : x).filter((x, i, l) => l.indexOf(x) === i && X.produit(x) && dispo(x) && (x === AJOUT.id || !p[x]) && !(x === 'desserts-1' && l.includes(AJOUT.id))); };
+    const pork = etat.sansPorc || etat.vege, base = o.map(x => pork && x === 'entrees-1' ? 'entrees-0' : x).filter((x, i, l) => l.indexOf(x) === i && X.produit(x) && dispo(x) && (x === AJOUT.id || !p[x]) && !(x === 'desserts-1' && l.includes(AJOUT.id)));
+    /* the owner's costs known (server/marges.mjs): the best earner of each course first, then the usual companions */
+    const M = reglage().conseils || []; if (!M.length) return base; const t = PLATS(), va = (x, sec) => { const d = t.find(y => y.id === x); return d && d.sec === sec && X.produit(x) && dispo(x) && !p[x] && !(etat.vege && !estVege(d)) && !(pork && aPorc(d)); };
+    const tops = ['entrees', 'desserts', 'boissons'].filter(c => c !== 'desserts' || !base.includes(AJOUT.id)).map(c => M.find(x => va(x, c))).filter(Boolean).sort((a, b) => M.indexOf(a) - M.indexOf(b));
+    return [...new Set([...base.filter(x => x === AJOUT.id), ...tops, ...base])]; };
   let finIdee;
   const proposer = id => { const b = $('#v2-idee'); if (!b || X.page === 'panier' || !/^(boons|banhmi|coms)-/.test(id)) return; const x = idees(id)[0]; if (!x) return; const p = X.produit(x);
     b.innerHTML = `${photoH(x, 44)}<span><small>${T('Avec ça ?', 'Anything with it?')}</small><b>${esc(p.nom)}</b></span><button type="button" class="v2-plus" data-v2-q="${x}" data-d="1">+ ${eu(pr(x))}</button><button type="button" class="v2-x" data-v2-fermer aria-label="${T('Non merci', 'No thanks')}">×</button>`; b.hidden = false; clearTimeout(finIdee); finIdee = setTimeout(() => { b.hidden = true; }, 9000); };
