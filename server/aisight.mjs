@@ -9,7 +9,7 @@ export const CANAUX_PUB = ['google', 'instagram', 'facebook', 'tiktok', 'papier'
 const NJ = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], eur = c => (Math.round(c) / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const pc = (a, b) => b ? Math.round(1000 * a / b) / 10 : null, plusJ = (j, n) => new Date(Date.parse(j + 'T12:00:00Z') + n * JOUR).toISOString().slice(0, 10);
 
-export function creerAisight({ Err, CLUB, visites, avis, membres, campagnes, enquetes, reglages, sauver, maintenant = () => Date.now() }) {
+export function creerAisight({ Err, CLUB, visites, avis, membres, campagnes, enquetes, reglages, sauver, carte = () => [], FORMULES = [], maintenant = () => Date.now() }) {
   const FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
   const quand = d => { const p = Object.fromEntries(FMT.formatToParts(new Date(d)).map(x => [x.type, x.value])); return { j: `${p.year}-${p.month}-${p.day}`, h: Number(p.hour) }; };
   const depenses = () => reglages().aisight?.depenses || {};
@@ -79,6 +79,49 @@ export function creerAisight({ Err, CLUB, visites, avis, membres, campagnes, enq
 
   const manque = T => [T.kpi.commandes < MIN && `Il faut au moins ${MIN} commandes sur la période pour des conseils sûrs. Il y en a ${T.kpi.commandes}.`, !T.site.visites && 'Aucune visite du site sur la période.', T.retour30.taux === null && 'Le taux de retour demande 10 clients dont la première commande a plus de 30 jours.', !T.avis.n && 'Aucune note client sur la période.', !T.pub[0].total && 'Dépenses de publicité du mois non saisies : le coût par nouveau client reste vide.', T.quand.commandes < 60 && 'Les jours creux demandent 60 commandes sur 8 semaines.'].filter(Boolean);
 
+  /** Best and worst sellers of one day, one week (Monday to Sunday) or one calendar month (owner, 31 Dec 2026: « top 10 products, top 10 menus, top 5 business menus, same for bottom 5 »).
+     - a running week or month is compared with the same number of days of the one before
+     - a menu = Petit midi, or a dish and a water in the same order (same rule as « Ventes »); a business menu = team menus and the lunch formulas of the Menu Business page
+     - a team menu counts once, as a menu: its dishes are not added to the dishes
+     - the bottom list starts from what is ON SALE, so a dish that sold nothing is in it; what is in the top list is never in the bottom one */
+  const PAR = ['jour', 'semaine', 'mois'], sansAccent = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+  function meilleures({ par = 'mois', recul = 0, b = '' } = {}) {
+    if (!PAR.includes(par)) throw new Err(400, 'Choisissez jour, semaine ou mois.'); if (!Number.isInteger(recul) || recul < 0 || recul > 60) throw new Err(400, 'Période trop ancienne.');
+    const auj = quand(maintenant()).j, sem = j => (new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7, min = (x, y) => x < y ? x : y, long = (d, a) => Math.round((Date.parse(a) - Date.parse(d)) / JOUR) + 1;
+    const mois = n => { const [y, m] = auj.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 - n, 1)), f = new Date(Date.UTC(y, m - n, 0)); return [d.toISOString().slice(0, 10), f.toISOString().slice(0, 10)]; };
+    const bornes = n => par === 'jour' ? [plusJ(auj, -n), plusJ(auj, -n)] : par === 'semaine' ? (l => [l, plusJ(l, 6)])(plusJ(auj, -sem(auj) - 7 * n)) : mois(n);
+    const [de, fin] = bornes(recul), a = min(fin, auj), [avantDe, avantFin] = bornes(recul + 1), avantA = fin > auj ? min(avantFin, plusJ(avantDe, long(de, a) - 1)) : avantFin;
+    const V = CLUB.ventes().filter(v => !b || v.b === b).map(v => ({ ...v, ...quand(v.d) })).filter(v => v.j <= auj), P = V.filter(v => v.j >= de && v.j <= a), Q = V.filter(v => v.j >= avantDe && v.j <= avantA);
+
+    const C = carte(b), parId = new Map(C.map(p => [p.id, p])), parNom = new Map(C.map(p => [sansAccent(p.nom), p])), F = FORMULES.filter(f => !f.id).flatMap(f => f.choix.map(c => ({ id: 'midi-' + c.ids[0], nom: `${f.nom} ${c.court}`, plat: c.ids[0], eau: c.ids[1] })));
+    const famille = p => ['boons', 'banhmi', 'coms', 'boissons'].includes(p?.sous) ? p.sous : ['entrees', 'desserts'].includes(p?.sous) ? 'ed' : 'autre', court = n => String(n).replace(/, menu équipe$/, '');
+    /* one line of an order: which list, under which key and name */
+    const ranger = l => { let id = String(l.id || ''); const n = sansAccent(l.nom); if (!id && parNom.has(n)) id = parNom.get(n).id;
+      if (/^e[bed]-/.test(id)) id = id.slice(3); if (id === 'menu-mango') id = 'desserts-1';
+      if (/^ef-/.test(id)) { const nom = String(l.nom).split(' : ')[0]; return { type: 'business', id: 'ef-' + sansAccent(nom), nom, photo: '' }; }
+      if (/^eq-/.test(id) || (!id && /menu equipe/.test(n))) return { type: 'business', id: id || n, nom: court(l.nom || id), photo: parId.get(id)?.photo };
+      if (/^menu-/.test(id) || (!id && /^(petit midi|menu banh bao|midi |formule)/.test(n))) return { type: 'menus', id: id || n, nom: l.nom || id, photo: parId.get(id)?.photo };
+      const p = parId.get(id); return { type: 'produits', id: id || n, nom: p?.nom || l.nom || id, photo: p?.photo, fam: famille(p || { sous: id.split('-')[0] }) }; };
+    const compter = L => { const T = { produits: new Map(), menus: new Map(), business: new Map() }, fam = {}; let portions = 0;
+      const plus = (r, q, cents, d) => { const m = T[r.type], x = m.get(r.id) || m.set(r.id, { id: r.id, nom: r.nom, photo: r.photo || '', q: 0, ca: 0, dernier: '' }).get(r.id); x.q += q; x.ca += cents; if (d > x.dernier) x.dernier = d; };
+      for (const v of L) { for (const l of v.lignes) { const r = ranger(l), q = l.q || 0; plus(r, q, l.cents || 0, v.j); portions += q; const f = r.type === 'business' ? 'business' : r.type === 'menus' ? 'autre' : r.fam, y = (fam[f] ||= { q: 0, ca: 0 }); y.q += q; y.ca += l.cents || 0; }
+        const lot = id => v.lignes.filter(l => l.id === id), nb = id => lot(id).reduce((t, l) => t + l.q, 0), px = id => { const l = lot(id)[0]; return l?.q ? l.cents / l.q : 0; }; const eau = {};
+        for (const f of F) { eau[f.eau] ??= nb(f.eau); const n = Math.min(nb(f.plat), eau[f.eau]); if (n > 0) { eau[f.eau] -= n; plus({ type: 'menus', id: f.id, nom: f.nom, photo: parId.get(f.plat)?.photo }, n, Math.round(n * (px(f.plat) + px(f.eau))), v.j); } } }
+      return { ...T, fam, portions, ca: L.reduce((t, v) => t + v.cents, 0), commandes: L.length }; };
+    const M = compter(P), A = compter(Q), H = compter(V);
+
+    /* on sale today, list by list */
+    const vente = { produits: C.filter(p => !/^(e[a-z]|menu)-/.test(p.id)), menus: [...C.filter(p => p.id === 'menu-banhbao'), ...F.filter(f => parId.has(f.plat) && parId.has(f.eau)).map(f => ({ ...f, photo: parId.get(f.plat).photo }))], business: [...C.filter(p => /^eq-/.test(p.id)).map(p => ({ ...p, nom: court(p.nom) })), ...new Map(C.filter(p => /^ef-/.test(p.id)).map(p => { const r = ranger(p); return [r.id, r]; })).values()] };
+    const liste = (k, h) => { const tri = (x, y) => y.q - x.q || y.ca - x.ca || x.nom.localeCompare(y.nom, 'fr'), vu = x => ({ nom: x.nom, photo: x.photo || '', q: x.q, ca: x.ca, avant: A[k].get(x.id)?.q || 0, dernier: H[k].get(x.id)?.dernier || '' }), L = [...M[k].values()].filter(x => x.q > 0).sort(tri), haut = L.slice(0, h), pris = new Set(haut.map(x => x.id));
+      const reste = vente[k].filter(p => !pris.has(p.id)).map(p => M[k].get(p.id) || { id: p.id, nom: p.nom, photo: p.photo, q: 0, ca: 0 }).sort((x, y) => x.q - y.q || (H[k].get(x.id)?.dernier || '').localeCompare(H[k].get(y.id)?.dernier || '') || x.nom.localeCompare(y.nom, 'fr'));
+      return { haut: haut.map(vu), bas: reste.slice(0, 5).map(vu), vendus: L.length, enVente: vente[k].length, sans: vente[k].filter(p => !(M[k].get(p.id)?.q > 0)).map(p => p.nom).sort((x, y) => x.localeCompare(y, 'fr')) }; };
+    /* the curve: by hour for a day, by day otherwise; a day still to come is null, not zero */
+    const pt = L => ({ ca: L.reduce((t, v) => t + v.cents, 0), n: L.length }), courbe = par === 'jour' ? Array.from({ length: 24 }, (_, h) => ({ h, ...pt(P.filter(v => v.h === h)) })) : Array.from({ length: long(de, fin) }, (_, i) => { const j = plusJ(de, i); return j > auj ? { j, ca: null, n: null } : { j, ...pt(P.filter(v => v.j === j)) }; });
+    const canaux = Object.entries(P.reduce((o, v) => { const x = (o[v.canal] ||= { q: 0, ca: 0 }); x.q++; x.ca += v.cents; return o; }, {})).map(([id, x]) => ({ id, ...x })).sort((x, y) => y.ca - x.ca);
+    const chiffres = x => ({ ca: x.ca, commandes: x.commandes, portions: x.portions, panier: x.commandes ? Math.round(x.ca / x.commandes) : null });
+    return { par, recul, b, de, a, fin, avantDe, avantA, encours: fin > auj || (par === 'jour' && recul === 0), total: chiffres(M), avant: chiffres(A), courbe, familles: Object.entries(M.fam).map(([id, x]) => ({ id, ...x })), canaux, produits: liste('produits', 10), menus: liste('menus', 10), business: liste('business', 5) };
+  }
+
   function reglerPub(b) {
     if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(b?.mois || '')) throw new Err(400, 'Mois invalide.'); const d = {};
     for (const k of CANAUX_PUB) { const v = b.depenses?.[k]; if (v === undefined || v === null) continue; if (typeof v !== 'number' || !(v >= 0 && v <= 100000)) throw new Err(400, 'Dépense : un montant entre 0 et 100 000 €.'); if (v) d[k] = Math.round(v * 100); }
@@ -86,6 +129,6 @@ export function creerAisight({ Err, CLUB, visites, avis, membres, campagnes, enq
 
   /** For the AI: totals only. Nobody can be recognised in it. */
   const resume = T => JSON.stringify({ periode: T.periode, indicateurs: T.kpi, periodePrecedente: T.avant, unite: 'montants en centimes d’euro', retourEn30Jours: T.retour30, valeurClientSur12Mois: T.valeur, groupesDeClients: T.groupes, commandesParJourDeSemaine: T.quand.parJour, canaux: T.canaux, platsEnHausse: T.hausse, platsEnBaisse: T.baisse, achetesEnsemble: T.paires, site: T.site, avis: { nombre: T.avis.n, moyenne: T.avis.moyenne }, club: T.club, publicite: T.pub, conseilsDesRegles: T.conseils.map(c => c.titre), donneesManquantes: T.manque });
-  return { tableau, reglerPub, resume };
+  return { tableau, meilleures, reglerPub, resume };
 }
 export const AISIGHT_SYS = 'Tu es le conseiller marketing de MamaBoon, traiteur vietnamien avec deux boutiques, Sophia Antipolis et Antibes. Réponds en français simple, phrases courtes. Utilise uniquement les chiffres fournis et cite-les. Donne au plus 5 actions, la plus rentable d’abord ; pour chacune : le constat chiffré, l’action concrète, la mesure du résultat. Si les données sont trop faibles, dis-le et dis quoi collecter, n’invente aucun chiffre. Ne propose jamais de remise d’équipe ni d’écrire à des clients qui n’ont pas donné leur accord. Pas de tableau, pas de titre.';

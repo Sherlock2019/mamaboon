@@ -652,6 +652,7 @@ async function appelIA(s, f, chemin, corpsIA) {
   catch { throw new Err(502, 'Le service d’IA ne répond pas. Réessayez.'); }
   const b = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw new Err(400, 'Clé refusée par ' + (f === 'openai' ? 'OpenAI' : 'Anthropic') + '.');
+  if (/credit balance is too low|insufficient_quota|exceeded your current quota/i.test(b?.error?.message || '')) throw new Err(402, `L’IA est en pause : le compte ${f === 'openai' ? 'OpenAI' : 'Anthropic'} n’a plus de crédit. Rechargez-le sur leur site, page Billing. Le reste de la page marche sans l’IA.`); /* owner's screen, 31 Dec 2026 */
   if (!r.ok) throw new Err(502, 'IA : ' + String(b?.error?.message || 'erreur ' + r.status).slice(0, 200));
   return b;
 }
@@ -762,7 +763,7 @@ const PROMOS = creerPromos({ reserves: () => GROUPES.reserves(), Err, DATA, BOUT
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 suivreStock = V2.suivreStock;
 /* « Tout remettre à zéro », and the ingredients taken out of the stock when the kitchen starts an order (owner, 31 Dec 2026) */
-const AISIGHT = creerAisight({ Err, CLUB, visites: rapportSuivi, avis: avisL, membres: () => CLUB.comptes(), campagnes: () => CAMPAGNES.etat(), enquetes: () => ENQUETES.etat(), reglages, sauver, maintenant: () => Date.now() + DECALE });
+const AISIGHT = creerAisight({ Err, CLUB, visites: rapportSuivi, avis: avisL, membres: () => CLUB.comptes(), campagnes: () => CAMPAGNES.etat(), enquetes: () => ENQUETES.etat(), reglages, sauver, FORMULES, carte: b => { const s = reglages(), vus = new Map(); for (const x of b ? [b] : Object.keys(BOUTIQUES).filter(k => ENS.OFFICIELLES.includes(k) || ENS.visible(s, k))) for (const p of produits(s, x)) if (!vus.has(p.id) && !p.masque && p.prix > 0 && venteOk(p.id, s)) { const c = equipeDe(p.id); vus.set(p.id, { id: p.id, nom: p.nom, sous: p.sous, photo: p.photo || (c && produits(s).find(y => y.id === c.ids[0])?.photo) || '' }); } return [...vus.values()]; } /* what is on sale in this shop, or in at least one */, maintenant: () => Date.now() + DECALE });
 const COMPOSANTS = id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id];
 const CANAUX = creerCanaux({ Err, reglages, sauver, toutes, importees: () => ventesImportees(), coutPlat: (s, id, nom) => MARGES.cout(s, id, nom), composants: COMPOSANTS, produits: () => produits(reglages()), maintenant: () => Date.now() + DECALE });
 poserCouts = o => { try { CANAUX.poser(o); } catch (e) { console.error('couts', o.id, e.message); /* a payment is never held up by a cost */ } };
@@ -1102,6 +1103,7 @@ async function route(req, res, u) {
     if (m === 'GET' && p === '/api/admin/reseau') return envoyer(RESEAU.comparer({ jours: Number(u.searchParams.get('jours') || 30) }));
     if (m === 'GET' && p === '/api/admin/previsions') return envoyer(PREVISIONS.etat(u.searchParams.get('b') || '', u.searchParams.get('jour') || ''));
     if (m === 'GET' && p === '/api/admin/aisight') { const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer({ ...AISIGHT.tableau({ jours: Number(u.searchParams.get('jours') || 30), b: bq }), ia: !!(s.ia?.fournisseur && s.ia?.modele && k(s.ia.fournisseur, 'apiKey', s)) }); }
+    if (m === 'GET' && p === '/api/admin/aisight/meilleures') { const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer(AISIGHT.meilleures({ par: u.searchParams.get('par') || 'mois', recul: Number(u.searchParams.get('recul') || 0), b: bq })); }
     if (m === 'POST' && p === '/api/admin/aisight/pub') return envoyer(AISIGHT.reglerPub(await lireJson(req)));
     if (m === 'POST' && p === '/api/admin/aisight/ia') { const b = await lireJson(req), f = s.ia?.fournisseur, mod = s.ia?.modele; if (!f || !mod || !k(f, 'apiKey', s)) throw new Err(400, 'Réglez d’abord la clé et le modèle (Réglages de l’IA).'); if (b.b && !Object.hasOwn(BOUTIQUES, b.b)) throw new Err(400, 'Boutique inconnue.'); limite('ia', 80, 864e5);
       const q = `Chiffres marketing :\n${AISIGHT.resume(AISIGHT.tableau({ jours: b.jours, b: b.b || '' })).slice(0, 20000)}\n\nQue dois-je faire en premier ?`; let t = '';
