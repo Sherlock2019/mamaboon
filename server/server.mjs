@@ -16,7 +16,8 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
+import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
+import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
 import { creerQuotidien } from './quotidien.mjs';
@@ -728,7 +729,8 @@ const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const CAMPAGNES = creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
-const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
+const VISAGES = creerVisages({ Err, DATA, lireCmd, ecrireCmd, toutes, journal, egal, corps, limite, memeSite, PAUSE: Number(env.MB_VISAGES_PAUSE) || undefined }); /* the kiosk's selfie on the pickup screen (owner, 31 Dec 2026) */
+const CUISINE = creerCuisine({ VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
 const INSTA = creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chiffrer, dechiffrer, signer, egal, limite, memeSite, corps, lireJson, equipe: (req, s) => { try { return CUISINE.qui(req, s); } catch { return null; } }, API: env.MB_INSTAGRAM_API, PAUSE: Number(env.MB_INSTAGRAM_PAUSE) || undefined }); /* kiosk selfies (owner, 30 Dec 2026) */
 const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
@@ -756,6 +758,7 @@ async function route(req, res, u) {
   if (GROUPES.avancerHorloge && m === 'POST' && p === '/api/g/horloge') { GROUPES.avancerHorloge((await lireJson(req)).ms); await GROUPES.tournee(); return envoyer({ ok: true }); } /* automated tests only (MB_ESSAI_GROUPES=1) */
   if (p.startsWith('/api/g/')) return GROUPES.route(req, u, s, ip, envoyer);
   if (INSTA.concerne(p)) return INSTA.route(req, u, s, ip, envoyer, res);
+  if (VISAGES.concerne(p)) return VISAGES.route(req, u, ip, envoyer, res);
   if (p.startsWith('/api/cuisine/')) return CUISINE.route(req, u, s, ip, envoyer);
   if (p.startsWith('/api/imprimante/')) return IMP.route(req, u, s, ip, envoyer);
   if (/^\/api\/compte(\/|$)/.test(p)) return COMPTES.route(req, u, ip, envoyer);
