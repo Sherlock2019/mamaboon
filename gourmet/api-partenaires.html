@@ -4,7 +4,7 @@
 <h1>MamaBoon partner API, v1</h1><p>Send an order from your software to a MamaBoon kitchen, and receive its status. JSON over HTTPS. Amounts are in euro cents, VAT included. Dates and hours are Paris time.</p>
 <h2>Your key</h2><p>MamaBoon gives you one key per software. Send it with every request, from your server only, never from a web page or an app.</p><pre><code>Authorization: Bearer mbp_…
 Content-Type: application/json</code></pre>
-<h2>1. Read the menu</h2><p><code>GET /api/partenaire/v1/menu?boutique=sophia</code></p><pre><code>{ "boutique": "sophia", "plats": [ { "id": "coms-0", "nom": "Cơm Saïgon, porc bio", "prix": 1550 } ] }</code></pre><p>The list holds only what is on sale. MamaBoon can also store a table of your own dish and option codes on your key.</p>
+<h2>1. Read the menu</h2><p><code>GET /api/partenaire/v1/menu?boutique=sophia</code></p><pre><code>{ "boutique": "sophia", "plats": [ { "id": "coms-0", "nom": "Cơm Saïgon, porc bio", "prix": 1550, "disponible": true } ] }</code></pre><p>The list holds only what is on sale. <code>disponible</code> is false while a dish is sold out in that shop: hide it, an order for it is refused. MamaBoon can also store a table of your own dish and option codes on your key.</p>
 <h2>2. Send an order</h2><p><code>POST /api/partenaire/v1/commandes</code></p><pre><code>{
   "idExterne": "ABC-1042",
   "boutique": "sophia",
