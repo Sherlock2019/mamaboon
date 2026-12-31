@@ -12,6 +12,6 @@ for (const [b, site] of Object.entries(SITES)) {
     if (ko.length) r.defect = ko.map(c => `${c.nom} (read: ${String(c.lu).slice(0, 200)})`).join('; ').slice(0, 900);
     if (t.id === 'T07A') r.defect = 'Found during this run and fixed: when the paired drink was not on sale, the kiosk suggested no drink at all.';
     records[`${site}-${t.id}`] = r; n[r.status] = (n[r.status] || 0) + 1; if (r.status !== 'Pass') notes.push(`${site} ${t.id} ${r.status}: ${(r.defect || r.note).slice(0, 160)}`); } }
-const db = { build: BUILD, env: 'Test copy on a PC: own data, made-up customers, pretend PayGreen, e-mails kept in a folder', records }, avant = '<script type="application/json" id="snapshot">';
+const db = { build: BUILD, env: 'Test copy on a PC: own data, made-up customers, pretend PayGreen, e-mails kept in a folder. The 3.50 tea of the plan is played by the mineral water at 3.50', records }, avant = '<script type="application/json" id="snapshot">';
 const i = h.indexOf(avant), j = h.indexOf('</script>', i); if (i < 0) throw new Error('no place for the results'); fs.writeFileSync(SORTIE, h.slice(0, i + avant.length) + JSON.stringify(db).replace(/</g, '\\u003c') + h.slice(j));
 console.log(TESTS.length, 'checks x', Object.keys(SITES).length, JSON.stringify(n)); console.log(notes.join('\n'));
