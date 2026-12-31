@@ -38,7 +38,7 @@ window.mbGuideFonctions = [
   ['Marketing et site', [
     ['AIsight : chiffres et conseils', 'Nouveaux clients, clients qui reviennent, panier, visites, avis et publicité. Les conseils montrent les chiffres qui les justifient.', 'aisight', 'ok'],
     ['Avis de l’IA sur vos chiffres', 'L’IA lit les totaux d’AIsight et propose cinq actions.', 'aisight', 'vous', 'Une clé d’IA, à enregistrer dans Ventes.'],
-    ['Sites de démonstration pour d’autres restaurants', '12 modèles. Un nom et un menu (PDF, Word ou texte collé) suffisent pour créer un site à ouvrir ou à télécharger.', 'solution', 'ok'],
+    ['Sites de démonstration pour d’autres restaurants', '15 modèles. Un nom et un menu (PDF, Word ou texte collé) suffisent pour créer un site à ouvrir ou à télécharger.', 'solution', 'ok'],
     ['Offres, revenus et plan de lancement', 'Les trois offres et leurs prix, l’état réel de chaque fonction, le simulateur et ce qu’il reste à faire avant de vendre.', 'solution', 'partie', 'Un espace séparé par restaurant et l’abonnement en ligne.'],
     ['Créateur de site', 'Trois modèles, vos couleurs, vos textes, vos sections. Aperçu avant de publier, retour en arrière en un clic.', 'usine', 'ok'],
     ['Studio des applis', 'Le modèle BoonOS ou Square et la couleur, pour toutes les caisses, cuisines et écrans de retrait. Trois modèles pour la borne.', 'usineapps', 'ok']]],

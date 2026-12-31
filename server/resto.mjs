@@ -4,7 +4,7 @@
    catalogueDe(): MamaBoon's menu file with MamaBoon's dishes, shops and offers taken out and the restaurant's put in. reglagesDe(): its first settings.
    The first shop has the inner name « sophia » (a key, never shown): for Boon OS that is the shop with the kitchen, so production and stock work for one address. A second
    shop is added in the back office like any other. */
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { lireMenu, MODELES, contraste } from './solution.mjs'; import { BLOCS } from './studio.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { lireMenu, MODELES, contraste, fondDe } from './solution.mjs'; import { BLOCS } from './studio.mjs';
 const DEUX = 'Deuxième boutique';
 /* MamaBoon's own designs, the base of every restaurant (owner, 31 Dec 2026: « add all template from our current mamaboon template is a good baseline for build all other website ») */
 export const BASES = ['v3', 'v2', 'v1', 'epure', 'nuit'], VUES = { vueCaisse: ['boonos', 'carre'], vueCuisine: ['boonos', 'carre'], vueRetrait: ['boonos', 'carre'], vueBorne: ['boon', 'trois', 'vert'] };
@@ -100,11 +100,13 @@ export function siteDe(base, sortie, r) {
   for (const f of BUREAU) ecrire('js/' + f, fs.readFileSync(path.join(base, 'js', f), 'utf8').replace(/\bSophia(?: Antipolis)?\b/g, () => ville).replace(/\bAntibes\b/g, () => DEUX));
   icones(path.join(sortie, 'assets'), r, base);
   if (fs.existsSync(path.join(base, 'mini/index.html'))) { fs.mkdirSync(path.join(sortie, 'mini'), { recursive: true }); ecrire('mini/index.html', fs.readFileSync(path.join(base, 'mini/index.html'), 'utf8').replace(/Mini MamaBoon/g, () => nom)); }
-  ecrire('js/resto-ici.js', `window.MB_RESTO = ${js({ nom: r.nom, phrase: r.phrase || MODELES[r.modele].phrase, ville: r.ville || '' })};\n`); ecrire('assets/logo-resto.svg', logoDe(r));
+  const fd = fondDe(r), image = fd && '/assets/fond-resto' + path.extname(fd); if (fd.startsWith('/assets/fonds/')) fs.copyFileSync(path.join(base, fd), path.join(sortie, image));
+  ecrire('js/resto-ici.js', `window.MB_RESTO = ${js({ nom: r.nom, fond: image, phrase: r.phrase || MODELES[r.modele].phrase, ville: r.ville || '' })};\n`); ecrire('assets/logo-resto.svg', logoDe(r));
 }
 /** Everything the server needs to start this restaurant, in one folder: site/, data/, fiche.json. The root script (deploy/boonos-resto.sh) copies it and opens the address. */
 export function deposer(dossier, base, photos, r, mdp) {
   fs.rmSync(dossier, { recursive: true, force: true }); fs.mkdirSync(path.join(dossier, 'data/photos'), { recursive: true }); siteDe(base, path.join(dossier, 'site'), r);
+  { const u = fondDe(r); if (u.startsWith('/api/photos/')) try { fs.copyFileSync(path.join(photos, path.basename(u)), path.join(dossier, 'site/assets/fond-resto' + path.extname(u))); } catch { /* the banner keeps its colour */ } }
   fs.writeFileSync(path.join(dossier, 'data/settings.json'), JSON.stringify(reglagesDe(r, compteDe(mdp), false))); fs.writeFileSync(path.join(dossier, 'data/gestion.json'), JSON.stringify(GESTION));
   for (const [u] of (r.photos || []).filter(x => x[1])) { const n = path.basename(u); try { fs.copyFileSync(path.join(photos, n), path.join(dossier, 'data/photos', n)); } catch { /* this dish keeps the drawing */ } }
   fs.writeFileSync(path.join(dossier, 'fiche.json'), JSON.stringify({ nom: r.nom, ville: r.ville || '', email: r.email || '', ecoles: /^(06|83)/.test(r.cp || '') }));
