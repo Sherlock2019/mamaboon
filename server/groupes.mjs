@@ -514,13 +514,16 @@ export function creerGroupes(C) {
     return { ok: true, offres: etatOffres(reglages(), bt) };
   }
   /* ── the kitchen sees a group as soon as it exists; the orders themselves arrive when it closes ── */
+  /* « Tout remettre à zéro » (remise.mjs): confirmed and finished groups leave the screens; an open group is not an order yet */
+  const aRanger = () => tous().filter(g => !g.archive && (VIVANTS.includes(g.etat) || FINIS.includes(g.etat) && g.date >= parisDe(maintenant()).date));
+  const archiver = id => { const l = aRanger(); for (const g of l) { g.archive = id; garder(g); } return l.length; }, rendre = id => { const l = tous().filter(g => g.archive === id); for (const g of l) { delete g.archive; garder(g); } return l.length; };
   function cuisine(bq) {
     const L = tous().filter(g => g.date >= parisDe(maintenant()).date && (['OPEN', 'LOCKED', 'REVIEW'].includes(g.etat) || (g.etat === 'PAYMENT_PENDING' && !g.arranger)));
     const vueC = g => { const r = {}; for (const p of valides(g)) for (const l of p.panier.lignes || []) r[l.nom] = (r[l.nom] || 0) + l.q; return { id: g.id, type: g.type || 'GROUP_DELIVERY', code: g.code, nom: g.nom, organisateur: g.organisateur, test: !!g.test, boutique: g.boutique, date: g.date, heure: g.depart, arrivee: g.heure, cloture: g.cloture, etat: g.etat, n: participe(g).length, max: g.max, repas: valides(g).length, membres: valides(g).map(p => ({ nom: p.alias || (p.panier.nom || '').split(' ')[0], ord: p.ord || '', plats: (p.panier.lignes || []).map(l => `${l.q} × ${l.nom}`) })), recap: Object.entries(r).map(([nom, q]) => ({ nom, q })).sort((a, b) => b.q - a.q) }; };
     return { groupes: L.filter(g => !bq || g.boutique === bq).sort((a, b) => (a.date + a.depart).localeCompare(b.date + b.depart)).map(vueC), ailleurs: bq ? Object.entries(L.filter(g => g.boutique !== bq).reduce((t, g) => ({ ...t, [g.boutique]: (t[g.boutique] || 0) + 1 }), {})).map(([k, n]) => ({ boutique: k, nom: BOUTIQUES[k].nom, n })) : [] };
   }
-  const liste = (q, bq) => tous().filter(g => (!bq || g.boutique === bq) && (!q.date || g.date === q.date) && (q.tout || !FINIS.includes(g.etat) || g.date >= parisDe(maintenant()).date)).slice(0, 100).map(vueStaff);
+  const liste = (q, bq) => tous().filter(g => (!g.archive || q.tout) && (!bq || g.boutique === bq) && (!q.date || g.date === q.date) && (q.tout || !FINIS.includes(g.etat) || g.date >= parisDe(maintenant()).date)).slice(0, 100).map(vueStaff);
   /* an open group keeps one place in its time slot */
   V2.brancherGroupes(() => tous().filter(g => g.etat === 'OPEN' && !g.test).map(g => ({ boutique: g.boutique, date: g.date, heure: g.depart, lignes: valides(g).flatMap(p => p.panier.lignes || []) })));
-  return { reserves, route, page, passage, offres, etatOffres, cuisine, tournee, liste, agir, regrouper, regler: regler_, tous, lire, avancerHorloge: process.env.MB_ESSAI_GROUPES === '1' ? ms => { decale += ms; } : null };
+  return { aRanger, archiver, rendre, reserves, route, page, passage, offres, etatOffres, cuisine, tournee, liste, agir, regrouper, regler: regler_, tous, lire, avancerHorloge: process.env.MB_ESSAI_GROUPES === '1' ? ms => { decale += ms; } : null };
 }

@@ -181,7 +181,7 @@ export function creerV2(C) {
       if (etat === 'rupture') { l.add(id); delete S[id]; } else { l.delete(id); if (etat === 'dispo') delete S[id]; else S[id] = etat; } B.indispo = [...l]; });
     return { indispo: reglagesV2(reglages()).boutiques[b].indispo, restes: restes(reglages(), b) };
   }
-  const occupees = b => toutes().filter(o => o.boutique === b && !o.test && o.statut !== 'annulee' && !(o.statut === 'attente' && Date.now() - Date.parse(o.creeLe) > 18e5));
+  const occupees = b => toutes().filter(o => o.boutique === b && !o.test && !o.archive && o.statut !== 'annulee' && !(o.statut === 'attente' && Date.now() - Date.parse(o.creeLe) > 18e5));
   function creneaux(b, mode, s, { repas = 0, cmds = occupees(b) } = {}) {
     const V = reglagesV2(s).boutiques[b], L = V.livraison, la = paris(), liv = mode !== 'retrait', out = [];
     const delai = mode === 'entreprise' ? L.entreprise.delaiH * 60 : liv ? L.prep : V.prep;

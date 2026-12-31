@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerInstagram } from './instagram.mjs';
+import { creerClub } from './club.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
 import { creerQuotidien } from './quotidien.mjs';
@@ -90,8 +90,8 @@ const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'ut
 /* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
 let apresCmd = () => {};
 /* portions reserved by an order follow its life in one place: every save goes through here (30 Dec 2026) */
-let suivreStock = () => {};
-const ecrireCmd = o => { suivreStock(o); TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
+let suivreStock = () => {}, suivreIngredients = () => {};
+const ecrireCmd = o => { suivreStock(o); suivreIngredients(o); TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -550,7 +550,8 @@ function deduireStock() {
   const g = gestion(); if (!g || !g.reglages?.auto || !g.reglages.depuis) return null;
   const depuis = g.reglages.depuis, debut = g.reglages.debut, maintenant = new Date().toISOString(), v = ventesImportees();
   const nouveauxImports = new Set(v.imports.filter(i => i.le > depuis).map(i => i.id));
-  const lignes = [...lignesSite().filter(l => l.d > depuis && l.d <= maintenant), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut)].filter(l => !estBtq(l.b) || ENS.OFFICIELLES.includes(l.b)); /* Boon Brain's stock covers Sophia and Antibes; a shop added later takes nothing from it */
+  /* the kitchen's own deduction (server/remise.mjs) already counts the site, the kiosk and the counter: only the delivery platforms are left */ const parCuisine = !!g.reglages.cuisine;
+  const lignes = [...(parCuisine ? [] : lignesSite().filter(l => l.d > depuis && l.d <= maintenant)), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut && (!parCuisine || ['uber', 'deliveroo'].includes(l.c)))].filter(l => !estBtq(l.b) || ENS.OFFICIELLES.includes(l.b)); /* Boon Brain's stock covers Sophia and Antibes; a shop added later takes nothing from it */
   g.reglages.depuis = maintenant;
   if (!lignes.length) { ecrire(FG, g); return { lignes: 0 }; }
   const recs = (g.recettes || []).map(r => ({ r, mots: (r.mots || '').split(',').map(x => gNorm(x).trim()).filter(Boolean) })).filter(x => x.mots.length && (x.r.lignes || []).length);
@@ -725,13 +726,18 @@ const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSA
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
-const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
+const CUISINE = creerCuisine({ PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
 const INSTA = creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chiffrer, dechiffrer, signer, egal, limite, memeSite, corps, lireJson, equipe: (req, s) => { try { return CUISINE.qui(req, s); } catch { return null; } }, API: env.MB_INSTAGRAM_API, PAUSE: Number(env.MB_INSTAGRAM_PAUSE) || undefined }); /* kiosk selfies (owner, 30 Dec 2026) */
 const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
 const PROMOS = creerPromos({ reserves: () => GROUPES.reserves(), Err, DATA, BOUTIQUES, HEURES, JOURS, reglages, ecrire, toutes, ecrireCmd, journal, verifier, produits, venteOk, texte, V2: () => V2 });
 const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 suivreStock = V2.suivreStock;
+/* « Tout remettre à zéro », and the ingredients taken out of the stock when the kitchen starts an order (owner, 31 Dec 2026) */
+const REMISE = creerRemise({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, reglages, sauver, ecrire, toutes, fichier, lireCmd, journal, gestion, ecrireGestion: g => ecrire(FG, g), gNorm, gBesoin, egal, scrypt, limite, produits: () => produits(reglages()),
+  FICHES: env.MB_FICHES || (env.MB_CATALOGUE ? path.join(path.dirname(env.MB_CATALOGUE), 'fiches.js') : new URL('../gourmet/js/fiches.js', import.meta.url)), enVente: s => produits(s).filter(p => !p.masque && p.prix > 0 && p.id !== AJOUT.id && venteOk(p.id, s)),
+  composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], groupes: () => GROUPES, aujourdhui: () => jourParis(Date.now()) });
+suivreIngredients = o => { try { REMISE.suivre(o); } catch (e) { console.error('ingredients', o.id, e.message); /* an order is never held up by the stock */ } };
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
 apresCmd = CUISINE.apresCmd;
@@ -941,6 +947,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : adresse enregistrée', 'Cette adresse recevra les ventes du jour, le contrôle avant ouverture, le bilan de la semaine et les listes non terminées. Les e-mails de panne sont arrêtés : les pannes s’affichent dans le back office, section Architecture.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
+    if (p === '/api/admin/remise') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(m === 'POST' ? await REMISE.agir(await lireJson(req), moi) : REMISE.etat()); }
     if (p === '/api/admin/instagram') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return INSTA.admin(req, m, envoyer); }
     /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
     if (p === '/api/admin/v2/carrousel') { const n = m === 'POST' ? CARROUSEL.lire(await lireJson(req), Object.keys(THEMES), DATA, Err) : null, s2 = n ? sauver(x => { x.carrousel = n; }) : s, th = etatThemes(s2, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())); return envoyer({ liste: CARROUSEL.liste(s2), themes: Object.entries(THEMES).map(([id, t]) => ({ id, nom: t.nom })), theme: th.actif, allume: th.video, max: CARROUSEL.MAX, morceau: CARROUSEL.MORCEAU }); }
