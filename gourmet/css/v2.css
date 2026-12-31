@@ -529,3 +529,7 @@ body.g-bas-on .v2-idee{bottom:calc(128px + env(safe-area-inset-bottom))}@media(m
 #bi-dit{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:60;max-width:92vw;margin:0;padding:14px 22px;border-radius:16px;background:#9c2a12;color:#fff;font-size:18px;font-weight:700;text-align:center}#bi-dit[data-ok="1"]{background:#0b5a34}
 /* portions left (30 Dec 2026) */
 .v2-reste{display:inline-block;width:max-content;max-width:100%;margin-top:4px;padding:3px 10px;border-radius:99px;background:#ffe0b8;color:#7a3300;font-weight:800;font-size:13px}
+/* logo, QR code of the app, song player: one row (owner, 31 Dec 2026, red box) */
+.v3-haut{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin:0 0 12px}.v3-haut>.v3-logo{flex:none;margin:0}.v3-appli{display:none}
+@media(min-width:700px){.v3-appli:not([hidden]){display:flex;align-items:center;gap:14px;color:#FCEFD0;text-decoration:none}.v3-appli i{flex:none;width:112px;height:112px;border-radius:10px;overflow:hidden;background:#fff}.v3-appli svg{display:block;width:100%;height:100%}.v3-appli span{display:grid;gap:3px;max-width:190px}.v3-appli b{font:800 17px/1.2 var(--titre)}.v3-appli small{font-size:14px;line-height:1.3}.v3-appli:hover b,.v3-appli:focus-visible b{text-decoration:underline}}
+@media(min-width:1280px){.v3-appli{margin-left:clamp(0px,calc((100vw - 1280px)*.27),114px)}}
