@@ -81,7 +81,7 @@ try {
   for (const f of ['stancer', 'square', 'mypos']) { const z = (await P('/api/admin/test/' + f, {})).b; t('test ' + f, z.ok, z); }
   for (const id of ['stancer', 'square', 'mypos', 'stripe', 'paypal', 'mollie', 'boutique']) t('enable ' + id, (await P('/api/admin/settings', { methode: { id, actif: true } })).s === 200);
   /* orders */
-  let d = new Date(Date.now() + 864e5); while (![2, 3, 4, 5].includes(d.getUTCDay())) d = new Date(+d + 864e5); const date = d.toISOString().slice(0, 10);
+  let d = new Date(new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'); while (![2, 3, 4, 5].includes(d.getUTCDay())) d = new Date(+d + 864e5); const date = d.toISOString().slice(0, 10);
   const base = { items: { 'nuoc-mam': 2, 'ramen-carbo': 1 }, boutique: 'antibes', methode: 'stripe', cgv: true, heure: '12:00', nom: 'Test Client', email: 'a@b.fr', tel: '0600000000', date };
   t('closed shop', (await P('/api/orders', base)).s === 403);
   t('config closed', (await Gt('/api/config')).b.vente === false);
@@ -90,7 +90,7 @@ try {
   await P('/api/admin/lot', { ids: ['nuoc-mam', 'ramen-carbo', 'inconnu'], vendable: true });
   t('config open', (await Gt('/api/config')).b.vente === true);
   for (const [n, x] of Object.entries({ 'no terms': { cgv: false }, 'bad email': { email: 'x' }, 'bad tel': { tel: 'abc' }, 'past date': { date: '2020-01-01' }, 'no time': { heure: '' }, 'closed hour': { heure: '16:30' }, 'odd minutes': { heure: '12:07' }, 'sophia hours': { boutique: 'sophia', heure: '20:00' }, 'fake date': { date: '2026-02-31' }, 'bad method': { methode: 'gratuit' }, 'bad shop': { boutique: '__proto__' }, 'zero': { items: { 'nuoc-mam': 0 } }, 'negative': { items: { 'nuoc-mam': -5 } }, 'decimal': { items: { 'nuoc-mam': .5 } }, 'huge': { items: { 'nuoc-mam': 1e6 } }, 'empty': { items: {} }, 'unknown': { items: { zzz: 1 } }, 'proto': { items: { constructor: 1 } } })) { const z = await P('/api/orders', { ...base, ...x }); t('refused: ' + n, z.s === 400 || z.s === 409, z); }
-  let dim = new Date(Date.now() + 864e5); while (dim.getUTCDay() !== 0) dim = new Date(+dim + 864e5);
+  let dim = new Date(new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'); while (dim.getUTCDay() !== 0) dim = new Date(+dim + 864e5);
   t('closed on Sunday', (await P('/api/orders', { ...base, date: dim.toISOString().slice(0, 10) })).s === 400);
   t('tampered total refused', (await P('/api/orders', { ...base, total: 1 })).s === 409);
   t('client price ignored', (await P('/api/orders', { ...base, prix: 0.01, total: 1430 })).s === 201);
