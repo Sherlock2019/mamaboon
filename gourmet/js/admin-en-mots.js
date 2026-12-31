@@ -6762,5 +6762,13 @@ window.MB_ADMIN_MOTS = [
 ["Un logiciel envoie ses commandes en cuisine et reçoit leur statut. Jamais deux fois la même commande.","A software sends its orders to the kitchen and receives their status. Never the same order twice."],
 ["Un partenaire à relier.","A partner to connect."],
 ["Partenaires (API)","Partners (API)"],
-["Accès refusé","Access refused"]
+["Accès refusé","Access refused"],
+["Autre date, ou livraison incomplète","Another date, or incomplete delivery"],
+["Livraison prévue le","Delivery expected on"],
+["Écrivez ce qui est vraiment arrivé. Le reste attend dans une nouvelle commande en cours.","Enter what really arrived. The rest waits in a new order on its way."],
+["Ajouter seulement ce qui est arrivé au stock de l’atelier ? Le reste attend dans une nouvelle commande en cours.","Add only what arrived to the central kitchen stock? The rest waits in a new order on its way."],
+["Cette commande était déjà reçue : le stock n’a pas changé.","This order was already received: the stock has not changed."],
+["Livraison incomplète enregistrée : le reste attend dans les commandes en cours.","Incomplete delivery saved: the rest waits in the orders on their way."],
+["Reste de la commande du {0}","Rest of the order of {0}"],
+["Rien n’est arrivé : changez plutôt la date de livraison.","Nothing arrived: change the delivery date instead."]
 ];

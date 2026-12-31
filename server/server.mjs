@@ -442,7 +442,7 @@ function exigerAdmin(req, s) {
   return u;
 }
 /* which tabs an admin API route belongs to (any one of them is enough); null = every signed-in user */
-const SECTIONS_GESTION = { demandes: ['boutique', 'atelier', 'pilotage'], comptesPlats: ['atelier', 'stock', 'boutique'], commandes: ['atelier', 'stock'], fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier', 'boutique'], ecarts: ['atelier', 'stock', 'boutique'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
+const SECTIONS_GESTION = { reception: ['atelier', 'stock'], demandes: ['boutique', 'atelier', 'pilotage'], comptesPlats: ['atelier', 'stock', 'boutique'], commandes: ['atelier', 'stock'], fournisseurs: ['stock'], pointages: ['equipe'], caisses: ['compta'], ingredients: ['stock', 'atelier'], preparations: ['stock', 'atelier'], recettes: ['stock', 'atelier'], destinations: ['atelier'], besoins: ['atelier'], lots: ['atelier', 'boutique'], ecarts: ['atelier', 'stock', 'boutique'], pics: ['pilotage'], employes: ['equipe'], heures: ['equipe'], candidatures: ['equipe'], depenses: ['compta', 'stock'], reglages: ['pilotage', 'stock', 'atelier', 'equipe', 'compta'] };
 const GESTION = ['pilotage', 'stock', 'atelier', 'equipe', 'compta', 'boutique'];
 const droitsRoute = (m, p) => {
   if (p === '/api/admin/ventes-jour' || p === '/api/admin/cloture') return ['compta']; /* daily sales: accounting right only */
@@ -518,7 +518,7 @@ const G_SCH = {
   /* dish stock per location (evening count of portions on the shelf) and supplier orders made by "Commander" (owner, 3 Dec 2026) */
   /* closing count (owner, 4 Dec 2026): h = time of the count (ISO), att = expected stock before removals, ret = removals logged since the last count; all optional, older counts have none */
   comptesPlats: { id: ['id'], jour: ['d', { req: 1 }], boutique: ['e', { l: ['sophia', 'antibes'] }], recette: ['id'], qte: ['n', { max: 1e5 }], h: ['s', { max: 30 }], att: ['n', { min: -1e5, max: 1e5 }], ret: ['n', { max: 1e5 }] },
-  commandes: { id: ['id'], jour: ['d', { req: 1 }], fournisseur: ['s', { max: 80 }], lignes: ['l'], statut: ['e', { l: ['panier', 'envoyee', 'recue', 'annulee'] }], recue: ['d'], source: ['s', { max: 200 }], confirme: ['d'], par: ['s', { max: 30 }], paiement: ['eo', { l: ['carte', 'virement', 'livraison'] }], paye: ['d'] },
+  commandes: { id: ['id'], jour: ['d', { req: 1 }], fournisseur: ['s', { max: 80 }], lignes: ['l'], statut: ['e', { l: ['panier', 'envoyee', 'recue', 'annulee'] }], recue: ['d'], prevue: ['d'], source: ['s', { max: 200 }], confirme: ['d'], par: ['s', { max: 30 }], paiement: ['eo', { l: ['carte', 'virement', 'livraison'] }], paye: ['d'] },
   /* clock-in / clock-out and cash counts (Boon Brain phase 2, owner, 3 Dec 2026) */
   pointages: { id: ['id'], emp: ['id'], jour: ['d', { req: 1 }], entree: ['t', { req: 1 }], sortie: ['t'] },
   caisses: { id: ['id'], jour: ['d', { req: 1 }], boutique: ['e', { l: ['sophia', 'antibes'] }], fond: ['n', { max: 1e5 }], especes: ['n', { max: 1e6 }], compte: ['n', { max: 1e6 }], par: ['s', { max: 60 }], note: ['s', { max: 200 }] },
@@ -568,6 +568,18 @@ function deduireStock() {
   g.mouvements = [mv, ...(g.mouvements || [])].slice(0, 200); ecrire(FG, g); return mv;
 }
 setInterval(() => { try { deduireStock(); } catch (e) { console.error('deduction', e.message); } }, 10 * 60 * 1000).unref();
+/** A supplier order arrives, whole or in part (31 Dec 2026). The stock moves here, once: a second press finds the order already received.
+    What did not arrive becomes a new order on its way, so the plan still counts it, once. The invoice line counts only what arrived. */
+function recevoirAchat(d) {
+  const g = gestion(), c = (g?.commandes || []).find(x => x.id === d.id); if (!c) throw new Err(404, 'Commande fournisseur inconnue.'); const rendu = deja => ({ ingredients: g.ingredients, commandes: g.commandes, depenses: g.depenses, ...(deja ? { deja: true } : {}) });
+  if (c.statut === 'recue') return rendu(true); if (c.statut !== 'envoyee') throw new Err(409, 'Cette commande n’est pas confirmée.'); const L = d.lignes && typeof d.lignes === 'object' && !Array.isArray(d.lignes) ? d.lignes : {}, at = g.reglages?.atelier === 'antibes' ? 'antibes' : 'sophia', r3 = x => Math.round(x * 1000) / 1000, recu = [], reste = [];
+  for (const [id, q] of c.lignes) { const v = Object.hasOwn(L, id) ? L[id] : q; if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > q + 1e-6) throw new Err(400, 'Quantité reçue : entre 0 et la quantité commandée.'); if (v > 0) recu.push([id, r3(v)]); if (q - v > 1e-6) reste.push([id, r3(q - v)]); }
+  if (!recu.length) throw new Err(400, 'Rien n’est arrivé : changez plutôt la date de livraison.'); const auj = jourParis(Date.now()); let ht = 0;
+  for (const [id, q] of recu) { const i = g.ingredients.find(x => x.id === id); if (!i) continue; i.stocks ||= { sophia: i.stock || 0, antibes: 0 }; i.stocks[at] = r3((i.stocks[at] || 0) + q); i.stock = r3((i.stocks.sophia || 0) + (i.stocks.antibes || 0)); ht += q * (i.unite === 'piece' ? i.prix || 0 : (i.prix || 0) / 1000); }
+  if (reste.length) g.commandes.push({ ...c, id: 'cmd-' + crypto.randomBytes(5).toString('hex'), lignes: reste, source: `Reste de la commande du ${c.jour.split('-').reverse().join('/')}`.slice(0, 200) });
+  Object.assign(c, { statut: 'recue', recue: auj, lignes: recu }); (g.depenses ||= []).push({ id: 'dep-' + crypto.randomBytes(5).toString('hex'), date: auj, cat: 'achats', libelle: 'Commande ' + (c.fournisseur || 'sans fournisseur'), fournisseur: c.fournisseur || '', ht: Math.round(ht * 100) / 100, tva: 5.5, paye: !!c.paye, echeance: jourParis(Date.now() + 30 * 864e5), boutique: at });
+  ecrire(FG, g); return rendu(false);
+}
 /* order basket (owner, 3 Dec 2026): staff put supplier orders in the basket; only an admin confirms, cancels or records a payment.
    Staff may add, edit or remove basket orders and mark a confirmed order as received; any other change is refused. */
 const gardeCommandes = (moi, nv, old) => { if (moi.role === 'admin') return; const refus = () => { throw new Err(403, 'Seul un administrateur peut confirmer, annuler ou payer une commande fournisseur.'); };
@@ -1222,6 +1234,7 @@ async function route(req, res, u) {
     if (m === 'GET' && p === '/api/admin/gestion') { deduireStock(); const g = gestion(); if (!g) return envoyer({ vide: true });
       /* people without Équipe/Comptabilité/Tableau de bord do not receive salaries and hours; without Comptabilité/Stock/Tableau de bord, no bills */
       const v = vueBoutique({ ...g }, moi); if (!peutUn(moi, ['equipe', 'compta', 'pilotage'])) { v.employes = []; v.heures = []; v.candidatures = []; } if (!peutUn(moi, ['compta', 'stock', 'pilotage'])) v.depenses = []; return envoyer(v); }
+    if (m === 'POST' && p === '/api/admin/gestion/reception') return envoyer(recevoirAchat(await lireJson(req)));
     if (m === 'POST' && (r = p.match(/^\/api\/admin\/gestion\/(ingredients|preparations|recettes|employes|heures|candidatures|depenses|destinations|besoins|lots|ecarts|pics|fournisseurs|pointages|caisses|comptesPlats|commandes|demandes|reglages|tout)$/))) {
       const b = await lireJson(req, 6e6), sec = r[1], g = gestion() || { v: 1 }, bq = boutiqueDe(moi);
       try { if (sec === 'tout') { const n = {}; for (const k of [...Object.keys(G_SCH), 'reglages']) if (b[k] !== undefined && peutUn(moi, SECTIONS_GESTION[k] || ['admin']) && !(bq && k === 'reglages')) n[k] = gSection(k, b[k], g[k] || {}); if (bq) { const E = empsDe({ employes: n.employes ? fusionBoutique('employes', n.employes, g.employes, bq) : g.employes }, bq); for (const k of Object.keys(n)) if (Array.isArray(n[k])) n[k] = fusionBoutique(k, n[k], g[k], bq, E); } if (n.commandes) gardeCommandes(moi, n.commandes, g.commandes || []); Object.assign(g, n); }
