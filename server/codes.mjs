@@ -5,10 +5,10 @@
 // Orders saved before this rule keep what they had: no code is ever added to them. How it is paid (o.encaisse…) and whether it is paid (statutDe) are two things.
 export const MENUS = { M: 'Menu classique / À la carte', BT: 'Business Ticket Restaurant', BE: 'Business Déjeuner d’équipe', BR: 'Business Plateau réunion', MC: 'Menu Croisière', GC: 'Grande commande', CG: 'Commande groupée', LG: 'Livraison groupée', LM: 'Last Minute Promotion', BM: 'Boon Market' };
 export const RECEPTIONS = { RET: 'Retrait en boutique', LIV: 'Livraison individuelle', GRP: 'Livraison groupée', ENT: 'Livraison entreprise', MER: 'Livraison à bord', SUR: 'Consommation sur place' };
-export const PAIEMENTS = { ESP: 'Espèces', CB: 'Carte bancaire', TR: 'Titres-restaurant électroniques', MIX: 'Paiement mixte', WAL: 'Apple Pay / Google Pay', FAC: 'Facturation entreprise', ATT: 'Moyen de paiement à déterminer' };
+export const PAIEMENTS = { ESP: 'Espèces', CB: 'Carte bancaire', TR: 'Titres-restaurant électroniques', MIX: 'Paiement mixte', WAL: 'Apple Pay / Google Pay', FAC: 'Facturation entreprise', PAR: 'Payé chez le partenaire', ATT: 'Moyen de paiement à déterminer' };
 export const STATUTS = { PAID: ['🟢', 'Payé'], PAY_ON_PICKUP: ['🟠', 'À payer au retrait'], PENDING: ['🟡', 'Paiement en attente'], PARTIAL: ['🟠', 'Partiellement payé'], FAILED: ['🔴', 'Paiement refusé'], REFUNDED: ['⚪', 'Remboursé'] };
 export const FUTURES = [{ nom: 'Cannes', lettre: 'C', interne: 'CAN' }]; /* future franchise: its prefixes are kept for it */
-const INTERNES = { sophia: 'SOP', antibes: 'ANT' }, LETTRES = { sophia: 'S', antibes: 'A' }, MOYEN = { especes: 'ESP', carte: 'CB', ticket: 'TR', mixte: 'MIX' };
+const INTERNES = { sophia: 'SOP', antibes: 'ANT' }, LETTRES = { sophia: 'S', antibes: 'A' }, MOYEN = { especes: 'ESP', carte: 'CB', ticket: 'TR', mixte: 'MIX', facture: 'FAC', partenaire: 'PAR' };
 const net = t => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 
 /* ── prefixes of a shop: settings s.codes[shop] = { lettre, interne } ── */

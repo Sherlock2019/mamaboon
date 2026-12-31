@@ -17,6 +17,7 @@ export function creerActivite({ DATA, maintenant = () => Date.now() }) {
   const DIR = path.join(DATA, 'activite'), mois = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).slice(0, 7), jour = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
   const a = (o, k) => typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : '';
   function decrire(p, b = {}) {
+    if (b.action === 'interdit') return { quoi: 'Accès refusé', cible: '', detail: (NOMS.find(([r]) => r.test(p)) || [])[1] || 'Page réservée' }; /* another shop, or a page this person may not open (31 Dec 2026) */
     const c = /^\/api\/cuisine\/commandes\/([A-Za-z0-9-]{1,40})$/.exec(p);
     if (c) { const quoi = b.action === 'etape' ? `Commande ${a(ETAPES, b.etape)}`.trim() : a(ACTIONS, b.action); return quoi ? { quoi, cible: c[1], detail: b.action === 'annuler' ? a(RAISONS, b.raison) : a(MOYENS, b.moyen) + (b.action === 'rembourser' && b.valide ? `, validé par ${b.valide}` : '') } : null; }
     const n = NOMS.find(([r]) => r.test(p)); if (!n || !n[1]) return null; const id = /\/(?:orders|commande)\/([A-Za-z0-9-]{1,40})$/.exec(p)?.[1] || '';

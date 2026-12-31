@@ -49,7 +49,9 @@ window.mbGuideFonctions = [
     ['Commande groupée', 'Chacun choisit et paie sa part, avec une remise de groupe.', 'v2', 'ok'],
     ['Livraison partagée', 'Un seul coursier pour tout le groupe. Le client voit ce qu’il économise.', 'v2', 'partie', 'Réserver le coursier automatiquement.'],
     ['Menus Ticket Restaurant par budget', 'Des menus complets composés selon le budget du client.', 'croisiere', 'ok'],
-    ['Entreprises payées sur facture', 'Un code par entreprise, sans paiement au retrait.', 'v2', 'partie', 'Les commandes régulières et la facture du mois.']]],
+    ['Entreprises payées sur facture', 'Un code par entreprise, sans paiement au retrait.', 'v2', 'ok'],
+    ['Commandes régulières', 'Les mêmes repas chaque semaine, créés tout seuls. Une date s’annule avant l’heure limite.', 'entreprises', 'ok'],
+    ['Une facture par mois', 'Toutes les commandes remises d’une entreprise sur une seule facture, avec la TVA. Une erreur se corrige avec un avoir.', 'entreprises', 'vous', 'Votre SIRET et votre IBAN.']]],
   ['Direction', [
     ['Tableau de bord', 'Le résultat de chaque boutique et les alertes, la plus urgente en premier.', 'pilotage', 'ok'],
     ['Ventes, remises et remboursements du jour', 'Par boutique, par canal et par moyen de paiement.', 'compta', 'ok'],
@@ -59,7 +61,8 @@ window.mbGuideFonctions = [
     ['Droits de chaque personne', 'Chacun ne voit que ses onglets et sa boutique.', 'utilisateurs', 'ok'],
     ['Plusieurs boutiques', 'Horaires, prix et services propres à chaque boutique. Une boutique peut être masquée.', 'points', 'partie', 'Le stock d’une troisième boutique.'],
     ['Comparer les boutiques', 'Les chiffres des boutiques côte à côte, et ce que l’une peut prendre à l’autre.', 'reseau', 'ok'],
-    ['Liaisons avec d’autres logiciels', 'Import des ventes (CSV) et envoi à la caisse par HubRise.', 'zelty', 'partie', 'Une API documentée pour vos partenaires.']]]];
+    ['Liaisons avec d’autres logiciels', 'Import des ventes (CSV) et envoi à la caisse par HubRise.', 'zelty', 'ok'],
+    ['API pour vos partenaires', 'Un logiciel envoie ses commandes en cuisine et reçoit leur statut. Jamais deux fois la même commande.', 'partenaires', 'vous', 'Un partenaire à relier.']]]];
 window.mbGuideTable = ({ permis, nomOnglet, esc }) => { const E = { ok: ['✓', 'En marche'], partie: ['◐', 'En partie'], vous: ['!', 'À activer'] }, tout = window.mbGuideFonctions.flatMap(([, l]) => l), n = k => tout.filter(f => f[3] === k).length;
   return `<section class="carte g-fonctions" id="guide-fonctions"><h2>Toutes les fonctions</h2><p class="g-bilan">${Object.entries(E).map(([k, [i, t]]) => `<span class="g-etat g-${k}">${i} <span>${t}</span> <b>${n(k)}</b></span>`).join('')}</p><p class="aide">« À activer » : la fonction est prête, il manque une information que vous seul avez. « En partie » : elle marche, et la colonne « Ce qui manque » dit ce qui reste à faire.</p>
     <div class="g-defile"><table><thead><tr><th>Fonction</th><th>Ce qu’elle fait</th><th>État</th><th>Ce qui manque</th><th>Où</th></tr></thead>${window.mbGuideFonctions.map(([m, l]) => `<tbody><tr class="g-mod"><th colspan="5" scope="colgroup">${esc(m)}</th></tr>${l.map(([nom, quoi, o, e, reste]) => `<tr><th scope="row">${esc(nom)}</th><td>${esc(quoi)}</td><td><span class="g-etat g-${e}">${E[e][0]} <span>${E[e][1]}</span></span></td><td>${reste ? esc(reste) : ''}</td><td>${permis(o) ? `<button type="button" data-guide-o="${o}">${esc(nomOnglet(o))}</button>` : esc(nomOnglet(o))}</td></tr>`).join('')}</tbody>`).join('')}</table></div></section>`; };

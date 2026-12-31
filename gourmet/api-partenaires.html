@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>MamaBoon partner API</title>
+<style>body{font:17px/1.6 system-ui,sans-serif;color:#0f2a1a;background:#fff;max-width:860px;margin:0 auto;padding:32px 18px 80px}h1{font-size:34px;line-height:1.15;margin:0 0 8px}h2{font-size:24px;margin:40px 0 8px}code,pre{font:15px/1.5 ui-monospace,Consolas,monospace}code{background:#eef4e4;padding:1px 5px;border-radius:4px}pre{background:#12693b;color:#fff;padding:16px;border-radius:12px;overflow:auto}pre code{background:none;padding:0}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #d6decf}.t{overflow-x:auto}</style></head><body>
+<h1>MamaBoon partner API, v1</h1><p>Send an order from your software to a MamaBoon kitchen, and receive its status. JSON over HTTPS. Amounts are in euro cents, VAT included. Dates and hours are Paris time.</p>
+<h2>Your key</h2><p>MamaBoon gives you one key per software. Send it with every request, from your server only, never from a web page or an app.</p><pre><code>Authorization: Bearer mbp_…
+Content-Type: application/json</code></pre>
+<h2>1. Read the menu</h2><p><code>GET /api/partenaire/v1/menu?boutique=sophia</code></p><pre><code>{ "boutique": "sophia", "plats": [ { "id": "coms-0", "nom": "Cơm Saïgon, porc bio", "prix": 1550 } ] }</code></pre><p>The list holds only what is on sale. MamaBoon can also store a table of your own dish and option codes on your key.</p>
+<h2>2. Send an order</h2><p><code>POST /api/partenaire/v1/commandes</code></p><pre><code>{
+  "idExterne": "ABC-1042",
+  "boutique": "sophia",
+  "date": "2027-01-04",
+  "heure": "12:15",
+  "lignes": [ { "ref": "coms-0", "quantite": 2, "options": ["NO-CILANTRO"] } ],
+  "total": 3100,
+  "client": { "nom": "Alex", "tel": "" },
+  "note": ""
+}</code></pre>
+<div class="t"><table><tr><th>Field</th><th>Rule</th></tr><tr><td><code>idExterne</code></td><td>Your own order number, always the same for the same order. 1 to 64 letters, digits, <code>. : _ -</code></td></tr><tr><td><code>lignes[].ref</code></td><td>A dish <code>id</code> of our menu, or your code if it is in the table of your key.</td></tr><tr><td><code>lignes[].options</code></td><td>Codes from the table of your key. An unknown code refuses the order, so nothing is lost.</td></tr><tr><td><code>total</code></td><td>Optional. When given, it must be equal to our own total.</td></tr><tr><td><code>date</code>, <code>heure</code></td><td>Optional. Without them, the order is for now.</td></tr></table></div>
+<p>The customer has paid on your side: MamaBoon asks for no payment. Answer <code>201</code>:</p><pre><code>{ "idExterne": "ABC-1042", "commande": "MB-270104-7KQ2MX", "numero": "S012", "statut": "recue", "total": 3100, "lignes": [ … ] }</code></pre>
+<h2>No answer? Send it again</h2><p>After a timeout, send exactly the same request again, as often as needed. You get the same order back with <code>200</code> and <code>"deja": true</code>. There is never a second sale. The same <code>idExterne</code> with another content is refused with <code>409</code>.</p>
+<h2>3. Read a status</h2><p><code>GET /api/partenaire/v1/commandes/ABC-1042</code></p><div class="t"><table><tr><th>statut</th><th>Meaning</th></tr><tr><td><code>recue</code></td><td>Received, not started</td></tr><tr><td><code>preparation</code></td><td>Being cooked</td></tr><tr><td><code>prete</code></td><td>Ready</td></tr><tr><td><code>remise</code></td><td>Handed over</td></tr><tr><td><code>annulee</code></td><td>Cancelled</td></tr></table></div>
+<h2>4. Tell us what happened on your side</h2><p><code>POST /api/partenaire/v1/commandes/ABC-1042/statut</code> with <code>{ "statut": "annulee" }</code> (only before cooking starts) or <code>{ "statut": "remise" }</code> (only when the order is ready). A status that is older than the current one changes nothing: the answer says <code>"ignore": true</code> and gives the current status.</p>
+<h2>5. Receive the updates</h2><p>If your key has a return address, each new status is sent there by <code>POST</code>, with the same body as in 3 and an <code>evenement</code> number. Answer <code>2xx</code> within 8 seconds. Otherwise it is sent again after 10 s, 30 s, 2 min, 10 min, 30 min, 1 h, 2 h and 6 h. The same event can arrive twice, and an old one can arrive late: keep the event numbers, and never move an order back.</p>
+<p>Check the signature with the secret of your key:</p><pre><code>X-MamaBoon-Signature: t=1798968600,v1=5f2b…
+v1 = hex( HMAC-SHA256( secret, t + "." + raw body ) )</code></pre>
+<h2>Errors</h2><p>The body is <code>{ "erreur": "…" }</code>, in French.</p><div class="t"><table><tr><th>Code</th><th>Meaning</th><th>Send again?</th></tr><tr><td>400</td><td>A field is wrong</td><td>No, correct it</td></tr><tr><td>401</td><td>Key unknown or switched off</td><td>No</td></tr><tr><td>403</td><td>Not allowed for this key</td><td>No</td></tr><tr><td>404</td><td>Order unknown</td><td>No</td></tr><tr><td>409</td><td>Sold out, shop closed, different total, or same number with another content</td><td>No, read the message</td></tr><tr><td>422</td><td>Unknown dish or option</td><td>No, correct the table</td></tr><tr><td>429</td><td>More than 600 requests in a minute</td><td>Yes, later</td></tr><tr><td>5xx or no answer</td><td>Problem on our side or on the network</td><td>Yes, the same request</td></tr></table></div>
+</body></html>

@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs'; import { creerCanaux } from './canaux.mjs'; import { creerPrevisions } from './previsions.mjs'; import { creerReseau } from './reseau.mjs';
+import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs'; import { creerCanaux } from './canaux.mjs'; import { creerPrevisions } from './previsions.mjs'; import { creerReseau } from './reseau.mjs'; import { creerEntreprises } from './entreprises.mjs'; import { creerPartenaires } from './partenaires.mjs';
 import { creerPoints } from './points.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
@@ -731,6 +731,7 @@ const DECALE = process.env.MB_HEURE_ESSAI ? Date.parse(process.env.MB_HEURE_ESSA
 const ROUTINES = creerRoutines({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, SANTE, Err, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps), ingredients: b => ((gestion() || {}).ingredients || []).map(i => ({ id: i.id, nom: i.nom, unite: i.unite || '', stock: i.stocks?.[b] ?? (b === 'sophia' ? i.stock : 0) ?? 0 })), equipe: b => ((gestion() || {}).employes || []).filter(e => e.actif !== false && e.nom && (!Object.hasOwn(BOUTIQUES, e.boutique || '') || e.boutique === b)).map(e => String(e.nom)) });
 const QUOTIDIEN = creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglages, toutes, SANTE, ROUTINES, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps, html) => envoyerCourriel(a, sujet, corps, '', html) });
 const CAMPAGNES = creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
+const refusVus = new Map(); /* one line a minute per person and page */
 const ACTIVITE = creerActivite({ DATA, maintenant: () => Date.now() + DECALE });
 const ENQUETES = creerEnquetes({ DATA, BASE, BOUTIQUES, ecrire, reglages, toutes, marque: ENS.marque, actif: courrielActif, maintenant: () => Date.now() + DECALE, envoyer: (a, sujet, corps) => envoyerCourriel(a, sujet, corps) });
 const CLOTURES = creerClotures({ Err, DATA, ecrire, ventes: (d, b) => QUOTIDIEN.ventes(d, b), maintenant: () => Date.now() + DECALE });
@@ -756,13 +757,27 @@ const REMISE = creerRemise({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES,
 suivreIngredients = o => { try { REMISE.suivre(o); } catch (e) { console.error('ingredients', o.id, e.message); /* an order is never held up by the stock */ } };
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
-apresCmd = CUISINE.apresCmd;
+/** An order that comes with no basket on the site: a company's regular order, a partner's API. Same menu, same stock reservation, same kitchen.
+    No await inside: the caller has just checked that the order does not exist yet. */
+function commandeInterne({ boutique, items, prix = {}, date, heure, methode, payeLe, attendu, client, frais = 0, note = '', source, plus = {}, mot }) {
+  const s = reglages(), lignes = validerPanier({ items, boutique }, s).map(l => Number.isInteger(prix[l.id]) ? { ...l, cents: prix[l.id], tarif: l.cents } : l); LEGAL.exigerMajeur(lignes, {}, Err);
+  const total = lignes.reduce((t, l) => t + l.cents * l.q, 0) + frais; if (attendu !== undefined && attendu !== null && attendu !== total) throw new Err(409, `Total différent : ${attendu} reçu, ${total} calculé, en centimes.`);
+  const stk = V2.prendre(boutique, lignes, s, false, { date, heure, mode: 'retrait' }), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', livre = !!client.adresse;
+  const o = { id: `MB-${jourParis(Date.now()).replace(/-/g, '').slice(2)}-${[...crypto.randomBytes(6)].map(x => A[x % 32]).join('')}`, v2: true, jeton: crypto.randomBytes(18).toString('base64url'), creeLe: new Date().toISOString(), statut: payeLe ? 'payee' : 'a_payer', methode, ...(payeLe ? { payeLe } : {}), test: false, langue: 'fr', source, boutique, date, heure, mode: livre ? 'entreprise' : 'retrait', client, note, lignes, frais, total,
+    ...(livre ? { livraison: { zone: 'Livraison entreprise', km: 0, rue: client.adresse, code: '', ville: '', acces: '' } } : {}), suivi: { cuisine: 'recue', ...(livre ? { livraison: 'a_prevoir', livreur: '', lien: '' } : {}) }, ...plus, journal: [] };
+  V2.garderPris(o, stk); journal(o, mot); ecrireCmd(o); return o;
+}
+const ENTREPRISES = creerEntreprises({ Err, DATA, ecrire, BOUTIQUES, comptes: () => reglages().v2?.entreprises || [], reglages, sauver, toutes, lireCmd, ecrireCmd, journal, commander: commandeInterne, ouvert: (b, d) => JOURS[b].includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !ENS.ferme(reglages(), b, d), produits: () => { const s = reglages(); return produits(s).filter(p => p.rayon === 'trattoria' && !/^e[a-z]-/.test(p.id) && !p.masque).map(p => ({ id: p.id, nom: p.nom, prix: p.prix, vente: venteOk(p.id, s) && p.prix > 0 && !LEGAL.alcool(s, p.id, p.nom) })); }, texte, maintenant: () => Date.now() + DECALE });
+const PARTENAIRES = creerPartenaires({ Err, DATA, ecrire, BOUTIQUES, toutes, lireCmd, ecrireCmd, journal, commander: commandeInterne, menu: b => { const s = reglages(); return produits(s, b).filter(p => p.rayon === 'trattoria' && !/^e[a-z]-/.test(p.id) && !p.masque && p.prix > 0 && venteOk(p.id, s) && !LEGAL.alcool(s, p.id, p.nom) && COMPOSANTS(p.id).length === 1).map(p => ({ id: p.id, nom: p.nom, prix: Math.round(p.prix * 100) })); }, jourOuvert: (b, d) => JOURS[b].includes(new Date(d + 'T12:00:00Z').getUTCDay()) && !ENS.ferme(reglages(), b, d) && ENS.visible(reglages(), b), texte, essai: env.MB_ESSAI_PARTENAIRES === '1', maintenant: () => Date.now() + DECALE });
+let tourB2b = 0; /* regular orders and partner updates, at most every 10 seconds; the idle A/B copy receives no request */
+const passageB2b = () => { if (Date.now() - tourB2b < 1e4) return; if (!tourB2b) try { ENTREPRISES.reparer(); } catch (e) { console.error('entreprises', e.message); } tourB2b = Date.now(); try { ENTREPRISES.tournee(); } catch (e) { console.error('entreprises', e.message); } PARTENAIRES.envoyer().catch(e => console.error('partenaires', e.message)); };
+apresCmd = o => { CUISINE.apresCmd(o); try { PARTENAIRES.suivre(o); } catch (e) { console.error('partenaires', o.id, e.message); } };
 
 async function route(req, res, u) {
   const p = u.pathname, m = req.method, ip = req.headers['x-real-ip'] || req.socket.remoteAddress, s = reglages();
   const envoyer = (o, code = 200, h = {}) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }); res.end(JSON.stringify(o)); };
   let r;
-  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); CAMPAGNES.passage(); ENQUETES.passage(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
+  if (p !== '/api/health') { SANTE.passage(); QUOTIDIEN.passage(); CAMPAGNES.passage(); ENQUETES.passage(); passageB2b(); try { ROUTINES.passage(); } catch (e) { console.error('contrôles', e.message); } } /* faults and morning check, at most once a minute; the idle A/B copy receives no request, so it never writes */
   /* templates of the counter, kitchen and pickup apps (Boon Factory): colours only, nothing private */
   if (m === 'GET' && p === '/api/studio.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(STUDIO.scriptApplis(reglages())); }
   if (m === 'GET' && p === '/api/health') return envoyer({ ok: true, produits: BASE_PRODUITS.length });
@@ -770,6 +785,7 @@ async function route(req, res, u) {
   if (p !== '/api/health') { GROUPES.passage(); PROMOS.passage().catch(e => console.error('promos', e.message)); }
   if (m === 'GET' && p === '/api/promos') { limite('promo' + ip, 1200, 6e5); const b = u.searchParams.get('b'), id = u.searchParams.get('id'); if (id) return envoyer(PROMOS.une(id)); if (!Object.hasOwn(BOUTIQUES, b || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer({ offres: ENS.visible(s, b) ? PROMOS.offres(b) : [] }); }
   if (GROUPES.avancerHorloge && m === 'POST' && p === '/api/g/horloge') { GROUPES.avancerHorloge((await lireJson(req)).ms); await GROUPES.tournee(); return envoyer({ ok: true }); } /* automated tests only (MB_ESSAI_GROUPES=1) */
+  if (p.startsWith('/api/partenaire/')) { limite('parten' + ip, 600, 6e4); const r = await PARTENAIRES.route(m, p, req.headers.authorization, () => lireJson(req), u.searchParams); if (!r) throw new Err(404, 'Adresse inconnue.'); return envoyer(r[1], r[0]); }
   if (p.startsWith('/api/g/')) return GROUPES.route(req, u, s, ip, envoyer);
   if (INSTA.concerne(p)) return INSTA.route(req, u, s, ip, envoyer, res);
   if (VISAGES.concerne(p)) return VISAGES.route(req, u, ip, envoyer, res);
@@ -1059,6 +1075,9 @@ async function route(req, res, u) {
     if (p === '/api/admin/club/campagnes') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAMPAGNES.regler(await lireJson(req))); } return envoyer(CAMPAGNES.etat()); }
     /* AIsight and Boon Factory (owner, 31 Dec 2026): administrator only, see droitsRoute */
     if (p === '/api/admin/canaux') { if (m === 'POST') { const d = await lireJson(req); if (d.couts) CANAUX.noterCouts(d.couts); else CANAUX.regler(d); return envoyer({ ok: true }); } const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer(CANAUX.tableau({ jours: Number(u.searchParams.get('jours') || 30), b: bq })); }
+    if (p === '/api/admin/entreprises') return envoyer(m === 'POST' ? ENTREPRISES.agir(await lireJson(req), moi) : ENTREPRISES.etat(u.searchParams.get('mois') || ''));
+    if (m === 'GET' && p === '/api/admin/entreprises/facture') { const h = ENTREPRISES.page(u.searchParams.get('num') || ''); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' }); return res.end(h); }
+    if (p === '/api/admin/partenaires') return envoyer(m === 'POST' ? PARTENAIRES.agir(await lireJson(req)) : PARTENAIRES.etat());
     if (m === 'GET' && p === '/api/admin/reseau') return envoyer(RESEAU.comparer({ jours: Number(u.searchParams.get('jours') || 30) }));
     if (m === 'GET' && p === '/api/admin/previsions') return envoyer(PREVISIONS.etat(u.searchParams.get('b') || '', u.searchParams.get('jour') || ''));
     if (m === 'GET' && p === '/api/admin/aisight') { const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer({ ...AISIGHT.tableau({ jours: Number(u.searchParams.get('jours') || 30), b: bq }), ia: !!(s.ia?.fournisseur && s.ia?.modele && k(s.ia.fournisseur, 'apiKey', s)) }); }
@@ -1355,7 +1374,7 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/offres/')) return PROMOS.page(req, res, u.pathname);
     if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
     await route(req, res, u); if (req.method === 'POST' && req.moi && res.statusCode < 400) ACTIVITE.noter(req.moi, u.pathname, req.corpsLu, req.cible); /* who did what: only what succeeded */
-  } catch (e) { if (e?.status === 403 && req.moi && req.corpsLu?.action === 'rembourser') ACTIVITE.noter(req.moi, new URL(req.url, 'http://x').pathname, { action: 'refuse' }); /* a refund without approval leaves a trace too */
+  } catch (e) { if (e?.status === 403 && req.moi && req.corpsLu?.action === 'rembourser') ACTIVITE.noter(req.moi, new URL(req.url, 'http://x').pathname, { action: 'refuse' }); else if (e?.status === 403 && req.moi) { const pp = new URL(req.url, 'http://x').pathname, cle = req.moi.id + pp; if (!(Date.now() - (refusVus.get(cle) || 0) < 6e4)) { if (refusVus.size > 5000) refusVus.clear(); refusVus.set(cle, Date.now()); ACTIVITE.noter(req.moi, pp, { action: 'interdit', boutique: typeof req.corpsLu?.boutique === 'string' ? req.corpsLu.boutique : new URL(req.url, 'http://x').searchParams.get('b') || '' }); } } /* a refund without approval leaves a trace too */
     const code = e instanceof Err ? e.status : 500; if (code === 500) console.error(e);
     if (!res.headersSent) { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify({ erreur: code === 500 ? 'Erreur du serveur. Réessayez.' : e.message })); }
   }

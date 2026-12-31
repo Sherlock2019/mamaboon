@@ -5,9 +5,9 @@
    A cost that was unknown at the payment is filled in later with today's figure, once the owner has given it, and counted as an estimate.
    A dish without a known cost is never guessed: its sales are shown apart and the contribution is then a maximum (« au plus »). */
 import { rembourseDe } from './bonus.mjs';
-export const CANAUX = { retrait: 'Site, retrait', livraison: 'Site, livraison', borne: 'Borne', comptoir: 'Caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', caisse: 'Caisse importée' };
+export const CANAUX = { retrait: 'Site, retrait', livraison: 'Site, livraison', borne: 'Borne', partenaire: 'Partenaires (API)', comptoir: 'Caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', caisse: 'Caisse importée' };
 const A_REGLER = Object.keys(CANAUX), JOUR = 864e5, CUISINEE = ['preparation', 'prete', 'remise'];
-export const canalDe = o => o.mode === 'livraison' ? 'livraison' : o.pos ? 'comptoir' : o.source === 'kiosque' ? 'borne' : 'retrait';
+export const canalDe = o => o.partenaire ? 'partenaire' : ['livraison', 'entreprise'].includes(o.mode) ? 'livraison' : o.pos ? 'comptoir' : o.source === 'kiosque' ? 'borne' : 'retrait';
 /** One sale, in cents. `couts.ingredients` holds only the known ones; `inconnu` = net sales of the dishes without a cost. */
 export const contribution = ({ ht, couts, rembourse = 0, total = 0 }) => { const part = total > 0 ? Math.min(1, rembourse / total) : 0, net = ht * (1 - part); return { net, marge: net - couts.ingredients - couts.emballage - couts.livraison - couts.commission, inconnu: (couts.inconnu || 0) * (1 - part) }; };
 

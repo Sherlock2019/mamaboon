@@ -8,7 +8,7 @@ const dit = f => { try { f(); return 200; } catch (e) { return e.status || 'cras
 /* ── the owner's test plan, T24: 15 − 1 discount, 4 ingredients, 1 packaging, 2 delivery ── */
 { const T0 = Date.parse('2026-12-31T11:00:00Z'), L = [], P = { bol: 400, soupe: null }, S = {}, I = { lignes: [] };
   const C = creerCanaux({ Err, reglages: () => S, sauver: f => f(S), toutes: () => L, importees: () => I, coutPlat: (s, id, nom) => P[id] ?? P[nom] ?? null, composants: id => id === 'menu' ? ['bol', 'bol'] : [id], produits: () => [{ id: 'bol', nom: 'Bol' }, { id: 'soupe', nom: 'Soupe' }], maintenant: () => T0 });
-  const zero = Object.fromEntries(['retrait', 'livraison', 'borne', 'comptoir', 'uber', 'deliveroo', 'caisse'].map(k => [k, 0])), un = Object.fromEntries(Object.keys(zero).map(k => [k, 1]));
+  const zero = Object.fromEntries(['retrait', 'livraison', 'borne', 'partenaire', 'comptoir', 'uber', 'deliveroo', 'caisse'].map(k => [k, 0])), un = Object.fromEntries(Object.keys(zero).map(k => [k, 1]));
   C.regler({ emballage: un, commission: zero }); t('packaging in cents', S.canaux.emballage.livraison === 100);
   const cmd = (plus = {}) => { const o = { id: 'o' + L.length, boutique: 'sophia', creeLe: new Date(T0 - 36e5).toISOString(), payeLe: new Date(T0 - 36e5).toISOString(), statut: 'payee', mode: 'retrait', suivi: { cuisine: 'prete' }, lignes: [{ id: 'bol', nom: 'Bol', q: 1, cents: 1500 }], total: 1540, tva: [{ taux: 10, ttc: 1540, ht: 1400, tva: 140 }], ...plus }; L.push(o); return o; };
   const liv = cmd({ mode: 'livraison', livraison: { cout: 200 } }), ret = cmd(); C.poser(liv); C.poser(ret); let x = C.tableau({}); const c = k => x.canaux.find(y => y.id === k);
