@@ -1,4 +1,4 @@
-/* Admin › Boon POS Factory › « La solution » (owner, 31 Dec 2026). Page: js/admin-solution.js. Everything starts with so-; the preview reuses .us / #us-v (admin.css). */
+/* Admin › Boon OS Factory › « La solution » (owner, 31 Dec 2026). Page: js/admin-solution.js. Everything starts with so-; the preview reuses .us / #us-v (admin.css). */
 .so-vues{display:flex;flex-wrap:wrap;gap:4px 26px;margin:14px 0 20px;border-bottom:2px solid #c9d6bf}
 #app .so-vues button{min-height:46px;margin:0 0 -2px;padding:8px 2px;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:#033217;font:700 17px/1.2 var(--titre);cursor:pointer}
 #app .so-vues button:hover{border-color:#9dbb7c}#app .so-vues button[aria-current=page]{border-color:#033217}

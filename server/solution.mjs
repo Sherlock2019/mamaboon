@@ -1,4 +1,4 @@
-/* Boon POS Factory › « La solution » (owner, 31 Dec 2026): BoonOS sold to other restaurants. Twelve website templates, a demonstration website made from a restaurant's
+/* Boon OS Factory › « La solution » (owner, 31 Dec 2026): BoonOS sold to other restaurants. Twelve website templates, a demonstration website made from a restaurant's
    name and pasted menu, the three plans with their prices, and the restaurants met so far. Administrators only (droitsRoute).
    A demonstration site takes no order and no payment, and says so on its first line. It is only shown to signed-in administrators, or handed over as one file.
    What this is NOT: a separate BoonOS per restaurant. That needs one data folder and one server process each (the server already reads its folder from MB_DATA). */

@@ -39,8 +39,8 @@ window.mbAdminAisight = async ({ $, $$, esc, api, cadre, dire, action, estAdmin,
       ${t.commandes ? `<section class="carte"><h2>${W.par === 'jour' ? 'Ventes par heure' : 'Ventes par jour'}</h2>${colonnes()}</section>
       <div class="ai-2"><section class="carte"><h2>Ce qui se vend</h2>${anneau(FAM.map(([id, n, c]) => [n, W.familles.find(f => f.id === id)?.ca || 0, c]), `${t.portions}<small>vendus</small>`, eu, 'Ventes par famille de plats')}</section><section class="carte"><h2>Où vous vendez</h2>${anneau(W.canaux.map(c => [CAN[c.id] || c.id, c.ca, CANC[c.id] || '#7d8580']), `${t.commandes}<small>commandes</small>`, eu, 'Ventes par canal')}</section></div>` : ''}
       <div class="ai-2">${haut('Top 10 produits', W.produits)}${haut('Top 10 menus', W.menus, 'Le Petit midi, et chaque plat pris avec une eau.')}</div>
-      <div class="ai-2">${haut('Top 5 menus business', W.business, 'Les menus équipe et les formules du Menu Business.')}${bas('Les 5 menus business les moins vendus', W.business)}</div>
-      <div class="ai-2">${bas('Les 5 produits les moins vendus', W.produits)}${bas('Les 5 menus les moins vendus', W.menus)}</div>`; };
+      <div class="ai-2">${haut('Top 5 menus business', W.business, 'Les menus équipe et les formules du Menu Business.')}${bas('Flop 5 menus business', W.business)}</div>
+      <div class="ai-2">${bas('Flop 5 produits', W.produits)}${bas('Flop 5 menus', W.menus)}</div>`; };
   const poserVentes = () => { const z = $('#av'); if (!z) return; z.innerHTML = ventesHtml();
     $$('[data-av-p]').forEach(b => { b.onclick = action(async () => { S.par = b.dataset.avP; S.recul = 0; await chargerVentes(); poserVentes(); }); }); $$('[data-av-r]').forEach(b => { b.onclick = action(async () => { S.recul = Math.min(60, Math.max(0, (S.recul || 0) + Number(b.dataset.avR))); await chargerVentes(); poserVentes(); }); }); };
   const chargerVentes = async () => { W = await api(`aisight/meilleures?par=${S.par || 'mois'}&recul=${S.recul || 0}${S.b ? '&b=' + encodeURIComponent(S.b) : ''}`); };

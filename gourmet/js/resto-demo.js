@@ -1,4 +1,4 @@
-/* Basket of a demonstration website (Boon POS Factory, server/solution.mjs). It adds up and shows; it sends nothing anywhere. */
+/* Basket of a demonstration website (Boon OS Factory, server/solution.mjs). It adds up and shows; it sends nothing anywhere. */
 (() => {
   const P = document.getElementById('panier'); if (!P) return; const L = new Map(), ul = P.querySelector('ul'), ok = P.querySelector('.btn'), fin = P.querySelector('.fi'), eur = c => (c / 100).toLocaleString(document.body.dataset.l, { style: 'currency', currency: 'EUR' });
   const bouton = (t, nom, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', nom); b.onclick = f; return b; };
