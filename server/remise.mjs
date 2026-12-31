@@ -1,4 +1,4 @@
-/* « Tout remettre à zéro » (owner, 31 Dec 2026: « create a reset All button so all stocks, ingredient inventory start 100 portions of each dish + all apps start with 0 order or pick up »)
+/* « Redémarrer », first called « Tout remettre à zéro » (owner, 31 Dec 2026: « create a reset All button so all stocks, ingredient inventory start 100 portions of each dish + all apps start with 0 order or pick up »)
    and the ingredients taken out of the stock, once, when the kitchen starts an order (the owner's diagram « Combien de plats peut-on vendre aujourd'hui ? »).
    Nothing is erased: a copy of the data is made first, and the orders only leave the screens of the apps (o.archive); they stay in the back office, the accounts and « Retrouver un ticket ». */
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import crypto from 'node:crypto';
@@ -43,12 +43,12 @@ export function creerRemise(C) {
   async function agir(b, moi) {
     limite('remise' + moi.id, 12, 36e5); if (!egal(await scrypt(String(b.motdepasse || '').slice(0, 200), moi.sel), moi.hash)) throw new Err(400, 'Mot de passe incorrect.');
     if (b.action === 'rendre') { const h = lire(), x = h.liste[0]; if (!x || x.rendu) throw new Err(409, 'Aucune commande à remettre à l’écran.'); let c = 0; for (const o of toutes()) if (o.archive === x.id) { delete o.archive; journal(o, `Remise à l’écran par ${moi.nom}`); ecrire(fichier(o.id), o); c++; } const gr = groupes().rendre(x.id); x.rendu = new Date().toISOString(); ecrire(FR, h); return { ...etat(), rendues: c, groupesRendus: gr }; }
-    if (b.action !== 'zero') throw new Err(400, 'Action inconnue.'); if (String(b.confirme || '').trim().toUpperCase() !== 'ZERO') throw new Err(400, 'Tapez ZERO pour confirmer.');
+    if (b.action !== 'zero') throw new Err(400, 'Action inconnue.'); if (!['REDEMARRER', 'RESTART', 'ZERO' /* pages opened before the new name */].includes(gNorm(b.confirme).trim().toUpperCase())) throw new Err(400, 'Tapez REDEMARRER pour confirmer.');
     const n = b.portions === undefined ? 100 : b.portions; if (!Number.isInteger(n) || n < 1 || n > 999) throw new Err(400, 'Choisissez entre 1 et 999 portions.');
     /* one synchronous step from here: no order can slip in between */
     const id = new Date().toISOString().replace(/\D/g, '').slice(0, 17); copier(id);
     const s = reglages(), g = gestion() || {}, R = remplir(g, s, n); ecrireGestion(g);
-    const l = aRanger(); for (const o of l) { o.archive = id; delete o.stockPris; if (COMMENCE.includes(o.suivi?.cuisine)) o.ingredientsPris = id; journal(o, `Retirée des écrans (tout remis à zéro par ${moi.nom})`); ecrire(fichier(o.id), o); } const gr = groupes().archiver(id);
+    const l = aRanger(); for (const o of l) { o.archive = id; delete o.stockPris; if (COMMENCE.includes(o.suivi?.cuisine)) o.ingredientsPris = id; journal(o, `Retirée des écrans (redémarrage par ${moi.nom})`); ecrire(fichier(o.id), o); } const gr = groupes().archiver(id);
     /* portions promised to a payment still open stay promised */
     const promis = {}; for (const o of toutes()) if (o.statut === 'attente' && o.stockPris && !o.stockPris.rendu) for (const [k, q] of Object.entries(o.stockPris.besoin)) { const c = (promis[o.boutique] ||= {}); c[k] = (c[k] || 0) + q; }
     sauver(x => { x.stock ||= {}; x.v2 ||= {}; x.v2.boutiques ||= {}; for (const b2 of OFFICIELLES) { x.stock[b2] = Object.fromEntries(R.ids.map(k => [k, Math.max(1, n - (promis[b2]?.[k] || 0))])); if (x.epuises) delete x.epuises[b2]; const B = (x.v2.boutiques[b2] ||= {}); B.indispo = (B.indispo || []).filter(k => !R.ids.includes(k)); } });
@@ -82,5 +82,5 @@ export function creerRemise(C) {
   /** Portions the ingredients still allow, per shop and dish. Advice for the kitchen; what open orders have reserved is already taken off. */
   function faisable(s) { const g = gestion(), out = {}; if (!g?.reglages?.cuisine) return out; const L = plats(s).map(p => { const r = recetteDe(g, p.nom); return r && [p.id, Object.entries(gBesoin(g, r.lignes)).filter(([, q]) => q > 0).map(([id, q]) => [g.ingredients.find(x => x.id === id), q])]; }).filter(x => x && x[1].length);
     for (const b of OFFICIELLES) { const P = promis(b, g); out[b] = Object.fromEntries(L.map(([id, B]) => [id, Math.max(0, Math.min(...B.map(([i, q]) => Math.floor(((i.stocks?.[b] || 0) - (P[i.id] || 0)) / q + 1e-6))))])); } return out; }
-  return { etat, agir, suivre, faisable, promis, verifier, reserves, reglerReserves };
+  return { etat, agir, suivre, faisable, promis, verifier, reserves, reglerReserves, plats, recetteDe };
 }

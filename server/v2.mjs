@@ -177,7 +177,7 @@ export function creerV2(C) {
   /* kitchen and counter: « rupture » / back on sale / portions left (1 = last portion) */
   function regleStock(b, id, etat, s) {
     if (!IDP.test(id || '')) throw new Err(400, 'Plat inconnu.');
-    if (!(etat === 'dispo' || etat === 'rupture' || (Number.isInteger(etat) && etat >= 1 && etat <= 999))) throw new Err(400, 'Choisissez rupture, disponible ou un nombre de portions (1 à 999).');
+    if (!(etat === 'dispo' || etat === 'rupture' || (Number.isInteger(etat) && etat >= 1 && etat <= 9999))) throw new Err(400, 'Choisissez rupture, disponible ou un nombre de portions (1 à 9999).');
     sauver(x => { x.v2 ||= {}; x.v2.boutiques ||= {}; const B = (x.v2.boutiques[b] ||= {}), l = new Set(B.indispo || reglagesV2(x).boutiques[b].indispo); x.stock ||= {}; const S = (x.stock[b] ||= {}); if (x.epuises?.[b]) x.epuises[b] = x.epuises[b].filter(y => y !== id);
       if (etat === 'rupture') { l.add(id); delete S[id]; } else { l.delete(id); if (etat === 'dispo') delete S[id]; else S[id] = etat; } B.indispo = [...l]; });
     return { indispo: reglagesV2(reglages()).boutiques[b].indispo, restes: restes(reglages(), b) };
