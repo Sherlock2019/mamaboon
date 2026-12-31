@@ -227,11 +227,12 @@
 
   /* ── the home page is drawn again when the shop or the language changes: put everything back, before the picture is painted ── */
   const taille = window.ResizeObserver ? new ResizeObserver(() => placer()) : null;
+  let cachee = false; /* in a hidden frame the page has no width: nothing is visible, each redraw called for another one and the browser froze */
   function suivre() {
-    const h = trouver(); if (h !== hero) { diapos.forEach(d => d.remove()); points?.remove(); diapos = []; points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (S.length) monter(h); if (vue === P) prevoir(2000); } else { cotes?.remove(); cotes = null; arreter(); } placer(); }
+    if (!H.clientWidth) { cachee = true; return; } const h = trouver(); if (h !== hero) { diapos.forEach(d => d.remove()); points?.remove(); diapos = []; points = null; hero = h; if (taille) { taille.disconnect(); taille.observe(D.body); } if (h) { if (S.length) monter(h); if (vue === P) prevoir(2000); } else { cotes?.remove(); cotes = null; arreter(); } placer(); }
     else if (T.id && !bande?.isConnected && (H.clientWidth >= 1000 || D.querySelector('#v2-tete .v2-barre'))) placer(); }
   let installee = null; const appli = () => { const o = D.body.classList.contains('app-ok'); if (o !== installee) { installee = o; placer(); } }; /* app installed: the line of the install button goes away, the garland moves to the radio, on every page */
-  const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); new MutationObserver(appli).observe(D.body, { attributes: true, attributeFilter: ['class'] }); suivre(); placer(); addEventListener('resize', placer); addEventListener('load', placer); D.fonts?.ready.then(placer); };
+  const partir = () => { new MutationObserver(suivre).observe(D.body, { childList: true, subtree: true }); new MutationObserver(appli).observe(D.body, { attributes: true, attributeFilter: ['class'] }); suivre(); placer(); addEventListener('resize', () => { if (cachee && H.clientWidth) { cachee = false; suivre(); } placer(); }); addEventListener('load', placer); D.fonts?.ready.then(placer); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
   window.MB_THEME_API = { aller, voler, placer, panneau: () => vue === P, taire: () => { chanter(false); attend = false; const v = video(); if (v && !v.muted) { v.muted = true; mots(); } }, vue: () => vue, tour: () => tour };
 })();
