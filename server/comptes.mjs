@@ -27,7 +27,7 @@ export function creerComptes(C) {
     try { const d = JSON.parse(Buffer.from(t, 'base64url')); return d.exp > Date.now() && lire().find(c => c.id === d.c && c.v === d.v) || null; } catch { return null; }
   }
   const exiger = req => { const c = qui(req); if (!c) throw new Err(401, 'Connectez-vous à votre compte.'); return c; };
-  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, bonus: BONUS.etat(c.id),
+  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, newsletter: c.newsletter === true, bonus: BONUS.pour(c.id),
     commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, num: o.num && !o.coursier && (!o.mode || o.mode === 'retrait') ? o.num : '', le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
   const sansBalise = (v, max, nom, oblig) => { const t = texte(v, max, nom, oblig); if (/[<>]/.test(t)) throw new Err(400, `${nom} invalide.`); return t; };
   function fiche(b) {
@@ -38,6 +38,9 @@ export function creerComptes(C) {
       a.setUTCFullYear(a.getUTCFullYear() - 15); if (d > a) throw new Err(400, 'Compte à partir de 15 ans. Demandez à un parent de créer le sien.'); }
     return { prenom, nom, tel, naissance, codePostal, genre };
   }
+  /* « Recevoir mes offres » (owner, 31 Dec 2026): only a ticked box counts; its date is kept, and a key for the unsubscribe link of the e-mails */
+  const accord = (c, oui) => { if (oui && !c.newsletter) { c.newsletterLe = new Date().toISOString(); c.desabo ||= crypto.randomBytes(18).toString('base64url'); } if (oui || c.newsletter !== undefined) c.newsletter = oui; return c; };
+  function desabonner(jeton) { const l = lire(), c = l.find(x => x.desabo && egal(x.desabo, jeton)); if (c?.newsletter) { c.newsletter = false; ecrire(FC, l); } }
   const REGLE = 'Mot de passe : au moins 6 caractères.';
 
   async function route(req, u, ip, envoyer) {
@@ -52,7 +55,7 @@ export function creerComptes(C) {
       if (!motDePasseOk(b.motdepasse)) throw new Err(400, REGLE); if (b.cgv !== true) throw new Err(400, 'Acceptez les conditions générales.');
       const deja = () => { if (lire().some(c => c.email === email)) throw new Err(409, 'Un compte existe déjà avec cet e-mail. Connectez-vous.'); }; deja();
       const h = await hacher(b.motdepasse); deja(); const l = lire(); if (l.length >= MAX) throw new Err(503, 'Création de compte indisponible pour le moment.');
-      const c = { id: crypto.randomBytes(9).toString('base64url'), email, ...f, ...h, v: 1, le: new Date().toISOString(), cgv: new Date().toISOString(), langue: b.langue === 'en' ? 'en' : 'fr' }; l.push(c); ecrire(FC, l);
+      const c = { id: crypto.randomBytes(9).toString('base64url'), email, ...f, ...h, v: 1, le: new Date().toISOString(), cgv: new Date().toISOString(), langue: b.langue === 'en' ? 'en' : 'fr' }; accord(c, b.newsletter === true); l.push(c); ecrire(FC, l);
       return envoyer(vue(c), 201, ouvrir(c));
     }
     if (p === '/api/compte/connexion') {
@@ -81,7 +84,7 @@ export function creerComptes(C) {
       const n = await hacher(b.motdepasse), x = changer(c.id, y => { Object.assign(y, n); y.v++; delete y.provisoire; delete y.reinit; }); return envoyer(vue(x), 200, ouvrir(x));
     }
     const moi = exiger(req);
-    if (p === '/api/compte/modifier') { limite('cptm' + ip, 30, 36e5); const f = fiche(b); return envoyer(vue(changer(moi.id, c => Object.assign(c, f)))); }
+    if (p === '/api/compte/modifier') { limite('cptm' + ip, 30, 36e5); const f = fiche(b); return envoyer(vue(changer(moi.id, c => { Object.assign(c, f); if (typeof b.newsletter === 'boolean') accord(c, b.newsletter); }))); }
     if (!['/api/compte/motdepasse', '/api/compte/supprimer'].includes(p)) throw new Err(404, 'Introuvable');
     limite('cptp' + ip, 15, 9e5); limite('cptp' + moi.id, 15, 9e5); if (!egal(await scrypt(String(b.ancien || '').slice(0, 200), moi.sel), moi.hash)) throw new Err(403, 'Mot de passe actuel incorrect.');
     if (p === '/api/compte/motdepasse') { if (!motDePasseOk(b.motdepasse)) throw new Err(400, REGLE); const h = await hacher(b.motdepasse), c = changer(moi.id, x => { Object.assign(x, h); x.v++; delete x.provisoire; }); return envoyer(vue(c), 200, ouvrir(c)); }
@@ -90,7 +93,7 @@ export function creerComptes(C) {
   /* admin, « Inscrits »: who has an account, and a temporary password for a customer who forgot theirs */
   async function routeAdmin(req, u, envoyer) {
     const p = u.pathname, m = req.method;
-    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; const cu = BONUS.cumuls(), P = BONUS.paliers(); return envoyer(lire().reverse().map(({ sel, hash, v, reinit, ...c }) => ({ ...c, commandes: n[c.id] || 0, cumul: cu[c.id] || 0, bonus: BONUS.etat(c.id, cu, P)?.pct || 0 }))); }
+    if (m === 'GET' && p === '/api/admin/clients') { const n = {}; for (const o of toutes()) if (o.compte && !o.test) n[o.compte] = (n[o.compte] || 0) + 1; const cu = BONUS.cumuls(), P = BONUS.paliers(); return envoyer(lire().reverse().map(({ sel, hash, v, reinit, desabo, ...c }) => ({ ...c, commandes: n[c.id] || 0, cumul: cu[c.id] || 0, bonus: BONUS.etat(c.id, cu, P)?.pct || 0 }))); }
     /* member bonus tiers (owner, 19 Dec 2026) */
     if (p === '/api/admin/clients/bonus') return envoyer({ paliers: m === 'POST' ? BONUS.regler((await lireJson(req)).paliers) : BONUS.vue() });
     if (m === 'POST' && p === '/api/admin/clients/motdepasse') {
@@ -99,5 +102,5 @@ export function creerComptes(C) {
     }
     throw new Err(404, 'Introuvable');
   }
-  return { route, routeAdmin, qui };
+  return { route, routeAdmin, qui, desabonner };
 }
