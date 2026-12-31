@@ -1,5 +1,5 @@
 /* Kitchen and counter apps, in the site's colours (site.css): dark green, lime, cream, Montserrat titles, Nunito text */
-:root{--vert:var(--bf,#033217);--vert2:#0b4a26;--lime:#bad709;--chapeau:#88c013;--creme:#fcefd0;--encre:var(--bf,#14231a);--filet:#d9dfc9;--fond:#f3f5e6;--rouge:#b3260a;--titre:'Montserrat',sans-serif}
+:root{--bf:#12693b;--vert:var(--bf,#033217);--vert2:#0f5a32;--lime:#bad709;--chapeau:#88c013;--creme:#fcefd0;--encre:var(--bf,#14231a);--filet:#d9dfc9;--fond:#f3f5e6;--rouge:#b3260a;--titre:'Montserrat',sans-serif}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}html,body{height:100%;overscroll-behavior:none}body{font:17px/1.4 'Nunito',sans-serif;color:var(--encre);background:var(--fond);-webkit-tap-highlight-color:transparent}
 #app{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 h1,h2,h3,legend{font-family:var(--titre);color:var(--vert);font-weight:800;line-height:1.2}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}:focus-visible{outline:3px solid var(--chapeau);outline-offset:2px}
@@ -189,3 +189,5 @@ body:has(#ck) :is(#rt-btn,#rt-b){display:none}/* the floating buttons never cove
 /* kitchen stations (31 Dec 2026) */
 .pst{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.pst>span{padding:3px 10px;border-radius:999px;background:#eceee8;color:#22382b;font-weight:700;font-size:15px}.pst>.fait{background:#d5f5d8;color:#0f4a28}.pst-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tete #pst{max-width:210px}
 /* kitchen bar with the station list: one line, nothing cut, from 901 to 1400 px */@media(min-width:901px) and (max-width:1400px){[data-app=cuisine] .tete{gap:7px;padding:10px 12px}[data-app=cuisine] .tete select{min-width:104px;flex:0 1 158px;padding:0 8px}[data-app=cuisine] .tete .b{padding:8px 11px}}@media(min-width:901px) and (max-width:1300px){[data-app=cuisine] .tete h1{display:none}}@media(min-width:901px) and (max-width:1100px){[data-app=cuisine] .tete img{display:none}}
+/* new orders waiting in the other shop: impossible to miss, one tap to go there (31 Dec 2026) */
+.bandeau.autre{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;padding:14px 18px;background:#ffb765;color:#5a2500;font-size:20px}.bandeau.autre p{margin:0}.bandeau.autre small{font-size:15px;font-weight:600}.bandeau.autre .b{min-height:52px;font-size:18px}
