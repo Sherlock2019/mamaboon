@@ -131,10 +131,10 @@ export function creerV2(C) {
   const compter = (ev, b, dev) => { const c = `${paris().date}|${b}|${dev}|${ev}`; tampon[c] = (tampon[c] || 0) + 1; minuterie ||= setTimeout(() => { try { viderStats(); } catch (e) { console.error('v2 stats', e.message); } }, 5000); };
 
   /* ── time slots: opening hours, closed days, preparation time, capacity ── */
-  const JOURS_MAX = 3;
+  const JOURS_MAX = 3, JOURS_LOIN = 30; /* every day closed up to J+3 (public holiday, long weekend): pickup on the next open day (owner, 1 Jan 2027), looked for up to J+30 */
   /* the counter's check (owner, 20 Dec 2026: « opening hours synchronised »): the day is open and the time inside opening hours; '' = fine */
   const ouvert = (b, date, h, s) => { const ici = paris().date;
-    if (date < ici || date > plusJours(ici, JOURS_MAX)) return `Retrait possible d’aujourd’hui à J+${JOURS_MAX}.`;
+    if (date < ici || (date > plusJours(ici, JOURS_MAX) && !creneaux(b, 'retrait', s).some(j => j.date === date))) return `Retrait possible d’aujourd’hui à J+${JOURS_MAX}.`;
     if (!JOURS[b].includes(jourSem(date)) || ferme(s, b, date)) return 'La boutique est fermée ce jour-là.';
     const H = heuresLe(HEURES, b, date); if (h && !H.some(([de, a]) => enMin(h) >= enMin(de) && enMin(h) <= enMin(a) - AVANT_FERMETURE)) return `Hors des horaires de commande (${H.map(([de, a]) => de + '–' + enH(enMin(a) - AVANT_FERMETURE)).join(', ')}). Les commandes s’arrêtent ${AVANT_FERMETURE} minutes avant la fermeture.`;
     return ''; };
@@ -189,7 +189,7 @@ export function creerV2(C) {
     /* the orders of one group leave together: one place in the slot, all their meals */
     const pris = new Map(), vusG = new Set(); for (const o of [...cmds, ...groupesOuverts().filter(g => g.boutique === b)]) { const c = o.date + ' ' + o.heure, x = pris.get(c) || [0, 0]; if (!o.groupe || !vusG.has(o.groupe.id)) x[0]++; if (o.groupe) vusG.add(o.groupe.id); x[1] += nbRepas(o.lignes); pris.set(c, x); }
     /* Boon OS spec 3: pickup from today to today + 3 (owner, 20 Dec 2026), was 21 days */
-    for (let n = 0; n <= JOURS_MAX; n++) {
+    for (let n = 0; n <= JOURS_MAX || (mode === 'retrait' && !out.length && n <= JOURS_LOIN); n++) {
       const date = plusJours(la.date, n), js = jourSem(date); if (!JOURS[b].includes(js) || ferme(s, b, date) || (liv && !L.jours.includes(js))) continue;
       const libres = [], pleins = [];
       for (const [de, a] of liv ? [[L.de, L.a]] : heuresLe(HEURES, b, date).map(([x, y]) => [x, enH(enMin(y) - AVANT_FERMETURE)])) for (let m = Math.ceil(enMin(de) / 15) * 15; m <= enMin(a); m += 15) {
