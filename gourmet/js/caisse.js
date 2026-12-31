@@ -69,7 +69,7 @@
   /* ── « Square » look (owner, 31 Dec 2026: « same for pos admin = shift+a, choose between boon os theme or square ui style », then their picture and table) ──
      Shortcuts, favourites and orders put aside are kept on this till, for each shop. Styles: css/caisse-carre.css */
   const lireJ = (k, d) => { try { return JSON.parse(lire(k)) ?? d; } catch { return d; } }, garderJ = (k, v) => garder(k, JSON.stringify(v));
-  let look = lire('look') === 'carre' ? 'carre' : 'boonos', rubrique = 'fav'; const carre = () => look === 'carre', poserLook = () => { const d = document.documentElement; d.dataset.look = look; d.toggleAttribute('data-desc', lire('desc') === '1'); }; poserLook();
+  let look = (window.MB_LOOK || lire('look')) === 'carre' ? 'carre' : 'boonos', rubrique = 'fav'; const carre = () => look === 'carre', poserLook = () => { const d = document.documentElement; d.dataset.look = look; d.toggleAttribute('data-desc', lire('desc') === '1'); }; poserLook();
   const PLUS = '<path d="M12 5v14M5 12h14"/>', CRAYON = '<path d="M4 20l1-4L16 5l3 3L8 19Z"/>', ETOILE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="m12 2.500 2.900 6.200 6.600.800-4.900 4.600 1.300 6.700L12 17.500l-5.900 3.300 1.300-6.700L2.500 9.500l6.600-.800Z"/></svg>', ECLAIR = '<path d="M13 3 5 13.500h6L10 21l8-10.500h-6Z"/>';
   /* « Boon Saïgon, porc bio croustillant » → « Boon Saïgon », unless two dishes would then read the same */
   const debut = p => p.nom.split(',')[0].trim(), court = p => plats().filter(x => debut(x) === debut(p)).length > 1 ? p.nom : debut(p);

@@ -28,6 +28,9 @@ export function creerClub({ solde = null, toutes, ventesImportees, reglages, sau
   const valide = o => !o.test && o.statut !== 'annulee' && o.statut !== 'attente' && !o.rembourseLe && (o.payeLe || ['boutique', 'facture'].includes(o.methode));
   const canalDe = o => o.pos ? 'comptoir' : o.source === 'kiosque' ? 'borne' : 'site';
 
+  /** For AIsight: the same customer key as this page, the lists read once. */
+  const cleClient = () => { const C = comptes(), m = new Map(C.filter(c => c.email).map(c => [c.email.toLowerCase(), c.id])), t = new Map(C.filter(c => c.tel).map(c => [tel(c.tel), c.id])); return o => client(o, m, t); };
+
   /** every sale as one order: site and counter orders, plus imported tickets (Zelty, Uber Eats, Deliveroo…) grouped by ticket */
   function ventes() {
     const l = toutes().filter(valide).map(o => {
@@ -97,5 +100,5 @@ export function creerClub({ solde = null, toutes, ventesImportees, reglages, sau
     if (b.groupe !== undefined) { const g = b.groupe || {}, nom = String(g.nom || '').replace(/[<>]/g, '').trim().slice(0, 30), e = Number(g.euros); if (!nom || ['nouveau', 'régulier', 'VIP', 'inactif', 'inscrit sans commande'].includes(nom)) throw new Err(400, 'Donnez un nom à votre groupe.'); if (!(e >= 0 && e <= 100000)) throw new Err(400, 'Groupe : un montant positif.'); plus.groupe = { nom, jours: entier(g.jours, 1, 366, 'Groupe : entre 1 et 366 jours.'), visites: entier(g.visites, 1, 1000, 'Groupe : au moins une commande.'), euros: e }; }
     sauver(x => { x.club = { ...(x.club || {}), statuts: S, pointsParEuro: pts, ...plus }; }); return regles();
   }
-  return { tableau, regler, estRepas };
+  return { tableau, regler, estRepas, ventes, cleClient, comptes };
 }
