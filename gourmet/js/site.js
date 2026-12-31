@@ -1812,7 +1812,7 @@
   }
   /* Shift + A opens the admin page (never while typing) */
   document.addEventListener('keydown', e => {
-    if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.key.toLowerCase() !== 'a') return;
+    if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.key.toLowerCase() !== 'a' || document.documentElement.dataset.borne) return;
     const t = e.target; if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
     e.preventDefault(); location.href = 'admin.html';
   });
