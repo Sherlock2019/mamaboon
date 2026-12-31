@@ -15,7 +15,7 @@
   const norm = s => String(s).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const prep = x => { if (x.j) return x; x.j = fJ.format(new Date(x.d)); x.h = Number(fH.format(new Date(x.d))) % 24; x.w = (new Date(x.j + 'T12:00:00Z').getUTCDay() + 6) % 7; return x; };
   /* channels, neutral for any client (owner, 3 Dec 2026): any till or delivery platform; old 'zelty' imports keep their name */
-  const CANAUX = { site: 'Site web', zelty: 'Zelty', lightspeed: 'Lightspeed', sumup: 'SumUp / Tiller', square: 'Square', innovorder: 'Innovorder', caisse: 'Autre caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', autre: 'Autre' };
+  const CANAUX = { site: 'Site web', pos: 'Caisse MamaBoon', zelty: 'Zelty', lightspeed: 'Lightspeed', sumup: 'SumUp / Tiller', square: 'Square', innovorder: 'Innovorder', caisse: 'Autre caisse', uber: 'Uber Eats', deliveroo: 'Deliveroo', autre: 'Autre' };
   const BOUT = window.MB_BTQ ||= { antibes: 'Antibes', sophia: 'Sophia Antipolis' }; /* filled by admin.js with the shops of the back office */
   const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   const PERIODES = [['1', 'Aujourd’hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['trimestre', 'Ce trimestre'], ['annee', 'Cette année'], ['debut', 'Depuis le début'], ['3', '3 jours'], ['7', '7 jours'], ['30', '30 jours'], ['perso', 'Dates']];
@@ -95,7 +95,7 @@
       else if (!x.id && /^midi banh mi/.test(n)) t['Midi Bánh mì'] += x.q;
       else if (!x.id && /^midi com/.test(n)) t['Midi Cơm'] += x.q;
       else if (!x.id && /^midi boon/.test(n)) t['Midi Boon Saïgon'] += x.q;
-      if (x.c === 'site') { const k = cleCmd(x); (groupes.get(k) || groupes.set(k, []).get(k)).push(x); }
+      if (x.c === 'site' || x.c === 'pos') { const k = cleCmd(x); (groupes.get(k) || groupes.set(k, []).get(k)).push(x); }
     }
     for (const g of groupes.values()) { const q = ids => g.filter(x => ids.includes(x.id)).reduce((a, x) => a + x.q, 0); let eau = q(['boissons-0']); for (const [nom, ids] of FORM) { const m = Math.min(q(ids), eau); t[nom] += m; eau -= m; } }
     const formules = t['Petit midi'] + t['Midi Bánh mì'] + t['Midi Cơm'] + t['Midi Boon Saïgon'];
@@ -180,7 +180,7 @@
   const cel = v => { const t = String(v ?? ''); return /[;"\n\r]/.test(t) || /^[=+\-@\t]/.test(t) ? '"' + t.replace(/^([=+\-@\t])/, "'$1").replace(/"/g, '""') + '"' : t; };
   const virg = c => (c / 100).toFixed(2).replace('.', ',');
   /* default French rates, to be confirmed by the accountant */
-  const TAUX = x => /bi[eè]re|bacho|spritz|cocktail|ap[eé]rol|\bvin\b/i.test(x.p) ? 20 : x.c === 'site' && x.id && !/^(e[qbed]-|menu-|t-)/.test(x.id) && !/^[a-z]+-\d+$/.test(x.id) ? 5.5 : 10;
+  const TAUX = x => /bi[eè]re|bacho|spritz|cocktail|ap[eé]rol|\bvin\b/i.test(x.p) ? 20 : (x.c === 'site' || x.c === 'pos') && x.id && !/^(e[qbed]-|menu-|t-)/.test(x.id) && !/^[a-z]+-\d+$/.test(x.id) ? 5.5 : 10;
   const telecharger = (nom, lignes) => { const b = new Blob(['﻿' + lignes.map(l => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   function exporter(compta) {
     const d = V.dernier; if (!d || !d.cur.length) return A().dire('Aucune vente à exporter sur cette période.', false);
@@ -246,7 +246,7 @@
     const c = V.csv, res = convertir();
     z.innerHTML = `<details class="carte v-imp-bloc"${V.imports.length && !c ? '' : ' open'}><summary><h2>Importer des ventes (caisse ou plateforme)</h2></summary>
       <p class="aide">Exportez les ventes en fichier CSV depuis le back-office de votre caisse (Zelty, Lightspeed, SumUp…) ou d’une plateforme (Uber Eats, Deliveroo), puis choisissez-le ici. Associez les colonnes une fois : le modèle est gardé pour ce canal. Une ligne par article vendu donne le meilleur résultat (date, article, quantité, montant). Nous n’avons pas encore vu vos fichiers : vérifiez l’aperçu avant d’importer. Les doublons sont ignorés.</p>
-      <div class="v-imp"><label>Canal <select id="i-c">${Object.keys(CANAUX).filter(k => k !== 'site').map(k => `<option value="${k}"${c?.canal === k ? ' selected' : ''}>${CANAUX[k]}</option>`).join('')}</select></label>
+      <div class="v-imp"><label>Canal <select id="i-c">${Object.keys(CANAUX).filter(k => k !== 'site' && k !== 'pos').map(k => `<option value="${k}"${c?.canal === k ? ' selected' : ''}>${CANAUX[k]}</option>`).join('')}</select></label>
         <label>Boutique <select id="i-b">${Object.entries(BOUT).map(([k, v]) => `<option value="${k}"${c?.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Fichier CSV <input type="file" id="i-f" accept=".csv,.txt,text/csv,text/plain"></label></div>
       ${c ? `<h3>${esc(c.nom)} : ${c.rows.length - 1} lignes</h3>${c.modele ? `<p class="ok">Modèle enregistré pour ${esc(CANAUX[c.canal] || c.canal)} appliqué : vérifiez l’aperçu.</p>` : ''}<div class="v-map">${CHAMPS.map(([k, t]) => `<label>${t}<select data-map="${k}"><option value="">${k === 'heure' || k === 'cmd' || k === 'qte' ? 'Aucune' : 'Choisir'}</option>${c.rows[0].map((h, i) => `<option value="${i}"${String(c.map[k]) === String(i) ? ' selected' : ''}>${esc(h || 'Colonne ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}
@@ -292,7 +292,7 @@
       'CA par heure : ' + r.h.map((v, i) => v ? `${i}h ${eur(v)}` : '').filter(Boolean).join(', '),
       'CA par jour de semaine : ' + r.w.map((v, i) => `${JOURS[i]} ${eur(v)}`).join(', '),
       'Origine des commandes du site : ' + (Object.entries(r.src).map(([k, v]) => `${k} ${v.size}`).join(', ') || 'aucune'),
-      'Fichiers importés : ' + (V.demo ? 'démonstration' : V.imports.map(i => `${i.canal} ${i.boutique} ${i.nb} lignes`).join(', ') || 'aucun (seulement les commandes du site)'),
+      'Fichiers importés : ' + (V.demo ? 'démonstration' : V.imports.map(i => `${i.canal} ${i.boutique} ${i.nb} lignes`).join(', ') || 'aucun (seulement le site, la borne et la caisse MamaBoon)'),
       'Horaires : Antibes du mardi au samedi 11h30-15h30 et 17h30-21h ; Sophia Antipolis du lundi au vendredi 9h-17h.'];
     return l.join('\n').slice(0, 19000);
   };

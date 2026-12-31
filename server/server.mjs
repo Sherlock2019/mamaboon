@@ -553,7 +553,7 @@ function deduireStock() {
   const depuis = g.reglages.depuis, debut = g.reglages.debut, maintenant = new Date().toISOString(), v = ventesImportees();
   const nouveauxImports = new Set(v.imports.filter(i => i.le > depuis).map(i => i.id));
   /* the kitchen's own deduction (server/remise.mjs) already counts the site, the kiosk and the counter: only the delivery platforms are left */ const parCuisine = !!g.reglages.cuisine;
-  const lignes = [...(parCuisine ? [] : lignesSite().filter(l => l.d > depuis && l.d <= maintenant)), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut && (!parCuisine || ['uber', 'deliveroo'].includes(l.c)))].filter(l => !estBtq(l.b) || ENS.OFFICIELLES.includes(l.b)); /* Boon Brain's stock covers Sophia and Antibes; a shop added later takes nothing from it */
+  const lignes = [...(parCuisine ? [] : lignesSite().filter(l => l.c !== 'pos' /* taken by the kitchen, or by the imported till file */ && l.d > depuis && l.d <= maintenant)), ...v.lignes.filter(l => nouveauxImports.has(l.imp) && jourParis(l.d) >= debut && (!parCuisine || ['uber', 'deliveroo'].includes(l.c)))].filter(l => !estBtq(l.b) || ENS.OFFICIELLES.includes(l.b)); /* Boon Brain's stock covers Sophia and Antibes; a shop added later takes nothing from it */
   g.reglages.depuis = maintenant;
   if (!lignes.length) { ecrire(FG, g); return { lignes: 0 }; }
   const recs = (g.recettes || []).map(r => ({ r, mots: (r.mots || '').split(',').map(x => gNorm(x).trim()).filter(Boolean) })).filter(x => x.mots.length && (x.r.lignes || []).length);
@@ -610,8 +610,12 @@ const importerVentes = (canal, boutique, fichier, lignes) => {
 const ventesImportees = () => { try { return JSON.parse(fs.readFileSync(FV, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { imports: [], lignes: [] }; throw e; } };
 const jourParis = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 /* counted: paid orders and pay-in-shop orders; never test payments or cancelled orders */
-/* counter orders (POS) are left out: they are rung up in the till too, whose sales are imported, and would count twice */
-const lignesSite = () => toutes().filter(o => !o.test && !o.pos && o.statut !== 'annulee' && (o.payeLe || o.methode === 'boutique' || o.methode === 'facture')).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: 'site', id: l.id, p: l.nom, q: l.q, m: Math.round(l.cents * l.q * (1 - (l.promo ? 0 : o.remise?.pct || 0) / 100)), cmd: o.id, src: o.source || 'direct', lg: o.langue })));
+/* sales of the POS app count too (owner, 31 Dec 2026: « count the POS sales in boon os »), channel « pos »: paid, not refunded (a part paid back is taken off).
+   Never twice: on a day when another till's sales were imported for the same shop, that file is the reference and the POS app's sales of that day are left out */
+const TILLS = ['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse'];
+const venteComptee = o => !o.test && o.statut !== 'annulee' && (o.pos ? !!o.payeLe && !o.rembourseLe : !!o.payeLe || o.methode === 'boutique' || o.methode === 'facture');
+const lignesSite = () => { const L = toutes().filter(venteComptee), importes = L.some(o => o.pos) ? new Set(ventesImportees().lignes.filter(l => TILLS.includes(l.c)).map(l => l.b + jourParis(l.d))) : null;
+  return L.filter(o => !o.pos || !importes.has(o.boutique + jourParis(o.creeLe))).flatMap(o => o.lignes.map(l => ({ d: o.creeLe, b: o.boutique, c: o.pos ? 'pos' : 'site', id: l.id, p: l.nom, q: l.q, m: Math.round(l.cents * l.q * (1 - (l.promo ? 0 : o.remise?.pct || 0) / 100) * (o.pos && o.total ? 1 - (o.remboursements || []).reduce((t, x) => t + x.cents, 0) / o.total : 1)), cmd: o.id, src: o.source || 'direct', lg: o.langue }))); };
 /* AI analyst: the owner's own OpenAI or Anthropic key, encrypted like the payment keys */
 const IA_API = { openai: env.MB_OPENAI_API || 'https://api.openai.com', anthropic: env.MB_ANTHROPIC_API || 'https://api.anthropic.com' };
 /* ── recipe page import (owner, 3 Dec 2026): https only, public hosts only (address checked, then the connection is pinned to it),

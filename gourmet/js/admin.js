@@ -714,7 +714,7 @@
       'Une commande du site (payée en ligne ou à payer en boutique) arrive ici. Vous la suivez : <b>payée</b> ou <b>à payer</b> → <b>Prête</b> → <b>Retirée</b> ; « Envoyer à la caisse » la passe dans votre caisse. Les ventes au comptoir et sur Uber Eats ou Deliveroo arrivent par la caisse.',
       'chaque commande devient une vente.'],
     ['ventes', 'Chaque vente est comptée', ['.v-kpi', '#v-corps'],
-      'Ventes = caisse + plateformes + commandes du site. Ces chiffres nourrissent la <b>prévision</b> (même jour de la semaine, 4 dernières semaines) et le <b>stock en rayon</b> de chaque plat : livré par l’atelier − vendu.',
+      'Ventes = caisse + plateformes + commandes du site et de la caisse MamaBoon. Ces chiffres nourrissent la <b>prévision</b> (même jour de la semaine, 4 dernières semaines) et le <b>stock en rayon</b> de chaque plat : livré par l’atelier − vendu.',
       'les plats vendus manquent en rayon : l’Atelier réapprovisionne.'],
     ['atelier', 'L’Atelier réapprovisionne les boutiques', ['#at-rupt', '#v2', '#at-min-etat', 'main h1'],
       'Un plat passe sous son minimum en boutique : la cuisine centrale le <b>livre</b> depuis son stock de plats prêts. S’il n’y en a pas assez, <b>Produire</b> planifie la fournée de demain et met au panier les ingrédients qui manquent. La carte « Ruptures » montre les quatre cas avec leurs boutons.',
