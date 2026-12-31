@@ -87,7 +87,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
       commandes: { parJour: Object.values(parJour).map(x => ({ ...x, ca: r2(x.ca), site: r2(x.site), kiosque: r2(x.kiosque), caisse: r2(x.caisse) })).sort((a, b) => a.jour.localeCompare(b.jour)),
         parSource: Object.fromEntries(Object.entries(parSource).map(([k, v]) => [k, r2(v)])), parPaiement: Object.fromEntries(Object.entries(parPaiement).map(([k, v]) => [k, r2(v)])),
         parHeure: parHeure.map(r2), parSemaine: parSemaine.map(r2), plats: Object.entries(plats).map(([nom, y]) => ({ nom, q: y.q, ca: r2(y.ca) })).sort((a, b) => b.ca - a.ca).slice(0, 25), ouvertes },
-      ventes: { source: V.length ? 'Boon Brain (commandes payées du site + caisse importée)' : demo ? 'démo Boon Brain' : 'aucune', lignes: ventes },
+      ventes: { source: V.length ? 'Boon Brain (commandes payées du site et de la caisse MamaBoon + caisse importée)' : demo ? 'démo Boon Brain' : 'aucune', lignes: ventes },
       mois: { mois, ca: r2(caMois), achats: r2(achats), salaires: r2(salaires), salairesEstimes: estimes, autres: r2(autres), resultat: r2(caMois - achats - salaires - autres), aPayer },
       stock: { plats: dispo, ingredients, lots: (g.lots || []).slice(-20).map(l => ({ recette: l.recette, qte: l.qte, jour: l.jour, dlc: l.dlc, statut: l.statut })) },
       carte: CARTE.map(c => ({ section: c.nom, plats: (c.plats || []).map(p => ({ nom: p.nom, prix: p.prix, vegetal: !!p.vegetal, allergenes: p.allergenes || '', indispo: !!p.indispo })) })),
@@ -134,7 +134,7 @@ export function creerEquipe({ toutes, ventesImportees, lignesSite = () => [], CA
     /* the steps of each order, with the customer's name shortened; e-mails and phones masked by net() */
     T('commandes-etapes', 'Étapes de chaque commande', 'commande le etape', O.flatMap(o => (o.journal || []).map(x => { const n = String(o.client?.nom || '').trim(); return [o.id, x.a, net(n.length > 2 ? String(x.texte || '').split(n).join(court(n)) : x.texte).slice(0, 160)]; })));
     const V = [...lignesSite(), ...(ventesImportees().lignes || [])].filter(l => l.d);
-    T('ventes', 'Ventes de Boon Brain (commandes payées du site + caisse importée)', 'date boutique canal plat quantite total_ttc_eur tva_pct', V.map(l => [l.d, shop(l.b), l.c, l.p, l.q, r2((l.m || 0) / 100), tvaVente(l)]), 'c’est la base du chiffre d’affaires affiché dans Boon Brain');
+    T('ventes', 'Ventes de Boon Brain (commandes payées du site et de la caisse MamaBoon + caisse importée)', 'date boutique canal plat quantite total_ttc_eur tva_pct', V.map(l => [l.d, shop(l.b), l.c, l.p, l.q, r2((l.m || 0) / 100), tvaVente(l)]), 'c’est la base du chiffre d’affaires affiché dans Boon Brain');
     /* menu */
     T('carte', 'Carte du site, prix du jour', 'id rayon plat format prix_eur vegetal en_vente masque description', produits(s).map(p => [p.id, p.sous || p.rayon, p.nom, p.format, p.prix, !!p.vegetal, vendable(p.id, s), !!p.masque, net(p.desc)]), 'aucune information allergène n’est saisie dans le back-office : ne jamais en déduire une');
     T('formules', 'Formules et menus équipe', 'type nom prix_eur description', [...FORMULES.map(f => ['formule', f.nom, f.prix, net(f.desc)]), ...MENUS_EQUIPE.filter(m => !m.neuf).map(m => ['menu équipe', m.nom, m.prix, net(m.desc)])]);
