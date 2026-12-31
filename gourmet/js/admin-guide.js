@@ -27,7 +27,8 @@ window.mbGuideFonctions = [
     ['Ce que je peux produire maintenant', 'Le nombre de portions possibles avec les ingrédients qui restent.', 'stock', 'vous', 'Les recettes remplies.'],
     ['Que commander, et quand', 'La liste d’achats de la semaine, par fournisseur.', 'stock', 'vous', 'Vos ingrédients et vos fournisseurs.'],
     ['Cuisine centrale et livraisons', 'Sophia cuisine et livre Antibes. Chaque boutique confirme ce qu’elle reçoit.', 'atelier', 'ok'],
-    ['Prévision des ventes', 'Combien de chaque plat, par jour et par boutique.', 'atelier', 'partie', 'La prévision heure par heure.'],
+    ['Prévision des ventes', 'Combien de chaque plat, par jour et par boutique.', 'atelier', 'ok'],
+    ['Prévision heure par heure', 'Plat par plat, avec l’erreur mesurée sur les 7 derniers jours ouverts. Un nouveau plat prend la moyenne de sa famille.', 'previsions', 'ok'],
     ['Allergènes et viandes', 'Les informations que la loi demande d’afficher.', 'fiches', 'ok']]],
   ['Marketing et site', [
     ['AIsight : chiffres et conseils', 'Nouveaux clients, clients qui reviennent, panier, visites, avis et publicité. Les conseils montrent les chiffres qui les justifient.', 'aisight', 'ok'],
@@ -52,12 +53,12 @@ window.mbGuideFonctions = [
   ['Direction', [
     ['Tableau de bord', 'Le résultat de chaque boutique et les alertes, la plus urgente en premier.', 'pilotage', 'ok'],
     ['Ventes, remises et remboursements du jour', 'Par boutique, par canal et par moyen de paiement.', 'compta', 'ok'],
-    ['Rentabilité', 'Le bénéfice par boutique, et la marge des plats dont le coût est connu.', 'compta', 'partie', 'Le bénéfice par canal, avec les commissions.'],
+    ['Rentabilité', 'Ce qui reste par canal, par boutique et par plat, après les ingrédients, l’emballage, la livraison et les commissions.', 'canaux', 'vous', 'Le coût de vos plats et vos commissions.'],
     ['Suggestions les plus rentables', 'Le site propose d’abord les accompagnements qui rapportent le plus.', 'tarifs', 'vous', 'Le coût de vos plats.'],
     ['Activité de l’équipe', 'Qui a fait quoi, et à quelle heure. Gardé un an.', 'utilisateurs', 'ok'],
     ['Droits de chaque personne', 'Chacun ne voit que ses onglets et sa boutique.', 'utilisateurs', 'ok'],
     ['Plusieurs boutiques', 'Horaires, prix et services propres à chaque boutique. Une boutique peut être masquée.', 'points', 'partie', 'Le stock d’une troisième boutique.'],
-    ['Comparer les boutiques', 'Les chiffres des boutiques côte à côte.', 'pilotage', 'partie', 'Les conseils tirés de la meilleure boutique.'],
+    ['Comparer les boutiques', 'Les chiffres des boutiques côte à côte, et ce que l’une peut prendre à l’autre.', 'reseau', 'ok'],
     ['Liaisons avec d’autres logiciels', 'Import des ventes (CSV) et envoi à la caisse par HubRise.', 'zelty', 'partie', 'Une API documentée pour vos partenaires.']]]];
 window.mbGuideTable = ({ permis, nomOnglet, esc }) => { const E = { ok: ['✓', 'En marche'], partie: ['◐', 'En partie'], vous: ['!', 'À activer'] }, tout = window.mbGuideFonctions.flatMap(([, l]) => l), n = k => tout.filter(f => f[3] === k).length;
   return `<section class="carte g-fonctions" id="guide-fonctions"><h2>Toutes les fonctions</h2><p class="g-bilan">${Object.entries(E).map(([k, [i, t]]) => `<span class="g-etat g-${k}">${i} <span>${t}</span> <b>${n(k)}</b></span>`).join('')}</p><p class="aide">« À activer » : la fonction est prête, il manque une information que vous seul avez. « En partie » : elle marche, et la colonne « Ce qui manque » dit ce qui reste à faire.</p>

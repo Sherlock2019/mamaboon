@@ -14,6 +14,8 @@ export function creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, pr
     for (const [id, q] of L) { const i = g.ingredients.find(x => x.id === id); if (!(i?.prix > 0)) return null; t += q * unitaire(i); }
     return Math.round(t * 100);
   }
+  /** cost of one portion in cents, for any dish: the owner's figure, else the recipe, else null */
+  const cout = (s, id, nom) => { const own = s.couts || {}; return Object.hasOwn(own, id) ? own[id] : recette(gestion(), nom); };
   const cotes = (s, b) => produits(s, b).filter(p => p.rayon === 'trattoria' && SOUS.includes(p.sous) && !p.masque && p.prix > 0 && venteOk(p.id, s) && !alcool(s, p.id, p.nom));
   function table(s, b) { const g = gestion(), own = s.couts || {};
     return cotes(s, b).map(p => { const r = recette(g, p.nom), cout = Object.hasOwn(own, p.id) ? own[p.id] : r, ht = Math.round(p.prix * 100 / (1 + tva(s, b, p) / 100)); return { id: p.id, nom: p.nom, sous: p.sous, prix: Math.round(p.prix * 100), ht, cout, source: Object.hasOwn(own, p.id) ? 'saisi' : r !== null ? 'recette' : '', marge: cout === null ? null : ht - cout }; }); }
@@ -26,5 +28,5 @@ export function creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, pr
     const ok = new Map(produits(reglages(), b).map(p => [p.id, p])), N = {}; for (const [id, v] of Object.entries(d.couts)) { if (!ok.has(id)) throw new Err(400, 'Plat inconnu.'); if (v === null) { N[id] = null; continue; } if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 200) throw new Err(400, `${ok.get(id).nom} : un coût entre 0 et 200 €.`); N[id] = Math.round(v * 100); }
     const s = sauver(x => { const c = { ...(x.couts || {}) }; for (const [id, v] of Object.entries(N)) if (v === null) delete c[id]; else c[id] = v; x.couts = c; x.margesConseil = d.actif; }); garde.clear(); return etat(s, b);
   }
-  return { classement, etat, regler };
+  return { classement, etat, regler, cout };
 }

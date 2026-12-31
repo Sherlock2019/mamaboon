@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs';
+import { creerClub } from './club.mjs'; import { creerAisight, AISIGHT_SYS } from './aisight.mjs'; import { creerStudio } from './studio.mjs'; import { creerCanaux } from './canaux.mjs'; import { creerPrevisions } from './previsions.mjs'; import { creerReseau } from './reseau.mjs';
 import { creerPoints } from './points.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
@@ -92,8 +92,8 @@ const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'ut
 /* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
 let apresCmd = () => {};
 /* portions reserved by an order follow its life in one place: every save goes through here (30 Dec 2026) */
-let suivreStock = () => {}, suivreIngredients = () => {};
-const ecrireCmd = o => { suivreStock(o); suivreIngredients(o); TARIFS.poserTva(o); ecrire(fichier(o.id), o); apresCmd(o); };
+let suivreStock = () => {}, suivreIngredients = () => {}, poserCouts = () => {};
+const ecrireCmd = o => { suivreStock(o); suivreIngredients(o); TARIFS.poserTva(o); poserCouts(o); ecrire(fichier(o.id), o); apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -745,6 +745,11 @@ const CAL = creerCalendrier({ DATA, reglages, sauver, Err });
 suivreStock = V2.suivreStock;
 /* « Tout remettre à zéro », and the ingredients taken out of the stock when the kitchen starts an order (owner, 31 Dec 2026) */
 const AISIGHT = creerAisight({ Err, CLUB, visites: rapportSuivi, avis: avisL, membres: () => CLUB.comptes(), campagnes: () => CAMPAGNES.etat(), enquetes: () => ENQUETES.etat(), reglages, sauver, maintenant: () => Date.now() + DECALE });
+const COMPOSANTS = id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id];
+const CANAUX = creerCanaux({ Err, reglages, sauver, toutes, importees: () => ventesImportees(), coutPlat: (s, id, nom) => MARGES.cout(s, id, nom), composants: COMPOSANTS, produits: () => produits(reglages()), maintenant: () => Date.now() + DECALE });
+poserCouts = o => { try { CANAUX.poser(o); } catch (e) { console.error('couts', o.id, e.message); /* a payment is never held up by a cost */ } };
+const RESEAU = creerReseau({ Err, boutiques: () => Object.keys(BOUTIQUES).filter(b => ENS.OFFICIELLES.includes(b) || ENS.visible(reglages(), b)), nom: b => BOUTIQUES[b].nom, tableau: x => AISIGHT.tableau(x), marges: x => CANAUX.tableau(x), ventes: () => CLUB.ventes(), vendus: b => { const s = reglages(); return new Set(produits(s, b).filter(p => !p.masque && p.prix > 0 && venteOk(p.id, s)).map(p => p.id)); }, nomPlat: id => produits(reglages()).find(p => p.id === id)?.nom || id, maintenant: () => Date.now() + DECALE });
+const PREVISIONS = creerPrevisions({ Err, toutes, BOUTIQUES, JOURS, heures: (b, d) => ENS.heuresLe(HEURES, b, d), ferme: (b, d) => ENS.ferme(reglages(), b, d), plats: b => produits(reglages(), b).filter(p => p.rayon === 'trattoria' && p.sous !== 'menus' && !p.masque && venteOk(p.id, reglages()) && COMPOSANTS(p.id).length === 1).map(p => ({ id: p.id, nom: p.nom, sous: p.sous })), composants: COMPOSANTS, maintenant: () => Date.now() + DECALE });
 const REMISE = creerRemise({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, reglages, sauver, ecrire, toutes, fichier, lireCmd, journal, gestion, ecrireGestion: g => ecrire(FG, g), gNorm, gBesoin, egal, scrypt, limite, produits: () => produits(reglages()),
   FICHES: env.MB_FICHES || (env.MB_CATALOGUE ? path.join(path.dirname(env.MB_CATALOGUE), 'fiches.js') : new URL('../gourmet/js/fiches.js', import.meta.url)), enVente: s => produits(s).filter(p => !p.masque && p.prix > 0 && p.id !== AJOUT.id && venteOk(p.id, s)),
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], groupes: () => GROUPES, aujourdhui: () => jourParis(Date.now()) });
@@ -1053,6 +1058,9 @@ async function route(req, res, u) {
     /* automatic e-mails to members, and suggestions by margin (owner, 31 Dec 2026) */
     if (p === '/api/admin/club/campagnes') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAMPAGNES.regler(await lireJson(req))); } return envoyer(CAMPAGNES.etat()); }
     /* AIsight and Boon Factory (owner, 31 Dec 2026): administrator only, see droitsRoute */
+    if (p === '/api/admin/canaux') { if (m === 'POST') { const d = await lireJson(req); if (d.couts) CANAUX.noterCouts(d.couts); else CANAUX.regler(d); return envoyer({ ok: true }); } const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer(CANAUX.tableau({ jours: Number(u.searchParams.get('jours') || 30), b: bq })); }
+    if (m === 'GET' && p === '/api/admin/reseau') return envoyer(RESEAU.comparer({ jours: Number(u.searchParams.get('jours') || 30) }));
+    if (m === 'GET' && p === '/api/admin/previsions') return envoyer(PREVISIONS.etat(u.searchParams.get('b') || '', u.searchParams.get('jour') || ''));
     if (m === 'GET' && p === '/api/admin/aisight') { const bq = u.searchParams.get('b') || ''; if (bq && !Object.hasOwn(BOUTIQUES, bq)) throw new Err(400, 'Boutique inconnue.'); return envoyer({ ...AISIGHT.tableau({ jours: Number(u.searchParams.get('jours') || 30), b: bq }), ia: !!(s.ia?.fournisseur && s.ia?.modele && k(s.ia.fournisseur, 'apiKey', s)) }); }
     if (m === 'POST' && p === '/api/admin/aisight/pub') return envoyer(AISIGHT.reglerPub(await lireJson(req)));
     if (m === 'POST' && p === '/api/admin/aisight/ia') { const b = await lireJson(req), f = s.ia?.fournisseur, mod = s.ia?.modele; if (!f || !mod || !k(f, 'apiKey', s)) throw new Err(400, 'Réglez d’abord la clé et le modèle (Réglages de l’IA).'); if (b.b && !Object.hasOwn(BOUTIQUES, b.b)) throw new Err(400, 'Boutique inconnue.'); limite('ia', 80, 864e5);
