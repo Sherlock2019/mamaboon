@@ -1,5 +1,6 @@
 /* English of the admin, [French, English]; {0} {1} = parts that change. Used by js/admin-langue.js */
 window.MB_ADMIN_MOTS = [
+["Messages arrêtés juste avant l’envoi : {0} client(s) venaient de commander, {1} s’étaient désabonné(s).","Messages stopped just before sending: {0} customer(s) had just ordered, {1} had unsubscribed."],
 ["E-mails automatiques","Automatic e-mails"],
 ["Envoyés entre 10 h et 19 h, seulement aux membres qui ont coché « Recevoir mes offres » dans leur compte. La remise s’applique toute seule quand le membre commande connecté. Elle ne s’ajoute pas au bonus membre : le plus avantageux des deux compte.","Sent between 10 am and 7 pm, only to members who ticked “Email me my offers” in their account. The discount applies by itself when the member orders signed in. It is not added to the member bonus: the better of the two counts."],
 ["membre(s) sur {0} ont accepté.","member(s) out of {0} agreed."],

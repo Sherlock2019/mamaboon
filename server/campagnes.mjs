@@ -55,11 +55,13 @@ export function creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, tout
     const t = maintenant(); if (occupe || (!force && t - verif < 6e4)) return 0; verif = t; const { jour, heure } = paris(t); if (heure < HEURES[0] || heure >= HEURES[1] || !actif()) return 0; occupe = true; let n = 0;
     try { const R = regles();
       for (const { client: c, type } of aEnvoyer().slice(0, PAR_PASSAGE)) {
+        /* looked at again just before each message: someone who has ordered or left the list since then receives nothing, and the reason is kept (owner's test plan, T21B) */
+        const la = membres().find(x => x.id === c.id), raison = la?.newsletter !== true ? 'desabonne' : !aEnvoyer().some(x => x.client.id === c.id && x.type === type) ? 'commande' : '';
+        if (raison) { const l = offres(); l.push({ id: 'of-' + crypto.randomBytes(8).toString('hex'), client: c.id, type, essais: 0, cree: new Date(t).toISOString(), debut: jour, retenu: raison }); ecrire(F, l); continue; }
         /* written before the e-mail leaves: a stop in the middle never sends it twice without a trace; three tries, one hour apart */
-        const l = offres(); let o = l.find(x => x.client === c.id && x.type === type && !x.envoye && x.essais < ESSAIS && x.debut >= plus(jour, -3)); if (o && t - Date.parse(o.dernier) < 36e5) continue;
+        const l = offres(); let o = l.find(x => x.client === c.id && x.type === type && !x.envoye && !x.retenu && x.essais < ESSAIS && x.debut >= plus(jour, -3)); if (o && t - Date.parse(o.dernier) < 36e5) continue;
         if (!o) l.push(o = { id: 'of-' + crypto.randomBytes(8).toString('hex'), client: c.id, type, essais: 0, cree: new Date(t).toISOString() });
         Object.assign(o, { pct: R[type].pct, debut: jour, fin: plus(jour, R[type].valable), essais: o.essais + 1, dernier: new Date(t).toISOString() }); ecrire(F, l);
-        /* the member may have left the list a second ago */ if (!membres().some(x => x.id === c.id && x.newsletter === true)) continue;
         try { const m = message(type, c, o); await envoyer(c.email, m.sujet, m.corps); const k = offres(), y = k.find(x => x.id === o.id); y.envoye = new Date(maintenant()).toISOString(); ecrire(F, k); n++; }
         catch (e) { console.error('campagne', type, e.message); } }
     } catch (e) { console.error('campagnes', e.message); } finally { occupe = false; }
@@ -69,7 +71,7 @@ export function creerCampagnes({ Err, DATA, BASE, ecrire, reglages, sauver, tout
   /** Back office: the rules, who agreed, and what each message brought. */
   function etat() {
     const O = offres().filter(o => o.envoye), P = prises(toutes()), M = membres();
-    return { regles: regles(), courriel: actif(), membres: M.length, accord: M.filter(c => c.newsletter === true).length, bilan: Object.fromEntries(Object.keys(DEFAUT).map(k => { const l = O.filter(o => o.type === k), u = l.map(o => P.get(o.id)).filter(o => o && vraie(o)); return [k, { envoyes: l.length, utilises: u.length, ca: u.reduce((s, o) => s + o.total - (o.frais || 0), 0), remise: u.reduce((s, o) => s + o.remise.cents, 0) }]; })) };
+    return { regles: regles(), courriel: actif(), membres: M.length, accord: M.filter(c => c.newsletter === true).length, bilan: Object.fromEntries(Object.keys(DEFAUT).map(k => { const l = O.filter(o => o.type === k), u = l.map(o => P.get(o.id)).filter(o => o && vraie(o)); return [k, { envoyes: l.length, utilises: u.length, ca: u.reduce((s, o) => s + o.total - (o.frais || 0), 0), remise: u.reduce((s, o) => s + o.remise.cents, 0) }]; })), retenus: offres().reduce((t, o) => { if (o.retenu) t[o.retenu]++; return t; }, { commande: 0, desabonne: 0 }) };
   }
   function regler(b) {
     const nb = (v, min, max, nom, entier = true) => { if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max || (entier && !Number.isInteger(v))) throw new Err(400, `${nom} : un nombre entre ${min} et ${max}.`); return v; };
