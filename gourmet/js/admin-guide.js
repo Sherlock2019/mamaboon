@@ -29,6 +29,11 @@ window.mbGuideFonctions = [
     ['Cuisine centrale et livraisons', 'Sophia cuisine et livre Antibes. Chaque boutique confirme ce qu’elle reçoit.', 'atelier', 'ok'],
     ['Prévision des ventes', 'Combien de chaque plat, par jour et par boutique.', 'atelier', 'partie', 'La prévision heure par heure.'],
     ['Allergènes et viandes', 'Les informations que la loi demande d’afficher.', 'fiches', 'ok']]],
+  ['Marketing et site', [
+    ['AIsight : chiffres et conseils', 'Nouveaux clients, clients qui reviennent, panier, visites, avis et publicité. Les conseils montrent les chiffres qui les justifient.', 'aisight', 'ok'],
+    ['Avis de l’IA sur vos chiffres', 'L’IA lit les totaux d’AIsight et propose cinq actions.', 'aisight', 'vous', 'Une clé d’IA, à enregistrer dans Ventes.'],
+    ['Créateur de site', 'Trois modèles, vos couleurs, vos textes, vos sections. Aperçu avant de publier, retour en arrière en un clic.', 'usine', 'ok'],
+    ['Studio des applis', 'Le modèle BoonOS ou Square et la couleur, pour toutes les caisses, cuisines et écrans de retrait. Trois modèles pour la borne.', 'usineapps', 'ok']]],
   ['Clients et fidélité', [
     ['Compte client et historique', 'Chaque client retrouve ses commandes et ses coordonnées.', 'inscrits', 'ok'],
     ['Commander à nouveau', 'Le client reprend une ancienne commande en un geste. Le panier lui dit si un prix a changé ou si un plat manque.', 'inscrits', 'ok'],

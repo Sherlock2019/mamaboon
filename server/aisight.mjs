@@ -41,7 +41,7 @@ export function creerAisight({ Err, CLUB, visites, avis, membres, campagnes, enq
     /* dishes: rising, falling, bought together */
     const plats = L => { const o = {}; for (const v of L) for (const l of v.lignes) { const x = (o[l.nom || l.id] ||= { nom: l.nom || l.id, q: 0, ca: 0 }); x.q += l.q; x.ca += l.cents; } return o; }, D1 = plats(P), D0 = plats(Q);
     const mouvements = Object.keys({ ...D1, ...D0 }).map(n => ({ nom: n, q: D1[n]?.q || 0, avant: D0[n]?.q || 0 })).filter(x => Math.max(x.q, x.avant) >= 10).map(x => ({ ...x, ecart: x.q - x.avant })).sort((x, y) => y.ecart - x.ecart);
-    const D90 = V.filter(v => v.j >= plusJ(auj, -90) && v.lignes.length > 1 && v.lignes.length < 20), seul = {}, paire = {}; for (const v of D90) { const s = [...new Set(v.lignes.map(l => l.nom || l.id))].sort(); s.forEach((x, i) => { seul[x] = (seul[x] || 0) + 1; for (const y of s.slice(i + 1)) { const c = JSON.stringify([x, y]); paire[c] = (paire[c] || 0) + 1; } }); }
+    const D90 = V.filter(v => v.j >= plusJ(auj, -90) && v.lignes.length && v.lignes.length < 20), seul = {}, paire = {}; for (const v of D90) { const s = [...new Set(v.lignes.map(l => l.nom || l.id))].sort(); s.forEach((x, i) => { seul[x] = (seul[x] || 0) + 1; for (const y of s.slice(i + 1)) { const c = JSON.stringify([x, y]); paire[c] = (paire[c] || 0) + 1; } }); }
     const paires = Object.entries(paire).filter(([, n]) => n >= 5).map(([c, n]) => { const [x, y] = JSON.parse(c); return { a: x, b: y, n, force: Math.round(10 * n * D90.length / (seul[x] * seul[y])) / 10 }; }).filter(x => x.force >= 1.2).sort((x, y) => y.n - x.n || y.force - x.force).slice(0, 6);
 
     /* the site: visits belong to the site, not to a shop, so these figures never follow the shop filter */

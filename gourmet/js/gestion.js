@@ -672,6 +672,8 @@
       ${p === 'semaine' ? semaineDb(vue) : ''}
       ${graphiques(cur, vue)}
       ${xs.L.length ? `<div class="v-grille db-ventes"><div><h3>Meilleures ventes</h3><ol>${rang.slice(0, 3).map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b></li>`).join('')}</ol><h3>Moins vendus</h3><ol>${rang.slice(-3).reverse().map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b></li>`).join('')}</ol></div><div><h3>Canaux</h3><ul>${Object.entries(can).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${esc(k)} <b>${eur(v)}</b> <small>${pc(v / totC)}</small></li>`).join('')}</ul><button type="button" class="g-btn" data-aller="ventes">Voir le détail des ventes</button></div></div>` : `<p class="aide">Les meilleures ventes et les canaux apparaîtront ici dès que des ventes seront importées (onglet Ventes).</p>`}</section>`; };
+  /* sales ranking: shops, dishes, hours, days (owner, 31 Dec 2026); drawn by js/classement.js, its own period and shop */
+  const classementCarte = () => window.MBClassement ? MBClassement.carte(G.ventes || [], { auj: auj(), periode: G.clP = G.clP || 'mois', boutique: G.clB = G.clB || 'deux', plats: (G.d.recettes || []).map(r => r.nom).filter(Boolean) }) : '';
   /* today's alerts, every engine in one list: used by the Boon Brain page and, on the server, by the team's data (owner, 20 Dec 2026) */
   const syntheseJour = () => {
     const debutMois = +auj().slice(8) < 10, m = debutMois ? mois(plus(auj().slice(0, 8) + '01', -1)) : mois(auj()), B = bilanMois(m), Q = ['sophia', 'antibes'].flatMap(b => avecShop(b, () => quandAcheter().map(x => ({ ...x, b })))).sort((a, b) => a.cover - b.cover), rouge = Q.filter(x => x.statut === 'rouge'), orange = Q.filter(x => x.statut === 'orange'), P = avecShop('deux', plan);
@@ -699,6 +701,7 @@
       ${pertesBrain()}
       ${finVieBrain()}
       ${tableauDeBord()}
+      ${classementCarte()}
       ${panierCarte()}
       ${carteStockSemaine()}
       <section class="carte"><h2>Aujourd’hui (${actions.length})</h2>${actions.length ? `<ul class="g-actions">${(G.toutVoir ? actions : visibles(actions)).map(([t, d, o, c, m]) => `<li class="g-a-${c}"><div><b>${t}</b><small>${d}</small><small class="b-moteur">Boon OS · ${m}</small></div><button type="button" data-aller="${o}">Ouvrir</button></li>`).join('')}</ul>${actions.length > visibles(actions).length && !G.toutVoir ? `<p><button type="button" class="g-btn" id="b-tout">Voir les ${actions.length - visibles(actions).length} autres</button></p>` : ''}` : '<p>Rien d’urgent. Bonne journée !</p>'}</section>
@@ -2750,7 +2753,7 @@
   /* ── render ── */
   let vueC = 'pilotage';
   const rendre = () => { G.memo = new Map(); if (vueC !== 'atelier') G.vueCmd = null;
-    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : vueC === 'boutique' ? ['Ma boutique', pageBoutique(), brancherBoutique] : ['Boon OS', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); brancherPilotage(); brancherChantiers(); brancherCalendrier(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
+    const [titre, html, apres] = vueC === 'stock' ? (() => { const [h, P, pr] = stock(); return ['Stock', h, () => brancherStock(P, pr)]; })() : vueC === 'atelier' ? ['Atelier', atelier(), brancherAtelier] : vueC === 'equipe' ? ['Équipe', equipe(), brancherEquipe] : vueC === 'compta' ? ['Comptabilité', compta(), brancherCompta] : vueC === 'boutique' ? ['Ma boutique', pageBoutique(), brancherBoutique] : ['Boon OS', pilotage(), () => { $$('[data-db-b]').forEach(b => { b.onclick = () => { G.dbB = b.dataset.dbB; rendre(); }; }); $$('[data-db-p]').forEach(b => { b.onclick = () => { G.dbP = b.dataset.dbP; rendre(); }; }); $$('[data-cl-b],[data-cl-p]').forEach(b => { b.onclick = () => { if (b.dataset.clB) G.clB = b.dataset.clB; else G.clP = b.dataset.clP; const c = $('#b-classement'); if (!c) return; rendre(); }; }); brancherPilotage(); brancherChantiers(); brancherCalendrier(); const b = $('#b-tout'); if (b) b.onclick = () => { G.toutVoir = true; rendre(); }; }];
     const y = scrollY, anc = G.ancre6 && $(G.ancre6), ancY = anc ? anc.getBoundingClientRect().top : 0, dfl = $('.sm6 .v-defile'), dflY = dfl ? dfl.scrollTop : 0; { const g0 = $('#g-corps .guide-tab'); if (g0) $('#g-corps').before(g0); } $('#g-corps').innerHTML = html;
     { const gt = $('main .guide-tab'), h1 = $('#g-corps h1'); if (gt && h1) h1.after(gt); } /* Mode d'emploi right under the tab title */ document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
