@@ -66,8 +66,21 @@ export function creerRemise(C) {
     const j = aujourdhui(); g.mouvements ||= []; let mv = g.mouvements.find(x => x.cuisine === j); if (!mv) g.mouvements = [mv = { id: 'mv-c' + Date.now().toString(36), cuisine: j, date: '', ventes: 0, portions: {}, parBoutique: { sophia: {}, antibes: {} }, ingredients: {}, inconnus: {}, manque: [] }, ...g.mouvements].slice(0, 200);
     const plus = (a, x) => { for (const [k, q] of Object.entries(x)) a[k] = arr((a[k] || 0) + q); }; mv.date = o.ingredientsPris; mv.ventes++; plus(mv.portions, portions); plus(mv.parBoutique[b], portions); plus(mv.ingredients, ing); plus(mv.inconnus, inconnus); mv.manque = [...new Set([...mv.manque, ...manque])]; ecrireGestion(g);
   }
-  /** Portions the ingredients still allow, per shop and dish. Advice for the kitchen: the sheets are starting quantities, so they never close a dish by themselves. */
+  /** Ingredients one basket needs: { ingredient id: quantity }; a dish without a recipe needs nothing we know of. */
+  function pourLignes(g, lignes, noms = new Map(C.produits().map(p => [p.id, p.nom]))) { const ing = {}; for (const l of lignes) for (const id of l.promo && l.plat ? [l.plat] : composants(l.id)) { const r = recetteDe(g, noms.get(id) || l.nom); if (r) gBesoin(g, r.lignes, l.q, ing); } return ing; }
+  /** Promised but not cooked yet (owner, 31 Dec 2026: « Smart Stock Reservation »): every open order of the shop, whatever the channel. A payment left open gives its share back after 30 minutes. */
+  function promis(b, g = gestion()) { const noms = new Map(C.produits().map(p => [p.id, p.nom])), j = aujourdhui(), t = {}; for (const o of toutes()) { if (o.boutique !== b || o.test || o.archive || o.ingredientsPris || o.date < j || ['annulee', 'retiree'].includes(o.statut)) continue; if (o.statut === 'attente' && !o.payeLe && (o.stockPris?.rendu || Date.now() - Date.parse(o.creeLe) > 18e5)) continue;
+      for (const [id, q] of Object.entries(pourLignes(g, o.lignes, noms))) t[id] = (t[id] || 0) + q; } return t; }
+  const garde = (s = reglages()) => s.ingredientsReserves !== false, compteEn = (i, b) => Number.isFinite(i?.stocks?.[b]);
+  /** Called in the same step as the portions are taken: refuses the basket when an ingredient is already promised to other orders. */
+  function verifier(b, lignes, s = reglages()) { const g = gestion(); if (!garde(s) || !g?.reglages?.cuisine || g.reglages.demo || !OFFICIELLES.includes(b)) return; const N = pourLignes(g, lignes), ids = Object.keys(N); if (!ids.length) return; const P = promis(b, g);
+    const non = ids.filter(id => { const i = g.ingredients.find(x => x.id === id); return compteEn(i, b) && i.stocks[b] - (P[id] || 0) + 1e-6 < N[id]; }); if (!non.length) return;
+    const noms = new Map(C.produits().map(p => [p.id, p.nom])), plats = lignes.filter(l => Object.keys(pourLignes(g, [l], noms)).some(id => non.includes(id))); throw new Err(409, `Plus assez d’ingrédients à ${BOUTIQUES[b].nom} pour : ${[...new Set(plats.map(l => l.nom))].join(', ')}. Réduisez la quantité ou choisissez un autre plat.`); }
+  /** For « Stock »: what is there, promised and free, per shop. */
+  const reserves = () => { const g = gestion(), s = reglages(); return { actif: garde(s), suivi: !!g?.reglages?.cuisine && !g.reglages.demo, boutiques: OFFICIELLES.map(b => { const P = g ? promis(b, g) : {}; return { id: b, nom: BOUTIQUES[b].nom, lignes: (g?.ingredients || []).filter(i => P[i.id] > 0).map(i => ({ nom: i.nom, unite: i.unite, la: arr(i.stocks?.[b] || 0), promis: arr(P[i.id]), libre: arr((i.stocks?.[b] || 0) - P[i.id]) })) }; }) }; };
+  const reglerReserves = b => { if (typeof b.actif !== 'boolean') throw new Err(400, 'Réglage incomplet.'); sauver(x => { x.ingredientsReserves = b.actif; }); return reserves(); };
+  /** Portions the ingredients still allow, per shop and dish. Advice for the kitchen; what open orders have reserved is already taken off. */
   function faisable(s) { const g = gestion(), out = {}; if (!g?.reglages?.cuisine) return out; const L = plats(s).map(p => { const r = recetteDe(g, p.nom); return r && [p.id, Object.entries(gBesoin(g, r.lignes)).filter(([, q]) => q > 0).map(([id, q]) => [g.ingredients.find(x => x.id === id), q])]; }).filter(x => x && x[1].length);
-    for (const b of OFFICIELLES) out[b] = Object.fromEntries(L.map(([id, B]) => [id, Math.max(0, Math.min(...B.map(([i, q]) => Math.floor((i.stocks?.[b] || 0) / q + 1e-6))))])); return out; }
-  return { etat, agir, suivre, faisable };
+    for (const b of OFFICIELLES) { const P = promis(b, g); out[b] = Object.fromEntries(L.map(([id, B]) => [id, Math.max(0, Math.min(...B.map(([i, q]) => Math.floor(((i.stocks?.[b] || 0) - (P[i.id] || 0)) / q + 1e-6))))])); } return out; }
+  return { etat, agir, suivre, faisable, promis, verifier, reserves, reglerReserves };
 }

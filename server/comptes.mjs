@@ -28,8 +28,8 @@ export function creerComptes(C) {
   }
   const exiger = req => { const c = qui(req); if (!c) throw new Err(401, 'Connectez-vous à votre compte.'); return c; };
   /* « Commander à nouveau » (owner, 31 Dec 2026): the dishes of that order, without Last Minute prices; nothing when the shop is hidden. The prices are today's, always the server's */
-  const encore = o => { if (!BOUTIQUES[o.boutique] || C.reglages?.().points?.[o.boutique]?.actif === false) return null; const q = {}; for (const l of o.lignes) if (!l.promo && l.cents > 0 && /^[\w-]{1,60}$/.test(l.id || '')) q[l.id] = Math.min(99, (q[l.id] || 0) + l.q); return Object.keys(q).length ? { b: o.boutique, l: Object.entries(q).map(([id, n]) => `${id}.${n}`).join('~') } : null; };
-  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, newsletter: c.newsletter === true, bonus: BONUS.pour(c.id),
+  const encore = o => { if (!BOUTIQUES[o.boutique] || C.reglages?.().points?.[o.boutique]?.actif === false) return null; const q = {}, px = {}; for (const l of o.lignes) if (!l.promo && l.cents > 0 && /^[\w-]{1,60}$/.test(l.id || '')) { q[l.id] = Math.min(99, (q[l.id] || 0) + l.q); px[l.id] = l.cents; } return Object.keys(q).length ? { b: o.boutique, l: Object.entries(q).map(([id, n]) => `${id}.${n}`).join('~'), p: Object.entries(px).map(([id, n]) => `${id}.${n}`).join('~') } : null; };
+  const vue = c => ({ connecte: true, prenom: c.prenom, nom: c.nom, email: c.email, tel: c.tel, naissance: c.naissance || '', codePostal: c.codePostal || '', genre: c.genre || '', provisoire: !!c.provisoire, newsletter: c.newsletter === true, bonus: BONUS.pour(c.id), ...(C.POINTS ? { club: C.POINTS.pour(c.id) } : {}),
     commandes: toutes().filter(o => o.compte === c.id && o.statut !== 'annulee').slice(0, 30).map(o => ({ id: o.id, num: o.num && !o.coursier && (!o.mode || o.mode === 'retrait') ? o.num : '', le: o.creeLe, date: o.date, heure: o.heure, boutique: BOUTIQUES[o.boutique]?.nom || '', encore: encore(o), total: o.total, payee: !!o.payeLe, statut: o.statut, plats: o.lignes.map(l => `${l.q} × ${l.nom}`).join(', ').slice(0, 300), lien: `commande.html?id=${o.id}&k=${o.jeton}` })) });
   const sansBalise = (v, max, nom, oblig) => { const t = texte(v, max, nom, oblig); if (/[<>]/.test(t)) throw new Err(400, `${nom} invalide.`); return t; };
   function fiche(b) {
@@ -104,5 +104,5 @@ export function creerComptes(C) {
     }
     throw new Err(404, 'Introuvable');
   }
-  return { route, routeAdmin, qui, desabonner };
+  return { route, routeAdmin, qui, desabonner, lire };
 }

@@ -150,6 +150,7 @@ export function creerV2(C) {
     const besoin = {}; for (const l of lignes) for (const id of new Set([l.id, ...C.composants(l.id)])) if (Number.isInteger(R[id])) besoin[id] = (besoin[id] || 0) + l.q;
     const manque = Object.entries(besoin).filter(([id, n]) => n > R[id]);
     if (manque.length) throw new Err(409, manque.map(([id, n]) => { const l = lignes.find(x => x.id === id || C.composants(x.id).includes(id)); return `${l ? l.nom : id} : plus que ${R[id]} portion${R[id] > 1 ? 's' : ''}`; }).join(', ') + '. Corrigez le panier.');
+    if (!essai) C.INGREDIENTS?.(b, lignes, s); /* the shared ingredients, across the site, the kiosk and the counter */
     const fini = []; if (!essai && Object.keys(besoin).length) sauver(x => { x.stock ||= {}; const S = (x.stock[b] ||= {});
       for (const [id, n] of Object.entries(besoin)) { S[id] = Math.max(0, S[id] - n); if (!S[id]) { delete S[id]; fini.push(id); } }
       if (fini.length) { x.epuises ||= {}; x.epuises[b] = [...new Set([...(x.epuises[b] || []), ...fini])]; } /* sold out by sales, not by hand: a cancelled order may put them back */

@@ -16,7 +16,7 @@ import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } fr
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
-import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
+import { creerClub } from './club.mjs'; import { creerPoints } from './points.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
 import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
@@ -296,7 +296,7 @@ function corpsHub(o, s) {
     items: o.lignes.map((l, i) => ({ private_ref: `${o.id}-${i + 1}`, product_name: l.nom, sku_ref: refs[l.id], price: m(l.cents), quantity: String(l.q) })),
     /* unpaid orders carry no payment: a payment would close the sale in Zelty */
     ...(o.payeLe && NOMS_PAIE[o.methode] ? { payments: [{ name: NOMS_PAIE[o.methode], amount: m(o.total), ...(c.refPaiement ? { ref: c.refPaiement } : {}) }] } : {}),
-    ...(o.remise || o.remiseGroupe ? { discounts: [...(o.remise ? [{ name: (o.remise.caisse ? 'Remise ' : 'Bonus membre ') + pctTxt(o.remise.pct), ref: o.remise.caisse ? 'REMISE' : 'MEMBRE', price_off: m(o.remise.cents) }] : []), ...(o.remiseGroupe ? [{ name: 'Remise de groupe ' + o.remiseGroupe.code, ref: 'GROUPE', price_off: m(o.remiseGroupe.cents) }] : [])] } : {}),
+    ...(o.remise || o.remiseGroupe ? { discounts: [...(o.remise ? [{ name: (o.remise.points ? 'Points Club ' : o.remise.caisse ? 'Remise ' : 'Bonus membre ') + pctTxt(o.remise.pct), ref: o.remise.caisse ? 'REMISE' : 'MEMBRE', price_off: m(o.remise.cents) }] : []), ...(o.remiseGroupe ? [{ name: 'Remise de groupe ' + o.remiseGroupe.code, ref: 'GROUPE', price_off: m(o.remiseGroupe.cents) }] : [])] } : {}),
     ...(o.frais ? { charges: [{ type: 'delivery', name: 'Livraison', price: m(o.frais) }] } : {}),
     customer: { last_name: o.client.nom, email: o.client.email, phone: o.client.tel, ...(o.livraison ? { address_1: o.livraison.rue, postal_code: o.livraison.code, city: o.livraison.ville, country: 'FR', ...(o.livraison.acces ? { delivery_notes: o.livraison.acces } : {}) } : {}) } };
 }
@@ -715,9 +715,10 @@ const memeSite = req => { const o = req.headers.origin; if (!origineOk(o)) throw
 
 const BONUS = creerBonus({ Err, toutes, reglages, sauver, offre: id => CAMPAGNES.pour(id) });
 const MARGES = creerMarges({ Err, reglages, sauver, gestion, gNorm, gBesoin, produits, venteOk, tva: (s, b, p) => TARIFS.tva(s, b, p, 'retrait').taux });
-const CLUB = creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
-const COMPTES = creerComptes({ BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES, reglages });
-const V2 = creerV2({ MARGES, PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
+const POINTS = creerPoints({ Err, SECRET, toutes, reglages, comptes: () => COMPTES.lire(), maintenant: () => Date.now() + DECALE });
+const CLUB = creerClub({ solde: (id, L) => POINTS.solde(id, L), toutes, ventesImportees, reglages, sauver, Err, DATA, CARTE, FORMULES, MENUS_EQUIPE });
+const COMPTES = creerComptes({ POINTS, BONUS, Err, DATA, ecrire, texte, limite, memeSite, lireJson, scrypt, egal, signer, EMAIL, SECURE, toutes, BOUTIQUES, reglages });
+const V2 = creerV2({ INGREDIENTS: (b, l, s) => REMISE.verifier(b, l, s), MARGES, PROMO: () => PROMOS, BONUS, surPlace, clientDe: req => COMPTES.qui(req), Err, reglages, sauver, ecrire, DATA, BASE, EMAIL, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, methodesActives, fournisseurAcompte, lancerAcompte, paieAcompte, ACOMPTE_PART, modeTest, texte, validerPanier, retour, limite, memeSite, origineOk, lireJson, corps, exigerAdmin, egal, HEURES, JOURS, BOUTIQUES, envoyerZelty,
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], euros: c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) });
 
 const IMP = creerImpression({ Err, DATA, BASE, BOUTIQUES, reglages, sauver, ecrire, texte, limite, lireJson });
@@ -733,7 +734,7 @@ const ENQUETES = creerEnquetes({ DATA, BASE, BOUTIQUES, ecrire, reglages, toutes
 const CLOTURES = creerClotures({ Err, DATA, ecrire, ventes: (d, b) => QUOTIDIEN.ventes(d, b), maintenant: () => Date.now() + DECALE });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const VISAGES = creerVisages({ Err, DATA, lireCmd, ecrireCmd, toutes, journal, egal, corps, limite, memeSite, PAUSE: Number(env.MB_VISAGES_PAUSE) || undefined }); /* the kiosk's selfie on the pickup screen (owner, 31 Dec 2026) */
-const CUISINE = creerCuisine({ INSTA: () => INSTA, VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
+const CUISINE = creerCuisine({ POINTS, INSTA: () => INSTA, VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
 const INSTA = creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chiffrer, dechiffrer, signer, egal, limite, memeSite, corps, lireJson, equipe: (req, s) => { try { return CUISINE.qui(req, s); } catch { return null; } }, API: env.MB_INSTAGRAM_API, PAUSE: Number(env.MB_INSTAGRAM_PAUSE) || undefined }); /* kiosk selfies (owner, 30 Dec 2026) */
 const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
@@ -1046,6 +1047,7 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/calendrier/retirer') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); CAL.retirer(String((await lireJson(req)).id || '')); return envoyer({ ok: true }); }
     /* automatic e-mails to members, and suggestions by margin (owner, 31 Dec 2026) */
     if (p === '/api/admin/club/campagnes') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CAMPAGNES.regler(await lireJson(req))); } return envoyer(CAMPAGNES.etat()); }
+    if (p === '/api/admin/ingredients-reserves') { if (m === 'POST') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(REMISE.reglerReserves(await lireJson(req))); } return envoyer(REMISE.reserves()); }
     if (p === '/api/admin/marges') { const d = m === 'POST' ? await lireJson(req) : null, bt = d ? d.boutique : u.searchParams.get('b'); if (!Object.hasOwn(BOUTIQUES, bt || '')) throw new Err(400, 'Choisissez une boutique.'); return envoyer(d ? MARGES.regler(d, bt) : MARGES.etat(s, bt)); }
     if (m === 'POST' && p === '/api/admin/club/regles') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(CLUB.regler(await lireJson(req))); }
     if (m === 'GET' && p === '/api/admin/abonnes') { exigerFort(); return envoyer(abonnes().map(({ jeton, ...a }) => a).reverse()); }

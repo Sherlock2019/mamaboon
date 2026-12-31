@@ -2755,7 +2755,8 @@
     { const gt = $('main .guide-tab'), h1 = $('#g-corps h1'); if (gt && h1) h1.after(gt); } /* Mode d'emploi right under the tab title */ document.title = titre + ' | Admin MamaBoon';
     if ($('#g-vider')) $('#g-vider').onclick = A().action(viderDemo);
     $$('[data-aller]').forEach(b => { b.onclick = () => { const o = b.dataset.aller; const nav = $(`[data-o="${o}"]`); if (nav) nav.click(); }; });
-    apres(); scrollTo({ top: y, left: 0, behavior: 'instant' }); /* the site CSS scrolls smoothly: an animated restore made the page roll */
+    apres(); if (vueC === 'stock' && window.mbAdminReserves) { const z = document.createElement('div'); z.id = 'g-reserves'; $('#g-corps').append(z); window.mbAdminReserves({ zone: z, estAdmin: estAdmin(), esc, api: A().api, action: A().action, dire: A().dire }); }
+    scrollTo({ top: y, left: 0, behavior: 'instant' }); /* the site CSS scrolls smoothly: an animated restore made the page roll */
     if (anc) { const a2 = $(G.ancre6); if (a2) scrollBy({ top: a2.getBoundingClientRect().top - ancY, left: 0, behavior: 'instant' }); const d2 = $('.sm6 .v-defile'); if (d2) d2.scrollTop = dflY; } G.ancre6 = null;
     $$('[data-nouveau]').forEach(c => { c.onchange = A().action(async () => { G.d.reglages.modulesOff = !c.checked; await sauver('reglages'); rendre(); A().dire(c.checked ? 'Fournisseurs, pointage et comptage de caisse visibles pour tous.' : 'Modules masqués (aperçu avec ?apercu=nouveau).'); }); });
   };

@@ -17,7 +17,8 @@ window.mbGuideFonctions = [
     ['Borne de commande', 'Le client commande seul, avec des suggestions et un selfie facultatif.', 'applis', 'ok'],
     ['Écran cuisine', 'Les commandes à préparer, en cours et prêtes. Un écran peut montrer un seul poste : chaud, froid ou boissons.', 'applis', 'ok'],
     ['Écran de retrait et QR', 'Le numéro s’affiche quand c’est prêt. La caisse scanne le QR du client avant de remettre le sac.', 'applis', 'ok'],
-    ['Stock partagé entre le site, la borne et la caisse', 'Les portions sont réservées avant chaque commande : la dernière n’est vendue qu’une fois.', 'stock', 'partie', 'Réserver aussi les ingrédients communs à plusieurs plats.'],
+    ['Stock partagé entre le site, la borne et la caisse', 'Les portions sont réservées avant chaque commande : la dernière n’est vendue qu’une fois.', 'stock', 'ok'],
+    ['Ingrédients réservés', 'Deux plats qui partagent un ingrédient ne peuvent pas le vendre deux fois. La page montre le stock, le réservé et le libre.', 'stock', 'vous', 'Les recettes remplies.'],
     ['Last Minute Promotion', 'Vendre moins cher, avant la fermeture, ce qui reste.', 'v2', 'ok'],
     ['Contrôles d’ouverture et de fermeture', 'Les listes à cocher de la salle et de la cuisine, signées.', 'applis', 'ok']]],
   ['Stock, recettes et achats', [
@@ -30,12 +31,13 @@ window.mbGuideFonctions = [
     ['Allergènes et viandes', 'Les informations que la loi demande d’afficher.', 'fiches', 'ok']]],
   ['Clients et fidélité', [
     ['Compte client et historique', 'Chaque client retrouve ses commandes et ses coordonnées.', 'inscrits', 'ok'],
-    ['Commander à nouveau', 'Le client reprend une ancienne commande en un geste, au prix du jour.', 'inscrits', 'ok'],
-    ['Statuts et points', 'Discovery, Jade, Gold et Black Lotus, selon les achats de l’année.', 'club', 'partie', 'Dépenser ses points et la carte de fidélité numérique.'],
+    ['Commander à nouveau', 'Le client reprend une ancienne commande en un geste. Le panier lui dit si un prix a changé ou si un plat manque.', 'inscrits', 'ok'],
+    ['Statuts et points', 'Discovery, Jade, Gold et Black Lotus, selon les achats de l’année.', 'club', 'ok'],
+    ['Carte de fidélité et récompenses', 'Le client montre le QR de « Mon compte ». La caisse ajoute ses points et retire la récompense.', 'club', 'ok'],
     ['Bonus membre', 'Une remise qui grandit avec le total des commandes.', 'inscrits', 'ok'],
     ['Cadeau d’anniversaire', 'Un e-mail et une remise le jour de l’anniversaire, pour les clients qui l’acceptent.', 'club', 'ok'],
     ['Offre de retour', 'Un e-mail aux clients absents depuis 45 jours, s’ils l’acceptent.', 'club', 'ok'],
-    ['Groupes de clients', 'Nouveaux, réguliers, VIP et inactifs, calculés tout seuls.', 'club', 'ok'],
+    ['Groupes de clients', 'Nouveaux, réguliers, VIP et inactifs, calculés tout seuls. Vous réglez aussi votre propre groupe, par exemple 3 commandes et 50 € en 30 jours.', 'club', 'ok'],
     ['Question après chaque commande', 'Une note de 1 à 5 demandée par e-mail le lendemain du repas. Une mauvaise note devient un client à rappeler.', 'avis', 'ok']]],
   ['Entreprises et groupes', [
     ['Commande groupée', 'Chacun choisit et paie sa part, avec une remise de groupe.', 'v2', 'ok'],
