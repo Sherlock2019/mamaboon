@@ -27,7 +27,9 @@ fi
 # every suite, side by side (own ports and data folders); one failure stops the deploy
 TL=$(mktemp -d); PIDS=(); KO=0
 lancer() { MB_PARTIE="${2:-}" timeout 170 node "$1" > "$TL/$(basename "$1")${2:+-$2}.log" 2>&1 & PIDS+=($!); }
-for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*test-budget*|*test-calendrier*) ;; *) lancer "$f";; esac; done
+# this one measures a speed (150,000 sales in under 3 s): alone, before the others, or it measures the 28 suites around it (31 Dec 2026)
+lancer "$ICI/server/test-classement.mjs"; wait "${PIDS[0]}" || KO=1
+for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*test-budget*|*test-calendrier*|*test-classement*) ;; *) lancer "$f";; esac; done
 # the suites that open a browser start once most of the others are over: all at once, its pages time out on a busy PC (29 Dec 2026)
 for i in $(seq 1 60); do [ "$(jobs -rp | wc -l)" -le 3 ] && break; sleep 1; done; lancer "$ICI/server/test-budget.mjs"; lancer "$ICI/server/test-calendrier.mjs"
 # its five parts, two at a time: in one piece it was cut at 170 s when the PC was busy (30 Dec 2026)
