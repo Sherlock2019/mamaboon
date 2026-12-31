@@ -31,7 +31,7 @@ html[data-look=boon] #la-carte .tc-tete h2{font-size:clamp(27px,3.1vw,46px);lett
 html[data-look=boon] .bo-titre{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;z-index:22}html[data-look=boon] .bo-titre h3{padding:0;background:none;color:var(--bo-v);font-size:38px;line-height:1.15;letter-spacing:-.04em}
 html[data-look=boon] .bo-titre .tc-menus :is(a,button){min-height:54px;padding:6px 22px;box-shadow:none}html[data-look=boon] .bo-titre .tc-menus .tc-lm{background:#ffd0c4}
 html[data-look=boon] .bo-titre~#v2-liste .v2-sec:first-child:not(#boons) h3{position:static;width:auto;height:auto;margin:6px 0 14px;overflow:visible;clip-path:none}
-html[data-look=boon] .v2-sec h3{padding:0;background:none;color:var(--bo-v);font-size:28px;letter-spacing:-.03em}
+html[data-look=boon] .v2-sec h3{margin:30px 0 14px;padding:0;background:none;color:var(--bo-v);font-size:28px;letter-spacing:-.03em}
 
 /* categories: pills with a small round photo, in view while the dishes scroll */
 html[data-look=boon] #la-carte .v2-cats{grid-column:1;top:var(--v2-bande,90px);z-index:14;display:flex;flex-wrap:nowrap;gap:8px;max-height:none;margin:0 -4px;padding:8px 4px;overflow:auto hidden;background:var(--bo-c)}
@@ -54,3 +54,4 @@ html[data-look=boon] .v2-bas{background:var(--bo-v);color:#fff}html[data-look=bo
 @media(max-width:999px){html[data-look=boon] .bo-tirages figure+figure{display:none}html[data-look=boon] .v2-barre .v2-pan{padding:0 8px 0 14px}html[data-look=boon] .v2-barre .v2-pan span{display:none}html[data-look=boon] #la-carte .v2-cats{gap:6px}html[data-look=boon] #la-carte .v2-cats a{padding:4px 14px}html[data-look=boon] #la-carte .v2-cats a :is(img,i){display:none}html[data-look=boon] #la-carte .v2-cats a.bo-tout{padding:4px 14px}}
 @media(max-width:699px){html[data-look=boon] .bo-nom{display:none}html[data-look=boon] .v2-barre .v2-logo img{height:42px}html[data-look=boon] #la-carte .tc-tete{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:18px;gap:10px}html[data-look=boon] .bo-tirages{display:none}html[data-borne] .bo-appareil .bo-cam{height:124px}.bo-sous{font-size:15px}.bo-prendre{min-height:50px;padding:0 16px;gap:8px;font-size:16px}html[data-look=boon] .bo-titre h3{font-size:30px}
   html[data-look=boon] #la-carte .v2-cats{margin:0 -12px;padding:8px 12px}html[data-look=boon] #la-carte .v2-cats a{flex:0 0 auto}html[data-look=boon] .v2-barre .v2-lang summary{min-height:48px;padding:0 10px}html[data-look=boon] .v2-barre .v2-pan{height:50px}}
+/* 1000 to 1079 px: the whole row of categories fits, without its pictures */@media(min-width:1000px) and (max-width:1079px){html[data-look=boon] #la-carte .v2-cats a{padding:4px 16px}html[data-look=boon] #la-carte .v2-cats a :is(img,i){display:none}}
