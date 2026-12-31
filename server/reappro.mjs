@@ -1,7 +1,7 @@
 /* Admin › Stock, dish by dish (owner, 31 Dec 2026: « make the stock ui show stock for each dishes like on pos menu square and allow user to order more dishes x 100 batch = more ingredients »).
    The numbers are the ones the website, the kiosk and the counter sell from (settings.stock). A batch = 100 portions of a dish and the ingredients of its recipe sheet.
    « Commander » only writes the list down: portions and ingredients enter the stock when somebody says it has arrived (or at once with « Ajouter au stock maintenant »). Nothing is sent to a supplier. */
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { PRIX, NOTES } from './prix-indicatifs.mjs';
 
 export const LOT = 100; const MAX = 9999, arr = n => Math.round(n * 1000) / 1000;
 /* the supply list by family, in the owner's order: « meats, noodles, rice, sauces, bread, veggies, etc. » First rule that fits the ingredient's code or name; what the team adds later is recognised by its name */
@@ -11,15 +11,27 @@ const REGLES = [['boissons', /^b-|prosecco|aperol|eau gazeuse|^cafe|^the |biere/
 const famille = i => { const n = String(i.nom).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe'); return REGLES.find(([, r]) => r.test(i.id.startsWith('b-') ? i.id : n))[0]; };
 
 export function creerReappro(C) {
-  const { Err, DATA, BOUTIQUES, OFFICIELLES, SOUS, reglages, sauver, ecrire, gestion, ecrireGestion, gBesoin, REMISE, photo, indispo, limite } = C;
+  const { Err, DATA, BOUTIQUES, OFFICIELLES, SOUS, reglages, sauver, ecrire, gestion, ecrireGestion, gBesoin, REMISE, photo, indispo, limite, ventes, composants, gNorm } = C;
   const F = path.join(DATA, 'reappro.json'), lire = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { liste: [] }; throw e; } };
   const fiche = (g, p) => { const r = REMISE.recetteDe(g, p.nom), b = r ? gBesoin(g, r.lignes) : {}; return Object.keys(b).length ? b : null; };
+
+  /* price of an ingredient, HT, per kg, litre or piece: the shop's own, else a published wholesale price clearly marked as indicative (server/prix-indicatifs.mjs), else none: never a guess */
+  const indic = id => { const p = PRIX[id]; return p ? { prix: p[0], produit: p[1], source: p[2], le: p[3], url: p[4], notes: (p[5] || []).map(k => NOTES[k]) } : null; };
+  const cent = n => Math.round(n * 100) / 100;
+  function chiffrer(l, g) { const c = { total: 0, indicatif: 0, sans: [] }; for (const x of l) { const i = g.ingredients.find(y => y.id === x.id), p = i.prix > 0 ? i.prix : PRIX[x.id]?.[0]; if (!p) { c.sans.push(i.nom); continue; } const v = x.q * (i.unite === 'piece' ? p : p / 1000); c.total += v; if (!(i.prix > 0)) c.indicatif += v; } return { total: cent(c.total), indicatif: cent(c.indicatif), sans: c.sans }; }
+
+  /* best sellers (owner, 31 Dec 2026: « top 10 sellers »): portions sold in the last 30 days on the site, the kiosk, the POS app and the imported files; a menu counts for each of its dishes. Kept one minute: the page asks every 15 seconds */
+  const JOURS = 30, gardees = new Map();
+  function vendus(L, bm) { const k = gardees.get(bm); if (k && Date.now() - k.a < 6e4) return k.v; const depuis = Date.now() - JOURS * 864e5, ids = new Set(L.map(p => p.id)), noms = new Map(L.map(p => [gNorm(p.nom).trim(), p.id])), v = {};
+    for (const l of ventes()) { if (!(Date.parse(l.d) >= depuis) || (bm && l.b !== bm)) continue; const n = noms.get(gNorm(l.p).trim()); for (const id of l.id ? composants(l.id).map(x => ids.has(x) ? x : n) : [n]) if (id) v[id] = (v[id] || 0) + l.q; }
+    gardees.set(bm, { a: Date.now(), v }); return v; }
 
   function etat(bm = '') {
     const s = reglages(), g = gestion() || {}, bs = OFFICIELLES.filter(b => !bm || b === bm), f = REMISE.faisable(s), L = REMISE.plats(s), utiles = new Set();
     const plats = L.map(p => { const b = fiche(g, p); for (const id of Object.keys(b || {})) utiles.add(id); return { id: p.id, nom: p.nom, sous: p.sous, prix: p.prix, photo: photo(p, s), besoin: b }; });
-    return { lot: LOT, familles: FAMILLES, boutiques: Object.fromEntries(bs.map(b => [b, BOUTIQUES[b].nom])), rayons: Object.fromEntries(Object.entries(SOUS).filter(([k]) => plats.some(p => p.sous === k))), plats,
-      ingredients: Object.fromEntries((g.ingredients || []).filter(i => utiles.has(i.id)).map(i => [i.id, { nom: i.nom, unite: i.unite, f: famille(i) }])),
+    for (const r of g.recettes || []) for (const id of Object.keys(gBesoin(g, r.lignes))) utiles.add(id); /* the price list covers every recipe, on sale or not */
+    return { lot: LOT, familles: FAMILLES, jours: JOURS, vendus: vendus(L, bm), boutiques: Object.fromEntries(bs.map(b => [b, BOUTIQUES[b].nom])), rayons: Object.fromEntries(Object.entries(SOUS).filter(([k]) => plats.some(p => p.sous === k))), plats,
+      ingredients: Object.fromEntries((g.ingredients || []).filter(i => utiles.has(i.id)).map(i => [i.id, { nom: i.nom, unite: i.unite, f: famille(i), prix: i.prix > 0 ? i.prix : 0, ind: indic(i.id), st: Object.fromEntries(bs.map(b => [b, i.stocks?.[b] ?? 0])) }])), prixOuvert: !bm,
       restes: Object.fromEntries(bs.map(b => [b, Object.fromEntries(L.filter(p => Number.isInteger(s.stock?.[b]?.[p.id])).map(p => [p.id, s.stock[b][p.id]]))])), rupture: Object.fromEntries(bs.map(b => [b, indispo(s, b)])),
       faisable: Object.fromEntries(bs.map(b => [b, f[b] || {}])), commandes: lire().liste.filter(c => bs.includes(c.boutique)).slice(0, 12) };
   }
@@ -33,7 +45,7 @@ export function creerReappro(C) {
       plats.push({ id, nom: p.nom, q: n * LOT }); const f = fiche(g, p); if (!f) { sansFiche.push(p.nom); continue; } for (const [i, q] of Object.entries(f)) total[i] = (total[i] || 0) + q * n * LOT; }
     if (!plats.length) throw new Err(400, 'Choisissez au moins un plat.');
     const ingredients = Object.entries(total).map(([id, q]) => { const i = g.ingredients.find(x => x.id === id); return { id, nom: i.nom, unite: i.unite, f: famille(i), q: i.unite === 'piece' ? Math.ceil(q - 1e-6) : Math.ceil(q / 10 - 1e-6) * 10 }; });
-    return { boutique: bt, plats, ingredients, sansFiche };
+    return { boutique: bt, plats, ingredients, sansFiche, cout: chiffrer(ingredients, g) };
   }
   /* into the stock of the shop: portions on sale on every channel, and the ingredients that make them */
   function entrer(c) {
@@ -47,6 +59,11 @@ export function creerReappro(C) {
     limite('reappro' + moi.id, 120, 36e5); const h = lire(), le = new Date().toISOString(), garder = () => { h.liste = [...h.liste.filter(c => c.etat === 'commandee'), ...h.liste.filter(c => c.etat !== 'commandee').slice(0, 200)].sort((x, y) => y.le.localeCompare(x.le)); ecrire(F, h); };
     if (b.action === 'commander' || b.action === 'ajouter') { const cle = String(b.cle || '').slice(0, 40); if (!/^[\w-]{8,40}$/.test(cle)) throw new Err(400, 'Demande illisible.'); if (h.liste.some(c => c.cle === cle)) return etat(bm);
       const c = { id: crypto.randomBytes(6).toString('hex'), cle, le, par: moi.nom, etat: 'commandee', ...lire1(b, bm) }; if (b.action === 'ajouter') { entrer(c); c.etat = 'recue'; c.recueLe = le; c.recuePar = moi.nom; } h.liste.unshift(c); garder(); return etat(bm); }
+    /* the shop's own purchase prices, from the list of the Stock page: same field and same price history as the « Ingrédients » table (a rise of more than 5 % shows in Boon OS) */
+    if (b.action === 'prix') { if (bm) throw new Err(403, 'Les prix d’achat se changent avec un compte qui gère les deux boutiques.'); const L = Object.entries(b.prix && typeof b.prix === 'object' && !Array.isArray(b.prix) ? b.prix : {}), g = gestion() || {}, jour = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); if (!L.length || L.length > 500) throw new Err(400, 'Aucun prix à enregistrer.');
+      for (const [id, p] of L) if (!(g.ingredients || []).some(i => i.id === id) || !Number.isFinite(p) || p < 0 || p > 1e5) throw new Err(400, 'Un prix est illisible.');
+      for (const [id, p] of L) { const i = g.ingredients.find(x => x.id === id); if (i.prix > 0 && p > 0 && Math.abs(p - i.prix) > 1e-9) { const H = [...(i.historique || [])]; if (!H.length) H.push([jour(Date.now() - 864e5), i.prix]); H.push([jour(Date.now()), p]); i.historique = H.slice(-24); } i.prix = p; }
+      ecrireGestion(g); return etat(bm); }
     const c = h.liste.find(x => x.id === b.id && (!bm || x.boutique === bm)); if (!c) throw new Err(404, 'Commande introuvable.'); if (c.etat !== 'commandee') throw new Err(409, 'Cette commande est déjà traitée.');
     if (b.action === 'recevoir') { entrer(c); c.etat = 'recue'; c.recueLe = le; c.recuePar = moi.nom; } else if (b.action === 'annuler') { c.etat = 'annulee'; c.recueLe = le; c.recuePar = moi.nom; } else throw new Err(400, 'Action inconnue.');
     garder(); return etat(bm);
