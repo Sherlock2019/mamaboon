@@ -31,7 +31,8 @@ lancer() { MB_PARTIE="${2:-}" timeout 170 node "$1" > "$TL/$(basename "$1")${2:+
 lancer "$ICI/server/test-classement.mjs"; wait "${PIDS[0]}" || KO=1
 for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*test-budget*|*test-calendrier*|*test-classement*) ;; *) lancer "$f";; esac; done
 # the suites that open a browser start once most of the others are over: all at once, its pages time out on a busy PC (29 Dec 2026)
-for i in $(seq 1 60); do [ "$(jobs -rp | wc -l)" -le 3 ] && break; sleep 1; done; lancer "$ICI/server/test-budget.mjs"; lancer "$ICI/server/test-calendrier.mjs"
+# (31 Dec 2026: 60 s was too short, three browsers were still open and the budget pages stayed empty: now all the others are over first, and these two before the video parts)
+for i in $(seq 1 175); do [ "$(jobs -rp | wc -l)" -eq 0 ] && break; sleep 1; done; lancer "$ICI/server/test-budget.mjs"; lancer "$ICI/server/test-calendrier.mjs"; wait "${PIDS[-1]}" || KO=1; wait "${PIDS[-2]}" || KO=1
 # its five parts, two at a time: in one piece it was cut at 170 s when the PC was busy (30 Dec 2026)
 for p in 1 2 3 4 5 6; do lancer "$ICI/server/test-accueil-video.mjs" $p; case $p in 2|4) true;; *) false;; esac && { wait "${PIDS[-1]}" || KO=1; wait "${PIDS[-2]}" || KO=1; }; done
 for p in "${PIDS[@]}"; do wait "$p" || KO=1; done
