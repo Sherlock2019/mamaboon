@@ -186,3 +186,6 @@ body:has(#ck) :is(#rt-btn,#rt-b){display:none}/* the floating buttons never cove
 /* stock: portions the ingredients still allow (31 Dec 2026) */.stk small{display:block}.stk-peu{color:#b3260a;font-weight:800}
 
 /* the kiosk selfie shown on the pickup screen, with its « remove » button (31 Dec 2026) */.tb-visage{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.tb-visage img{border:5px solid #fff;border-bottom-width:14px;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.25);object-fit:cover}
+/* kitchen stations (31 Dec 2026) */
+.pst{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.pst>span{padding:3px 10px;border-radius:999px;background:#eceee8;color:#22382b;font-weight:700;font-size:15px}.pst>.fait{background:#d5f5d8;color:#0f4a28}.pst-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tete #pst{max-width:210px}
+/* kitchen bar with the station list: one line, nothing cut, from 901 to 1400 px */@media(min-width:901px) and (max-width:1400px){[data-app=cuisine] .tete{gap:7px;padding:10px 12px}[data-app=cuisine] .tete select{min-width:104px;flex:0 1 158px;padding:0 8px}[data-app=cuisine] .tete .b{padding:8px 11px}}@media(min-width:901px) and (max-width:1300px){[data-app=cuisine] .tete h1{display:none}}@media(min-width:901px) and (max-width:1100px){[data-app=cuisine] .tete img{display:none}}

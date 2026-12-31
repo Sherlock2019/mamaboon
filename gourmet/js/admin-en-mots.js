@@ -6237,5 +6237,16 @@ window.MB_ADMIN_MOTS = [
 ["jeudi","Thursday"],
 ["vendredi","Friday"],
 ["samedi","Saturday"],
-["dimanche","Sunday"]
+["dimanche","Sunday"],
+["« Mes raccourcis » : choisir ses favoris et ses menus complets, gardés sur chaque caisse.","“My shortcuts”: choose your favourites and full menus, kept on each till."],
+["Toute la commande ou une partie. Le caissier demande, le responsable valide avec son mot de passe et une raison.","The whole order or part of it. The cashier asks, the manager approves with their password and a reason."],
+["Les commandes à préparer, en cours et prêtes. Un écran peut montrer un seul poste : chaud, froid ou boissons.","Orders to prepare, in progress and ready. A screen can show a single station: hot, cold or drinks."],
+["Une note de 1 à 5 demandée par e-mail le lendemain du repas. Une mauvaise note devient un client à rappeler.","A rating from 1 to 5 asked by email the day after the meal. A bad rating becomes a customer to call back."],
+["Client à rappeler","Customer to call back"],
+["C’est fait","Done"],
+["Client rappelé","Customer called back"],
+["Client rappelé.","Customer called back."],
+["Poste de cuisine terminé","Kitchen station finished"],
+["Postes de la cuisine","Kitchen stations"],
+["Remboursement refusé","Refund refused"]
 ];

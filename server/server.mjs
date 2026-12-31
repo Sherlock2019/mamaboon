@@ -733,7 +733,7 @@ const ENQUETES = creerEnquetes({ DATA, BASE, BOUTIQUES, ecrire, reglages, toutes
 const CLOTURES = creerClotures({ Err, DATA, ecrire, ventes: (d, b) => QUOTIDIEN.ventes(d, b), maintenant: () => Date.now() + DECALE });
 const nomEquipe = n => { const [p, ...q] = String(n).trim().split(/\s+/); return q.length ? `${p} ${q.at(-1)[0]}.` : p; };
 const VISAGES = creerVisages({ Err, DATA, lireCmd, ecrireCmd, toutes, journal, egal, corps, limite, memeSite, PAUSE: Number(env.MB_VISAGES_PAUSE) || undefined }); /* the kiosk's selfie on the pickup screen (owner, 31 Dec 2026) */
-const CUISINE = creerCuisine({ INSTA: () => INSTA, VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
+const CUISINE = creerCuisine({ INSTA: () => INSTA, VISAGES, PROMO: () => PROMOS, SANTE, ROUTINES, STOCK: V2, V3_CARTE, FORMULES, MENUS_EQUIPE, remise, Err, DATA, BASE, BOUTIQUES, LIVREURS, FAISABLE: s => REMISE.faisable(s), composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, texte, memeSite, lireJson, limite, scrypt, egal, signer, SECURE, EMAIL, comptes, peut, boutiqueDe, retour, rembourserAcompte, envoyerCourriel, PLATS, IMP, produits, venteOk, validerPanier, AJOUT, F: FOURNISSEURS.paygreen, configure, modeTest });
 const INSTA = creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chiffrer, dechiffrer, signer, egal, limite, memeSite, corps, lireJson, equipe: (req, s) => { try { return CUISINE.qui(req, s); } catch { return null; } }, API: env.MB_INSTAGRAM_API, PAUSE: Number(env.MB_INSTAGRAM_PAUSE) || undefined }); /* kiosk selfies (owner, 30 Dec 2026) */
 const GROUPES = creerGroupes({ promos: () => PROMOS, Err, DATA, BASE, SECURE, EMAIL, BOUTIQUES, LIVREURS, V2, BONUS, reglages, sauver, ecrire, toutes, lireCmd, ecrireCmd, journal, verifier, FOURNISSEURS, modeTest, texte, validerPanier, limite, memeSite, lireJson, signer, egal, origineOk, clientDe: req => COMPTES.qui(req), admin: (req, s) => { try { return exigerAdmin(req, s); } catch { return null; } } });
 CUISINE.brancherGroupes(GROUPES);
@@ -836,7 +836,7 @@ async function route(req, res, u) {
     const page = texte(b.page, 200, 'Page', false);
     const commande = b.enquete ? ENQUETES.repondre(b.enquete, note) : ''; /* the answer to « votre repas était comment ? » */
     if (commande === null) throw new Err(409, 'Vous avez déjà répondu pour cette commande. Merci !');
-    const l = avisL(); l.push({ ...(commande ? { commande } : {}), id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: estBtq(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
+    const l = avisL(); l.push({ ...(commande ? { commande } : {}), ...(note !== null && note <= 2 ? { rappel2: 'a_faire' } : {}), id: crypto.randomBytes(8).toString('hex'), le: new Date().toISOString(), note, boutique: estBtq(b.boutique) ? b.boutique : 'site', message, plats, idees, prenom, email, rappel, page: /^\/[\w./?=&%-]*$/.test(page) ? page : '', langue: b.langue === 'en' ? 'en' : 'fr' });
     const vieux = new Date(Date.now() - 730 * 864e5).toISOString(); // kept 2 years at most (privacy page)
     ecrire(FAV, l.filter(a => a.le >= vieux).slice(-5000));
     return envoyer({ ok: true });
@@ -1054,6 +1054,8 @@ async function route(req, res, u) {
       const t = '\ufeff' + [['email', 'prenom', 'langue', 'inscrit_le', 'lien_desinscription'], ...abonnes().map(a => [a.email, a.prenom, a.langue, a.le, BASE + '/inscription.html?d=' + a.jeton])].map(l => l.map(cel).join(';')).join('\r\n');
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscrits-mamaboon.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(t);
     }
+    /* a rating of 1 or 2 = one customer to call back, until somebody says it is done */
+    if (m === 'POST' && p === '/api/admin/avis/rappele') { exigerFort(); const id = String((await lireJson(req)).id || ''), l = avisL(), x = l.find(a => a.id === id); if (!x?.rappel2) throw new Err(404, 'Avis introuvable'); if (x.rappel2 === 'a_faire') { x.rappel2 = { le: new Date().toISOString(), par: moi.nom }; ecrire(FAV, l); } return envoyer({ ok: true }); }
     if (p === '/api/admin/avis/enquete') { if (m === 'POST') { const b = await lireJson(req); if (typeof b.actif !== 'boolean') throw new Err(400, 'Réglage incorrect.'); sauver(x => { x.enquete = { actif: b.actif }; }); } return envoyer({ ...ENQUETES.etat(), courriel: courrielActif() }); }
     if (m === 'GET' && p === '/api/admin/activite') { const j = u.searchParams.get('jour') || ''; if (!/^\d{4}-\d\d-\d\d$/.test(j)) throw new Err(400, 'Jour incorrect.'); return envoyer(ACTIVITE.liste(j, u.searchParams.get('qui') || '')); }
     if (p === '/api/admin/cloture') { const q = m === 'POST' ? await lireJson(req) : { boutique: u.searchParams.get('b') || '', mois: u.searchParams.get('mois') || '' }, bm = boutiqueDe(moi); if (!Object.hasOwn(BOUTIQUES, q.boutique || '') || bm && bm !== q.boutique) throw new Err(400, 'Jour ou boutique incorrect.');
@@ -1328,7 +1330,7 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/offres/')) return PROMOS.page(req, res, u.pathname);
     if (env.MB_STATIC && !u.pathname.startsWith('/api/')) return statique(req, res, u);
     await route(req, res, u); if (req.method === 'POST' && req.moi && res.statusCode < 400) ACTIVITE.noter(req.moi, u.pathname, req.corpsLu, req.cible); /* who did what: only what succeeded */
-  } catch (e) {
+  } catch (e) { if (e?.status === 403 && req.moi && req.corpsLu?.action === 'rembourser') ACTIVITE.noter(req.moi, new URL(req.url, 'http://x').pathname, { action: 'refuse' }); /* a refund without approval leaves a trace too */
     const code = e instanceof Err ? e.status : 500; if (code === 500) console.error(e);
     if (!res.headersSent) { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify({ erreur: code === 500 ? 'Erreur du serveur. Réessayez.' : e.message })); }
   }

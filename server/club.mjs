@@ -8,6 +8,7 @@
 //   - covers (spec 12.3): real covers when the order has them (o.couverts), otherwise meal-equivalents = main dishes, shown apart as an estimate
 import fs from 'node:fs';
 import path from 'node:path';
+import { rembourseDe } from './bonus.mjs';
 
 export const STATUTS_DEF = [{ nom: 'Discovery', seuil: 0 }, { nom: 'Jade', seuil: 30000 }, { nom: 'Gold', seuil: 90000 }, { nom: 'Black Lotus', seuil: 240000 }];
 const PLATS_PRINCIPAUX = new Set(['jour', 'boons', 'banhmi', 'coms']);
@@ -30,7 +31,7 @@ export function creerClub({ toutes, ventesImportees, reglages, sauver, Err, DATA
   function ventes() {
     const l = toutes().filter(valide).map(o => {
       const lignes = o.lignes.map(x => ({ id: x.id, nom: x.nom, q: x.q, cents: x.cents * x.q })), repasN = lignes.reduce((t, x) => t + (estRepas(x.id, x.nom) ? x.q : 0), 0);
-      return { d: o.payeLe || o.creeLe, b: o.boutique, canal: canalDe(o), cents: o.total - (o.frais || 0), lignes, couverts: Number(o.couverts) > 0 ? Number(o.couverts) : null, repas: repasN, service: o.service || (o.mode === 'livraison' ? 'livraison' : 'emporter'), o };
+      return { d: o.payeLe || o.creeLe, b: o.boutique, canal: canalDe(o), cents: o.total - (o.frais || 0) - rembourseDe(o), lignes, couverts: Number(o.couverts) > 0 ? Number(o.couverts) : null, repas: repasN, service: o.service || (o.mode === 'livraison' ? 'livraison' : 'emporter'), o };
     });
     const imp = new Map();
     for (const x of ventesImportees().lignes || []) { const k = x.imp + '|' + (x.cmd || x.d); let v = imp.get(k); if (!v) imp.set(k, v = { d: x.d, b: x.b, canal: x.c || 'caisse', cents: 0, lignes: [], couverts: null, repas: 0, service: 'importe' }); v.cents += x.m || 0; v.lignes.push({ id: x.id, nom: x.p, q: x.q, cents: x.m || 0 }); if (estRepas(x.id, x.p)) v.repas += x.q; }

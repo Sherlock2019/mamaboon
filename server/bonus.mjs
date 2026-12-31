@@ -5,12 +5,14 @@
 
 /** The one formula for an order's total: dishes, less the member bonus, plus delivery. */
 export const totalDe = o => o.lignes.reduce((t, l) => t + l.cents * l.q, 0) - (o.remise?.cents || 0) - (o.remiseGroupe?.cents || 0) + (o.frais || 0);
+/** What was given back on an order, in cents: all of it, or the partial refunds noted at the counter. */
+export const rembourseDe = o => o.rembourseLe ? o.total : (o.remboursements || []).reduce((t, r) => t + r.cents, 0);
 export const pctTxt = p => String(p).replace('.', ',') + ' %';
 
 export function creerBonus({ Err, toutes, reglages, sauver, offre = () => null }) {
   const paliers = (s = reglages()) => [...(s.membres?.paliers || [])].sort((a, b) => a.seuil - b.seuil);
   const compte = o => !o.test && !o.rembourseLe && o.statut !== 'annulee' && (o.payeLe || o.statut === 'retiree');
-  const cumuls = () => { const n = {}; for (const o of toutes()) if (o.compte && compte(o)) n[o.compte] = (n[o.compte] || 0) + o.total - (o.frais || 0); return n; };
+  const cumuls = () => { const n = {}; for (const o of toutes()) if (o.compte && compte(o)) n[o.compte] = (n[o.compte] || 0) + o.total - (o.frais || 0) - rembourseDe(o); return n; };
   /** Where a member stands: { pct, cumul, suivant: { pct, reste } | null }, or null when no bonus is set. */
   function etat(id, n = cumuls(), P = paliers()) {
     if (!P.length) return null; const cumul = n[id] || 0, la = P.filter(p => cumul >= p.seuil).pop(), s = P.find(p => cumul < p.seuil);
