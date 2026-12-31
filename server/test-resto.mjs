@@ -47,4 +47,5 @@ try { for (let i = 0; i < 100; i++) { try { if ((await fetch(U + '/api/health'))
   const ic = await fetch(U + '/api/icone/app-512.png'), ib = Buffer.from(await ic.arrayBuffer()); t('app icon: its own, not MamaBoon’s hat', ic.ok && !ib.equals(fs.readFileSync(path.join(G, 'assets/app-512.png'))), ic.status); const ph = await fetch(U + '/api/photos/' + PH); t('its dish photo is served', ph.ok && Buffer.from(await ph.arrayBuffer()).equals(OCTETS), ph.status);
   t('server quiet', !/Error|erreur interne/i.test(err), err.slice(0, 500));
 } catch (x) { t('no crash', false, String(x.stack) + err.slice(0, 500)); } finally { srv.kill(); await dors(200); fs.rmSync(T, { recursive: true, force: true, maxRetries: 5 }); }
+for (const b of BASES) { const f = new URL(`../gourmet/assets/bases/${b}.webp`, import.meta.url), n = fs.existsSync(f) ? fs.statSync(f).size : 0; t(`picture of the design ${b} is not blank`, n > 5000, n); }
 console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);
