@@ -25,7 +25,7 @@ export default function paygreen({ appel, json, k, retour, urlSure, marque, BASE
     async creer(o, s) {
       const [prenom, ...n] = String(o.client?.nom || 'Client').trim().split(/\s+/), acompte = o.lignes.length === 1 && o.lignes[0].id === 'acompte';
       const b = await demande(s, '/payment/payment-orders', { amount: o.total, currency: 'eur', mode: 'instant', auto_capture: true, partial_allowed: false, ttl: 1800, reference: o.id, description: `${marque()} ${o.id}`, shop_id: ici(s), return_url: retour(o), cancel_url: retour(o),
-        buyer: { first_name: prenom, last_name: n.join(' ') || prenom, email: o.client?.email, ...(o.client?.tel ? { phone_number: o.client.tel } : {}), reference: o.id },
+        buyer: { first_name: prenom, last_name: n.join(' ') || prenom, ...(o.client?.email ? { email: o.client.email } : {}), ...(o.client?.tel ? { phone_number: o.client.tel } : {}), reference: o.id },
         /* the 50 % deposit is given back at pickup: by card only, a meal voucher cannot be paid back */ ...(acompte ? { platforms: ['bank_card'] } : nourriture(o) ? { eligible_amounts: { food: nourriture(o) } } : {}) });
       if (!b?.id || !b.hosted_payment_url) { const e = new Error('PayGreen n’a pas donné de page de paiement.'); e.status = 502; throw e; }
       return { ref: b.id, url: urlSure(b.hosted_payment_url) };

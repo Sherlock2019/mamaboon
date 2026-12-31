@@ -107,6 +107,9 @@ try {
   /* team of 12: 8 com Saigon + 4 com Dalat */
   const P = async () => Object.fromEntries((await get('/api/admin/state', true)).b.produits.map(p => [p.id, p.prix])); const pr = await P(), u12 = Math.round((pr['coms-0'] + pr['boissons-0']) * 100), v12 = Math.round((pr['coms-2'] + pr['boissons-0']) * 100);
   x = await post('/api/v2/orders', await base({ items: { 'eq-com-0': 8, 'eq-com-1': 4 }, total: u12 * 8 + v12 * 4, societe: 'ACME', etiquettes: ['Anna', 'Bao'] })); t('team of 12, no discount', x.s === 201 && cmd(x.b.id).total === 21600 && cmd(x.b.id).etiquettes.length === 2, [x.b, u12]);
+  /* kiosk: a guest needs no name, phone or e-mail; the website still does (owner's test plan, 31 Dec 2026) */
+  { const rien = { nom: '', email: '', tel: '' }, z = await post('/api/v2/orders', await base({ ...rien, source: 'kiosque' })); t('kiosk guest: ordered without any detail', z.s === 201 && cmd(z.b.id).client.nom === 'Client borne' && cmd(z.b.id).client.email === '' && cmd(z.b.id).source === 'kiosque', z.b);
+    t('kiosk guest: a wrong e-mail or phone is still refused', (await post('/api/v2/orders', await base({ ...rien, source: 'kiosque', email: 'x' }))).s === 400 && (await post('/api/v2/orders', await base({ ...rien, source: 'kiosque', tel: '12' }))).s === 400); t('website: the three details stay compulsory', (await Promise.all(['nom', 'email', 'tel'].map(async k => (await post('/api/v2/orders', await base({ [k]: '' }))).s))).every(x => x === 400)); }
   t('team of 11 refused', (await post('/api/v2/orders', await base({ items: { 'eq-com-0': 11 }, total: u12 * 11 }))).s === 409);
   /* settings */
   const R0 = (await get('/api/admin/v2/etat', true)).b.reglages.boutiques.sophia, regler = async (o, l = {}) => (await post('/api/admin/v2/reglages', { boutique: 'sophia', reglages: { ...R0, ...o, livraison: { ...R0.livraison, ...l } } }, true));

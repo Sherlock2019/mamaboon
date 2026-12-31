@@ -668,3 +668,6 @@ html[data-os] #app>header nav .grp:focus-visible{outline:3px solid #fff;outline-
 #app .ai-f{align-items:end}#app .ai-f label{display:grid;gap:4px}#app .ai-f>span{display:flex;flex-wrap:wrap;gap:8px}#app .ai-f .btn{min-height:46px}#app .us .rang select{width:100%}
 #app :is(.ai-f,.us,.en-c,.en-f) .btn.contour-vert{background:#fff;color:var(--vert)}#app :is(.ai-f,.us,.en-c,.en-f) .btn.contour-vert:hover{background:var(--lime)}
 #app #en-mois{display:block;max-width:240px;margin:4px 0 12px}.ai-2{margin:16px 0}.us-d>.rang{margin-bottom:10px}#app .pi-t thead th:not(:first-child){text-align:right}#app .pi-t td input[type=number]{text-align:right;margin:0}#app :is(#pi-r,#en-v)>.btn{margin-top:14px}.ai-k+p{margin-top:12px}
+@media (min-width:900px){#app .pi-t{font-size:15px}#app .pi-t :is(th,td){padding-left:5px;padding-right:5px}#app .pi-t :is(tbody,tfoot) th{min-width:130px}}
+/* phones: these tables keep their rows and scroll sideways, the first column stays in view */
+@media(max-width:640px){#app :is(.pi-t,.pi-g,.ai-g) tr{display:table-row;border:0;padding:0}#app :is(.pi-t,.pi-g,.ai-g) td{display:table-cell;padding:8px 6px}#app .pi-t td{border-top:1px solid var(--filet)}#app :is(.pi-t,.pi-g) :is(tbody,tfoot) th{position:sticky;left:0;z-index:1;background:#fff;min-width:118px;max-width:138px;font-size:14px;overflow-wrap:anywhere}}

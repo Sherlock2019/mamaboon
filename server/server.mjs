@@ -226,7 +226,7 @@ const FOURNISSEURS = {
   },
   stripe: {
     async creer(o, s) {
-      const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, customer_email: o.client.email, success_url: retour(o), cancel_url: (o.site || BASE) + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `${ENS.marque()} ${o.id}` });
+      const f = new URLSearchParams({ mode: 'payment', client_reference_id: o.id, ...(o.client.email ? { customer_email: o.client.email } : {}), success_url: retour(o), cancel_url: (o.site || BASE) + '/panier.html?annule=1', locale: o.langue, 'metadata[commande]': o.id, 'payment_intent_data[metadata][commande]': o.id, 'payment_intent_data[description]': `${ENS.marque()} ${o.id}` });
       lignesPaie(o).forEach((l, i) => { const p = `line_items[${i}]`; f.set(`${p}[price_data][currency]`, 'eur'); f.set(`${p}[price_data][unit_amount]`, l.cents); f.set(`${p}[price_data][product_data][name]`, `${l.nom} (${l.format})`); f.set(`${p}[quantity]`, l.q); });
       const b = await appel(API.stripe + '/v1/checkout/sessions', { method: 'POST', headers: { authorization: 'Bearer ' + k('stripe', 'secretKey', s), 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': o.id }, body: f.toString() });
       return { ref: b.id, url: urlSure(b.url) };
