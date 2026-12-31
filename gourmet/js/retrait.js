@@ -57,7 +57,9 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { garderAllume(); charger(); } });
 
   const horloge = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
-  const tuile = (o, cls = '') => `<li class="${cls}"><b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}${o.vers ? `<i>${o.vers === 'bientôt' ? 'Bientôt prête' : 'Vers ' + esc(o.vers)}</i>` : ''}${o.plats?.length ? `<div class="plats">${o.plats.map(p => `<small>${esc(/^\+\d+$/.test(p) ? p + (p === '+1' ? ' autre' : ' autres') : p)}</small>`).join('')}</div>` : ''}</li>`;
+  /* the customer's selfie, taken at the kiosk and shown because they chose to (owner, 31 Dec 2026, red boxes) */
+  const visage = o => o.photo ? `<img class="visage" src="${esc(o.photo)}" alt="" decoding="sync">` : '';
+  const tuile = (o, cls = '') => `<li class="${cls}${o.photo ? ' avec' : ''}">${visage(o)}<b>${esc(o.num)}</b>${o.nom ? `<span>${esc(o.nom)}</span>` : ''}${o.vers ? `<i>${o.vers === 'bientôt' ? 'Bientôt prête' : 'Vers ' + esc(o.vers)}</i>` : ''}${o.plats?.length ? `<div class="plats">${o.plats.map(p => `<small>${esc(/^\+\d+$/.test(p) ? p + (p === '+1' ? ' autre' : ' autres') : p)}</small>`).join('')}</div>` : ''}</li>`;
   /* one call-out after the other, 7 seconds each */
   const suivant = () => { if (appel && Date.now() < finAppel) return; appel = appels.shift() || null; if (appel) { finAppel = Date.now() + 7000; sonner(); lire(appel); setTimeout(() => { suivant(); dessiner(); }, 7100); } };
   function dessiner() {
@@ -70,7 +72,7 @@
       <section class="col pret${pret.length > 6 ? ' serre' : ''}${pret.length > 12 ? ' tres' : ''}"><h2>C’est prêt !<small>Now serving · please collect</small></h2>${pret.length ? `<ul>${pret.map(o => tuile(o, neufs.has(o.num) ? 'neuf' : '')).join('')}</ul>` : '<p class="vide">Votre numéro s’affichera ici</p>'}</section>
       <aside class="bonap"><img src="/api/logo" alt=""><p>Bon appétit !<small>Merci et excellente journée · Enjoy your meal</small></p></aside></main>
       <footer class="pied"><span>Montrez votre numéro au comptoir · Show your number at the counter</span><button id="muet" type="button" aria-pressed="${voix}">${voix ? '🔊 Annonce activée' : '🔇 Annonce coupée'}</button><button id="reg" type="button" aria-pressed="${voix}">${voix ? `Voix : ${langue === 'en' ? 'English' : 'Français'}` : 'Voix : non'}</button>${/* owner, 27 Dec 2026: « add an install app button » on the shop's pickup screen too, then « inside the apps »: always there */ window.MBInstaller?.bouton('r-inst-pied') || ''}</footer>
-      ${enAppel ? `<div class="appel" role="status" aria-live="assertive"><p>Votre commande est prête !<small>Your order is ready</small></p><b>${esc(enAppel.num)}</b>${enAppel.nom ? `<span>${esc(enAppel.nom)}</span>` : ''}</div>` : ''}
+      ${enAppel ? `<div class="appel" role="status" aria-live="assertive"><p>Votre commande est prête !<small>Your order is ready</small></p>${visage(enAppel)}<b>${esc(enAppel.num)}</b>${enAppel.nom ? `<span>${esc(enAppel.nom)}</span>` : ''}</div>` : ''}
       ${ctx && ctx.state === 'running' ? '' : '<button id="son" type="button">Touchez l’écran pour activer le son</button>'}`;
   }
   async function charger() {
