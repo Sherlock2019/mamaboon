@@ -141,7 +141,7 @@
   /* « Commandes en ligne » (owner, 19 Dec 2026) is opened with the same right as « Commandes » */
   const permis = k => (k === 'enligne' && (k = 'commandes'), (k === 'stats' || k === 'applis') && (k = 'v2'), k === 'club' && (k = 'inscrits'), k === 'guide' || k === 'compte' || (k === 'utilisateurs' || k === 'points' || k === 'fiches' || k === 'tarifs' || k === 'architecture' || k === 'aisight' || k === 'solution' || k === 'usine' || k === 'usineapps' || k === 'canaux' || k === 'previsions' || k === 'reseau' || k === 'entreprises' || k === 'partenaires' || k === 'v2' || k === 'themes' || k === 'bascule' ? moi().role === 'admin' : moi().role === 'admin' || (moi().sections || []).includes(k)));
   let creerBiz = false; /* the Business editor opens on its « Créer un menu business » form */
-  const CACHES = []; /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
+  const CACHES = window.MB_RESTO ? ['solution', 'usine', 'architecture', 'bascule', 'franchise', 'catalogue'] : []; /* another restaurant (server/resto.mjs) has neither the Factory nor MamaBoon's own pages */ /* tabs hidden for now (none: Produits renamed Boon Market, owner 3 Dec 2026) */
   const groupesVisibles = () => GROUPES.map(([g, l]) => [g, l.filter(k => permis(k) && !CACHES.includes(k))]).filter(([, l]) => l.length);
   const nomOnglet = k => (MENU.find(x => x[0] === k) || [k, k])[1];
   const sousMenu = () => { const g = groupesVisibles().find(([, l]) => l.includes(onglet)); return g && g[1].length > 1 ? `<nav class="sous" aria-label="${g[0]}">${g[1].map(k => `<button data-o="${k}"${k === onglet ? ' aria-current="page"' : ''}>${nomOnglet(k)}</button>`).join('')}</nav>` : ''; };

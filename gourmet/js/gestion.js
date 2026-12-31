@@ -29,7 +29,8 @@
   const CATS = { achats: 'Achats matières', salaires: 'Salaires nets', charges: 'Charges sociales', loyer: 'Loyer', energie: 'Énergie, eau', emballages: 'Emballages', marketing: 'Marketing', banque: 'Banque, terminaux', assurance: 'Assurance', entretien: 'Entretien, réparations', impots: 'Impôts et taxes', autre: 'Autre' };
   const ETAPES = [['recue', 'Reçue'], ['entretien', 'Entretien'], ['essai', 'Essai'], ['offre', 'Offre'], ['embauche', 'Embauché'], ['refus', 'Refusé']];
   const moisDefaut = () => +auj().slice(8) < 10 ? mois(plus(auj().slice(0, 8) + '01', -1)) : mois(auj());
-  const lireShop = () => { try { return localStorage.getItem('mb-g-shop') || 'deux'; } catch { return 'deux'; } };
+  const UNE = () => !!window.MB_RESTO && Object.keys(window.MB_BTQ || {}).filter(k => k !== 'antibes').length < 2; /* a restaurant with one shop: no « both shops » */
+  const lireShop = () => { if (UNE()) return 'sophia'; try { return localStorage.getItem('mb-g-shop') || 'deux'; } catch { return 'deux'; } };
   const G = { d: null, demo: false, ventes: null, prod: {}, sem: lundi(auj()), moisC: moisDefaut(), shop: lireShop(), ajout: {}, retire: {} };
   /* one colour per employee in the planning (owner, 3 Dec 2026): chosen in Salariés, else a fixed colour from this palette */
   const PAL = ['#2e7d32', '#1565c0', '#c62828', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457', '#5d4037', '#827717', '#283593'];
@@ -660,7 +661,7 @@
       <tfoot><tr><th>Semaine${passe.length < 7 ? ` (${passe.length} j)` : ''}</th>${cols.map((b, k) => `<th>${eur(passe.reduce((t, r) => t + r.ca[k], 0))}</th>`).join('')}${vue === 'deux' ? `<th>${eur(som('ca'))}</th>` : ''}<th>${eur(som('achats'))}</th><th>${eur(som('salaires'))}</th><th>${eur(som('autres'))}</th><th class="${som('res') >= 0 ? 'up' : 'down'}">${eur(som('res'))}</th></tr></tfoot></table></div></div>`; };
   const tableauDeBord = () => { const p = G.dbP = G.dbP || 'mois', vue = G.dbB = G.dbB || 'deux', cur = bornesDb(p, false), pre = bornesDb(p, true), cols = vue === 'deux' ? ['sophia', 'antibes', 'deux'] : [vue];
     const nomB = b => b === 'deux' ? 'Les deux boutiques' : SHOPS[b], fl = (a, b, inv) => { if (!b) return ''; const v = Math.round((a / b - 1) * 100), bon = inv ? v <= 0 : v >= 0; return `<small class="${bon ? 'up' : 'down'}">${v > 0 ? '+' : ''}${v} %</small>`; };
-    const cartes = cols.map(b => { const x = chiffresDb(cur.de, cur.fin, b), y = chiffresDb(pre.de, pre.fin, b), w = pourquoi(x, y), r = v => x.ca ? pc(v / x.ca) : '–';
+    const cartes = (UNE() ? ['sophia'] : cols).map(b => { const x = chiffresDb(cur.de, cur.fin, b), y = chiffresDb(pre.de, pre.fin, b), w = pourquoi(x, y), r = v => x.ca ? pc(v / x.ca) : '–';
       return `<article class="db-b${x.res < 0 ? ' db-perte' : ''}"><h3>${nomB(b)}</h3><p class="db-res"><span>${x.res >= 0 ? 'Bénéfice' : 'Perte'}</span><b>${eur(x.res)}</b>${x.ca ? `<small>marge ${pc(x.res / x.ca)}</small>` : ''}</p>
         <div class="jg-r">${jauge('Food cost', x.ca ? x.achats / x.ca : NaN, 0.32, 'max', 0.6)}${jauge('Masse salariale', x.ca ? x.salaires / x.ca : NaN, 0.35, 'max', 0.7)}${jauge('Marge', x.ca ? x.res / x.ca : NaN, 0.10, 'min', 0.4)}</div>
         <table class="db-t"><tbody><tr><td>Chiffre d’affaires HT</td><td>${eur(x.ca)} ${fl(x.ca, y.ca)}</td></tr><tr><td>Achats matières</td><td>${eur(x.achats)} <small>${r(x.achats)}</small></td></tr><tr><td>Masse salariale${x.salEstime ? ' <small>(planning)</small>' : ''}</td><td>${eur(x.salaires)} <small>${r(x.salaires)}</small></td></tr><tr><td>Autres frais</td><td>${eur(x.autres)} <small>${r(x.autres)}</small></td></tr></tbody></table>
@@ -2001,7 +2002,7 @@
   const SNIPPET_WP = '<!-- MamaBoon : bouton vers la boutique en ligne (WPCode, pied de page) — campagne Sophia : https://commande.mamaboon.fr/business.html -->\n<a href="https://commande.mamaboon.fr/" style="position:fixed;right:16px;bottom:16px;z-index:99999;background:#0b3d20;color:#ffd33d;padding:14px 22px;border-radius:999px;font:700 16px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)">Commander en ligne</a>';
   /* ── calendar (owner, 20 Dec 2026): holidays, school holidays zone B, events per location, and the week's sales pattern.
      Data from the server (calendrier.mjs): each item says its source and when it was checked; « à confirmer » when not yet published ── */
-  const CAL_LIEUX = { '': 'Tous les lieux', antibes: 'Antibes', cannes: 'Cannes', nice: 'Nice', sophia: 'Sophia Antipolis' }, CAL_TYPES = { '': 'Tous les types', ferie: 'Jours fériés', ecole: 'Vacances scolaires', culture: 'Culture', sport: 'Sport', affaires: 'Affaires et congrès', nautisme: 'Yachts et nautisme', autre: 'Autre' };
+  const CAL_LIEUX = window.MB_RESTO ? { '': 'Tous les lieux', sophia: window.MB_RESTO.ville || window.MB_RESTO.nom } : { '': 'Tous les lieux', antibes: 'Antibes', cannes: 'Cannes', nice: 'Nice', sophia: 'Sophia Antipolis' }, CAL_TYPES = { '': 'Tous les types', ferie: 'Jours fériés', ecole: 'Vacances scolaires', culture: 'Culture', sport: 'Sport', affaires: 'Affaires et congrès', nautisme: 'Yachts et nautisme', autre: 'Autre' };
   const CAL_ICO = { ferie: '🇫🇷', ecole: '🎒', culture: '🎭', sport: '🏅', affaires: '💼', nautisme: '⛵', autre: '📌' };
   const calendrierCarte = () => `<section class="carte" id="b-cal"><h2>📅 Calendrier : fêtes, vacances et événements</h2><p class="aide">Ce qui peut changer la fréquentation de chaque boutique. Jours fériés calculés, vacances scolaires zone B lues chaque jour sur data.education.gouv.fr, événements vérifiés sur le site de l’organisateur (lien et date de vérification sur chaque ligne).</p>
     <div class="r" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Lieu <select id="cal-l">${Object.entries(CAL_LIEUX).map(([k, v]) => `<option value="${k}"${(G.calL || '') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -2024,10 +2025,11 @@
     const sem = J.slice(0, 5).reduce((t, x) => t + x, 0), we = J[5] + J[6], hs = [...Array(16)].map((_, i) => i + 7);
     $('#cal-v').innerHTML = V.length ? `<p>Semaine (lun–ven) : <b>${eur(sem)}</b> · Week-end : <b>${eur(we)}</b> · ${V.length} lignes de vente${G.demo ? ' (démo)' : ''}</p>${barre(['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'], J)}${barre(hs.map(h => h + 'h'), hs.map(h => H[h]))}` : '<p class="aide">Pas encore de ventes sur 8 semaines.</p>';
     dessiner(); };
+  const CHANTIERS_ICI = () => window.MB_RESTO ? CHANTIERS.filter(([id]) => ['paiement', 'livraison'].includes(id)) : CHANTIERS; /* the WordPress and domain projects are MamaBoon's */
   const chantiersCarte = () => { if (!estAdmin()) return ''; const S = Object.fromEntries((G.d.chantiers || []).map(c => [c.id, c])), ET = { afaire: 'À faire', encours: 'En cours', fait: 'Fait' };
-    const reste = CHANTIERS.filter(([id]) => (S[id]?.etat || 'afaire') !== 'fait').length;
+    const reste = CHANTIERS_ICI().filter(([id]) => (S[id]?.etat || 'afaire') !== 'fait').length;
     return `<section class="carte" id="b-chantiers"><h2>🚧 Chantiers (${reste} à terminer)</h2><p class="aide">Les grands chantiers de MamaBoon, étape par étape. Changez l’état et ajoutez une note : tout s’enregistre.</p>
-      <ol class="b-chantiers">${CHANTIERS.map(([id, ic, t, et]) => { const c = S[id] || {}, e = c.etat || 'afaire';
+      <ol class="b-chantiers">${CHANTIERS_ICI().map(([id, ic, t, et]) => { const c = S[id] || {}, e = c.etat || 'afaire';
         return `<li class="b-ch b-ch-${e}" data-ch="${id}"><div class="b-ch-tete"><h3><span aria-hidden="true">${ic}</span> ${t}</h3><select data-ch-etat="${id}" aria-label="État : ${t}">${Object.entries(ET).map(([k, v]) => `<option value="${k}"${k === e ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
           <ol class="b-ch-etapes">${et.map(s => `<li>${s}</li>`).join('')}</ol>${id === 'wordpress' ? `<details class="b-ch-snip"><summary>Snippet à coller dans WordPress</summary><pre>${esc(SNIPPET_WP)}</pre><button type="button" class="btn" data-ch-copier>Copier le snippet</button></details>` : ''}
           <label class="b-ch-note">Note <input data-ch-note="${id}" maxlength="400" value="${esc(c.note || '')}" placeholder="Qui, quand, où on en est"></label>${c.maj ? `<small>Mis à jour le ${fr(c.maj)}</small>` : ''}</li>`; }).join('')}</ol></section>`; };

@@ -4,12 +4,13 @@
    where they already were (s.v2.boutiques[shop]). Without a saved setting everything works as before.
    A hidden shop takes no online order; its counter and kitchen apps keep working. */
 import { feries } from './calendrier.mjs';
-export const NOM = 'MamaBoon', LOGO = '/assets/logo-mamaboon.png';
-export const DEPART = { antibes: { jours: [2, 3, 4, 5, 6], heures: [['11:30', '15:30'], ['17:30', '21:00']] }, sophia: { jours: [1, 2, 3, 4, 5], heures: [['09:00', '17:00']] } };
+export const NOM = process.env.MB_NOM || 'MamaBoon', LOGO = process.env.MB_LOGO || '/assets/logo-mamaboon.png'; /* MB_NOM, MB_LOGO: another restaurant's BoonOS (resto.mjs) */
+const SEUL = !!process.env.MB_NOM; /* another restaurant (resto.mjs) starts with one shop, inner name « sophia »; a second one is added in the back office */
+export const DEPART = { ...(SEUL ? {} : { antibes: { jours: [2, 3, 4, 5, 6], heures: [['11:30', '15:30'], ['17:30', '21:00']] } }), sophia: { jours: [1, 2, 3, 4, 5], heures: [['09:00', '17:00']] } };
 /* shops added in the back office (Jeff, 25 Dec 2026: « add a new shop »): s.boutiques[id] = { nom, adresse, tel, point: [lon, lat] | null, lettre }.
    DEPART, HEURES, JOURS and BOUTIQUES are shared objects: an added shop is put in them each time the settings are read, so every module that lists
    the shops knows it. For Sophia and Antibes the same entry only changes the address and the phone. */
-export const OFFICIELLES = ['antibes', 'sophia'], COORD = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; /* [lon, lat], French national address base */
+export const OFFICIELLES = SEUL ? ['sophia'] : ['antibes', 'sophia'], COORD = { antibes: [7.125497, 43.580156], sophia: [7.039946, 43.621395] }; /* [lon, lat], French national address base */
 const ORIGINE = {}, COORD0 = structuredClone(COORD), LETTRES = 'BCDFGHJKLMNPQRTUVWXYZ', RESERVES = ['deux', 'site', 'test', 'essai', 'toutes', 'tous', 'autre', 'null', 'undefined', 'constructor', 'prototype'];
 import { lettreDe } from './codes.mjs'; export { lettreDe }; /* prefixes of the shops: admin › Apps (owner, 30 Dec 2026) */
 const IDF = ['jour-an', 'paques', 'travail', 'victoire', 'ascension', 'pentecote', 'nationale', 'assomption', 'toussaint', 'armistice', 'noel'];

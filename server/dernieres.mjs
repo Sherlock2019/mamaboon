@@ -4,7 +4,7 @@
    Real orders leave the server without anything about the customer: dish, shop, date and time (« just ordered » only within the hour). */
 const MAX = 12, HEURES_MAX = 24 /* always live: today or the last 24 hours (owner, 27 Dec 2026) */, HEURE = 36e5;
 /* the shops that exist (owner, 27 Dec 2026: « only Antibes or Sophia Antipolis, Cannes does not exist yet »): add a new one here when it opens */
-const OUVERTES = ['antibes', 'sophia'];
+const OUVERTES = process.env.MB_NOM ? ['sophia'] : ['antibes', 'sophia'];
 export const reel = s => s.dernieres?.reel === true, montre = s => s.dernieres?.montre !== false, style = s => s.dernieres?.style === 'carte' ? 'carte' : 'ticket';
 const jour = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 /* a real order: not a test, not cancelled nor refunded, paid, or placed to be paid at the shop or on invoice */

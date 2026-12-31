@@ -1,0 +1,18 @@
+/* Another restaurant's BoonOS (server/resto.mjs): the pages were written for MamaBoon. window.MB_RESTO = { nom, phrase, ville } comes from js/resto-ici.js, written when the
+   restaurant is made; MamaBoon's own site never loads this file. It puts the restaurant's name and promise in place of MamaBoon's, also in what is drawn later, and takes out
+   what is true for MamaBoon only: its awards and Google reviews, partners, cruise menu, market, story, jobs, franchise, social pages, and the Factory in the back office. */
+(() => {
+  const I = window.MB_RESTO; if (!I?.nom) return; document.documentElement.classList.add('resto', 'resto-une');
+  const TXT = [[/MamaBoon Traiteur est ouvert, MamaBoon Market ouvre en février 2027\.|MamaBoon Traiteur is open[^.]*2027\./g, ''], [/\bMamaBoon Traiteur\b/g, I.nom], [/\bSAS MamaBoon\b/g, I.nom], [/\b(?:new-)?Mama\s?Boon\b/gi, I.nom], [/Le Meilleur du Vietnam et de la France\s+dans votre assiette\.?|The best of Vietnam and France on your plate\.?/g, I.phrase || ''], [/Le goût du Vietnam, avec les saveurs des produits locaux\.|The taste of Vietnam, with the flavours of local produce\./g, '']];
+  const dire = s => TXT.reduce((t, [a, b]) => t.replace(a, () => b), s), touche = s => TXT.some(([a]) => s.search(a) >= 0), ATT = ['alt', 'title', 'aria-label', 'placeholder', 'content'];
+  const PAGES = ['croisiere', 'culture', 'franchise', 'market', 'epicerie', 'recettes', 'rejoindre', 'inscription', 'credits-photos', 'produit', 'business', 'tickets', 'admin.solution', 'admin.usine', 'admin.architecture', 'admin.bascule', 'admin.franchise'];
+  const HORS = [...PAGES.map(p => `a[href^="${p}.html"],a[href^="/${p}.html"]`), 'a[href*="instagram.com/mamaboon"],a[href*="facebook.com/MamaBoon"],a[href^="https://mamaboon.fr"]', 'img[src*="gault-millau"],img[src*="google-avis"],.v2-badges img.tr', '.deliv-ent,.uber-ent,.cyclo-ent,.v2-gm,.v3-note,.iv-photo,.avis-market,.recherche', '#tickets,.v2-tk,.tc-ent,.tc-tr,.tc-eq,[data-pour="antibes"],.onglets a[href*="#tickets"],.onglets a[href*="#calc-equipe"]'].join(',');
+  /* a link alone in its list line goes with the line */
+  const oter = n => { const p = n.parentElement; n.remove(); if (p && /^(LI|H2)$/.test(p.tagName) && !p.textContent.trim() && !p.querySelector('img,svg,input,button')) p.remove(); };
+  const noeud = n => { if (n.nodeType === 3) { if (touche(n.data) && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode?.nodeName)) n.data = dire(n.data); return; } if (n.nodeType !== 1) return;
+    if (n.matches(HORS)) return oter(n); n.querySelectorAll(HORS).forEach(x => x.isConnected && oter(x));
+    (function lire(e) { for (const a of ATT) { const v = e.getAttribute(a); if (v && touche(v)) e.setAttribute(a, dire(v)); } for (const c of e.childNodes) c.nodeType === 1 ? lire(c) : c.nodeType === 3 && noeud(c); })(n); };
+  new MutationObserver(l => { for (const m of l) if (m.type === 'childList') m.addedNodes.forEach(n => n.isConnected && noeud(n)); else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); if (v && touche(v)) m.target.setAttribute(m.attributeName, dire(v)); } else noeud(m.target); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATT });
+  noeud(document.documentElement);
+  const st = document.createElement('style'); st.textContent = '.resto .pied-grille>div:not(:has(a,button,img)),.resto .conf-pied,.resto-une [data-shop],.resto-une [data-db-b],.resto-une [data-cl-b],.resto-une #g-transfert{display:none!important}.resto #pied .logo img,.resto #pied img{max-width:100%;height:auto}@media(max-width:700px){.resto .pied-grille{grid-template-columns:1fr!important}}'; document.head.append(st);
+})();

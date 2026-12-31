@@ -5,7 +5,8 @@
    - events: a list checked on the organisers' or the Palais des Festivals' pages (date of the check and link kept), plus the ones the
      owner adds in Boon Brain. Dates not yet published are marked « à confirmer », never guessed. */
 import fs from 'node:fs'; import path from 'node:path';
-export const LIEUX = { antibes: 'Antibes', cannes: 'Cannes', nice: 'Nice', sophia: 'Sophia Antipolis' };
+const AUTRE = !!process.env.MB_NOM; /* another restaurant's BoonOS (resto.mjs): its own town, none of MamaBoon's local events; school holidays only where zone Nice applies */
+export const LIEUX = AUTRE ? { sophia: process.env.MB_VILLE || process.env.MB_NOM } : { antibes: 'Antibes', cannes: 'Cannes', nice: 'Nice', sophia: 'Sophia Antipolis' };
 export const TYPES = { ferie: 'Jour férié', ecole: 'Vacances scolaires', culture: 'Culture', sport: 'Sport', affaires: 'Affaires et congrès', nautisme: 'Yachts et nautisme', autre: 'Autre' };
 const J = /^\d{4}-\d{2}-\d{2}$/;
 const plus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -56,7 +57,7 @@ export function creerCalendrier({ DATA, reglages, sauver, Err, fetch: f = global
   const FE = path.join(DATA, 'calendrier-ecoles.json');
   const ecoles = () => { try { return JSON.parse(fs.readFileSync(FE, 'utf8')); } catch { return { le: '', periodes: [] }; } };
   let erreur = '';
-  async function lireEcoles() {
+  async function lireEcoles() { if (AUTRE && process.env.MB_ECOLES !== '1') return;
     try { const u = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records?where=' + encodeURIComponent(`location="Nice" and end_date>="${new Date(maintenant() - 30 * 864e5).toISOString().slice(0, 10)}"`) + '&order_by=start_date&limit=40&select=description,start_date,end_date,population';
       const r = await f(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status); const d = await r.json();
       /* dates are the evening before (UTC): a holiday starts the day after start_date, and pupils are back on end_date */
@@ -68,7 +69,7 @@ export function creerCalendrier({ DATA, reglages, sauver, Err, fetch: f = global
   const ajoutes = () => (reglages().calendrier || []).filter(e => e && J.test(e.debut || ''));
   function liste({ de, a, lieu = '', type = '' } = {}) {
     const E = ecoles(), an = +de.slice(0, 4), tout = [...feries(an), ...feries(an + 1), ...feries(an + 2), ...(E.periodes || []).map(p => ({ id: 'ecole-' + p.debut, titre: p.titre + ' (zone B)', lieu: 'tous', type: 'ecole', debut: p.debut, fin: p.fin, source: E.source, verifie: (E.le || '').slice(0, 10) })),
-      ...EVENEMENTS, ...ajoutes().map(e => ({ ...e, ajoute: true }))];
+      ...(AUTRE ? [] : EVENEMENTS), ...ajoutes().map(e => ({ ...e, ajoute: true }))];
     return tout.filter(e => (e.fin || e.debut) >= de && e.debut <= a && (!lieu || e.lieu === 'tous' || e.lieu === lieu) && (!type || e.type === type)).sort((x, y) => x.debut.localeCompare(y.debut) || x.titre.localeCompare(y.titre));
   }
   const etat = () => ({ ecoles: { le: ecoles().le, erreur }, lieux: LIEUX, types: TYPES });

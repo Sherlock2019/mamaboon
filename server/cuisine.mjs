@@ -36,7 +36,7 @@ export function creerCuisine(C) {
   const DM = path.join(DATA, 'mails'); fs.mkdirSync(DM, { recursive: true, mode: 0o700 });
   const fM = id => path.join(DM, id + '.json'), lireM = id => { try { return JSON.parse(fs.readFileSync(fM(id), 'utf8')); } catch { return {}; } };
   const euros = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }).replace(/[\u00a0\u202f]/g, ' ');
-  const mailBoutique = (s, b) => s.cuisine?.mails?.[b] || 'contact@mamaboon.fr';
+  const mailBoutique = (s, b) => s.cuisine?.mails?.[b] || process.env.MB_MAIL_BOUTIQUE || (process.env.MB_NOM ? '' : 'contact@mamaboon.fr') /* another restaurant (resto.mjs): never MamaBoon's mailbox */;
   const QR = creerQR({ lireCmd, ecrireCmd, toutes, journal, reglages, F, configure, modeTest, STOCK, Err, BASE, retour, egal, euros, mailBoutique });
   const livree = o => !!o.mode && o.mode !== 'retrait' || !!o.coursier;
   const jour = (o, l) => new Date(o.date + 'T12:00:00Z').toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -94,7 +94,7 @@ export function creerCuisine(C) {
     try {
       const o = lireCmd(id), M = lireM(id), type = du(o, M); if (!type) return; M.envoyes ||= {};
       const k = type === 'confirme' && o.coursier ? type + ':' + o.total : type, s = reglages();
-      for (const [qui, a, msg, rep] of [['client', o.client.email, mailClient, mailBoutique(s, o.boutique)], ['boutique', mailBoutique(s, o.boutique), mailShop, o.client.email]]) {
+      for (const [qui, a, msg, rep] of [['client', o.client.email, mailClient, mailBoutique(s, o.boutique)], ['boutique', mailBoutique(s, o.boutique), mailShop, o.client.email]].filter(x => x[1])) {
         if (M.envoyes[k + '>' + qui] || !a || (qui === 'boutique' && o.pos) || (qui === 'client' && type === 'annule' && o.annulation?.prevenir === false)) continue;
         try { const x = msg(o, type); await envoyerCourriel(a, x.sujet, x.corps, rep); M.envoyes[k + '>' + qui] = new Date().toISOString(); if (M.erreurs) delete M.erreurs[qui]; }
         catch (e) { rate = e; (M.erreurs ||= {})[qui] = { le: new Date().toISOString(), type, texte: String(e.message).slice(0, 120) }; console.error(id, 'e-mail', qui, e.message); }

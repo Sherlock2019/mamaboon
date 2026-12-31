@@ -1110,6 +1110,7 @@ async function route(req, res, u) {
       if (f === 'anthropic') { const r2 = await appelIA(s, f, '/v1/messages', { model: mod, max_tokens: 1500, system: AISIGHT_SYS, messages: [{ role: 'user', content: q }] }); t = (r2.content || []).filter(x => x?.type === 'text').map(x => x.text).join('\n'); }
       else { const r2 = await appelIA(s, f, '/v1/chat/completions', { model: mod, messages: [{ role: 'system', content: AISIGHT_SYS }, { role: 'user', content: q }] }); t = r2.choices?.[0]?.message?.content || ''; }
       return envoyer({ texte: String(t).slice(0, 8000) || 'Pas de réponse.' }); }
+    if (env.MB_NOM && p.startsWith('/api/admin/solution')) throw new Err(404, 'Page introuvable.'); /* the Factory belongs to MamaBoon, not to the restaurants it makes */
     if (p === '/api/admin/solution') return envoyer(m === 'POST' ? SOLUTION.agir(await lireJson(req), moi) : SOLUTION.etat());
     if (m === 'GET' && p === '/api/admin/solution/site') { const f = u.searchParams.get('fichier') === '1', x = SOLUTION.site(u.searchParams.get('id') || '', f);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(f ? { 'content-disposition': `attachment; filename="${x.nom}"` } : {}), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' }); return res.end(x.html); }

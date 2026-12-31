@@ -75,7 +75,7 @@ const ID_AVIS = {
 };
 const LIEN_AVIS = Object.fromEntries(CITATIONS.filter(c => ID_AVIS[c.nom]).map(c => [c.texte, `https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1s${ID_AVIS[c.nom]}!2m1!1s0x12cdd5a7fdd295ef:0xc86a3caa83b3a35c!3m1!1s2`]));
 const BTQ = b => ({
-  retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: CITATIONS,
+  retrait: true, payRetrait: true, carte: false, prep: 30, cmdMax: 6, repasMax: 40, fermetures: [], indispo: [], note: null, avis: null, citations: process.env.MB_NOM ? [] : CITATIONS /* these customers wrote about MamaBoon: never shown for another restaurant (resto.mjs) */,
   livraison: { approuve: false, suspendu: false, prep: 60, gratuitDes: null, codes: [], jours: b === 'antibes' ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5], de: '11:30', a: '14:00', zones: structuredClone(ZONES_EX), livreurs: { maison: true, uber: false, deliveroo: false, cyclo: false }, entreprise: { actif: true, min: 100, frais: 0, km: 8, delaiH: 24 } }
 });
 const DEF = () => ({ vedettes: ['boons-1', 'coms-0', 'banhmi-2', 'entrees-1'], entreprises: [], boutiques: Object.fromEntries(Object.keys(DEPART).map(b => [b, BTQ(b)])) });

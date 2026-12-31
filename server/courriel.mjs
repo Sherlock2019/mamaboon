@@ -24,6 +24,7 @@ function message(a, sujet, texte, repondre, html) {
 
 /** Sends one e-mail: plain text, plus an HTML version when given. Resolves when the server accepted it. */
 export async function envoyerCourriel(a, sujet, texte, repondre = '', html = '') {
+  if (env.MB_NOM) [sujet, texte, html] = [sujet, texte, html].map(x => String(x || '').replace(/MamaBoon/g, () => marque())); /* another restaurant's BoonOS (resto.mjs) */
   if (!/^[^\s<>@]+@[^\s<>@]+$/.test(a)) throw new Error('adresse invalide');
   const msg = message(a, sujet, texte, repondre, html);
   if (env.MB_MAIL_DIR) { fs.writeFileSync(path.join(env.MB_MAIL_DIR, `${Date.now()}-${crypto.randomBytes(3).toString('hex')}.eml`), msg); return; }
