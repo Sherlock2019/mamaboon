@@ -42,12 +42,15 @@ export function creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chif
 
   const vue = s => { const i = lire(s); return { nom: i.nom || '', relie: !!(i.id && i.jeton), actif: !!i.actif, legende: i.legende || LEGENDE, erreur: i.erreur || '', jusquau: i.le ? new Date(Date.parse(i.le) + 60 * JOUR).toISOString() : '', bornes: (i.bornes || []).map(({ boutique, le }) => ({ boutique, le })), publies: (i.publies || []).slice(0, 5), total: (i.publies || []).length }; };
   async function admin(req, m, envoyer) {
-    if (m === 'GET') return envoyer(vue(reglages())); const b = await lireJson(req, 6000);
+    if (m === 'GET') return envoyer(vue(reglages())); return envoyer(await faire(await lireJson(req, 6000)));
+  }
+  /* also from the admin page of the kiosk (server/cuisine.mjs), where an administrator gives the password again */
+  async function faire(b) {
     if (b.action === 'relier') { const t = String(b.jeton || '').trim(); if (!/^[\w.-]{40,900}$/.test(t)) throw new Err(400, 'Jeton illisible : recopiez-le en entier, sans espace.'); let c; try { c = await compte(t); } catch (e) { throw new Err(400, e.detail || e.message); } poser({ ...c, jeton: chiffrer(t), le: new Date().toISOString(), erreur: '' }); }
     else if (b.action === 'essai') { const s = reglages(); if (!jeton(s)) throw new Err(400, 'Reliez d’abord le compte.'); try { await compte(jeton(s)); poser({ erreur: '' }); } catch (e) { poser({ erreur: e.detail || e.message }); } }
     else if (b.action === 'regler') { const o = {}; if (typeof b.actif === 'boolean') { if (b.actif && !lire(reglages()).id) throw new Err(400, 'Reliez d’abord le compte.'); o.actif = b.actif; } if (b.legende !== undefined) { const l = String(b.legende).trim(); if (!l || l.length > 1000) throw new Err(400, 'Texte de 1 à 1000 caractères.'); o.legende = l; } poser(o); }
     else if (b.action === 'delier') poser({ id: '', nom: '', jeton: '', le: '', actif: false, erreur: '' }); else if (b.action === 'bornes') poser({ bornes: [] }); else throw new Err(400, 'Action inconnue.');
-    return envoyer(vue(reglages()));
+    return vue(reglages());
   }
 
   async function route(req, u, s, ip, envoyer, res) {
@@ -64,5 +67,5 @@ export function creerInstagram({ Err, DATA, BASE, SECURE, reglages, sauver, chif
     if (m === 'GET' && (r = p.match(/^\/api\/borne\/selfie\/([0-9a-f]{24})$/))) { const t = travaux.get(r[1]); if (!t) throw new Err(404, 'Introuvable'); return envoyer(t); }
     throw new Err(404, 'Introuvable');
   }
-  return { route, admin, renouveler, concerne: p => /^\/api\/(selfies\/|borne\/(instagram|selfie))/.test(p) };
+  return { route, admin, faire, vue: () => vue(reglages()), renouveler, concerne: p => /^\/api\/(selfies\/|borne\/(instagram|selfie))/.test(p) };
 }

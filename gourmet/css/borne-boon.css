@@ -55,3 +55,13 @@ html[data-look=boon] .v2-bas{background:var(--bo-v);color:#fff}html[data-look=bo
 @media(max-width:699px){html[data-look=boon] .bo-nom{display:none}html[data-look=boon] .v2-barre .v2-logo img{height:42px}html[data-look=boon] #la-carte .tc-tete{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:18px;gap:10px}html[data-look=boon] .bo-tirages{display:none}html[data-borne] .bo-appareil .bo-cam{height:124px}.bo-sous{font-size:15px}.bo-prendre{min-height:50px;padding:0 16px;gap:8px;font-size:16px}html[data-look=boon] .bo-titre h3{font-size:30px}
   html[data-look=boon] #la-carte .v2-cats{margin:0 -12px;padding:8px 12px}html[data-look=boon] #la-carte .v2-cats a{flex:0 0 auto}html[data-look=boon] .v2-barre .v2-lang summary{min-height:48px;padding:0 10px}html[data-look=boon] .v2-barre .v2-pan{height:50px}}
 /* 1000 to 1079 px: the whole row of categories fits, without its pictures */@media(min-width:1000px) and (max-width:1079px){html[data-look=boon] #la-carte .v2-cats a{padding:4px 16px}html[data-look=boon] #la-carte .v2-cats a :is(img,i){display:none}}
+
+/* dark green bar at the top, as in the three-column look (owner, 31 Dec 2026: « dark green banner ») */
+html[data-look=boon] .v2-tete{background:var(--bo-v);border-bottom:0}html[data-look=boon] .v2-barre .v2-logo{padding:3px 16px 3px 8px;border-radius:16px;background:#fcefd0}html[data-look=boon] .v2-barre .v2-logo img{height:50px}.bo-nom{font-size:28px}
+html[data-look=boon] .v2-barre .v2-btq{background:#f7c934;color:var(--bo-f)}html[data-look=boon] .v2-barre .v2-btq select{color:var(--bo-f)}html[data-look=boon] :is(.v2-inst-borne,.v2-imp-borne){border-color:#ffffff73;background:transparent;color:#fff}
+html[data-look=boon] .v2-barre .v2-lang>summary{border-color:#ffffff73;background:transparent;color:#fff}html[data-look=boon] .v2-lang>summary .globe{color:#fff}html[data-look=boon] .v2-barre .v2-pan{background:var(--bo-l)!important;color:var(--bo-f)!important}html[data-look=boon] .v2-barre .v2-pan b{background:var(--bo-v);color:#fff}
+@media(max-width:699px){html[data-look=boon] .v2-barre .v2-logo{padding:3px 6px}}
+
+/* « Prendre un selfie » (owner, 31 Dec 2026: red and white like a classic camera badge): red, white handwriting; our own words, no camera maker's logo */
+@font-face{font-family:"Yellowtail";src:url(../assets/polices/yellowtail.woff2) format("woff2");font-display:swap}
+html[data-borne] .bo-prendre,html[data-borne] .bo-souris .bo-prendre{background:#e20612;color:#fff;box-shadow:0 6px 16px rgba(150,0,8,.32)}.bo-prendre span{padding-bottom:3px;border-bottom:2.5px solid #fff;border-radius:0 0 60% 40%/0 0 7px 3px;font:400 1.62em/1 "Yellowtail","Segoe Script",cursive;letter-spacing:.01em}.bo-prendre:focus-visible{outline:4px solid var(--bo-v);outline-offset:3px}
