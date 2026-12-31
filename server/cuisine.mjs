@@ -22,7 +22,7 @@ export const RAISONS = {
   client: ['Demande du client', 'vous nous l’avez demandé', 'you asked us to cancel it'],
   absent: ['Client absent', 'la commande n’a pas été retirée', 'the order was not collected'],
 };
-const hote = (n, page) => base => /^https:\/\/new-mamaboon\./.test(base) ? base.replace('://new-mamaboon.', `://new-mamaboon-${n}.`) + '/admin.html' : base + page;
+const hote = (n, page) => base => process.env.MB_NOM ? base + page : /^https:\/\/new-mamaboon\./.test(base) ? base.replace('://new-mamaboon.', `://new-mamaboon-${n}.`) + '/admin.html' : base + page;
 export const adresseCuisine = hote('kitchenapp-v3', '/cuisine.html'), adresseCaisse = hote('pos', '/caisse.html');
 const MOYENS = { especes: 'espèces', carte: 'carte', ticket: 'Ticket Restaurant' }, LIBELLES = { ...MOYENS, qr: 'paiement QR', facture: 'facture de l’entreprise', partenaire: 'chez le partenaire' }; /* LIBELLES = names to show; MOYENS = what a cashier can say was received */
 /* the counter shows V3's menu (owner, 19 Dec 2026): same sections, same order, same dishes. Keep in step with SECS in gourmet/js/v2.js */

@@ -8,7 +8,7 @@
 (() => {
   let invite = null;
   addEventListener('beforeinstallprompt', e => { invite = e; document.querySelector('#mb-inst-d [data-direct]')?.removeAttribute('hidden'); });
-  const retrait = /retrait/.test(location.pathname), FICHIER = `/applis/MamaBoon-${retrait ? 'Retrait' : 'Borne'}.apk`, android = () => /Android/.test(navigator.userAgent);
+  const retrait = /retrait/.test(location.pathname), FICHIER = `/applis/MamaBoon-${retrait ? 'Retrait' : 'Borne'}.apk`, android = () => !window.MB_RESTO /* the Android files are MamaBoon's: another restaurant installs from the browser */ && /Android/.test(navigator.userAgent);
   const installee = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || /; wv\)/.test(navigator.userAgent); /* wv: our Android app */
   const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const samsung = () => /SamsungBrowser/i.test(navigator.userAgent);

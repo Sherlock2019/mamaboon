@@ -5,6 +5,7 @@
    can stop at any step; `avancement` says what is really done. The web address, publishing for customers and the paid subscription are not built: they are written down, never counted as done.
    What this is NOT: a separate BoonOS per restaurant. That needs one data folder and one server process each (the server already reads its folder from MB_DATA). */
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
+import { deposer, BASES, VUES } from './resto.mjs';
 
 const SANS = '"Trebuchet MS","Segoe UI",system-ui,sans-serif', SERIF = 'Georgia,"Times New Roman",serif', AFFICHE = 'Impact,"Arial Narrow Bold","Haettenschweiler",sans-serif', ROND = '"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif', FIN = '"Gill Sans","Gill Sans MT",Calibri,system-ui,sans-serif';
 /* drawings: 200 x 160, currentColor = main colour, var(--a) = accent, var(--c) = light */
@@ -56,6 +57,7 @@ export function avancement(r) {
 }
 const ETATS = ['demo', 'contact', 'essai', 'signe', 'perdu'], HEX = /^#[0-9a-f]{6}$/i, esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; }, contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }, sur = h => contraste(h, '#ffffff') >= contraste(h, '#14110d') ? '#ffffff' : '#14110d';
+export { contraste };
 
 /** A pasted menu: a line that ends with a price is a dish; a line without one is a heading, or the description of the dish above when it starts with a small letter. */
 export function lireMenu(texte) {
@@ -96,10 +98,26 @@ ${ordre.map(k => B[k]).join('\n')}
 ${js ? `<script>${js.replace(/<\/script/gi, '<\\/script')}</script>` : '<script src="/js/resto-demo.js"></script>'}</body></html>`;
 }
 
-export function creerSolution({ Err, DATA, ecrire, limite, JS, PHOTOS = path.join(DATA, 'photos') }) {
+const plat = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe');
+/* names that are already an address of MamaBoon, or could be taken for one */
+const PRIS = ['www', 'admin', 'api', 'app', 'apps', 'boonos', 'boon', 'mamaboon', 'pos', 'caisse', 'kiosk', 'borne', 'kitchen', 'cuisine', 'kitchenapp', 'pickup', 'retrait', 'team', 'tickets', 'mini', 'mail', 'essai', 'test', 'toutes', 'etat'], NOM_WEB = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const lettres = (s, n = 40) => plat(s).replace(/[^a-z0-9]+/g, '-').slice(0, n).replace(/^-|-$/g, '');
+export function creerSolution({ Err, DATA, ecrire, limite, JS, PHOTOS = path.join(DATA, 'photos'), SITE = path.join(JS, '..'), ETAT = process.env.MB_RESTOS_ETAT || '', DOMAINE = process.env.MB_RESTOS_DOMAINE || '', MINI = 300e6 }) {
+  /* a whole BoonOS for a restaurant (owner, 31 Dec 2026): this server prepares the files and asks; the root script makes the address and answers in ETAT */
+  const DR = path.join(DATA, 'restos'), possible = () => !!(ETAT && DOMAINE && fs.existsSync(ETAT));
+  const enLigne = r => { if (!r.boonos) return undefined; let e = {}; try { e = JSON.parse(fs.readFileSync(path.join(ETAT, r.boonos.nom + '.json'), 'utf8')); } catch { /* not answered yet */ } if (e.le && e.le < r.boonos.le) e = {}; return { ...r.boonos, etat: e.etat || 'demande', texte: e.texte || '', adresse: `https://${r.boonos.nom}.${DOMAINE}/` }; };
+  const nomWeb = r => r.web === 'sous' && r.domaine ? r.domaine : lettres(r.nom);
+  function creer(s, id) {
+    if (!possible()) throw new Err(409, 'Ce serveur ne crée pas encore de restaurant.'); const x = trouver(s, id), { r, m } = lire(x), nom = nomWeb(r), deja = enLigne(x); if (deja && deja.etat !== 'erreur') throw new Err(409, 'Ce restaurant a déjà son BoonOS.');
+    if (!m.plats) throw new Err(400, 'Écrivez d’abord le menu, à l’étape 4.'); if (!r.adresse || !r.ville) throw new Err(400, 'Écrivez d’abord l’adresse du restaurant, à l’étape 2.');
+    if (!NOM_WEB.test(nom) || nom.length < 3 || PRIS.includes(nom) || /^(new|website|admin)-/.test(nom) || s.restos.some(y => y.id !== id && y.boonos?.nom === nom)) throw new Err(400, 'Ce nom d’adresse est déjà pris ou réservé. Choisissez-en un autre à l’étape 7.');
+    const d = fs.statfsSync(DATA); if (d.bavail * d.bsize < MINI) throw new Err(507, 'Le serveur n’a plus assez de place pour un nouveau restaurant. Libérez de la place, puis recommencez.');
+    const AL = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', motdepasse = Array.from({ length: 12 }, () => AL[crypto.randomInt(AL.length)]).join(''); /* no letter that reads like another */ deposer(path.join(DR, 'prets', nom), SITE, PHOTOS, r, motdepasse); x.boonos = { nom, le: new Date().toISOString() }; ecrire(F, s);
+    fs.mkdirSync(path.join(DR, 'demandes'), { recursive: true }); fs.writeFileSync(path.join(DR, 'demandes', nom), x.boonos.le); return etat({ acces: { id, nom: 'admin', motdepasse } });
+  }
   const F = path.join(DATA, 'solution.json'), charger = () => { try { return { offres: {}, restos: [], ...JSON.parse(fs.readFileSync(F, 'utf8')) }; } catch (e) { if (e.code === 'ENOENT') return { offres: {}, restos: [] }; throw e; } };
   const offres = s => Object.fromEntries(Object.entries(OFFRES).map(([k, o]) => [k, { ...o, ...(s.offres[k] || {}) }]));
-  const etat = (plus = {}) => { const s = charger(); return { offres: offres(s), base: OFFRES, modeles: Object.fromEntries(Object.entries(MODELES).map(([k, m]) => [k, { nom: m.nom, cible: m.cible, fond: m.fond, principal: m.principal, accent: m.accent, encre: sur(m.principal), police: m.police, forme: m.forme, phrase: m.phrase, menu: m.menu, dessin: D[m.dessin] }])), restos: s.restos.map(r => ({ ...r, avancement: avancement(r) })), outils: OUTILS, ...plus }; };
+  const etat = (plus = {}) => { const s = charger(); return { offres: offres(s), base: OFFRES, modeles: Object.fromEntries(Object.entries(MODELES).map(([k, m]) => [k, { nom: m.nom, cible: m.cible, fond: m.fond, principal: m.principal, accent: m.accent, encre: sur(m.principal), police: m.police, forme: m.forme, phrase: m.phrase, menu: m.menu, dessin: D[m.dessin] }])), restos: s.restos.map(r => ({ ...r, avancement: avancement(r), boonos: enLigne(r), nomWeb: nomWeb(r) })), creation: { possible: possible(), domaine: DOMAINE }, bases: BASES, vues: VUES, outils: OUTILS, ...plus }; };
   const court = (v, n, nom, req) => { const t = v === undefined || v === null ? '' : v; if (typeof t !== 'string' || t.length > n) throw new Err(400, `${nom} : ${n} caractères au maximum.`); const x = t.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim(); if (req && !x) throw new Err(400, `${nom} : à remplir.`); return x; };
   function lire(b) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new Err(400, 'Restaurant incomplet.'); if (!Object.hasOwn(MODELES, b.modele || '')) throw new Err(400, 'Modèle inconnu.'); if (!Object.hasOwn(LANGUES, b.langue || 'fr')) throw new Err(400, 'Langue inconnue.'); if (!Object.hasOwn(OFFRES, b.offre || 'affaires')) throw new Err(400, 'Offre inconnue.');
@@ -109,7 +127,7 @@ export function creerSolution({ Err, DATA, ecrire, limite, JS, PHOTOS = path.joi
     const liste = (v, ok, nom) => { if (!Array.isArray(v) || v.length > ok.length || new Set(v).size !== v.length || v.some(x => !ok.includes(x))) throw new Err(400, nom + ' : choix inconnu.'); return v; };
     if (b.service !== undefined) r.service = liste(b.service, SERVICES, 'Commandes'); if (b.outils !== undefined) r.outils = liste(b.outils, Object.keys(OUTILS), 'Outils');
     if (b.blocs !== undefined) { if (!Array.isArray(b.blocs) || b.blocs.some(x => !Array.isArray(x) || x.length !== 2)) throw new Err(400, 'Sections : choix inconnu.'); const l = liste(b.blocs.map(x => x[0]), BLOCS, 'Sections'); if (l.length !== BLOCS.length) throw new Err(400, 'Sections : choix inconnu.'); r.blocs = b.blocs.map(x => [x[0], x[0] === 'carte' || x[1] ? 1 : 0]); }
-    if (b.forme) { if (!FORMES.includes(b.forme)) throw new Err(400, 'Disposition inconnue.'); r.forme = b.forme; } if (b.web) { if (!WEB.includes(b.web)) throw new Err(400, 'Adresse web : choix inconnu.'); r.web = b.web; }
+    if (b.forme) { if (!FORMES.includes(b.forme)) throw new Err(400, 'Disposition inconnue.'); r.forme = b.forme; } if (b.base) { if (!BASES.includes(b.base)) throw new Err(400, 'Modèle inconnu.'); r.base = b.base; } for (const [k, l] of Object.entries(VUES)) if (b[k]) { if (!l.includes(b[k])) throw new Err(400, 'Modèle inconnu.'); r[k] = b[k]; } if (b.web) { if (!WEB.includes(b.web)) throw new Err(400, 'Adresse web : choix inconnu.'); r.web = b.web; }
     if (r.domaine && !(r.web === 'sous' ? /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/ : /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,20}$/).test(r.domaine)) throw new Err(400, r.web === 'sous' ? 'Adresse web : des lettres, des chiffres et des tirets seulement.' : 'Adresse web : écrivez-la comme restaurant.fr.');
     for (const k of ['photo', 'photo2']) if (b[k]) { if (typeof b[k] !== 'string' || !PHOTO.test(b[k])) throw new Err(400, 'Photo invalide.'); r[k] = b[k]; } for (const k of ['accueilVu', 'offreVue']) if (b[k] === true) r[k] = true;
     /* dish photos: [address, dish], the dish empty while the photo waits for its match (owner, 31 Dec 2026: « add also image upload so user can match dish and photos ») */
@@ -121,9 +139,10 @@ export function creerSolution({ Err, DATA, ecrire, limite, JS, PHOTOS = path.joi
     limite('solution' + moi.id, 1500, 36e5); const a = b?.action;
     if (a === 'apercu') { const { r, m } = lire(b.resto); return { html: page(r), avancement: avancement(r), noms: [...new Set((r.menu ? m : lireMenu(MODELES[r.modele].menu)).rubriques.flatMap(x => x.plats.map(y => y.nom)))], plats: m.plats, rubriques: m.rubriques.length, doutes: m.doutes.slice(0, 8) }; }
     const s = charger(), le = new Date().toISOString();
-    if (a === 'enregistrer') { const { r } = lire(b.resto); let id = b.id; if (id) { const x = trouver(s, id); s.restos[s.restos.indexOf(x)] = { id, etat: x.etat, cree: x.cree, par: x.par, ...r, le }; } else { if (s.restos.length >= 500) throw new Err(400, '500 restaurants au maximum.'); id = crypto.randomBytes(6).toString('hex'); s.restos.unshift({ id, etat: 'demo', cree: le, par: moi.nom || '', ...r, le }); } ecrire(F, s); return etat({ id }); }
+    if (a === 'enregistrer') { const { r } = lire(b.resto); let id = b.id; if (id) { const x = trouver(s, id); s.restos[s.restos.indexOf(x)] = { id, etat: x.etat, cree: x.cree, par: x.par, ...(x.boonos ? { boonos: x.boonos } : {}), ...r, le }; } else { if (s.restos.length >= 500) throw new Err(400, '500 restaurants au maximum.'); id = crypto.randomBytes(6).toString('hex'); s.restos.unshift({ id, etat: 'demo', cree: le, par: moi.nom || '', ...r, le }); } ecrire(F, s); return etat({ id }); }
     if (a === 'etat') { if (!ETATS.includes(b.etat)) throw new Err(400, 'État inconnu.'); const x = trouver(s, b.id); x.etat = b.etat; ecrire(F, s); return etat(); }
-    if (a === 'supprimer') { trouver(s, b.id); s.restos = s.restos.filter(x => x.id !== b.id); ecrire(F, s); return etat(); }
+    if (a === 'creer') { limite('soresto' + moi.id, 10, 36e5); return creer(s, b.id); }
+    if (a === 'supprimer') { if (enLigne(trouver(s, b.id))) throw new Err(409, 'Ce restaurant a son BoonOS en ligne, avec ses commandes et ses clients : il ne se supprime pas ici.'); s.restos = s.restos.filter(x => x.id !== b.id); ecrire(F, s); return etat(); }
     if (a === 'offres') { const n = {}; for (const k of Object.keys(OFFRES)) { const o = b.offres?.[k]; n[k] = {}; for (const c of ['prix', 'mise']) { const v = o?.[c]; if (!Number.isFinite(v) || v < 0 || v > 100000 || Math.round(v * 100) !== v * 100) throw new Err(400, 'Un prix est illisible.'); n[k][c] = v; } } s.offres = n; ecrire(F, s); return etat(); }
     throw new Err(400, 'Action inconnue.');
   }

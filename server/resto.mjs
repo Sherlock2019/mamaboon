@@ -4,8 +4,20 @@
    catalogueDe(): MamaBoon's menu file with MamaBoon's dishes, shops and offers taken out and the restaurant's put in. reglagesDe(): its first settings.
    The first shop has the inner name « sophia » (a key, never shown): for Boon OS that is the shop with the kitchen, so production and stock work for one address. A second
    shop is added in the back office like any other. */
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { lireMenu, MODELES } from './solution.mjs';
-const DEUX = 'Deuxième boutique', SITE = new URL('../gourmet', import.meta.url).pathname;
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { lireMenu, MODELES, contraste } from './solution.mjs'; import { BLOCS } from './studio.mjs';
+const DEUX = 'Deuxième boutique';
+/* MamaBoon's own designs, the base of every restaurant (owner, 31 Dec 2026: « add all template from our current mamaboon template is a good baseline for build all other website ») */
+export const BASES = ['v3', 'v2', 'v1', 'epure', 'nuit'], VUES = { vueCaisse: ['boonos', 'carre'], vueCuisine: ['boonos', 'carre'], vueRetrait: ['boonos', 'carre'], vueBorne: ['boon', 'trois', 'vert'] };
+const JN = [/dimanche|sunday/, /lundi|monday/, /mardi|tuesday/, /mercredi|wednesday/, /jeudi|thursday/, /vendredi|friday/, /samedi|saturday/], TOUS = 'dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|sunday|monday|tuesday|wednesday|thursday|friday|saturday';
+/** « Lundi à vendredi 11h30-14h30, 18h-22h » → { jours, heures }; null when it cannot be read for sure (the back office then keeps the hours to correct) */
+export function semaineDe(texte) {
+  let jours = null, heures = null; for (const l of plat(texte || '').split(/[\n;]+/)) { const h = [...l.matchAll(/(\d{1,2})\s*(?:h|:)\s*(\d{2})?/g)].map(m => [+m[1], +(m[2] || 0)]); if (!h.length) continue; if (heures) return null; /* two different days: by hand */
+    if (h.length % 2 || h.length > 4 || h.some(([a, b]) => a > 23 || b % 15)) return null; const s = h.map(([a, b]) => String(a).padStart(2, '0') + ':' + String(b).padStart(2, '0')); if (s.some((x, i) => i && x <= s[i - 1])) return null; heures = s.length === 4 ? [[s[0], s[1]], [s[2], s[3]]] : [[s[0], s[1]]];
+    const n = x => JN.findIndex(r => r.test(x)), J = new Set(); if (/tous les jours|7 ?j|every day/.test(l)) for (let i = 0; i < 7; i++) J.add(i);
+    for (const m of l.matchAll(new RegExp(`(${TOUS})(?:\\s*(?:au|a|-|–|to)\\s*(${TOUS}))?`, 'g'))) { let a = n(m[1]); const b = m[2] ? n(m[2]) : a; J.add(a); while (a !== b) { a = (a + 1) % 7; J.add(a); } } if (!J.size) return null; jours = [...J].sort((a, b) => a - b); }
+  return heures ? { jours, heures } : null; }
+/** The administrator of the new restaurant. The password is shown once and never kept. */
+export function compteDe(mdp) { const sel = crypto.randomBytes(16).toString('base64'); return { id: 'admin', nom: 'admin', sel, hash: crypto.scryptSync(mdp, sel, 64, { N: 32768, r: 8, p: 1, maxmem: 96 * 1024 * 1024 }).toString('base64'), role: 'admin', actif: true, v: 1 }; }
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/œ/g, 'oe');
 /* sections the program knows by name: team extras, kitchen stations, drinks without a kitchen ticket */
@@ -33,9 +45,14 @@ export function catalogueDe(base, r) {
 }
 
 /** First settings: name, address, hours to complete, every dish on sale, the current website. */
-export function reglagesDe(r, compte) {
+export function reglagesDe(r, compte, vente = true) {
+  const m = MODELES[r.modele], base = BASES.includes(r.base) ? r.base : 'v3', le = new Date().toISOString(), sem = semaineDe(r.horaires) || { jours: [1, 2, 3, 4, 5, 6], heures: [['11:30', '14:30'], ['18:30', '21:30']] };
+  /* the colours of the restaurant on MamaBoon's design; « Nuit » keeps its own dark colours unless the restaurant chose some */
+  const lit = (c, f) => contraste(c, f) >= 4.5; /* a colour nobody can read on this background is left out: the design keeps its own */
+  const couleurs = base === 'nuit' ? { ...(r.principal && lit(r.principal, '#14110f') ? { principal: r.principal } : {}), ...(r.accent ? { accent: r.accent } : {}) } : { ...(lit(r.principal || m.principal, '#ffffff') ? { principal: r.principal || m.principal } : {}), accent: r.accent || m.accent, ...(base === 'v3' && lit('#033217', m.fond) ? { fond: m.fond } : {}) };
+  const applis = Object.fromEntries(Object.entries(VUES).filter(([k, l]) => l.includes(r[k])).map(([k]) => [k.slice(3).toLowerCase(), { modele: r[k], accent: '', le }]));
   const ids = carteDe(r).flatMap(x => x.plats.map(p => p.id)), lieu = [r.adresse, [r.cp, r.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), S = r.service || ['retrait'];
-  return { vente: true, vendables: ids, ui: 'v3', methodes: { boutique: true }, utilisateurs: [compte], enseigne: { nom: r.nom, ...(r.logo ? { logo: r.logo } : {}) }, points: { sophia: { actif: true, jours: [1, 2, 3, 4, 5, 6], heures: [['11:30', '14:30'], ['18:30', '21:30']] } /* to be corrected in step 2 */ }, ...(lieu ? { boutiques: { sophia: { nom: r.ville || r.nom, adresse: lieu, tel: r.tel || '', point: null } } } : {}), franchise: { actif: false },
+  return { vente, vendables: ids, ui: base === 'v1' || base === 'v2' ? base : 'v3', studio: { site: { modele: base === 'epure' || base === 'nuit' ? base : 'mamaboon', police: 'modele', rayon: null, couleurs, textes: {}, ajouts: [], blocs: BLOCS.map(id => ({ id, visible: true })) }, applis }, methodes: { boutique: true }, utilisateurs: [compte], enseigne: { nom: r.nom, ...(r.logo ? { logo: r.logo } : {}) }, points: { sophia: { actif: true, ...sem } }, ...(lieu ? { boutiques: { sophia: { nom: r.ville || r.nom, adresse: lieu, tel: r.tel || '', point: null } } } : {}), franchise: { actif: false },
     dernieres: { reel: true, montre: true } /* real orders only, never the mock-up */, sons: { video: false, chanson: false, videos: [] }, carrousel: [], ...(r.email ? { cuisine: { mails: { sophia: r.email } } } : {}),
     v2: { vedettes: ids.filter(id => !/^(boissons|desserts)-/.test(id)).slice(0, 6), boutiques: { sophia: { retrait: S.includes('retrait'), livraison: { suspendu: !S.includes('livraison') } } } } };
 }
@@ -55,13 +72,13 @@ export function icone(cote, lettre, fond) {
   const bloc = (t, d) => { const n = Buffer.alloc(4), c = Buffer.alloc(4), td = Buffer.concat([Buffer.from(t), d]); n.writeUInt32BE(d.length); c.writeUInt32BE(zlib.crc32(td)); return Buffer.concat([n, td, c]); }, tete = Buffer.alloc(13); tete.writeUInt32BE(cote, 0); tete.writeUInt32BE(cote, 4); tete[8] = 8; tete[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', tete), bloc('IDAT', zlib.deflateSync(brut)), bloc('IEND', Buffer.alloc(0))]);
 }
-function icones(dossier, r) {
+function icones(dossier, r, base) {
   const i = (plat(r.nom).match(/[a-z0-9]/) || ['r'])[0].toUpperCase(), p = r.principal || MODELES[r.modele].principal, A = { app: p, caisse: '#1f5fbf', cuisine: '#c2571a', borne: '#7a3fa0', retrait: '#13693b', tickets: '#4a4f57' };
-  for (const [n, c] of Object.entries(A)) for (const t of [180, 192, 512]) if (fs.existsSync(path.join(SITE, 'assets', `${n}-${t}.png`))) fs.writeFileSync(path.join(dossier, `${n}-${t}.png`), icone(t, i, c));
+  for (const [n, c] of Object.entries(A)) for (const t of [180, 192, 512]) if (fs.existsSync(path.join(base, 'assets', `${n}-${t}.png`))) fs.writeFileSync(path.join(dossier, `${n}-${t}.png`), icone(t, i, c));
   fs.writeFileSync(path.join(dossier, 'app-masque-512.png'), icone(512, i, p)); fs.writeFileSync(path.join(dossier, 'app-mascotte.png'), icone(128, i, p));
 }
 /* MamaBoon's own pages: they send the visitor to the home page */
-const SIENNES = ['croisiere', 'culture', 'franchise', 'market', 'epicerie', 'recettes', 'rejoindre', 'inscription', 'credits-photos', 'produit', 'business', 'tickets', 'api-partenaires'];
+const SIENNES = ['croisiere', 'culture', 'franchise', 'market', 'epicerie', 'recettes', 'rejoindre', 'inscription', 'credits-photos', 'produit', 'business', 'tickets', 'api-partenaires', 'applis', 'trattoria'];
 /* the back office scripts that name MamaBoon's two shops: a copy with this restaurant's town */
 const BUREAU = ['admin.js', 'admin-en-mots.js', 'admin-guide.js', 'admin-v2.js', 'admin-flux.js', 'admin-remise.js', 'admin-points.js', 'admin-langue.js', 'admin-dernieres.js', 'admin-entreprises.js', 'gestion.js', 'ventes.js', 'frequentation.js', 'classement.js'];
 /** Legal notice: only what the restaurant gave; the rest is marked « à compléter », never MamaBoon's company. */
@@ -81,8 +98,16 @@ export function siteDe(base, sortie, r) {
   ecrire('js/catalogue.js', catalogueDe(fs.readFileSync(path.join(base, 'js/catalogue.js'), 'utf8'), r));
   const ville = (r.ville || r.nom).replace(/'/g, '’').replace(/[`$\\"<>{}]/g, '');
   for (const f of BUREAU) ecrire('js/' + f, fs.readFileSync(path.join(base, 'js', f), 'utf8').replace(/\bSophia(?: Antipolis)?\b/g, () => ville).replace(/\bAntibes\b/g, () => DEUX));
-  icones(path.join(sortie, 'assets'), r);
+  icones(path.join(sortie, 'assets'), r, base);
+  if (fs.existsSync(path.join(base, 'mini/index.html'))) { fs.mkdirSync(path.join(sortie, 'mini'), { recursive: true }); ecrire('mini/index.html', fs.readFileSync(path.join(base, 'mini/index.html'), 'utf8').replace(/Mini MamaBoon/g, () => nom)); }
   ecrire('js/resto-ici.js', `window.MB_RESTO = ${js({ nom: r.nom, phrase: r.phrase || MODELES[r.modele].phrase, ville: r.ville || '' })};\n`); ecrire('assets/logo-resto.svg', logoDe(r));
+}
+/** Everything the server needs to start this restaurant, in one folder: site/, data/, fiche.json. The root script (deploy/boonos-resto.sh) copies it and opens the address. */
+export function deposer(dossier, base, photos, r, mdp) {
+  fs.rmSync(dossier, { recursive: true, force: true }); fs.mkdirSync(path.join(dossier, 'data/photos'), { recursive: true }); siteDe(base, path.join(dossier, 'site'), r);
+  fs.writeFileSync(path.join(dossier, 'data/settings.json'), JSON.stringify(reglagesDe(r, compteDe(mdp), false))); fs.writeFileSync(path.join(dossier, 'data/gestion.json'), JSON.stringify(GESTION));
+  for (const [u] of (r.photos || []).filter(x => x[1])) { const n = path.basename(u); try { fs.copyFileSync(path.join(photos, n), path.join(dossier, 'data/photos', n)); } catch { /* this dish keeps the drawing */ } }
+  fs.writeFileSync(path.join(dossier, 'fiche.json'), JSON.stringify({ nom: r.nom, ville: r.ville || '', email: r.email || '', ecoles: /^(06|83)/.test(r.cp || '') }));
 }
 /** An empty back office (stock, recipes, team, accounts): without this file the page shows MamaBoon's sample. */
 export const GESTION = { ingredients: [], preparations: [], recettes: [], employes: [], heures: [], candidatures: [], depenses: [], reglages: { marge: 10, charges: 42 } };

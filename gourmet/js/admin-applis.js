@@ -1,7 +1,7 @@
 /* MamaBoon admin › Apps (own section after Site web; owner, 30 Dec 2026, was on top of « Site »): the team's apps and their download links (owner, 27 Dec 2026: « add in site the list of apps, kitchen, pos, kiosk, pick up, and
    their link to download »). The Android files are made by android/build.sh, the same list is on applis.html. */
 window.mbAdminApplis = (() => {
-  const ip = (/([\d-]+\.sslip\.io)$/.exec(location.hostname) || [])[1], adr = (n, page) => ip && n === 'mini' /* on the website's own address: its certificate covers it */ ? `https://website-v3.mamaboon.${ip}/mini/` : ip ? `https://${n}.mamaboon.${ip}${page === '/' ? '/' : page}` : location.origin + (page !== '/' ? page : { pos: '/caisse.html', kitchen: '/cuisine.html', kiosk: '/index.html?kiosque=1', mini: '/index.html?mini=1', pickup: '/retrait.html' }[n]);
+  const ip = !window.MB_RESTO && (/([\d-]+\.sslip\.io)$/.exec(location.hostname) || [])[1] /* another restaurant has one address for all its apps */, adr = (n, page) => ip && n === 'mini' /* on the website's own address: its certificate covers it */ ? `https://website-v3.mamaboon.${ip}/mini/` : ip ? `https://${n}.mamaboon.${ip}${page === '/' ? '/' : page}` : location.origin + (page !== '/' ? page : { pos: '/caisse.html', kitchen: '/cuisine.html', kiosk: '/index.html?kiosque=1', mini: '/index.html?mini=1', pickup: '/retrait.html' }[n]);
   const L = [
     ['Cuisine', 'cuisine', 'kitchen', '/', 'Pour la cuisine : recevoir et préparer toutes les commandes. Imprime les tickets.', '/assets/cuisine-192.png'],
     ['Caisse', 'caisse', 'pos', '/', 'Pour le comptoir : prendre les commandes au restaurant. Imprime les tickets.', '/assets/caisse-192.png'],
