@@ -243,6 +243,7 @@ export function creerCuisine(C) {
     if (o.groupe && b.etape === 'remise' && !o.groupe.seul) throw new Err(400, `Commande du groupe ${o.groupe.code} : vérifiez tous les sacs à la caisse, onglet « Groupes ».`);
     if (o.groupe?.seul && b.etape === 'remise' && !o.payeLe) throw new Err(400, 'À encaisser en entier avant la livraison.');
     if (!o.payeLe && !['boutique', 'facture'].includes(o.methode)) throw new Err(400, 'Cette commande n’est pas payée.');
+    if (b.etape === 'remise' && etapeDe(o) !== 'prete') throw new Err(409, 'Cette commande n’est pas encore prête. La cuisine doit d’abord la marquer « Prête ».'); /* owner's test plan, T09B */
     if (b.etape === 'remise' && !o.payeLe && o.methode === 'boutique') {
       if (b.encaisse !== true) throw new Err(400, 'Encaissez d’abord le client.');
       await encaisser();
