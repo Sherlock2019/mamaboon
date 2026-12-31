@@ -36,5 +36,5 @@ try {
     t('story page: the video by its name', de([v('Autre'), v('Notre Histoire')]).nom === 'Notre Histoire' && de([v('Fête', { quand: 'noel' }), v('Autre')]).nom === 'Autre' && de([v('Notre Histoire', { actif: false })]) === null && de([]) === null && histoire({}).film.endsWith('.mp4'));
     t('story page only', page({}, '/culture.html').MB_HISTOIRE?.nom === 'Notre Histoire' && !page({}, '/culture.html').MB_SONS && !page({}, '/').MB_HISTOIRE && !!page({}, '/').MB_SONS && !page({}, '/menu.html').MB_HISTOIRE); }
   t('built-in song again', (await regler({})).b.nom === DEFAUT.nom); t('no server error', !err, err.slice(0, 300));
-} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); yt.close(); fs.rmSync(D, { recursive: true, force: true }); }
+} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); yt.close(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);

@@ -28,5 +28,5 @@ try {
   t('design: ticket printer at first', x.b.style === undefined && (await req('/api/admin/v2/dernieres')).b.style === 'ticket'); { const c = await req('/api/admin/v2/dernieres', { style: 'carte' }); t('design: the card', c.b.style === 'carte' && c.b.reel === true && (await req('/api/v2/dernieres', null, '')).b.style === 'carte', c.b); }
   for (const b of [{ style: 'autre' }, { style: true }]) t('refused ' + JSON.stringify(b), (await req('/api/admin/v2/dernieres', b)).s === 400); t('design: back to the ticket', (await req('/api/admin/v2/dernieres', { style: 'ticket' })).b.style === 'ticket' && !('style' in (await req('/api/v2/dernieres', null, '')).b));
   t('switched off', (await req('/api/admin/v2/dernieres', { reel: false })).b.reel === false && (await req('/api/v2/dernieres', null, '')).brut === '{"reel":false}'); t('no server error', !err, err.slice(0, 300));
-} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true }); }
+} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);

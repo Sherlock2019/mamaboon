@@ -36,5 +36,5 @@ try {
   t('no theme: carousel alone, no decoration', script(R, '2026-07-14').includes('var T={"id":null,"vol":false,"video":true,"musique":false,') && script({}, '2026-07-14').includes('var T=null')); t('carousel switched off with the themes', script({ ...R, theme: { video: false } }, '2026-07-14').includes('var T=null'));
   t('sound on by default, also for slides saved before', s.b.liste.every(d => d.son === true) && diapos({ carrousel: [{ ...DEFAUT[0], son: undefined }] }, 'noel')[0].son === true); t('sound off is kept', (await car([{ ...V, son: false }])).b.liste[0].son === false && (await get('/api/ui.js')).brut.toString().includes('"son":false'));
   t('empty carousel allowed', (await car([])).b.liste.length === 0); t('no server error', !err, err.slice(0, 300));
-} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true }); }
+} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);

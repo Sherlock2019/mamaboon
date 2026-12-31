@@ -41,5 +41,5 @@ try {
     t('figures: an older page keeps them', (await req('/api/admin/v2/theme', N)).b.tailleLuge === 70); await req('/api/admin/v2/theme', { ...N, choix: 'tet' }); t('figures: nothing at Tet', !/tailleLuge/.test(await js())); await req('/api/admin/v2/theme', { ...N, tailleBonhomme: 100, tailleLuge: 100 }); }
   await req('/api/admin/v2/theme', { choix: 'aucun', vol: true, video: true, musique: true }); t('none', (await req('/api/ui.js')).b.includes('var T=null'));
   t('no server error', !err, err.slice(0, 300));
-} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true }); }
+} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);

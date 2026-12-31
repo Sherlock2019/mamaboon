@@ -34,4 +34,4 @@ try {
   /* renewal, in this process */ { const { creerInstagram } = await import('./instagram.mjs'); let s = { instagram: { id: '1', jeton: JETON, le: new Date(Date.now() - 10 * 864e5).toISOString() } }; E.bon = JETON; const I = creerInstagram({ Err: Error, DATA: D, BASE: U, reglages: () => s, sauver: f => { f(s); return s; }, chiffrer: v => v, dechiffrer: v => v, API: F }); t('token renewed after a week', await I.renouveler() === true && s.instagram.jeton === E.bon && Date.now() - Date.parse(s.instagram.le) < 5000); t('not renewed every time', await I.renouveler() === false); }
   t('no server error', !/TypeError|ReferenceError/.test(err), err.slice(0, 400));
 } catch (e) { ko++; console.log('FAIL stopped', e.stack, err.slice(0, 600)); }
-srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true }); console.log(`${ok} ok ${ko} failed`); process.exit(ko ? 1 : 0);
+srv.kill(); faux.close(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); console.log(`${ok} ok ${ko} failed`); process.exit(ko ? 1 : 0);

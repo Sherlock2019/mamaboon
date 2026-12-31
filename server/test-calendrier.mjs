@@ -14,7 +14,7 @@ fs.mkdirSync(T + '/data/orders'); { const J = n => new Date(Date.now() + n * 864
   for (const i of [1, 2, 3]) poser(0, '13:00', { ...liv, groupe: { id: 'abcdefghjkmn', code: 'GO-001', ord: 'P' + i } }); poser(0, '12:00', { statut: 'annulee' });
   for (const j of [1, 1, 2, 3, 4, 5, 6]) { poser(j, '12:30'); poser(j, '13:00', liv); poser(j, '12:00', cuis); } }
 const srv = spawn(process.execPath, [R + '/server/server.mjs'], { stdio: 'ignore', env: { ...process.env, NODE_OPTIONS: '--require ' + HORLOGE, PORT, MB_DATA: T + '/data', MB_STATIC: R + '/gourmet', MB_MAIL_DIR: T, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ZELTY: '0', MB_VERSION: 'x' } });
-let nav; const fin = c => { nav?.kill(); srv.kill(); setTimeout(() => { fs.rmSync(T, { recursive: true, force: true }); process.exit(c); }, 400); }; setTimeout(() => fin(2), 55000).unref();
+let nav; const fin = c => { nav?.kill(); srv.kill(); setTimeout(() => { fs.rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); process.exit(c); }, 400); }; setTimeout(() => fin(2), 55000).unref();
 try {
   for (let i = 0; i < 80; i++) { try { await fetch(U + '/api/health'); break; } catch { await dors(100); } }
   let ck = ''; const adm = async (p, b) => { const r = await fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mb': '1', cookie: ck }, body: JSON.stringify(b) }); ck ||= r.headers.get('set-cookie')?.split(';')[0] || ''; return [r.status, (await r.text()).slice(0, 200)]; };
