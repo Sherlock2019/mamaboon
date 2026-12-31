@@ -1,0 +1,60 @@
+// node server/test-campagnes.mjs: birthday and win-back e-mails, their personal offer on a real order, and the suggestions by margin (no network, no real e-mail)
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net'; import { spawn } from 'node:child_process';
+import { creerCampagnes } from './campagnes.mjs';
+let ok = 0, ko = 0; const t = (nom, c, x = '') => { c ? ok++ : (ko++, console.log('FAIL', nom, (typeof x === 'string' ? x : JSON.stringify(x) || '').slice(0, 500))); };
+class Err extends Error { constructor(s, m) { super(m); this.status = s; } }
+const ecrire = (f, o) => fs.writeFileSync(f, JSON.stringify(o));
+
+/* ── the rules, with a clock we move ── */
+{ const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbca-')); let S = {}, L = [], now = Date.parse('2027-03-10T10:00:00Z'), panne = false; const partis = [];
+  const M = [['anna', '1990-03-10', true], ['bob', '1990-03-10', false], ['cleo', '', true], ['dan', '1992-02-29', true]].map(([id, naissance, newsletter]) => ({ id, prenom: id, email: id + '@example.com', naissance, newsletter, desabo: 'd-' + id, langue: id === 'cleo' ? 'en' : 'fr' })); ecrire(D + '/clients.json', M);
+  const C = creerCampagnes({ Err, DATA: D, BASE: 'https://x.test', ecrire, reglages: () => S, sauver: f => { f(S); return S; }, toutes: () => L, actif: () => true, marque: () => 'MamaBoon', maintenant: () => now, envoyer: async (a, sujet, corps) => { if (panne) throw new Error('SMTP'); partis.push({ a, sujet, corps }); } });
+  const cmd = (id, compte, jours, o = {}) => ({ id, compte, creeLe: new Date(now - jours * 864e5).toISOString(), statut: 'a_payer', total: 3100, client: { email: 'autre@example.com' }, ...o });
+  L = [cmd('1', 'cleo', 10)]; t('birthday to the member who agreed, only', await C.passage(true) === 1 && partis[0].a === 'anna@example.com' && /anniversaire/i.test(partis[0].sujet), partis);
+  t('unsubscribe link and end date in the message', partis[0].corps.includes('https://x.test/inscription.html?d=d-anna') && partis[0].corps.includes('24/03/2027'), partis[0].corps);
+  t('not twice', await C.passage(true) === 0); t('offer open for her, not for the others', C.pour('anna')?.pct === 10 && !C.pour('bob') && !C.pour('cleo') && !C.pour(null));
+  now += 864e5; t('nor the next day', await C.passage(true) === 0); now -= 864e5;
+  const of = C.pour('anna').id; L.push(cmd('2', 'anna', 0, { remise: { pct: 10, cents: 310, offre: of }, total: 2790 })); t('used once', !C.pour('anna')); t('counted in the report', C.etat().bilan.anniversaire.utilises === 1 && C.etat().bilan.anniversaire.ca === 2790, C.etat());
+  L[1].statut = 'annulee'; t('cancelled order gives it back', !!C.pour('anna')); L[1].statut = 'attente'; t('kept while the payment page is open', !C.pour('anna')); L[1].creeLe = new Date(now - 3 * 36e5).toISOString(); t('free again when the payment is abandoned', !!C.pour('anna')); L[1].statut = 'annulee';
+  now += 15 * 864e5; t('over after its last day', !C.pour('anna'));
+  /* win-back: cleo ordered 25 days ago, then 45 */
+  t('no win-back too early', await C.passage(true) === 0); now += 20 * 864e5; partis.length = 0; t('win-back after 45 days, in the customer’s language', await C.passage(true) === 1 && partis[0].a === 'cleo@example.com' && /10% off/.test(partis[0].corps), partis);
+  now += 60 * 864e5; t('one message per absence', await C.passage(true) === 0); L.push(cmd('3', 'cleo', 0)); now += 46 * 864e5; t('again after a new order and a new absence', await C.passage(true) === 1);
+  L.push(cmd('4', null, 0, { client: { email: 'cleo@example.com' } })); now += 30 * 864e5; t('an order without signing in counts as a visit', await C.passage(true) === 0);
+  /* night, failure, switch */
+  now = Date.parse('2028-02-29T03:00:00Z'); t('nothing at night', await C.passage(true) === 0); now = Date.parse('2028-02-29T11:00:00Z'); L = [];
+  panne = true; await C.passage(true); t('e-mail refused: no offer', !C.pour('dan')); await C.passage(true); panne = false; t('not retried at once', await C.passage(true) === 0); now += 61 * 6e4; t('retried an hour later, once', await C.passage(true) === 1 && await C.passage(true) === 0 && !!C.pour('dan'));
+  now = Date.parse('2029-02-28T11:00:00Z'); t('29 February: the 28th the other years', C.aEnvoyer().some(x => x.client.id === 'dan')); C.regler({ anniversaire: { actif: false, pct: 10, valable: 14 }, relance: { actif: false, jours: 45, pct: 10, valable: 14 } }); t('switched off: nothing', !C.aEnvoyer().length);
+  for (const [n, b] of [['empty', {}], ['90 %', { anniversaire: { actif: true, pct: 90, valable: 14 }, relance: { actif: true, jours: 45, pct: 10, valable: 14 } }], ['text', { anniversaire: { actif: true, pct: '10', valable: 14 }, relance: { actif: true, jours: 45, pct: 10, valable: 14 } }], ['every day', { anniversaire: { actif: true, pct: 10, valable: 14 }, relance: { actif: true, jours: 1, pct: 10, valable: 14 } }]]) { let s = 0; try { C.regler(b); } catch (e) { s = e.status; } t('refused: ' + n, s === 400); }
+  fs.rmSync(D, { recursive: true, force: true }); }
+
+/* ── through the server ── */
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcb-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbcbm-')), PORT = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); }), U = 'http://127.0.0.1:' + PORT;
+ecrire(D + '/settings.json', { vente: true, methodes: { boutique: true }, vendables: ['coms-0', 'boissons-0', 'entrees-1', 'desserts-1'], ui: 'v2' });
+let err = ''; const srv = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'server.mjs')], { env: { ...process.env, MB_ZELTY: '0', PORT, MB_DATA: D, MB_MAIL_DIR: MAIL, MB_SECRET: 'x'.repeat(40), MB_BASE: U } }); srv.stderr.on('data', x => { err += x; });
+const ck = {}; let ip = 0; const req = async (p, b, qui) => { const r = await fetch(U + p, { method: b ? 'POST' : 'GET', headers: { ...(b ? { 'content-type': 'application/json', 'x-mb': '1' } : {}), 'x-real-ip': '10.1.0.' + (++ip % 250), ...(qui && ck[qui] ? { cookie: ck[qui] } : {}) }, body: b && JSON.stringify(b) }), c = r.headers.get('set-cookie'); if (c && qui && !c.startsWith('mb_equipe=')) ck[qui] = c.split(';')[0]; return { s: r.status, b: await r.json().catch(() => ({})) }; };
+const clients = () => JSON.parse(fs.readFileSync(D + '/clients.json'));
+try {
+  for (let i = 0; i < 80; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 50)); } }
+  await req('/api/admin/login', { nom: 'admin', motdepasse: 'dzien' }, 'admin'); const f = { nom: 'Test', tel: '0600000001', motdepasse: 'motdepasse1', cgv: true };
+  await req('/api/compte/creer', { ...f, prenom: 'anna', email: 'anna@example.com', newsletter: true }, 'anna'); await req('/api/compte/creer', { ...f, prenom: 'bob', email: 'bob@example.com' }, 'bob');
+  let [a, b] = clients(); t('agreement kept with its date, never assumed', a.newsletter === true && !!a.newsletterLe && a.desabo?.length > 20 && !b.newsletter && !b.desabo, [a, b]);
+  t('the unsubscribe key is not shown in the admin list', (await req('/api/admin/clients', null, 'admin')).b.every(c => !('desabo' in c)));
+  await req('/api/compte/modifier', { prenom: 'bob', nom: 'Test', tel: '0600000001', newsletter: true }, 'bob'); t('agreement given later', clients()[1].newsletter === true && !!clients()[1].desabo); await req('/api/compte/modifier', { prenom: 'bob', nom: 'Test', tel: '0600000001', newsletter: false }, 'bob'); t('and taken back', clients()[1].newsletter === false);
+  const j = n => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); };
+  ecrire(D + '/offres.json', [{ id: 'of-1', client: a.id, type: 'anniversaire', pct: 10, debut: j(0), fin: j(5), envoye: new Date().toISOString(), essais: 1, cree: new Date().toISOString() }]);
+  const c = (await req('/api/compte', null, 'anna')).b; t('shown in the account', c.bonus?.pct === 10 && c.bonus.offre?.fin === j(5) && c.newsletter === true, c.bonus); t('not in the other one', (await req('/api/compte', null, 'bob')).b.bonus === null);
+  const jr = (await req('/api/v2/creneaux?b=sophia')).b.jours.filter(x => x.libres.length > 3).pop(); let k = 0; const v2 = (qui, total, o = {}) => req('/api/v2/orders', { boutique: 'sophia', mode: 'retrait', nom: 'Test', email: 'x@example.com', tel: '0600000000', cgv: true, methode: 'boutique', cle: 'cle-de-test-0000' + ++k, items: { 'coms-0': 2 }, total, date: jr.date, heure: jr.libres[k % 4], ...o }, qui), lu = id => JSON.parse(fs.readFileSync(`${D}/orders/${id}.json`));
+  t('nobody else gets the price', (await v2('bob', 2790)).s === 409 && (await v2(null, 2790)).s === 409); let x = await v2('anna', 2790), o = x.b.id && lu(x.b.id); t('applied by itself, tied to the offer', x.s === 201 && o.total === 2790 && o.remise.pct === 10 && o.remise.offre === 'of-1', x.b);
+  t('one order only', (await v2('anna', 2790)).s === 409 && (await v2('anna', 3100)).s === 201); await req('/api/admin/orders/' + o.id, { statut: 'annulee' }, 'admin'); t('given back when the shop cancels', (await req('/api/compte', null, 'anna')).b.bonus?.pct === 10);
+  await req('/api/admin/clients/bonus', { paliers: [{ seuil: 0, pct: 12 }] }, 'admin'); x = await v2('anna', 2728); t('better member bonus wins, the offer stays', x.s === 201 && lu(x.b.id).remise.pct === 12 && !lu(x.b.id).remise.offre, x.b); await req('/api/admin/clients/bonus', { paliers: [] }, 'admin');
+  t('unsubscribe from the e-mail', (await req('/api/desinscription', { jeton: a.desabo })).s === 200 && clients()[0].newsletter === false); t('unknown key changes nothing', (await req('/api/desinscription', { jeton: 'x'.repeat(24) })).s === 200);
+  const G = (await req('/api/admin/club/campagnes', null, 'admin')).b; t('admin: on by default, report', G.regles?.relance.actif && G.regles.anniversaire.actif && G.membres === 2 && G.accord === 0 && G.bilan.anniversaire.envoyes === 1, G); t('closed to visitors', (await req('/api/admin/club/campagnes')).s === 401 && (await req('/api/admin/marges?b=sophia', null, 'anna')).s === 401);
+  G.regles.relance.pct = 15; t('admin: saved', (await req('/api/admin/club/campagnes', G.regles, 'admin')).b.regles.relance.pct === 15);
+  /* suggestions by margin */
+  const conf = async () => (await req('/api/v2/config')).b.boutiques.sophia; t('no cost known: usual order', (await conf()).conseils?.length === 0); const m = (await req('/api/admin/marges?b=sophia', null, 'admin')).b; t('sides on sale, without the mains', m.plats?.length === 3 && m.plats.every(p => p.cout === null && p.prix > p.ht), m);
+  const P = Object.fromEntries(m.plats.map(p => [p.id, p])), r = await req('/api/admin/marges', { boutique: 'sophia', actif: true, couts: { 'entrees-1': P['entrees-1'].ht / 100 - 0.5, 'desserts-1': P['desserts-1'].ht / 100 - 2, 'boissons-0': P['boissons-0'].ht / 100 + 1 } }, 'admin'); t('margin worked out', r.b.plats?.find(p => p.id === 'desserts-1').marge === 200, r.b);
+  let y = await conf(); t('best first, a loss is never pushed, no figure sent', JSON.stringify(y.conseils) === '["desserts-1","entrees-1"]' && !/cout|marge/.test(JSON.stringify(y)), y.conseils); t('refused: negative, unknown', (await req('/api/admin/marges', { boutique: 'sophia', actif: true, couts: { 'entrees-1': -1 } }, 'admin')).s === 400 && (await req('/api/admin/marges', { boutique: 'sophia', actif: true, couts: { rien: 1 } }, 'admin')).s === 400 && (await req('/api/admin/marges?b=rien', null, 'admin')).s === 400);
+  await req('/api/admin/marges', { boutique: 'sophia', actif: false, couts: {} }, 'admin'); t('switched off', (await conf()).conseils.length === 0); t('no server error', !/Error|error:/.test(err), err);
+} catch (e) { ko++; console.log(e, err.slice(0, 1500)); }
+console.log(ok, 'ok', ko, 'failed'); await new Promise(r => { srv.once('exit', r); srv.kill(); }); for (const d of [D, MAIL]) fs.rmSync(d, { recursive: true, force: true }); process.exit(ko ? 1 : 0);

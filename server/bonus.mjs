@@ -7,7 +7,7 @@
 export const totalDe = o => o.lignes.reduce((t, l) => t + l.cents * l.q, 0) - (o.remise?.cents || 0) - (o.remiseGroupe?.cents || 0) + (o.frais || 0);
 export const pctTxt = p => String(p).replace('.', ',') + ' %';
 
-export function creerBonus({ Err, toutes, reglages, sauver }) {
+export function creerBonus({ Err, toutes, reglages, sauver, offre = () => null }) {
   const paliers = (s = reglages()) => [...(s.membres?.paliers || [])].sort((a, b) => a.seuil - b.seuil);
   const compte = o => !o.test && !o.rembourseLe && o.statut !== 'annulee' && (o.payeLe || o.statut === 'retiree');
   const cumuls = () => { const n = {}; for (const o of toutes()) if (o.compte && compte(o)) n[o.compte] = (n[o.compte] || 0) + o.total - (o.frais || 0); return n; };
@@ -16,8 +16,10 @@ export function creerBonus({ Err, toutes, reglages, sauver }) {
     if (!P.length) return null; const cumul = n[id] || 0, la = P.filter(p => cumul >= p.seuil).pop(), s = P.find(p => cumul < p.seuil);
     return { pct: la ? la.pct : 0, cumul, suivant: s ? { pct: s.pct, reste: s.seuil - cumul } : null };
   }
-  /** The bonus on a basket (cents, without delivery): { pct, cents } or null. */
-  function remise(client, sousTotal) { const pct = client && etat(client.id)?.pct; const c = pct ? Math.floor(sousTotal * pct / 100 + 1e-9) : 0; return c ? { pct, cents: c } : null; }
+  /** What a member sees: the bonus, or a personal offer (birthday, win-back: campagnes.mjs) when it is worth more. */
+  function pour(id) { const e = etat(id), f = offre(id); return f && f.pct > (e?.pct || 0) ? { cumul: cumuls()[id] || 0, suivant: null, ...(e || {}), pct: f.pct, offre: { nom: f.nom, nomEn: f.nomEn, fin: f.fin } } : e; }
+  /** The bonus on a basket (cents, without delivery): { pct, cents } or null. offre = the personal offer it uses up; a group basket (groupe) never takes one, it can stay open for days. */
+  function remise(client, sousTotal, groupe = false) { if (!client) return null; const n = etat(client.id)?.pct || 0, f = groupe ? null : offre(client.id), o = f && f.pct > n ? f : null, pct = o ? o.pct : n, c = pct ? Math.floor(sousTotal * pct / 100 + 1e-9) : 0; return c ? { pct, cents: c, ...(o ? { offre: o.id } : {}) } : null; }
   const vue = () => paliers().map(p => ({ seuil: p.seuil / 100, pct: p.pct }));
   function regler(l) {
     if (!Array.isArray(l) || l.length > 6) throw new Err(400, 'Bonus membre : 6 paliers au maximum.');
@@ -26,5 +28,5 @@ export function creerBonus({ Err, toutes, reglages, sauver }) {
     P.forEach((p, i) => { if (i && p.seuil === P[i - 1].seuil) throw new Err(400, 'Deux paliers ont le même total commandé.'); if (i && p.pct <= P[i - 1].pct) throw new Err(400, 'Un palier plus haut doit donner un bonus plus grand.'); });
     sauver(x => { x.membres = { ...(x.membres || {}), paliers: P }; }); return vue();
   }
-  return { etat, remise, cumuls, paliers, vue, regler };
+  return { etat, pour, remise, cumuls, paliers, vue, regler };
 }
