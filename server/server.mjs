@@ -92,8 +92,8 @@ const lireCmd = id => { try { return JSON.parse(fs.readFileSync(fichier(id), 'ut
 /* after each save: e-mails and kitchen ticket that became due (cuisine.mjs) */
 let apresCmd = () => {};
 /* portions reserved by an order follow its life in one place: every save goes through here (30 Dec 2026) */
-let suivreStock = () => {}, suivreIngredients = () => {}, poserCouts = () => {};
-const ecrireCmd = o => { suivreStock(o); suivreIngredients(o); TARIFS.poserTva(o); poserCouts(o); ecrire(fichier(o.id), o); apresCmd(o); };
+let suivreStock = () => {}, suivreIngredients = () => {}, poserCouts = () => {}; const VENTES_VIF = { n: Date.now() }; /* moves at each saved order: the Stock page knows at once that a sale came in */
+const ecrireCmd = o => { suivreStock(o); suivreIngredients(o); TARIFS.poserTva(o); poserCouts(o); ecrire(fichier(o.id), o); VENTES_VIF.n++; apresCmd(o); };
 const journal = (o, texte) => { (o.journal ||= []).push({ a: new Date().toISOString(), texte }); };
 
 /* ── secrets ── */
@@ -773,7 +773,7 @@ const REMISE = creerRemise({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES,
   FICHES: env.MB_FICHES || (env.MB_CATALOGUE ? path.join(path.dirname(env.MB_CATALOGUE), 'fiches.js') : new URL('../gourmet/js/fiches.js', import.meta.url)), enVente: s => produits(s).filter(p => !p.masque && p.prix > 0 && p.id !== AJOUT.id && venteOk(p.id, s)),
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], groupes: () => GROUPES, aujourdhui: () => jourParis(Date.now()) });
 /* Admin › Stock: portions of every dish, and batches of 100 (owner, 31 Dec 2026) */
-const REAPPRO = creerReappro({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, SOUS: RAYONS.find(r => r.id === 'trattoria').sous, reglages, sauver, ecrire, gestion, ecrireGestion: g => ecrire(FG, g), gBesoin, REMISE, limite, gNorm, classement: (par, b) => AISIGHT.meilleures({ par, recul: 0, b }), composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], ventes: () => [...lignesSite(), ...ventesImportees().lignes], indispo: (s, b) => s.v2?.boutiques?.[b]?.indispo || [],
+const REAPPRO = creerReappro({ Err, vif: () => VENTES_VIF.n, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, SOUS: RAYONS.find(r => r.id === 'trattoria').sous, reglages, sauver, ecrire, gestion, ecrireGestion: g => ecrire(FG, g), gBesoin, REMISE, limite, gNorm, classement: (par, b) => AISIGHT.meilleures({ par, recul: 0, b }), composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], ventes: () => [...lignesSite(), ...ventesImportees().lignes], indispo: (s, b) => s.v2?.boutiques?.[b]?.indispo || [],
   photo: (x, s) => !/^(\/|https:)/.test(x.photo || '') && s.imagesPlats !== 'dessins' && V3_CARTE.reelles.includes(x.id) ? `assets/carte-photo/${x.id}.webp` : x.photo || '' });
 suivreIngredients = o => { try { REMISE.suivre(o); } catch (e) { console.error('ingredients', o.id, e.message); /* an order is never held up by the stock */ } };
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
@@ -1005,7 +1005,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : adresse enregistrée', 'Cette adresse recevra les ventes du jour, le contrôle avant ouverture, le bilan de la semaine et les listes non terminées. Les e-mails de panne sont arrêtés : les pannes s’affichent dans le back office, section Architecture.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
-    if (p === '/api/admin/portions') return envoyer(m === 'POST' ? REAPPRO.agir(await lireJson(req), moi, boutiqueDe(moi) || '') : REAPPRO.etat(boutiqueDe(moi) || ''));
+    if (p === '/api/admin/portions') return envoyer(m === 'POST' ? REAPPRO.agir(await lireJson(req), moi, boutiqueDe(moi) || '') : u.searchParams.has('vif') ? REAPPRO.vif(boutiqueDe(moi) || '') : REAPPRO.etat(boutiqueDe(moi) || ''));
     if (p === '/api/admin/remise') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(m === 'POST' ? await REMISE.agir(await lireJson(req), moi) : REMISE.etat()); }
     if (p === '/api/admin/instagram') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return INSTA.admin(req, m, envoyer); }
     /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
