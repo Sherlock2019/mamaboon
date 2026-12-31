@@ -20,16 +20,20 @@ export function creerReappro(C) {
   const cent = n => Math.round(n * 100) / 100;
   function chiffrer(l, g) { const c = { total: 0, indicatif: 0, sans: [] }; for (const x of l) { const i = g.ingredients.find(y => y.id === x.id), p = i.prix > 0 ? i.prix : PRIX[x.id]?.[0]; if (!p) { c.sans.push(i.nom); continue; } const v = x.q * (i.unite === 'piece' ? p : p / 1000); c.total += v; if (!(i.prix > 0)) c.indicatif += v; } return { total: cent(c.total), indicatif: cent(c.indicatif), sans: c.sans }; }
 
-  /* tops and flops of the Stock page (owner, 31 Dec 2026: « top 10 dishes, menus, business menus: today, last 3 days, week, month, year; 5 flops »): the last 1, 3, 7, 30 and 365 days, so that nothing is empty on the first of a month. Dishes: counted here, a menu counts for each of its dishes (what leaves the stock).
-     Menus and business menus: the lists of AIsight; « avec » = the dishes inside, so that the page can show how many can still be sold. Kept one minute */
-  const PERIODES = { jour: 'jour', trois: 'r3', semaine: 'r7', mois: 'r30', annee: 'r365' }, rangs = new Map(), HJ = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
-  function topsFlops(L, bm) { const g = rangs.get(bm); if (g && Date.now() - g.a < 6e4) return g.v; const lignes = ventes().filter(l => !bm || l.b === bm), par = {}, dernier = {}, T = Object.entries(PERIODES).map(([k, p]) => { const C = classement(p, bm); par[k] = { plats: {}, de: C.de, a: C.a, menus: C.menus, business: C.business }; return [k, C.de]; });
+  /* tops and flops of the Stock page (owner, 31 Dec 2026: « top 10 dishes, menus, business menus: today, last 3 days, week, month, year; flops », ten of them): the last 1, 3, 7, 30 and 365 days, so that nothing is empty on the first of a month. Dishes: counted here, a menu counts for each of its dishes (what leaves the stock).
+     Menus and business menus: the lists of AIsight; « avec » = the dishes inside, so that the page can show how many can still be sold. Kept one minute, or until the next order is saved */
+  const TILLS = new Set(['zelty', 'lightspeed', 'sumup', 'square', 'innovorder', 'caisse']), PERIODES = { jour: 'r1', trois: 'r3', semaine: 'r7', mois: 'r30', annee: 'r365' }, rangs = new Map(), HJ = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
+  function topsFlops(L, bm) { const g = rangs.get(bm); const n0 = C.vif(); if (g && g.n === n0 && Date.now() - g.a < 6e4) return g.v; const canaux = { site: 0, borne: 0, caisse: 0, autres: 0 }, lignes = ventes().filter(l => !bm || l.b === bm), par = {}, dernier = {}, T = Object.entries(PERIODES).map(([k, p]) => { const K = classement(p, bm); par[k] = { plats: {}, de: K.de, a: K.a, menus: K.menus, business: K.business }; return [k, K.de]; });
     const ids = new Set(L.map(p => p.id)), noms = new Map(L.map(p => [gNorm(p.nom).trim(), p.id])), avec = id => { const m = /^midi-(.+)$/.exec(id); return m ? [m[1]] : /^(eq-|menu-)/.test(id) ? composants(id).filter(x => ids.has(x)) : []; }, vu = x => ({ nom: x.nom, q: x.q, dernier: x.dernier, avec: avec(x.id) });
-    for (const l of lignes) { const t = Date.parse(l.d); if (!t) continue; const j = HJ.format(t), n = noms.get(gNorm(l.p).trim()); for (const id of l.id ? composants(l.id).map(x => ids.has(x) ? x : n) : [n]) { if (!id) continue; if (j > (dernier[id] || '')) dernier[id] = j; for (const [k, de] of T) if (j >= de) par[k].plats[id] = (par[k].plats[id] || 0) + l.q; } }
+    for (const l of lignes) { const t = Date.parse(l.d); if (!t) continue; const j = HJ.format(t), n = noms.get(gNorm(l.p).trim()); for (const id of l.id ? composants(l.id).map(x => ids.has(x) ? x : n) : [n]) { if (!id) continue; if (j >= par.jour.de) canaux[l.c === 'pos' || TILLS.has(l.c) ? 'caisse' : l.c !== 'site' ? 'autres' : l.src === 'kiosque' ? 'borne' : 'site'] += l.q; if (j > (dernier[id] || '')) dernier[id] = j; for (const [k, de] of T) if (j >= de) par[k].plats[id] = (par[k].plats[id] || 0) + l.q; } }
     for (const k in par) for (const x of ['menus', 'business']) par[k][x] = { haut: par[k][x].haut.map(vu), bas: par[k][x].bas.map(vu) };
-    const v = { par, dernier }; rangs.set(bm, { a: Date.now(), v }); return v; }
-  /* best sellers (owner, 31 Dec 2026: « top 10 sellers »): portions sold in the last 30 days on the site, the kiosk, the POS app and the imported files; a menu counts for each of its dishes. Kept one minute: the page asks every 15 seconds */
+    const v = { par, dernier, canaux }; rangs.set(bm, { a: Date.now(), n: n0, v }); return v; }
+  /* best sellers (owner, 31 Dec 2026: « top 10 sellers »): portions sold in the last 30 days on the site, the kiosk, the POS app and the imported files; a menu counts for each of its dishes. Recounted after each order */
   const JOURS = 30;
+
+  /* live counter (owner, 31 Dec 2026: « make sure the quantity count is dynamic, a live counter updated by sales from website, POS, kiosk »): what the page asks every 3 seconds. Small, and no order file is read; `vif` moved = a sale or a change, the page then asks for everything */
+  const comptes = (s, L, bs) => ({ restes: Object.fromEntries(bs.map(b => [b, Object.fromEntries(L.filter(p => Number.isInteger(s.stock?.[b]?.[p.id])).map(p => [p.id, s.stock[b][p.id]]))])), rupture: Object.fromEntries(bs.map(b => [b, indispo(s, b)])) });
+  const vif = (bm = '') => { const s = reglages(); return { vif: C.vif(), ...comptes(s, REMISE.plats(s), OFFICIELLES.filter(b => !bm || b === bm)) }; };
 
   function etat(bm = '') {
     const s = reglages(), g = gestion() || {}, bs = OFFICIELLES.filter(b => !bm || b === bm), f = REMISE.faisable(s), L = REMISE.plats(s), utiles = new Set();
@@ -37,7 +41,7 @@ export function creerReappro(C) {
     for (const r of g.recettes || []) for (const id of Object.keys(gBesoin(g, r.lignes))) utiles.add(id); /* the price list covers every recipe, on sale or not */
     return { lot: LOT, familles: FAMILLES, jours: JOURS, vendus: TF.par.mois.plats, rangs: TF.par, dernier: TF.dernier, boutiques: Object.fromEntries(bs.map(b => [b, BOUTIQUES[b].nom])), rayons: Object.fromEntries(Object.entries(SOUS).filter(([k]) => plats.some(p => p.sous === k))), plats,
       ingredients: Object.fromEntries((g.ingredients || []).filter(i => utiles.has(i.id)).map(i => [i.id, { nom: i.nom, unite: i.unite, f: famille(i), prix: i.prix > 0 ? i.prix : 0, ind: indic(i.id), st: Object.fromEntries(bs.map(b => [b, i.stocks?.[b] ?? 0])) }])), prixOuvert: !bm,
-      restes: Object.fromEntries(bs.map(b => [b, Object.fromEntries(L.filter(p => Number.isInteger(s.stock?.[b]?.[p.id])).map(p => [p.id, s.stock[b][p.id]]))])), rupture: Object.fromEntries(bs.map(b => [b, indispo(s, b)])),
+      vif: C.vif(), canaux: TF.canaux, ...comptes(s, L, bs),
       faisable: Object.fromEntries(bs.map(b => [b, f[b] || {}])), commandes: lire().liste.filter(c => bs.includes(c.boutique)).slice(0, 12) };
   }
 
@@ -73,5 +77,5 @@ export function creerReappro(C) {
     if (b.action === 'recevoir') { entrer(c); c.etat = 'recue'; c.recueLe = le; c.recuePar = moi.nom; } else if (b.action === 'annuler') { c.etat = 'annulee'; c.recueLe = le; c.recuePar = moi.nom; } else throw new Err(400, 'Action inconnue.');
     garder(); return etat(bm);
   }
-  return { etat, agir };
+  return { vif, etat, agir };
 }
