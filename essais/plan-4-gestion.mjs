@@ -102,7 +102,7 @@ await cas('E05', async (v, note) => {
   const z = await req('/api/admin/remise', { action: 'zero', motdepasse: 'dzien', confirme: 'Redémarrer' }, 'admin'), pl = (await req('/api/cuisine/carte', null, 'cuisine')).b.groupes.flatMap(g => g.plats), n = id => pl.find(p => p.id === id).nom;
   await req('/api/admin/gestion/tout', { ingredients: [{ id: 'poulet', nom: 'Poulet', unite: 'g', prix: 8, rendement: 100, boutique: 'sophia', stocks: { [B]: 2000, [AUTRE]: 0 }, stock: 2000 }], recettes: ['coms-0', 'coms-2'].map((k, i) => ({ id: 'rec-' + i, nom: n(k), prix: 16.9, lot: 10, parJour: 0, mots: '', conservation: 2, lignes: [['poulet', 100]] })), preparations: [], commandes: [], mouvements: [] }, 'admin');
   const S = []; for (const q of [{ 'coms-0': 12 }, { 'coms-2': 9 }, { 'coms-2': 8 }, { 'coms-0': 1 }]) S.push(await vente(q)); v('2 kg make 20 portions in all, not 20 per recipe', z.s === 200 && S.map(x => x.s).join() === '201,409,201,409', S.map(x => [x.s, x.b.erreur])); note('The transfer of 5 portions and the weekly plan are screens of the Atelier: see T13.');
-}, 'The transfer and the weekly plan are done on the Atelier screen, not in this run.');
+}, 'NOT ONE RUN: the transfer (T13) and the purchase (T15) were seen on the Atelier screen in their own runs, not inside this one journey.');
 
 await cas('E08', async v => {
   enEssai(); if (fs.existsSync(D + '/clotures.json')) fs.unlinkSync(D + '/clotures.json'); await req('/api/admin/gestion/tout', { ingredients: [], recettes: [] }, 'admin');
