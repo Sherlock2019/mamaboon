@@ -17,15 +17,15 @@ export function creerQuotidien({ DATA, ecrire, BOUTIQUES, JOURS, HEURES, reglage
 
   /** Sales of one day and shop, from the orders themselves: money received that day, by channel, means of payment and dish */
   function ventes(date, b, L = toutes()) {
-    const r = { date, boutique: b, nom: BOUTIQUES[b].nom, nb: 0, total: 0, rembourse: 0, canaux: {}, moyens: {}, plats: {}, commandes: [], aEncaisser: { nb: 0, total: 0 }, annulees: 0 }, le = x => x ? ici(Date.parse(x)).date : '';
+    const r = { date, boutique: b, nom: BOUTIQUES[b].nom, nb: 0, total: 0, rembourse: 0, canaux: {}, moyens: {}, plats: {}, commandes: [], aEncaisser: { nb: 0, total: 0 }, annulees: 0, remises: { membre: 0, groupe: 0, promo: 0 }, remboursements: [] }, partsDe = o => Array.isArray(o.paiements) && o.paiements.length ? o.paiements : [{ moyen: o.encaisse || (o.methode === 'facture' ? 'facture' : o.methode === 'boutique' ? 'autre' : 'ligne'), cents: o.total }], le = x => x ? ici(Date.parse(x)).date : '';
     for (const o of L) { if (o.test || o.boutique !== b) continue;
       if (o.statut === 'annulee' && le(o.annulation?.le || o.creeLe) === date) r.annulees++;
-      if (le(o.rembourseLe) === date) r.rembourse += o.total;
+      if (le(o.rembourseLe) === date) { const p = partsDe(o); r.rembourse += o.total; r.remboursements.push({ num: o.num || o.id, total: o.total, moyen: o.rembourseMoyen || (p.length === 1 ? p[0].moyen : ''), par: o.remboursePar || '' }); }
       const canal = o.pos ? 'caisse' : o.source === 'kiosque' ? 'borne' : 'site';
       if (!o.payeLe) { if (o.statut !== 'annulee' && o.statut !== 'attente' && le(o.creeLe) === date) { r.aEncaisser.nb++; r.aEncaisser.total += o.total; } continue; }
       if (le(o.payeLe) !== date || o.statut === 'annulee' && !o.rembourseLe && o.methode === 'boutique' && o.encaisse !== 'qr' /* that money is still at PayGreen until it is refunded */) continue;
       r.nb++; r.total += o.total; const c = r.canaux[canal] ||= { nb: 0, total: 0 }; c.nb++; c.total += o.total;
-      const parts = Array.isArray(o.paiements) && o.paiements.length ? o.paiements : [{ moyen: o.encaisse || (o.methode === 'facture' ? 'facture' : o.methode === 'boutique' ? 'autre' : 'ligne'), cents: o.total }];
+      const parts = partsDe(o); r.remises.membre += o.remise?.cents || 0; r.remises.groupe += o.remiseGroupe?.cents || 0; for (const l of o.lignes || []) if (l.promo?.ref > l.cents) r.remises.promo += (l.promo.ref - l.cents) * l.q;
       for (const p of parts) { const k = MOY[p.moyen] ? p.moyen : 'autre'; r.moyens[k] = (r.moyens[k] || 0) + p.cents; }
       for (const l of o.lignes || []) { const p = r.plats[l.nom] ||= { q: 0, total: 0 }; p.q += l.q; p.total += Math.round(l.cents * l.q * (1 - (l.promo ? 0 : o.remise?.pct || 0) / 100) * (o.remiseGroupe ? 1 - o.remiseGroupe.cents / (o.total - (o.frais || 0) + o.remiseGroupe.cents) : 1)); }
       r.commandes.push({ heure: ici(Date.parse(o.payeLe)).heure, num: o.num || o.id, canal: CANAL[canal], total: o.total, moyen: parts.map(p => MOY[p.moyen] || MOY.autre).join(' + ') }); }
