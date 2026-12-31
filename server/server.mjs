@@ -17,7 +17,7 @@ import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
 import { creerClub } from './club.mjs'; import { creerCampagnes } from './campagnes.mjs'; import { creerMarges } from './marges.mjs'; import { creerActivite } from './activite.mjs'; import { creerEnquetes } from './enquetes.mjs'; import { creerClotures } from './clotures.mjs'; import paygreen, { TITRES } from './paygreen.mjs'; import { creerVisages } from './visages.mjs';
-import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs';
+import { creerInstagram } from './instagram.mjs'; import { creerRemise } from './remise.mjs'; import { creerReappro } from './reappro.mjs';
 import { creerEquipe } from './equipe.mjs';
 import { creerRoutines } from './routines.mjs';
 import { creerQuotidien } from './quotidien.mjs';
@@ -452,7 +452,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/gestion\//.test(p)) return 'gestion';
   if (/^\/api\/admin\/ventes(\/import|\/retirer|\/jeton)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/ventes$/.test(p)) return ['ventes', ...GESTION];
-  if (p === '/api/admin/ia/fiche' || p === '/api/admin/recette-url') return ['stock', 'atelier'];
+  if (p === '/api/admin/portions' || p === '/api/admin/ia/fiche' || p === '/api/admin/recette-url') return ['stock', 'atelier'];
   if (p === '/api/admin/ia/production') return ['atelier'];
   if (/^\/api\/admin\/ia/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/suivi/.test(p)) return ['site'];
@@ -744,6 +744,9 @@ suivreStock = V2.suivreStock;
 const REMISE = creerRemise({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, reglages, sauver, ecrire, toutes, fichier, lireCmd, journal, gestion, ecrireGestion: g => ecrire(FG, g), gNorm, gBesoin, egal, scrypt, limite, produits: () => produits(reglages()),
   FICHES: env.MB_FICHES || (env.MB_CATALOGUE ? path.join(path.dirname(env.MB_CATALOGUE), 'fiches.js') : new URL('../gourmet/js/fiches.js', import.meta.url)), enVente: s => produits(s).filter(p => !p.masque && p.prix > 0 && p.id !== AJOUT.id && venteOk(p.id, s)),
   composants: id => equipeDe(id)?.ids || [id === AJOUT.id ? AJOUT.base : id], groupes: () => GROUPES, aujourdhui: () => jourParis(Date.now()) });
+/* Admin › Stock: portions of every dish, and batches of 100 (owner, 31 Dec 2026) */
+const REAPPRO = creerReappro({ Err, DATA, BOUTIQUES, OFFICIELLES: ENS.OFFICIELLES, SOUS: RAYONS.find(r => r.id === 'trattoria').sous, reglages, sauver, ecrire, gestion, ecrireGestion: g => ecrire(FG, g), gBesoin, REMISE, limite, indispo: (s, b) => s.v2?.boutiques?.[b]?.indispo || [],
+  photo: (x, s) => !/^(\/|https:)/.test(x.photo || '') && s.imagesPlats !== 'dessins' && V3_CARTE.reelles.includes(x.id) ? `assets/carte-photo/${x.id}.webp` : x.photo || '' });
 suivreIngredients = o => { try { REMISE.suivre(o); } catch (e) { console.error('ingredients', o.id, e.message); /* an order is never held up by the stock */ } };
 if (env.NODE_ENV === 'production') { CAL.lireEcoles(); setInterval(() => CAL.lireEcoles(), 24 * 36e5).unref(); } /* school holidays: once a day */
 const EQUIPE = creerEquipe({ toutes, ventesImportees, lignesSite, CAL, gestion, reglages, STOCK: V2, BOUTIQUES, CARTE, FORMULES, MENUS_EQUIPE, CLUB, DATA, JOURS, HEURES, produits, vendable: venteOk, avis: avisL, abonnes, Err, egal, limite, env });
@@ -957,6 +960,7 @@ async function route(req, res, u) {
     if (p === '/api/admin/sante') { if (m === 'POST') { const a = texte((await lireJson(req)).mail, 120, 'E-mail', false).toLowerCase(); if (a && !EMAIL.test(a)) throw new Err(400, 'Adresse e-mail invalide.'); if (a) { limite('santemail' + moi.id, 10, 36e5); try { await envoyerCourriel(a, 'MamaBoon : adresse enregistrée', 'Cette adresse recevra les ventes du jour, le contrôle avant ouverture, le bilan de la semaine et les listes non terminées. Les e-mails de panne sont arrêtés : les pannes s’affichent dans le back office, section Architecture.'); } catch (e) { console.error('santé, essai', e.message); throw new Err(502, 'L’e-mail d’essai n’est pas parti : adresse non enregistrée.'); } } sauver(x => { x.alerteMail = a; }); }
       return envoyer({ ...SANTE.etat(), controles: ROUTINES.bilan(), routines: QUOTIDIEN.routines(), mail: reglages().alerteMail || '' }); }
     if (p === '/api/admin/cuisine') return CUISINE.routeAdmin(req, s, envoyer);
+    if (p === '/api/admin/portions') return envoyer(m === 'POST' ? REAPPRO.agir(await lireJson(req), moi, boutiqueDe(moi) || '') : REAPPRO.etat(boutiqueDe(moi) || ''));
     if (p === '/api/admin/remise') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return envoyer(m === 'POST' ? await REMISE.agir(await lireJson(req), moi) : REMISE.etat()); }
     if (p === '/api/admin/instagram') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return INSTA.admin(req, m, envoyer); }
     /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
