@@ -25,3 +25,5 @@ html[data-look=carre] .hd-1{padding-block:5px}html[data-look=carre] .hd-2{paddin
 @media(min-width:721px) and (max-height:760px){.sq .haut{gap:6px;padding-block:6px}.sq-s button{min-height:50px}.sq-r button{min-height:40px}.sq .panier{gap:7px;padding-block:8px}.sq .sq-enc{min-height:58px}.sq .panier li{padding-block:5px}}
 @media(max-width:720px){.sq.pos{grid-template-columns:minmax(0,1fr)}.sq .haut{gap:7px;padding:8px 10px}.sq-r h2{font-size:18px}.sq-s button{flex:0 0 auto;min-height:48px;font-size:14.5px}.sq-s #sq-plus{flex-basis:48px}.sq .haut-m svg{display:block}.sq .haut-m button{flex:0 0 auto;white-space:nowrap}.sq .plats{padding-inline:10px}.sq .plats ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sq-p .voir :is(b,strong){padding-left:9px}.sq-p .voir b{font-size:15.5px;padding-right:9px}.sq-ap{grid-template-columns:1fr}}
 @media(max-height:520px){.sq .haut{display:flex;flex-wrap:nowrap;padding:6px 8px}.sq-r{display:none}.sq :is(.sq-s,.sq-c){flex:none;overflow:visible}.sq .panier ul{min-height:0}}
+/* thin bars; the last row stays clear of « Routines salle » */
+html[data-look=carre] :is(#app,main) *{scrollbar-width:thin}
