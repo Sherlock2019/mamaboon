@@ -4,18 +4,18 @@
 window.mbGuideFonctions = [
   ['Caisse et paiements', [
     ['Menu tactile avec photos', 'La caisse montre chaque plat avec sa photo et son prix. Un geste l’ajoute.', 'applis', 'ok'],
-    ['Raccourcis à la caisse', 'Ajouter un plat ou un menu complet d’un seul geste.', 'applis', 'partie', 'Choisir et ranger ses propres raccourcis.'],
+    ['Raccourcis à la caisse', '« Mes raccourcis » : choisir ses favoris et ses menus complets, gardés sur chaque caisse.', 'applis', 'ok'],
     ['Espèces, carte, Ticket Restaurant et paiement mixte', 'La caisse enregistre le moyen de paiement, calcule la monnaie et partage un paiement en deux.', 'applis', 'partie', 'Le terminal de carte n’est pas relié : tapez le montant dessus.'],
     ['Paiement en ligne', 'Le client paie sur le site avant de venir.', 'paiements', 'vous', 'Vos clés PayGreen.'],
     ['Paiement par QR', 'Le client scanne l’addition et paie avec son téléphone.', 'paiements', 'vous', 'Vos clés PayGreen.'],
     ['Retrouver une commande et réimprimer', 'Recherche par numéro, téléphone ou date. La copie porte la mention DUPLICATA.', 'applis', 'ok'],
-    ['Remboursement validé par un responsable', 'Le caissier demande, le responsable valide avec son mot de passe et une raison.', 'applis', 'partie', 'Rembourser une partie seulement d’une commande.'],
+    ['Remboursement validé par un responsable', 'Toute la commande ou une partie. Le caissier demande, le responsable valide avec son mot de passe et une raison.', 'applis', 'ok'],
     ['Clôture de la journée', 'Compter les espèces, les cartes et les tickets, puis comparer avec les ventes. Ne remplace pas la clôture légale de la caisse officielle.', 'compta', 'ok'],
     ['Tickets imprimés', 'Ticket cuisine, ticket client et addition sur l’imprimante de la boutique.', 'zelty', 'vous', 'L’adresse IP de chaque imprimante.']]],
   ['Commandes et cuisine', [
     ['Toutes les commandes au même endroit', 'Le site, la borne et la caisse arrivent dans la même liste.', 'commandes', 'partie', 'Uber Eats et Deliveroo ne sont pas encore reliés.'],
     ['Borne de commande', 'Le client commande seul, avec des suggestions et un selfie facultatif.', 'applis', 'ok'],
-    ['Écran cuisine', 'Les commandes à préparer, en cours et prêtes, avec les notes du client.', 'applis', 'partie', 'Séparer l’écran par poste : chaud, froid, boissons.'],
+    ['Écran cuisine', 'Les commandes à préparer, en cours et prêtes. Un écran peut montrer un seul poste : chaud, froid ou boissons.', 'applis', 'ok'],
     ['Écran de retrait et QR', 'Le numéro s’affiche quand c’est prêt. La caisse scanne le QR du client avant de remettre le sac.', 'applis', 'ok'],
     ['Stock partagé entre le site, la borne et la caisse', 'Les portions sont réservées avant chaque commande : la dernière n’est vendue qu’une fois.', 'stock', 'partie', 'Réserver aussi les ingrédients communs à plusieurs plats.'],
     ['Last Minute Promotion', 'Vendre moins cher, avant la fermeture, ce qui reste.', 'v2', 'ok'],
@@ -36,7 +36,7 @@ window.mbGuideFonctions = [
     ['Cadeau d’anniversaire', 'Un e-mail et une remise le jour de l’anniversaire, pour les clients qui l’acceptent.', 'club', 'ok'],
     ['Offre de retour', 'Un e-mail aux clients absents depuis 45 jours, s’ils l’acceptent.', 'club', 'ok'],
     ['Groupes de clients', 'Nouveaux, réguliers, VIP et inactifs, calculés tout seuls.', 'club', 'ok'],
-    ['Question après chaque commande', 'Une note de 1 à 5 demandée par e-mail le lendemain du repas.', 'avis', 'ok']]],
+    ['Question après chaque commande', 'Une note de 1 à 5 demandée par e-mail le lendemain du repas. Une mauvaise note devient un client à rappeler.', 'avis', 'ok']]],
   ['Entreprises et groupes', [
     ['Commande groupée', 'Chacun choisit et paie sa part, avec une remise de groupe.', 'v2', 'ok'],
     ['Livraison partagée', 'Un seul coursier pour tout le groupe. Le client voit ce qu’il économise.', 'v2', 'partie', 'Réserver le coursier automatiquement.'],
