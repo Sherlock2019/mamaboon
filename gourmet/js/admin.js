@@ -327,7 +327,7 @@
     usine() { window.mbAdminUsine.site({ $, $$, esc, api: apiOnglet(), cadre, dire, action, envoyerPhoto }); },
     presentation() { window.mbAdminPresentation.ouvrir({ $, $$, cadre, api: apiOnglet(), aller: o => { onglet = o; afficher(); scrollTo({ top: 0, behavior: 'instant' }); } }).catch(e => dire(e.message, true)); },
     usineapps() { window.mbAdminUsine.applis({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
-    themes() { window.mbAdminThemes({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
+    themes() { window.mbAdminThemes({ $, $$, esc, api: apiOnglet(), cadre, dire, action, envoyerPhoto }); },
     points() { window.mbAdminPoints({ $, $$, esc, api: apiOnglet(), cadre, dire, action }); },
     v2() { window.mbAdminV2.vue({ $, $$, esc, euro, api: apiOnglet(), cadre, dire, action, etat }); },
     applis() { window.mbAdminApplis({ $, esc, cadre, dire }); if (moi().role === 'admin' || !moi().role) window.mbAdminRemise({ $, esc, api, dire }); window.mbAdminFlux({ $ }); window.mbAdminCodes({ $, esc, api, dire }); window.mbAdminInstagram({ $, esc, api, dire }); },
