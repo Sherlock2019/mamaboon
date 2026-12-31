@@ -1,0 +1,22 @@
+/* Boon Factory: website templates (owner, 31 Dec 2026). Loaded only when a design is published or previewed (js/studio.js, server/studio.mjs).
+   html[data-studio] = own colours in use; html[data-modele] = mamaboon | epure | nuit; html[data-st-sombre] = dark page.
+   --st-f page, --st-fi text on it, --st-p main colour, --st-pi text on it, --st-a buttons, --st-ai text on them, --st-t titles, --st-c cards, --st-ci text on cards, --st-l lines */
+[data-st-cache]{display:none!important}
+/* ── added sections ── */
+.st-x>div{display:grid;gap:12px;justify-items:start;align-content:center}.st-x h2{margin:0}.st-x p{margin:0;max-width:66ch;font-size:18px;line-height:1.55;overflow-wrap:anywhere}.st-x div>h2::before{content:none}
+.st-photo{display:grid;gap:18px;align-items:center}.st-photo img{display:block;width:100%;max-height:460px;object-fit:cover;border-radius:18px}@media(min-width:800px){.st-photo{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px}}
+.st-texte{padding:28px 22px;border-radius:18px;background:#fff;border:1px solid var(--filet,#d9dfc9)}
+/* ── corners and font: with every template ── */
+html[data-st-rayon] :is(.v2-plats>li,.v3-qui li,.v2-caro li,.v2-gg,.v2-tuiles a,.v2-b1,.v2-b2,.v2-cats a,.v2-modes,.v2-modes button,.st-x img,.st-texte,.v2-sec h3,.v2-cherche input){border-radius:var(--st-r)!important}
+html[data-st-police] :is(#contenu,#pied,.v2-tete) :is(h1,h2,h3){font-family:var(--st-police)!important}
+/* ── colours ── */
+html[data-studio] body{background:var(--st-f)!important}
+html[data-studio] .v2-tete{background:var(--st-p)!important}
+html[data-studio] .v2-une{background:var(--st-p)!important}
+html[data-studio] .v2-une :is(.v3-promesse h2,.v3-promesse>p,.v2-titre h1){color:var(--st-pi)!important}
+html[data-studio] #contenu .v2-b1{background:var(--st-a)!important;color:var(--st-ai)!important;border-color:var(--st-a)!important}
+html[data-studio] :is(.v2-page>.v2-bloc>h2,.v2-page .tc-tete h2,.v2-page>h1,.st-photo h2){color:var(--st-t)!important}
+html[data-studio] .st-photo p{color:var(--st-fi)}html[data-studio] .v2-bloc>h2::before{background:var(--st-a)!important}
+html[data-studio] .v2-sec h3{background:var(--st-p)!important;color:var(--st-pi)!important}
+html[data-studio] .v2-page>.v2-bloc>.aide{color:var(--st-fi)!important}
+html[data-studio] #pied{background:var(--st-p)!important;color:var(--st-pi)!important}html[data-studio] #pied :is(h2,p,li,small,a:not(.pied-membre)){color:var(--st-pi)!important}

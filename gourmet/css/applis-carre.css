@@ -1,0 +1,4 @@
+/* « Square » template for the kitchen and the pickup screen (Boon Factory, owner 31 Dec 2026): white and black, thin lines, small corners.
+   The counter has its own Square look (css/caisse-carre.css). Alarms keep their colours: late is always red. */
+html[data-modele=carre] body[data-app=cuisine]{--vert:#1b1f24;--vert2:#33393f;--chapeau:#1b1f24;--creme:#fff;--encre:#1b1f24;--filet:#d5d8dc;--fond:#f5f6f7;background:var(--fond)}
+html[data-modele=carre] body[data-app=cuisine] :is(.cmd,.b,.vite button,.onglets button){border-radius:6px}
