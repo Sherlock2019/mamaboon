@@ -26,7 +26,7 @@
   const podium = (v, noms) => v.map((x, i) => [x, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([x, i]) => `<li><span>${noms[i]}</span> <b>${eur(x)}</b></li>`).join('');
   const carte = (ventes, { auj, periode, boutique, plats }) => { const c = calcul(ventes, { auj, periode, boutique, plats }), bt = (at, o, v) => Object.entries(o).map(([k, n]) => `<button type="button" data-${at}="${k}" aria-pressed="${v === k}">${n}</button>`).join('');
     /* the hours shown: 7 h to 22 h, wider when something was sold outside them */
-    const hs = c.heures.map((x, h) => h).filter(h => h >= 7 && h <= 22 || c.heures[h] > 0), hv = hs.map(h => c.heures[h]), maxD = Math.max(1, c.top[0]?.m || 0), maxB = Math.max(1, ...c.bas.map(x => x.m));
+    const vus = c.heures.map((x, h) => x > 0 ? h : -1).filter(h => h >= 0), h0 = Math.min(7, ...vus), h1 = Math.max(22, ...vus), hs = Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i), hv = hs.map(h => c.heures[h]), maxD = Math.max(1, c.top[0]?.m || 0), maxB = Math.max(1, ...c.bas.map(x => x.m));
     const vide = '<p class="aide">Aucune vente sur cette période.</p>';
     return `<section class="carte db cl" id="b-classement"><div class="g-tete"><h2>Classement des ventes</h2><div class="rang"><span class="v-per" role="group" aria-label="Boutique">${bt('cl-b', { deux: 'Toutes', sophia: 'Sophia', antibes: 'Antibes' }, boutique)}</span><span class="v-per" role="group" aria-label="Période">${bt('cl-p', PER, periode)}</span></div></div>
       <p class="aide"><span>Du ${fr(c.de)} au ${fr(c.fin)}, montants TTC.</span> <span>Ventes du site, de la borne et des fichiers de caisse importés dans l’onglet Ventes.</span></p>
