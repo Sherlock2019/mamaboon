@@ -438,7 +438,7 @@
   /* ── « Toute la carte » (owner, 16 Dec 2026): V1 gets V2's menu layout (same families, search, diet, price order, coloured categories), and on V1, V2 and V3
      the other menus of the shop sit next to the title: Sophia = Ticket Resto, team; Antibes = Croisière, Ticket Resto, team ── */
   const FAMILLES = window.MB_RESTO ? CARTE.map(s => [s.id, s.nom]) : [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
-  const familles = () => [...FAMILLES.map(([id, nom]) => { const s = CARTE.find(x => x.id === id); return s && { ...s, nom: s.renomme || nom }; }), ...CARTE.filter(s => !FAMILLES.some(f => f[0] === s.id))].filter(s => s && s.plats.length);
+  const familles = () => (window.MB_ORDRE?.(s => s.id) || (l => l))([...FAMILLES.map(([id, nom]) => { const s = CARTE.find(x => x.id === id); return s && { ...s, nom: s.renomme || nom }; }), ...CARTE.filter(s => !FAMILLES.some(f => f[0] === s.id))].filter(s => s && s.plats.length));
   /* ici = the menu shown on this page; its pill is left out (owner, 16 Dec 2026: the same title row on « Toute la carte », Menu Ticket Resto and Menu d'équipe) */
   /* groups on V1, V2 and V4 (owner, 24 Dec 2026): the group and its paid basket are V3's, so the button opens V3 with the same shop, language and basket */
   const BARRE = { sophia: ['entreprise', 'groupe', 'livraison', 'devis', 'promo'], antibes: ['croisiere', 'tickets', 'groupe', 'devis', 'promo'] };
@@ -1760,6 +1760,8 @@
     const propre = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? esc(v).replace(/&#39;/g, '’') : v]));
     /* the owner's own sections, after the starters (Admin › Menus › Menu Gourmet) */
     { const i = CARTE.findIndex(s => s.id === 'entrees') + 1; CARTE.splice(i, 0, ...(CONFIG.rubriques || []).filter(r => !CARTE.some(s => s.id === r.id)).map(r => ({ id: r.id, nom: propre(r).nom, vn: '', note: '', plats: [], rubrique: true }))); const N = propre(CONFIG.rubriquesNoms || {}); for (const s of CARTE) if (Object.hasOwn(N, s.id)) s.nom = s.renomme = N[s.id]; }
+    /* their order (owner, 1 Jan 2027): moved up or down in Admin › Menus › Menu Gourmet; window.MB_ORDRE sorts any list of sections, nothing moved = the order of always */
+    { const O = CONFIG.ordreRubriques || []; window.MB_ORDRE = id => l => l.slice().sort((a, b) => O.indexOf(id(a)) - O.indexOf(id(b))); }
     for (const [id, brut] of Object.entries(CONFIG.produits || {})) {
       const { nomEn, descEn, ...m } = propre(brut), p = produit(id), avant = p && { nom: p.nom, desc: p.desc, format: p.format };
       if (m.rayon === 'trattoria') {

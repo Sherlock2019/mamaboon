@@ -694,3 +694,6 @@ html[data-os] #app>header nav .grp:focus-visible{outline:3px solid #fff;outline-
 .prod-b{color:var(--gris);font-size:14px;line-height:1.35}.carte h2 .lien{font-size:15px;margin-left:10px}#rub-f{flex-basis:100%;align-items:flex-end}#rub-f[hidden]{display:none}
 .fp-b{border:2px solid var(--vert);border-radius:14px;padding:14px 16px;display:grid;gap:10px}.fp-b .rang{align-items:flex-end;gap:10px 16px}.fp-b .bascule{min-width:190px;min-height:44px}.fp-b input[type=number]{width:130px}.fp-b .aide{margin:0}
 .mn-corb{list-style:none;margin:0;padding:0;display:grid;gap:8px}.mn-corb li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #dfe6da}
+
+/* Menu Gourmet: a section up or down (owner, 1 Jan 2027) */
+#app .mg-dep{min-width:44px;min-height:44px;padding:0;border:2px solid var(--vert);border-radius:12px;background:#fff;color:var(--vert);font:800 20px/1 var(--texte,inherit);vertical-align:middle}#app .mg-dep:hover:not(:disabled){background:var(--menthe)}#app .mg-dep:disabled{opacity:.3;cursor:default}

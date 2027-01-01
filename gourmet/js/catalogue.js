@@ -20,7 +20,7 @@ const MARCHE_OUVERT = false;
    b meat, v poultry, p fish, c seafood */
 const PARTENAIRES_BIO = { b: [], v: [], p: [], c: [] };
 const ENGAGEMENTS = 'https://mamaboon.fr/missions-et-valeurs/';
-const CONTACT = { email: 'contact@mamaboon.fr', emploi: 'job@mamaboon.fr', whatsapp: '' };
+const CONTACT = { nous: 'admin@mamaboon.com' /* the « Nous contacter » section (owner, 1 Jan 2027) */, email: 'contact@mamaboon.fr', emploi: 'job@mamaboon.fr', whatsapp: '' };
 /* franchise section of "Rejoindre MamaBoon": these are the default texts; the owner changes them in the admin "Franchise" tab (3 Dec 2026) */
 const FRANCHISE_DEF = { actif: true, titre: 'Ouvrez votre MamaBoon, à Votre Façon, avec la Richesse de votre Région', accroche: 'Une carte vietnamienne qui a fait ses preuves. Des producteurs de votre région. Un MamaBoon qui ressemble à votre ville.',
   intro: 'Imaginez un restaurant où l’on revient pour les nems maison, le bánh mì au porc laqué ou le phở, et où l’on découvre au fil des saisons vos spécialités. Avec MamaBoon, vous partez d’une carte déjà exploitée à Antibes et Sophia Antipolis. Vous la faites vivre avec les produits, les artisans et les habitudes de votre région.',
