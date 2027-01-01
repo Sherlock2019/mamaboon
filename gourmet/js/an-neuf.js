@@ -1,3 +1,4 @@
+/* NOT LOADED since 1 Jan 2027, 11:29 (owner: « in v5 we dont have the banner », nor in V4): the greeting video and the two pictures of the top carousel say it. To bring it back: its line in index.html, after js/neige.js. */
 /* New Year greeting on the home page (owner, 1 Jan 2027: « 2026, then sliding to the left, Happy Tasty New 2027 in the middle », then « move it here, smaller, to fit between the garlands », red box above the video):
    a small banner between the two garlands, under the menu and above the video. The old year slides out to the left once, the greeting comes in from the right and stays. Phones, or no video: a strip across the page, just above it.
    New Year theme only, from 1 January to the theme's last day (server/themes.mjs); the years follow the calendar. It hides nothing and never takes a click. To see it on another day: ?theme=nouvelan.
@@ -39,6 +40,8 @@
   };
   window.mbAnNeuf = { partir, MOTS }; /* server/test-accueil-video.mjs */
   for (const x of ['mb-place', 'resize', 'load']) addEventListener(x, placer); D.fonts?.ready.then(placer);
+  /* the big pictures of the top carousel (js/chanson.js, placerI) hide it: its film starts again when they make way for the video */
+  let cache = false; new MutationObserver(() => { const c = H.classList.contains('ms-plein-haut'); if (cache && !c && e && !e.classList.contains('an-bande')) partir(); cache = c; }).observe(H, { attributes: true, attributeFilter: ['class'] });
   /* the page first, and only when somebody is looking */
   const voir = () => { if (D.hidden) D.addEventListener('visibilitychange', voir, { once: true }); else setTimeout(partir, 500); };
   D.readyState === 'complete' ? voir() : addEventListener('load', voir, { once: true });
