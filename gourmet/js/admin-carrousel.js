@@ -81,6 +81,7 @@ window.mbAdminCarrousel = async A => {
       $$('.mv-d [data-mv]').forEach(b => { b.onclick = () => { lire(); const L = C.videos, i = L.findIndex(d => d.id === b.closest('.mv-d').dataset.id), q = b.dataset.mv; if (q === 'retirer') { if (!confirm(L[i].type === 'image' ? 'Retirer cette image du carrousel du haut ?' : 'Retirer cette vidéo du carrousel du haut ?')) return; L.splice(i, 1); } else { const j = i + (q === 'monter' ? -1 : 1); [L[i], L[j]] = [L[j], L[i]]; } changeC = true; dessiner(); }; });
       $$('.mv-d [data-mvf]').forEach(x => { x.onchange = action(async () => { const f = x.files[0], id = x.closest('.mv-d').dataset.id; if (!f) return; const im = C.videos.find(d => d.id === id).type === 'image', { src, affiche, mot = '' } = await charger(f, im ? 'photo' : 'video'); lire(); Object.assign(C.videos.find(d => d.id === id), { src, affiche: im ? '' : affiche }); recu((im ? 'Image reçue.' : 'Vidéo reçue.') + mot); }); }); }
     $('#car-ok').onclick = action(async () => { if (occupe) throw new Error('Attendez la fin de l’envoi.'); lire(); E = await api('v2/carrousel', { liste: L }); L = structuredClone(E.liste); change = false; dessiner(); dire('Carrousel enregistré : il est en ligne.'); });
+    window.mbAdminBande?.(A); /* « Nos best sellers »: js/admin-bande.js */
     window.mbAdminRadio?.({ $, esc, api, dire, action }); /* look of the radio: js/admin-radio.js */
     window.mbAdminDernieres?.({ $, esc, api, dire, action }); /* last orders card: js/admin-dernieres.js */
   };

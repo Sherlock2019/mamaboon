@@ -1,0 +1,23 @@
+// node server/test-bande.mjs — « Nos best sellers »: order of dishes, pictures and videos, what is refused, what the page receives (own data, no network)
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { liste, pub, MAX } from './bande.mjs';
+const ICI = path.dirname(new URL(import.meta.url).pathname), D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbande-')), PORT = 18957, U = `http://127.0.0.1:${PORT}`;
+let ok = 0, ko = 0; const t = (n, c, x = '') => { c ? ok++ : ko++; if (!c) console.log('FAIL', n, JSON.stringify(x)); };
+const V = ['boons-1', 'coms-0'], im = { id: 'a', type: 'image', src: '/x', affiche: '', titre: '', large: true, quand: 'toujours', actif: true }, ids = l => l.map(x => x.id || x.plat).join();
+t('nothing saved: the best sellers alone', ids(liste({}, V)) === 'boons-1,coms-0' && ids(pub({}, V).map(x => ({ id: x.plat }))) === 'boons-1,coms-0');
+t('a new best seller comes last, one that left is forgotten, the picture keeps its place', ids(liste({ bande: [{ type: 'plat', id: 'parti' }, im, { type: 'plat', id: 'coms-0' }] }, V)) === 'a,coms-0,boons-1');
+t('a picture switched off is not sent', pub({ bande: [{ ...im, actif: false }] }, V).length === 2);
+const P = '/api/photos/' + 'a'.repeat(24) + '.png', F = '/api/videos/' + 'b'.repeat(24) + '.mp4'; fs.mkdirSync(path.join(D, 'photos')); fs.mkdirSync(path.join(D, 'videos')); fs.writeFileSync(path.join(D, 'photos', 'a'.repeat(24) + '.png'), 'x'); fs.writeFileSync(path.join(D, 'videos', 'b'.repeat(24) + '.mp4'), 'x');
+const srv = spawn(process.execPath, [path.join(ICI, 'server.mjs')], { env: { ...process.env, PORT, MB_DATA: D, MB_MAIL_DIR: D, MB_SECRET: 'x'.repeat(40), MB_BASE: U, MB_ZELTY: '0' } }); let err = ''; srv.stderr.on('data', x => { err += x; });
+let cookie = '', ip = 0; const appel = async (m, p, o) => { const r = await fetch(U + p, { method: m, headers: { 'content-type': 'application/json', 'x-mb': '1', connection: 'close', 'x-real-ip': '10.5.0.' + (++ip % 250), ...(cookie ? { cookie } : {}) }, body: o && JSON.stringify(o) }); return { s: r.status, b: await r.json().catch(() => null), h: r.headers }; }, poser = l => appel('POST', '/api/admin/v2/bande', { liste: l });
+try {
+  for (let i = 0; i < 100; i++) { try { await fetch(U + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
+  t('refused without sign-in', (await appel('GET', '/api/admin/v2/bande')).s === 401 && (await poser([])).s === 401);
+  { const c = 'Mot-de-passe-1234'; let r = await appel('POST', '/api/admin/setup', { nom: 'test', motdepasse: c, mdp: c, password: c, code: '' }); if (r.s !== 200 || !r.h.get('set-cookie')) r = await appel('POST', '/api/admin/login', { nom: 'admin', motdepasse: 'dzien', mdp: 'dzien' }); cookie = (r.h.get('set-cookie') || '').split(';')[0]; }
+  const e = await appel('GET', '/api/admin/v2/bande'); t('state: the four dishes, with their names', e.s === 200 && e.b.liste.length === 4 && e.b.plats.every(p => p.nom && p.nom !== p.id) && e.b.max === MAX && e.b.morceau > 0 && e.b.themes.length === 3, e.b);
+  const I = { ...im, src: P, titre: ' Fête ' }, M = { ...im, id: 'b', type: 'video', src: F, affiche: P, quand: 'tet' }, plats = e.b.liste;
+  for (const [n, l] of [['not a list', 'x'], ['too many', Array.from({ length: MAX + 1 }, (_, i) => ({ ...I, id: 'x' + i }))], ['same id', [I, I]], ['unknown type', [{ ...I, type: 'x' }]], ['other site', [{ ...I, src: 'https://evil.example/a.png' }]], ['missing file', [{ ...I, src: P.replace('aa', 'cc') }]], ['picture as a video', [{ ...M, src: P }]], ['long title', [{ ...I, titre: 'x'.repeat(61) }]], ['unknown moment', [{ ...I, quand: 'paques' }]], ['switch', [{ ...I, actif: 'oui' }]], ['empty', [null]]]) { const r = await poser(l); t('refused: ' + n, r.s === 400 && r.b.erreur, r); }
+  const s = await poser([plats[0], I, M, { type: 'plat', id: 'inconnu' }, ...plats.slice(1)]); t('saved, in order', s.s === 200 && ids(s.b.liste) === [plats[0].id, 'a', 'b', ...plats.slice(1).map(x => x.id)].join() && s.b.liste[1].titre === 'Fête', s.b);
+  const c = (await appel('GET', '/api/v2/config')).b.bande; t('the page receives it', c.length === 6 && c[0].plat === plats[0].id && c[1].image === P && c[1].large && !c[1].quand && c[2].video === F && c[2].affiche === P && c[2].quand === 'tet', c);
+  t('pictures taken out: the dishes stay', (await poser([])).b.liste.length === 4); t('no server error', !err, err.slice(0, 300));
+} catch (x) { t('run', false, String(x.stack)); } finally { srv.kill(); fs.rmSync(D, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+console.log(`${ok} ok, ${ko} failed`); process.exit(ko ? 1 : 0);

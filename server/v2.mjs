@@ -12,7 +12,7 @@ import { CIBLES, adresse, etatBascule, ipPublique, ligne, script, verifierBascul
 import { ferme, publique, refus, visible, heuresLe, AVANT_FERMETURE, DEPART, COORD } from './enseigne.mjs';
 /* the folder of the release (20261227-144014); empty on a computer: no self-update there */
 const VERSION = (process.env.MB_VERSION || path.basename(fs.realpathSync(path.dirname(new URL(import.meta.url).pathname)))).match(/^\d{8}-\d{6}$/)?.[0] || '';
-import * as THEMES from './themes.mjs'; import * as PAGEB from './page-business.mjs'; import * as CHANSON from './chanson.mjs'; import * as DERNIERES from './dernieres.mjs';
+import * as THEMES from './themes.mjs'; import * as PAGEB from './page-business.mjs'; import * as CHANSON from './chanson.mjs'; import * as DERNIERES from './dernieres.mjs'; import * as BANDE from './bande.mjs';
 
 const GEO = process.env.MB_GEO_API || 'https://data.geopf.fr/geocodage/search';
 const JOUR_MS = 864e5;
@@ -282,7 +282,7 @@ export function creerV2(C) {
   /* ── what a visitor may choose ── */
   const enLigne = (s, V, essai) => [...(V.carte || essai ? methodesActives(s).filter(m => m !== 'boutique' && (!essai || modeTest(m, s))) : []), ...(essai ? ['simu'] : [])];
   const livOuverte = (s, V, essai) => essai && !V.livraison.suspendu || (V.livraison.approuve && !V.livraison.suspendu && enLigne(s, V, false).length > 0);
-  const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, facture: R.entreprises.length > 0,
+  const vuePub = (s, essai, ui) => { const R = reglagesV2(s); return { ui, essai, v1Haut: s.v1Haut === 'carte' ? 'carte' : 'etapes', ouvert: essai || (s.vente && ui === 'v2'), vedettes: R.vedettes, bande: BANDE.pub(s, R.vedettes) /* « Nos best sellers » */, facture: R.entreprises.length > 0,
     boutiques: Object.fromEntries(Object.entries(R.boutiques).map(([b, V]) => { const L = V.livraison; return [b, { retrait: !refus(s, b, 'retrait'), mangerSurPlace: !refus(s, b, 'place'), payRetrait: V.payRetrait && !!s.methodes.boutique, surPlace: V.payRetrait && C.surPlace(s), acompte: essai || fournisseurAcompte(s) ? ACOMPTE_PART * 100 : 0 /* Ticket Restaurant deposit (owner, 18 Dec 2026) */, carte: enLigne(s, V, essai), coursiers: coursiersOuverts(s, b), tarif: (T => ({ ouvert: autoOuvert(s, b), km: rayon(T, b), bandes: T.bandes }))(tarifDe(s, b)), prep: V.prep, indispo: V.indispo, conseils: C.MARGES.classement(s, b) /* sides to suggest first, best margin first: an order, never a figure */, restes: restes(s, b) /* same number on the site, the kiosk and the counter */, note: V.note, avis: V.avis, citations: V.citations.map(c => ({ ...(LIEN_AVIS[c.texte] ? { lien: LIEN_AVIS[c.texte] } : {}), ...c, ...(b !== 'antibes' && AVIS_ANTIBES.has(c.texte) ? { lieu: 'Antibes' } : {}), ...(PHOTO_AVIS[c.texte] ? { photo: PHOTO_AVIS[c.texte][0], photos: PHOTO_AVIS[c.texte] } : {}), ...(TRAD[c.texte] ? { trad: TRAD[c.texte] } : {}) })),
       livraison: { ouverte: visible(s, b) && livOuverte(s, V, essai), exemple: !L.approuve, zones: L.zones, gratuitDes: L.gratuitDes, entreprise: L.entreprise } }]; })) }; };
 

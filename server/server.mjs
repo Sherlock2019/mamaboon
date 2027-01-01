@@ -3,7 +3,7 @@
 // - Cards are entered on the provider's own page (Stripe, PayPal, Mollie); no card number reaches this server.
 // - A payment counts only after this server has asked the provider itself (webhooks merely trigger that check).
 // - Provider keys are stored encrypted (AES-256-GCM); the admin page only ever sees the last 4 characters.
-import * as CARROUSEL from './carrousel.mjs'; import * as CHANSON from './chanson.mjs'; import { THEMES, etat as etatThemes } from './themes.mjs';
+import * as CARROUSEL from './carrousel.mjs'; import * as CHANSON from './chanson.mjs'; import * as BANDE from './bande.mjs'; import { THEMES, etat as etatThemes } from './themes.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
-import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte } from './v2.mjs';
+import { creerV2, SIMU, LIVREURS, barreDe, lireBarre, lireMixte, partsMixte, reglagesV2 } from './v2.mjs';
 import { creerComptes } from './comptes.mjs';
 import { creerGroupes } from './groupes.mjs'; import { creerPromos } from './promos.mjs';
 import { creerBonus, pctTxt } from './bonus.mjs';
@@ -463,7 +463,7 @@ const droitsRoute = (m, p) => {
   if (/^\/api\/admin\/(hubrise|keys\/hubrise)/.test(p)) return ['zelty'];
   if (/^\/api\/admin\/keys\/(openai|anthropic)$/.test(p)) return ['ventes'];
   if (/^\/api\/admin\/(keys|test)\//.test(p)) return ['paiements'];
-  if (/^\/api\/admin\/(lot|produit)$/.test(p)) return ['catalogue'];
+  if (/^\/api\/admin\/(lot|produit)$/.test(p)) return ['catalogue']; if (p === '/api/admin/plat') return ['croisiere', 'catalogue'];
   if (p === '/api/admin/photo') return ['catalogue', 'croisiere', 'franchise', 'stock', 'atelier'];
   if (p === '/api/admin/settings') return 'settings';
   return 'admin';
@@ -1010,6 +1010,8 @@ async function route(req, res, u) {
     if (p === '/api/admin/instagram') { if (moi.role !== 'admin') throw new Err(403, 'Réservé à l’administrateur.'); return INSTA.admin(req, m, envoyer); }
     /* home page carousel (Jeff, 26 Dec 2026): Admin › Site web › Site */
     if (p === '/api/admin/v2/carrousel') { const n = m === 'POST' ? CARROUSEL.lire(await lireJson(req), Object.keys(THEMES), DATA, Err) : null, s2 = n ? sauver(x => { x.carrousel = n; }) : s, th = etatThemes(s2, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())); return envoyer({ liste: CARROUSEL.liste(s2), themes: Object.entries(THEMES).map(([id, t]) => ({ id, nom: t.nom })), theme: th.actif, allume: th.video, max: CARROUSEL.MAX, morceau: CARROUSEL.MORCEAU }); }
+    /* « Nos best sellers », the rolling strip (owner, 1 Jan 2027): Admin › Site web › Site */
+    if (p === '/api/admin/v2/bande') { const V = reglagesV2(s).vedettes, n = m === 'POST' ? BANDE.lire(await lireJson(req), V, Object.keys(THEMES), DATA, Err) : null, s2 = n ? sauver(x => { x.bande = n; }) : s, P = produits(s2); return envoyer({ liste: BANDE.liste(s2, V), plats: V.map(id => { const q = P.find(y => y.id === id); return { id, nom: q?.nom || id, photo: q?.photo || '' }; }), themes: Object.entries(THEMES).map(([id, t]) => ({ id, nom: t.nom })), theme: etatThemes(s2, new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())).actif, max: BANDE.MAX, morceau: CARROUSEL.MORCEAU }); }
     if (p === '/api/admin/v2/chanson') { const n = m === 'POST' ? await CHANSON.lire(await lireJson(req), s, DATA, Err) : null; return envoyer({ ...CHANSON.reglage(n ? sauver(x => { x.sons = n; }) : s), origine: CHANSON.DEFAUT.src, poids: CHANSON.POIDS }); }
     if (m === 'POST' && p === '/api/admin/v2/son') return envoyer(await CARROUSEL.recevoir(u.searchParams, max => corps(req, max), DATA, Err, CHANSON.POIDS));
     if (m === 'POST' && p === '/api/admin/v2/video') return envoyer(await CARROUSEL.recevoir(u.searchParams, max => corps(req, max), DATA, Err));
@@ -1017,7 +1019,9 @@ async function route(req, res, u) {
     if (m === 'POST' && p === '/api/admin/v2/offres') { const b = await lireJson(req), l = boutiqueDe(moi); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); return envoyer(GROUPES.offres(b, moi.nom)); }
     if (m === 'POST' && p === '/api/admin/v2/barre') { const b = await lireJson(req), l = boutiqueDe(moi), n = lireBarre(b.boutique, b.liste); if (!n) throw new Err(400, 'Liste de boutons invalide.'); if (l && l !== b.boutique) throw new Err(403, 'Vous gérez une autre boutique.'); sauver(x => { x.barre = { ...(x.barre || {}), [b.boutique]: n }; }); return envoyer({ ok: true, barre: n }); }
     /* name, logo, shops (founder's request, 25 Dec 2026): full administrators only, by droitsRoute's default */
-    if (p.startsWith('/api/admin/v2/tarifs')) { const C = { produits, venteOk, enMenu: new Set(FORMULES.flatMap(f => f.choix.flatMap(c => [...c.ids]))), boutiques: Object.keys(JOURS), sous: RAYONS.find(r => r.id === 'trattoria').sous, allergenes: id => (CARTE.flatMap(x => x.plats).find(x => x.id === id)?.allergenes || '').split(',').map(x => x.trim()).filter(Boolean) }, d = m === 'POST' ? await lireJson(req, 400000) : {}, bt = m === 'POST' ? d.boutique : u.searchParams.get('b'), k = p.slice('/api/admin/v2/tarifs'.length);
+    if (p.startsWith('/api/admin/v2/tarifs') || (m === 'POST' && p === '/api/admin/plat')) { const C = { produits, venteOk, enMenu: new Set(FORMULES.flatMap(f => f.choix.flatMap(c => [...c.ids]))), boutiques: Object.keys(JOURS), sous: RAYONS.find(r => r.id === 'trattoria').sous, allergenes: id => (CARTE.flatMap(x => x.plats).find(x => x.id === id)?.allergenes || '').split(',').map(x => x.trim()).filter(Boolean) }, d = m === 'POST' ? await lireJson(req, 400000) : {}, bt = m === 'POST' ? d.boutique : u.searchParams.get('b'), k = p.slice('/api/admin/v2/tarifs'.length);
+      /* a new dish on the menu (owner, 1 Jan 2027): Admin › Menus › Menu Gourmet › « Ajouter un plat » */
+      if (p === '/api/admin/plat') { const l = boutiqueDe(moi); if (l && (d.boutiques || []).some(b => b !== l)) throw new Err(403, 'Vous gérez une autre boutique.'); let id = ''; const n = sauver(x => { x.produits ||= {}; id = TARIFS.creer(x, d, f => typeof f === 'string' && f.startsWith('/api/photos/') && PHOTO.test(f.slice(12)) && fs.existsSync(path.join(DATA, 'photos', f.slice(12))), C, Err); }); return envoyer({ ...etatAdmin(n), id }); }
       if (m === 'GET' && k === '/tva') { const de = u.searchParams.get('de') || '', a = u.searchParams.get('a') || ''; if (![de, a].every(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) || de > a) throw new Err(400, 'Choisissez deux dates dans l’ordre.'); const L = TARIFS.journalTva(toutes(), de, a, jourParis); return envoyer({ lignes: L.length, csv: TARIFS.csvTva(L) }); }
       if (!Object.hasOwn(JOURS, bt || '')) throw new Err(400, 'Choisissez une boutique.');
       const etatT = z => ({ ...TARIFS.etat(z, bt, C), liens: MENUS_EXT.liens(z, bt, BOUTIQUES[bt]) });

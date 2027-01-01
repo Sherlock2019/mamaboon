@@ -106,6 +106,16 @@ export function publier(x, b, L, C, Err) {
   x.tarifs = { ...(x.tarifs || {}) }; for (const o of C.boutiques) if (o !== b && neufs.length) x.tarifs[o] = { ...(x.tarifs[o] || {}), ...Object.fromEntries(neufs.map(n => [n.id, { vendu: false, place: null, retrait: null, tva: T[n.id].tva }])) };
   x.tarifs[b] = { ...(x.tarifs[b] || {}), ...T }; for (const n of neufs) { x.produits[n.id] = n.q; x.fiches = { ...(x.fiches || {}), [n.id]: { allergenes: n.al, verifie: false, origine: '', alcool: alcool({}, n.id, n.q.nom) || T[n.id].tva.retrait === 20 } }; }
   x.vendables = [...new Set([...x.vendables, ...neufs.map(n => n.id)])]; }
+/** One new dish from Admin › Menus › Menu Gourmet (owner, 1 Jan 2027, red boxes). In the ticked shops it has no price line of its own: the dish's price is the price, and changing it there is enough. The other shops do not show it. */
+export function creer(x, d, photoOk, C, Err) {
+  const non = t => { throw new Err(400, t); }, nom = typeof d?.nom === 'string' ? d.nom.replace(/\s+/g, ' ').trim() : '', B = Array.isArray(d?.boutiques) ? [...new Set(d.boutiques)] : [];
+  if (!nom) non('Donnez un nom au plat.'); if (!B.length || B.some(b => !C.boutiques.includes(b))) non('Cochez au moins une boutique.'); if (!Object.hasOwn(C.sous, d.sous || '') || ['traiteur', 'menus'].includes(d.sous)) non('Choisissez une rubrique.');
+  if (!Number.isFinite(d.prix) || d.prix < .1 || d.prix > 999) non('Prix : entre 0,10 et 999 €.'); if (!Array.isArray(d.allergenes) || d.allergenes.some(a => !ALLERGENES.includes(a))) non('Allergènes invalides.'); if (d.photo && !photoOk(d.photo)) non('Photo invalide.');
+  if (C.produits(x).some(p => p.rayon === 'trattoria' && !p.masque && cle(p.nom) === cle(nom))) throw new Err(409, `« ${nom} » est déjà sur la carte.`);
+  const taux = defaut({}, { id: '', nom, rayon: 'trattoria', sous: d.sous }), avant = new Set(Object.keys(x.produits)); publier(x, B[0], [{ nom, desc: d.desc, cat: '', vendu: true, place: d.prix, retrait: d.prix, tvaPlace: taux, tvaRetrait: taux, allergenes: d.allergenes }], C, Err);
+  const id = Object.keys(x.produits).find(k => !avant.has(k)); Object.assign(x.produits[id], { sous: d.sous, vegetal: d.vegetal === true, photo: d.photo || '' }); x.fiches[id].verifie = d.verifie === true;
+  for (const b of B) { const { [id]: _, ...T } = x.tarifs[b] || {}; if (Object.keys(T).length) x.tarifs[b] = T; else delete x.tarifs[b]; }
+  return id; }
 /** The shop's catalogue as a file that can be read back here. */
 const cel = v => /[;"\n]/.test(v = String(v ?? '')) ? `"${v.replace(/"/g, '""')}"` : /^[=+@-]/.test(v) ? "'" + v : v, nb = v => v === null ? 'non vendu' : v.toFixed(2).replace('.', ',');
 export const exporter = (s, b, C) => '\uFEFF' + [['id', 'categorie', 'produit', 'prix_sur_place_ttc_eur', 'prix_click_collect_ttc_eur', 'tva_sur_place_pct', 'tva_retrait_pct'], ...etat(s, b, C).plats.map(p => [p.id, p.groupe, p.nom, nb(p.vendu ? p.place : null), nb(p.vendu ? p.retrait : null), String(p.tvaPlace).replace('.', ','), String(p.tvaRetrait).replace('.', ',')])].map(l => l.map(cel).join(';')).join('\r\n');
