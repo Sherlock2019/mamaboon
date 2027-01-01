@@ -438,7 +438,7 @@
   /* ── « Toute la carte » (owner, 16 Dec 2026): V1 gets V2's menu layout (same families, search, diet, price order, coloured categories), and on V1, V2 and V3
      the other menus of the shop sit next to the title: Sophia = Ticket Resto, team; Antibes = Croisière, Ticket Resto, team ── */
   const FAMILLES = window.MB_RESTO ? CARTE.map(s => [s.id, s.nom]) : [['boons', 'Boons'], ['banhmi', 'Bánh mì'], ['coms', 'Cơm'], ['entrees', 'Nems'], ['aussi', 'Phở et plus'], ['desserts', 'Desserts'], ['boissons', 'Boissons']];
-  const familles = () => [...FAMILLES.map(([id, nom]) => { const s = CARTE.find(x => x.id === id); return s && { ...s, nom }; }), ...CARTE.filter(s => !FAMILLES.some(f => f[0] === s.id))].filter(s => s && s.plats.length);
+  const familles = () => [...FAMILLES.map(([id, nom]) => { const s = CARTE.find(x => x.id === id); return s && { ...s, nom: s.renomme || nom }; }), ...CARTE.filter(s => !FAMILLES.some(f => f[0] === s.id))].filter(s => s && s.plats.length);
   /* ici = the menu shown on this page; its pill is left out (owner, 16 Dec 2026: the same title row on « Toute la carte », Menu Ticket Resto and Menu d'équipe) */
   /* groups on V1, V2 and V4 (owner, 24 Dec 2026): the group and its paid basket are V3's, so the button opens V3 with the same shop, language and basket */
   const BARRE = { sophia: ['entreprise', 'groupe', 'livraison', 'devis', 'promo'], antibes: ['croisiere', 'tickets', 'groupe', 'devis', 'promo'] };
@@ -1758,11 +1758,13 @@
     if (CONFIG.imagesPlats === 'dessins') { MENU_BANH_BAO.photo = ''; MENU_BANH_BAO.boisson = ''; }
     else CARTE.forEach(s => s.plats.forEach(p => { if (!p.photo && PHOTOS_REELLES.includes(p.id)) p.photo = 'assets/carte-photo/' + p.id + '.webp'; }));
     const propre = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? esc(v).replace(/&#39;/g, '’') : v]));
+    /* the owner's own sections, after the starters (Admin › Menus › Menu Gourmet) */
+    { const i = CARTE.findIndex(s => s.id === 'entrees') + 1; CARTE.splice(i, 0, ...(CONFIG.rubriques || []).filter(r => !CARTE.some(s => s.id === r.id)).map(r => ({ id: r.id, nom: propre(r).nom, vn: '', note: '', plats: [], rubrique: true }))); const N = propre(CONFIG.rubriquesNoms || {}); for (const s of CARTE) if (Object.hasOwn(N, s.id)) s.nom = s.renomme = N[s.id]; }
     for (const [id, brut] of Object.entries(CONFIG.produits || {})) {
       const { nomEn, descEn, ...m } = propre(brut), p = produit(id), avant = p && { nom: p.nom, desc: p.desc, format: p.format };
       if (m.rayon === 'trattoria') {
         const cible = CARTE.flatMap(s => s.plats).find(x => x.id === id) || TRAITEUR.find(x => x.id === id) || [MENU_BANH_BAO, AJOUT].find(x => x.id === id);
-        if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo && !(CONFIG.imagesPlats !== 'dessins' && m.photo === 'assets/carte/' + id + '.webp' && PHOTOS_REELLES.includes(id))) cible.photo = m.photo; /* a saved drawing path is not a custom photo */ if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } }
+        if (cible) { cible.prix = m.prix; cible.masque = m.masque; if (m.photo && !(CONFIG.imagesPlats !== 'dessins' && m.photo === 'assets/carte/' + id + '.webp' && PHOTOS_REELLES.includes(id))) cible.photo = m.photo; /* a saved drawing path is not a custom photo */ if (LANGUE === 'en') { if (nomEn) cible.nom = nomEn; if (descEn) cible.desc = descEn; } else { cible.nom = m.nom; cible.desc = m.desc; } const de = CARTE.find(s => s.plats.includes(cible)), vers = CARTE.find(s => s.id === m.sous); if (de && vers && de !== vers) { de.plats.splice(de.plats.indexOf(cible), 1); vers.plats.push(cible); } /* moved to another section in the back office */ }
         else if (m.nouveau) { const z = CARTE.find(x => x.id === m.sous) || CARTE.find(x => x.id === 'aussi'); if (z) z.plats.push({ id, nom: LANGUE === 'en' && nomEn ? nomEn : m.nom, desc: LANGUE === 'en' && descEn ? descEn : m.desc, prix: m.prix, allergenes: '', vegetal: !!m.vegetal, photo: m.photo || '', nouveau: true, masque: m.masque }); } /* a dish created in the back office */
         continue;
       }

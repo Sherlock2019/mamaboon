@@ -106,6 +106,12 @@ export function publier(x, b, L, C, Err) {
   x.tarifs = { ...(x.tarifs || {}) }; for (const o of C.boutiques) if (o !== b && neufs.length) x.tarifs[o] = { ...(x.tarifs[o] || {}), ...Object.fromEntries(neufs.map(n => [n.id, { vendu: false, place: null, retrait: null, tva: T[n.id].tva }])) };
   x.tarifs[b] = { ...(x.tarifs[b] || {}), ...T }; for (const n of neufs) { x.produits[n.id] = n.q; x.fiches = { ...(x.fiches || {}), [n.id]: { allergenes: n.al, verifie: false, origine: '', alcool: alcool({}, n.id, n.q.nom) || T[n.id].tva.retrait === 20 } }; }
   x.vendables = [...new Set([...x.vendables, ...neufs.map(n => n.id)])]; }
+/** A dish's own page: sold or not and at what price, shop by shop (owner, 1 Jan 2027: a dish at 32 € on its page was still 2,50 € in the shop's list). Same price as the dish and no line yet = no line; VAT and « menus only » of an existing line are kept. */
+export function parBoutique(x, p, D, boutiques, Err) {
+  if (!D || typeof D !== 'object' || Array.isArray(D) || Object.keys(D).some(b => !boutiques.includes(b))) throw new Err(400, 'Boutique inconnue.');
+  for (const [b, f] of Object.entries(D)) { if (!f || typeof f !== 'object') throw new Err(400, `${p.nom} : réglage incomplet.`); const a = tarif(x, b, p.id), vendu = f.vendu === true, place = vendu ? prix(f.place, p.nom, Err) : null, retrait = vendu ? prix(f.retrait, p.nom, Err) : null;
+    if (vendu && place === null && retrait === null) throw new Err(400, `${p.nom} : donnez au moins un prix, ou décochez la boutique.`); if (!a && place === p.prix && retrait === p.prix) continue;
+    x.tarifs = { ...(x.tarifs || {}), [b]: { ...(x.tarifs?.[b] || {}), [p.id]: { vendu, place, retrait, tva: a?.tva || { place: defaut(x, p, 'place'), retrait: defaut(x, p, 'retrait') }, ...(a?.menus && retrait !== null ? { menus: true } : {}) } } }; } }
 /** One new dish from Admin › Menus › Menu Gourmet (owner, 1 Jan 2027, red boxes). In the ticked shops it has no price line of its own: the dish's price is the price, and changing it there is enough. The other shops do not show it. */
 export function creer(x, d, photoOk, C, Err) {
   const non = t => { throw new Err(400, t); }, nom = typeof d?.nom === 'string' ? d.nom.replace(/\s+/g, ' ').trim() : '', B = Array.isArray(d?.boutiques) ? [...new Set(d.boutiques)] : [];
