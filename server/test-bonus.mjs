@@ -1,6 +1,6 @@
 // node server/test-bonus.mjs: member bonus on V1 and V2 orders, with a fake Stripe (no real money, no network)
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net'; import { spawn } from 'node:child_process';
-const libre = () => new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const libre = () => new Promise(r => { const s = net.createServer().listen(21000 + (process.pid * 7 + (globalThis.nPort = (globalThis.nPort || 0) + 1)) % 11000 /* own ports: two suites side by side were given the same one (1 Jan 2027) */, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const D = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbo-')), MAIL = fs.mkdtempSync(path.join(os.tmpdir(), 'mbbom-')), PORT = 18961, U = 'http://127.0.0.1:' + PORT, ST = {}; let n = 0, ok = 0, ko = 0;
 const t = (nom, c, x = '') => { c ? ok++ : (ko++, console.log('FAILED', nom, typeof x === 'string' ? x : JSON.stringify(x))); };
 const faux = http.createServer(async (q, r) => { const c = []; for await (const x of q) c.push(x); const p = q.url, rep = o => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
