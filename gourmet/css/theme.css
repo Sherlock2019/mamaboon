@@ -58,12 +58,15 @@ html[data-theme=tet] .th-coin img:nth-child(2){-webkit-mask-image:linear-gradien
 @keyframes th-eclat{0%{opacity:0;transform:scale(.3)}20%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:translateY(34px) scale(.5) rotate(90deg)}}
 @media print{.th-entete,.th-cotes,.th-ciel,.th-points,.th-diapo{display:none!important}}
 .th-suit .th-prise{pointer-events:none!important}
-/* New Year greeting (js/an-neuf.js; owner, 1 Jan 2027): the old year out to the left, the greeting in the middle */
+/* New Year greeting (js/an-neuf.js; owner, 1 Jan 2027): the old year out to the left, the greeting in the middle. Same day, « for the happy new year theme »: the theme's midnight blue and gold, its branches at both ends, fireworks behind the words */
 .an{position:fixed;inset:0;z-index:90;display:flex;align-items:center;pointer-events:none;animation:an-fin .7s 7.4s both}
-.an-b{position:relative;width:100%;height:clamp(150px,26vh,230px);overflow:hidden;border-block:3px solid #f7c934;background:linear-gradient(90deg,#032f17,#075e45 50%,#032f17);box-shadow:0 14px 40px #0007;animation:an-ouvre .5s both}
-.an-vieux,.an-neuf{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;font-family:var(--titre);font-weight:800;line-height:1.05;white-space:nowrap;color:#fff;text-shadow:0 3px 10px #0008}
-.an-vieux{font-size:clamp(80px,15vw,170px);color:#bcd3c4;animation:an-sort 1.1s 1.4s cubic-bezier(.6,0,.8,.4) both}
-.an-neuf{gap:.28em;font-size:clamp(34px,5.6vw,104px);animation:an-entre 1.1s 2s cubic-bezier(.2,.7,.2,1) both}.an-neuf b{color:#f7c934;font-size:1.25em}
-@media(max-width:699px){.an-neuf{flex-direction:column;gap:2px;font-size:min(10vw,44px)}.an-neuf b{font-size:1.9em}}
-@keyframes an-ouvre{from{transform:scaleY(0)}}@keyframes an-sort{to{transform:translateX(-100%)}}@keyframes an-entre{from{transform:translateX(100%)}}@keyframes an-fin{to{opacity:0;visibility:hidden}}
-@media(prefers-reduced-motion:reduce){.an-b,.an-neuf{animation:none}.an-vieux{display:none}}@media print{.an{display:none}}
+.an-b{position:relative;width:100%;height:clamp(150px,26vh,230px);overflow:hidden;border-block:4px solid #e9b949;background:radial-gradient(circle at 12% 30%,#fff8 0 1px,#0000 2px) 0 0/170px 130px,radial-gradient(circle at 70% 75%,#ffe39a99 0 1px,#0000 2px) 0 0/230px 170px,linear-gradient(90deg,#050d2b,#14307d 50%,#050d2b);box-shadow:0 0 0 1px #7a5510,0 14px 44px #000a;animation:an-ouvre .5s both}
+.an-b::before,.an-b::after{content:"";position:absolute;z-index:1;top:-6px;height:104%;aspect-ratio:470/478;max-width:14vw;background:left top/contain no-repeat url(../assets/themes/nouvelan-gauche-entier.webp)}.an-b::before{left:10px}.an-b::after{right:10px;background:right top/contain no-repeat url(../assets/themes/nouvelan-droite-entier.webp)}
+.an-vieux,.an-neuf{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;margin:0;font-family:var(--titre);font-weight:800;line-height:1.05;white-space:nowrap;color:#fff;text-shadow:0 3px 10px #000b}
+.an-vieux{font-size:clamp(80px,15vw,170px);color:#b9c6ea;animation:an-sort 1.1s 1.4s cubic-bezier(.6,0,.8,.4) both}
+.an-neuf{gap:.28em;font-size:clamp(34px,5.4vw,100px);animation:an-entre 1.1s 2s cubic-bezier(.2,.7,.2,1) both}
+.an-neuf b{font-size:1.28em;color:#f7c934;background:linear-gradient(#fff3c0,#f7c934 45%,#c98a1a 62%,#ffe39a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 3px 5px #000a)}
+.an-feu{position:absolute;z-index:0;width:var(--t);height:var(--t);margin:calc(var(--t)/-2) 0 0 calc(var(--t)/-2);overflow:visible;color:var(--c);opacity:0;animation:an-feu 1.5s var(--q) ease-out 2 both}.an-feu path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+@media(max-width:699px){.an-b::before,.an-b::after{display:none}.an-neuf{flex-direction:column;gap:2px;font-size:min(10vw,44px)}.an-neuf b{font-size:1.9em}}
+@keyframes an-ouvre{from{transform:scaleY(0)}}@keyframes an-sort{to{transform:translateX(-100%)}}@keyframes an-entre{from{transform:translateX(100%)}}@keyframes an-fin{to{opacity:0;visibility:hidden}}@keyframes an-feu{0%{transform:scale(.05);opacity:0}12%{opacity:1}55%{transform:scale(1);opacity:.9}100%{transform:scale(1.15) translateY(8px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.an-b,.an-neuf{animation:none}.an-vieux,.an-feu{display:none}}@media print{.an{display:none}}

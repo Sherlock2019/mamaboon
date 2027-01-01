@@ -9,7 +9,10 @@
   const an = d.getFullYear() + (dec ? 1 : 0);
   const partir = () => {
     const e = D.createElement('div'); e.className = 'an notranslate'; e.translate = false; e.setAttribute('role', 'img'); e.setAttribute('aria-label', `Happy Tasty New ${an}`);
-    e.innerHTML = `<div class="an-b"><b class="an-vieux">${an - 1}</b><p class="an-neuf">Happy Tasty New <b>${an}</b></p></div>`;
+    /* fireworks behind the words: place in % of the band, size, colour, start in seconds */
+    const feu = ([x, y, t, c, q]) => `<svg class="an-feu" viewBox="-50 -50 100 100" aria-hidden="true" style="left:${x}%;top:${y}%;--t:${t}px;--c:${c};--q:${q}s"><path d="${Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, l = i % 2 ? 34 : 47, p = r => (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); return 'M' + p(l * .45) + 'L' + p(l); }).join('')}"/></svg>`;
+    const feux = [[20, 34, 130, '#f7c934', 2.4], [82, 38, 150, '#ff6b5e', 2.8], [50, 24, 120, '#8fc7ff', 3.2], [33, 80, 110, '#fff3c0', 3.6], [68, 78, 130, '#f7c934', 4]];
+    e.innerHTML = `<div class="an-b">${feux.map(feu).join('')}<b class="an-vieux">${an - 1}</b><p class="an-neuf">Happy Tasty New <b>${an}</b></p></div>`;
     D.body.append(e); setTimeout(() => e.remove(), 8200);
   };
   /* the page first, and only when somebody is looking */
