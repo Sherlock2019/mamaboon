@@ -1183,7 +1183,7 @@ async function route(req, res, u) {
     if (m === 'GET' && p === '/api/admin/state') return envoyer({ ...etatAdmin(s), moi: vueU(moi) });
     if (m === 'GET' && p === '/api/admin/orders') return envoyer(toutes().slice(0, 300).map(({ jeton, ...o }) => o));
     if (m === 'POST' && p === '/api/admin/settings') {
-      const b = await lireJson(req);
+      const b = await lireJson(req, 1e6); /* all the owner's menus travel together, with long introductions */
       for (const k of Object.keys(b)) if (!SETTINGS_SECTION[k] || !peut(moi, SETTINGS_SECTION[k])) throw new Err(403, 'Accès réservé : demandez à l’administrateur d’ouvrir cet onglet pour votre compte.');
       if (b.remiseEquipe !== undefined && !(Number.isInteger(b.remiseEquipe) && b.remiseEquipe >= 0 && b.remiseEquipe <= 50)) throw new Err(400, 'Remise : un nombre entier entre 0 et 50.');
       if (b.croisiere !== undefined) { const c = b.croisiere;
@@ -1205,7 +1205,7 @@ async function route(req, res, u) {
       const PRIX = v => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10000);
       const IMG = v => v === undefined || v === '' || IMG_UP.test(String(v)) || /^assets\/[\w/-]{1,120}\.(webp|jpg|png)$/.test(String(v));
       if (b.menus !== undefined) { const l = b.menus;
-        if (!Array.isArray(l) || l.length > 20 || new Set(l.map(x => x && x.id)).size !== l.length || l.some(mn => !mn || typeof mn !== 'object' || !/^m-[a-z0-9]{4,20}$/.test(mn.id) || !TXT(mn.titre, 80, true) || !TXT(mn.accroche, 400) || !(mn.boutique === 'deux' || estBtq(mn.boutique)) || typeof mn.publie !== 'boolean' || !IMG(mn.photo)
+        if (!Array.isArray(l) || l.length > 20 || new Set(l.map(x => x && x.id)).size !== l.length || l.some(mn => !mn || typeof mn !== 'object' || !/^m-[a-z0-9]{4,20}$/.test(mn.id) || !TXT(mn.titre, 80, true) || !TXT(mn.accroche, 20000) /* owner, 1 Jan 2027: no character limit; this only stops a runaway paste */ || !(mn.boutique === 'deux' || estBtq(mn.boutique)) || typeof mn.publie !== 'boolean' || !IMG(mn.photo)
           || !Array.isArray(mn.groupes) || mn.groupes.length > 12 || mn.groupes.some(g => !g || !TXT(g.titre, 80, true) || !Array.isArray(g.plats) || g.plats.length > 40 || g.plats.some(d => !d || !TXT(d.nom, 100, true) || !TXT(d.desc, 600) || !PRIX(d.prix) || !IMG(d.photo)))))
           throw new Err(400, 'Menu invalide : vérifiez les titres, les noms de plats et les prix.'); }
       if (b.croisiere?.plats !== undefined) { const o = b.croisiere.plats;

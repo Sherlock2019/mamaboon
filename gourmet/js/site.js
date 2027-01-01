@@ -1584,8 +1584,10 @@
       const mn = MENUS_PERSO().find(x => x.id === params.get('m')), shops = mn && (mn.boutique === 'deux' ? ['sophia', 'antibes'] : [mn.boutique]).filter(k => BOUTIQUES[k] && POINT(k).actif !== false);
       if (!mn) { $('#contenu').innerHTML = `<section class="enseigne mp-vide"><h1>Menu introuvable</h1><p>Ce menu n’est pas (ou plus) en ligne.</p><p><a class="btn lime" href="index.html">Voir le Menu Gourmet</a></p></section>`; return; }
       document.title = mn.titre + ' | ' + MARQUE;
+      /* the introduction as the owner typed it: blank line = paragraph, line break kept, **bold** */
+      const pres = s => esc(s).trim().split(/\n\s*\n/).map(x => `<p>${x.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\s*\n\s*/g, '<br>')}</p>`).join('');
       $('#contenu').innerHTML = `${mn.publie ? '' : '<p class="mp-brouillon">Aperçu : ce menu est un brouillon, les visiteurs ne le voient pas.</p>'}
-        <section class="enseigne mp-tete"><p class="eq-lieu">${shops.map(k => esc(BOUTIQUES[k].nom)).join(' · ')}</p><h1>${esc(mn.titre)}</h1>${mn.accroche ? `<p>${esc(mn.accroche)}</p>` : ''}</section>
+        <section class="enseigne mp-tete"><p class="eq-lieu">${shops.map(k => esc(BOUTIQUES[k].nom)).join(' · ')}</p><h1>${esc(mn.titre)}</h1>${mn.accroche ? pres(mn.accroche) : ''}</section>
         ${mn.groupes.map(g => `<section class="bande mp-groupe"><h2>${esc(g.titre)}</h2><ul class="mp-plats">${g.plats.map(d => `<li class="mp-plat">${d.photo ? `<img src="${esc(d.photo)}" alt="${esc(d.nom)}" loading="lazy">` : ''}<div><h3>${esc(d.nom)}</h3>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<b>${d.prix !== null && d.prix !== undefined ? euro(d.prix) : 'Prix sur demande'}</b></div></li>`).join('')}</ul></section>`).join('')}
         <section class="bande mp-cmd"><h2>Commander ou réserver</h2><div class="actions">${shops.map(k => `<a class="btn lime" href="tel:${BOUTIQUES[k].tel.replace(/\s/g, '')}">Appeler ${esc(BOUTIQUES[k].nom)}</a>`).join('')}<a class="btn contour" href="mailto:${CONTACT.email}?subject=${encodeURIComponent(mn.titre + ', MamaBoon')}">Écrire à MamaBoon</a></div><p class="petit">Prix TTC. Disponibilité selon la boutique et la saison.</p></section>`;
     },

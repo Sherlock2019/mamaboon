@@ -529,7 +529,7 @@
           <div class="mn-tete"><label>Titre du menu<input name="titre" maxlength="80" required value="${esc(mn.titre)}"></label>
             <label>Boutique<select name="boutique">${Object.entries(boutN()).map(([k, v]) => `<option value="${k}"${mn.boutique === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
             <label class="mn-oui"><input type="checkbox" name="publie"${mn.publie ? ' checked' : ''}> Publié sur le site</label></div>
-          <label>Présentation (facultatif)<textarea name="accroche" rows="2" maxlength="400">${esc(mn.accroche)}</textarea></label>
+          <label>Présentation (facultatif)<textarea name="accroche" rows="2">${esc(mn.accroche)}</textarea></label>
           ${mn.groupes.map((g, gi) => `<fieldset class="mn-groupe" data-g="${gi}"><legend><input name="g-titre" maxlength="80" value="${esc(g.titre)}" aria-label="Titre de la rubrique ${gi + 1}"></legend>
             ${g.plats.map((d, di) => `<div class="mn-plat" data-d="${di}"><span class="mn-ph">${d.photo ? `<img src="${esc(d.photo)}" alt="">` : '<em>photo</em>'}</span>
               <div class="mn-ch"><input name="d-nom" maxlength="100" placeholder="Nom du plat" value="${esc(d.nom)}" aria-label="Nom du plat"><input name="d-prix" type="number" min="0" max="10000" step="0.1" placeholder="Prix €" title="Vide : « Prix sur demande »" value="${prixV(d.prix)}" aria-label="Prix"><textarea name="d-desc" rows="2" maxlength="600" placeholder="Description" aria-label="Description">${esc(d.desc)}</textarea></div>

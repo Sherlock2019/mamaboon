@@ -559,3 +559,5 @@ body.g-bas-on .v2-idee{bottom:calc(128px + env(safe-area-inset-bottom))}@media(m
 /* small laptops: the nine links of the menu row stay whole, « Nous contacter » included */
 @media(min-width:1000px) and (max-width:1365px){html[data-ui=v2] .v2-nav>div{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav a{padding:9px clamp(3px,.45vw,7px);font-size:clamp(12px,1.18vw,15px)}}
 @media(min-width:1000px){html[data-ui=v2] .v2-nav.rang-fin>div{gap:0}html[data-ui=v2] .v2-nav.rang-fin a{padding-left:6px;padding-right:6px;font-size:14px}}
+/* the row never hides its last link, however many menus the owner publishes (1 Jan 2027): --rang = the size that fits, set by js/v2.js */
+@media(min-width:1000px){html[data-ui=v2] .v2-nav>div.rang-juste{gap:0;padding:6px 8px}html[data-ui=v2] .v2-nav>div.rang-juste a{font-size:var(--rang);padding-left:calc((var(--rang) - 9px)*1.1);padding-right:calc((var(--rang) - 9px)*1.1)}}
