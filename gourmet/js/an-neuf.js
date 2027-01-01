@@ -1,0 +1,18 @@
+/* New Year greeting on the home page (owner, 1 Jan 2027: « 2026, then sliding to the left, Happy Tasty New 2027 in the middle »): a band in the middle of the screen,
+   the old year slides out to the left, the greeting comes in from the right, stays a moment, then everything goes. About 8 s, at each opening of the home page.
+   New Year theme only, from 1 January to the theme's last day (server/themes.mjs); the years follow the calendar. It never takes a click. To see it on another day: ?theme=nouvelan.
+   Not for a link straight to a dish, a shop or an order, nor on the kiosk. Less motion asked for on the device: the greeting alone, without sliding. Look: css/theme.css (.an). */
+(() => {
+  const D = document, d = new Date(), dec = d.getMonth() === 11, u = new URLSearchParams(location.search);
+  if (window.MB_THEME?.id !== 'nouvelan' || !/^\/(index\.html)?$/.test(location.pathname) || D.documentElement.hasAttribute('data-kiosque')) return;
+  if (u.get('theme') !== 'nouvelan' && (d.getMonth() !== 0 || location.hash || /(^|&)(groupe|gb|gp|promo|offre|boutique|annule|id|rayon|dans|kiosque|caisse)=/.test(location.search.slice(1)))) return;
+  const an = d.getFullYear() + (dec ? 1 : 0);
+  const partir = () => {
+    const e = D.createElement('div'); e.className = 'an notranslate'; e.translate = false; e.setAttribute('role', 'img'); e.setAttribute('aria-label', `Happy Tasty New ${an}`);
+    e.innerHTML = `<div class="an-b"><b class="an-vieux">${an - 1}</b><p class="an-neuf">Happy Tasty New <b>${an}</b></p></div>`;
+    D.body.append(e); setTimeout(() => e.remove(), 8200);
+  };
+  /* the page first, and only when somebody is looking */
+  const voir = () => { if (D.hidden) D.addEventListener('visibilitychange', voir, { once: true }); else setTimeout(partir, 500); };
+  D.readyState === 'complete' ? voir() : addEventListener('load', voir, { once: true });
+})();
