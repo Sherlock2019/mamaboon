@@ -26,7 +26,7 @@
       /* 288/470 and 70/473: where the branches end in their pictures, as in js/theme.js */
       const g = c?.[0] ? Math.max(v.left, c[0].left + c[0].width * 288 / 470 + 6) : v.left, r = c?.[1] ? Math.min(v.right, c[1].left + c[1].width * 70 / 473 - 6) : v.right;
       Object.assign(e.style, { left: Math.round(g + scrollX) + 'px', top: Math.round(v.top + scrollY - libre - 4) + 'px', width: Math.round(r - g) + 'px', height: Math.round(libre) + 'px' });
-    } else { const z = D.querySelector('#contenu'); if (!z) return; if (z.previousElementSibling !== e) z.before(e); e.classList.add('an-bande'); e.removeAttribute('style'); }
+    } else { const z = D.querySelector('#contenu'); if (!z) return; /* first inside the content: the last orders (js/dernieres.js) keep the place just before it, and two that want the same place push each other for ever */ if (z.firstElementChild !== e) z.prepend(e); e.classList.add('an-bande'); e.removeAttribute('style'); }
     ajuster();
   };
   const partir = () => {
