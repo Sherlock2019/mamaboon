@@ -704,3 +704,5 @@ html[data-os] #app>header nav .grp:focus-visible{outline:3px solid #fff;outline-
 @media(max-width:900px){.mh-l li{grid-template-columns:auto minmax(0,1fr)}.mh-l label:not(.bascule){grid-column:1/-1}.mh-l .mh-dep{grid-row:1}.mh-l .bascule{grid-row:1;grid-column:2;justify-self:end}.mh-note{grid-column:1/-1}}
 /* Thèmes et fêtes: a long label no longer squeezes its box (1 Jan 2027) */
 #tm-f .bascule input{flex:none}
+/* Boon Market: the tick box under each product (owner, 1 Jan 2027) */
+.prod-c{display:flex;flex-direction:column;min-width:0}.prod-c .prod{flex:1;width:100%}.mk-vu{margin:0;padding:0 12px;min-height:44px;font-size:15px;cursor:pointer}.mk-vu input{flex:none}.mk-r{margin-top:10px}.mk-r>span{min-width:150px}.mk-r button{min-height:44px}

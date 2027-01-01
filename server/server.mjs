@@ -96,7 +96,8 @@ const majRubriques = s => { const L = s.rubriques || [], N = s.rubriquesNoms || 
   CARTE.splice(CARTE.findIndex(x => x.id === 'entrees') + 1, 0, ...L.map(r => ({ id: r.id, nom: r.nom, vn: '', note: '', plats: [], rubrique: true })));
   const noms = { ...Object.fromEntries(SOUS_0.map(([c, v]) => [c, N[c] || v])), ...Object.fromEntries(L.map(r => [r.id, r.nom])) }; for (const c of Object.keys(SOUS_T)) delete SOUS_T[c]; for (const c of [...ordreTout(s), ...FIXES_T]) if (!off.has(c) && Object.hasOwn(noms, c)) SOUS_T[c] = noms[c]; return s; };
 /* « Supprimer » on the menu page: off the site, the kiosk and the till at once, kept whole so that « Remettre » gives it back with its price, picture and allergens */
-const jeter = (x, p, avec = '') => { x.produits[p.id] = { nom: p.nom, vn: p.vn || '', desc: p.desc || '', nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format || '1 part', prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', ...(p.base ? {} : { nouveau: true }), masque: true, supprime: { m: !!p.masque, v: x.vendables.includes(p.id), ...(avec ? { avec } : {}) } }; delete x.prix[p.id]; x.vendables = x.vendables.filter(i => i !== p.id); };
+const copie = p => ({ nom: p.nom, vn: p.vn || '', desc: p.desc || '', nomEn: p.nomEn || '', descEn: p.descEn || '', format: p.format || '1 part', prix: p.prix, rayon: p.rayon, sous: p.sous, vegetal: !!p.vegetal, photo: p.photo || '', ...(p.base ? {} : { nouveau: true }) });
+const jeter = (x, p, avec = '') => { x.produits[p.id] = { ...copie(p), masque: true, supprime: { m: !!p.masque, v: x.vendables.includes(p.id), ...(avec ? { avec } : {}) } }; delete x.prix[p.id]; x.vendables = x.vendables.filter(i => i !== p.id); };
 const rouvrir = (x, id) => { const o = (x.rubriquesOff || []).find(r => r.id === id); if (!o) return; x.rubriquesOff = x.rubriquesOff.filter(r => r.id !== id); if (o.mienne) x.rubriques = [...(x.rubriques || []), { id, nom: o.nom }]; };
 const remettre = (x, id) => { const { supprime: z, ...q } = x.produits[id]; x.produits[id] = { ...q, masque: z.m }; if (z.v && !x.vendables.includes(id)) x.vendables = [...x.vendables, id]; rouvrir(x, q.sous); };
 const reglages = () => majRubriques(ENS.appliquer(lireReglages(), { HEURES, JOURS, BOUTIQUES }));
@@ -1366,7 +1367,9 @@ async function route(req, res, u) {
       return envoyer({ photo: '/api/photos/' + n });
     }
     if (m === 'POST' && p === '/api/admin/lot') {
-      const b = await lireJson(req); if (!Array.isArray(b.ids) || b.ids.length > 1000 || typeof b.vendable !== 'boolean') throw new Err(400, 'Liste invalide');
+      const b = await lireJson(req); if (!Array.isArray(b.ids) || b.ids.length > 1000 || (typeof b.vendable !== 'boolean' && typeof b.masque !== 'boolean')) throw new Err(400, 'Liste invalide');
+      /* the tick boxes of Boon Market: shown on the site or not, one or many (owner, 1 Jan 2027). « En vente » is kept, so a product ticked again is as it was; a hidden one is never sold (orders check it) */
+      if (typeof b.masque === 'boolean') return envoyer(etatAdmin(sauver(x => { const L = new Map(produits(x).filter(q => q.rayon !== 'trattoria' && !q.supprime).map(q => [q.id, q])); for (const id of new Set(b.ids)) { const q = L.get(id); if (!q || !!q.masque === b.masque) continue; if (!x.produits[id]) { x.produits[id] = copie(q); delete x.prix[id]; } x.produits[id].masque = b.masque; } })));
       return envoyer(etatAdmin(sauver(x => { const ok = new Set(produits(x).map(q => q.id)), v = new Set(x.vendables); for (const id of b.ids) if (ok.has(id)) b.vendable ? v.add(id) : v.delete(id); x.vendables = [...v]; })));
     }
     /* a menu section: added, renamed, deleted with its dishes, put back (owner, 1 Jan 2027: « make all the menu editable ») */
