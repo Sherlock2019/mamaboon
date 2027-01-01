@@ -171,9 +171,10 @@
   let minuteur = 0, tour = null, reste = 0, teinte = 0; /* reste = how far round she was (0 to 1) */
   function prevoir(ms) { if (!T.vol || CALME || !ACCUEIL) return; clearTimeout(minuteur); minuteur = setTimeout(voler, ms); }
   const part = () => tour.an.effect.getComputedTiming().progress || 0, mesure = () => [H.clientWidth, innerHeight];
-  function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); tour.ciel.remove(); tour = null; }
+  function arreter(oublier) { clearTimeout(minuteur); if (!tour) return; reste = oublier || tour.luge ? 0 : part(); clearInterval(tour.eclats); tour.an.cancel(); if (tour.luge) window.MBLuge.finir(); tour.ciel.remove(); tour = null; }
+  const largeur = W => Math.min(W * .9, (T.taille || 100) / 100 * .8 * Math.min(300, Math.max(165, W * .17))); /* 20 % smaller (owner, 29 Dec 2026), then the size chosen in the admin, 100 % = this one (owner, 30 Dec 2026) */
   function trajet([W, B], v) {
-    const l = Math.min(W * .9, (T.taille || 100) / 100 * .8 * Math.min(300, Math.max(165, W * .17))) /* 20 % smaller (owner, 29 Dec 2026), then the size chosen in the admin, 100 % = this one (owner, 30 Dec 2026) */, h = l * .45, m = l * .62, PAS = 22, borne = (x, k = 1) => Math.max(-k, Math.min(k, x)); /* m: far enough out to be out of sight, even nose up */
+    const l = largeur(W), h = l * .45, m = l * .62, PAS = 22, borne = (x, k = 1) => Math.max(-k, Math.min(k, x)); /* m: far enough out to be out of sight, even nose up */
     const sortie = (bord, k) => ({ droite: [W + m, k * B], gauche: [-m, k * B], haut: [k * W, -m], bas: [k * W, B + m] })[bord], OPPOSE = { droite: 'gauche', gauche: 'droite', haut: 'bas', bas: 'haut' }, n = PASSAGES.length;
     const lignes = PASSAGES.map(([, pts, bord, k], i) => { const [, , b, q] = PASSAGES[(i + n - 1) % n]; return [sortie(OPPOSE[b], q), ...pts.map(([x, y]) => [x * W, y * B]), sortie(bord, k)]; });
     const vers = (p, a, b) => [p[0] + b[0] - a[0], p[1] + b[1] - a[1]], etapes = []; let total = 0;
@@ -214,16 +215,20 @@
   function voler() {
     if (tour || !hero || CALME || !T.vol || !ACCUEIL) return;
     const img = n => `<span class="th-face"><img alt="" src="${A}${n}.webp" width="760" height="342"></span>`, ciel = el('div', 'th-ciel', `<span class="th-vol">${img('vol')}${img('vol-g')}<span class="th-prise"></span></span>`), v = ciel.firstChild; ciel.setAttribute('aria-hidden', 'true'); D.body.append(ciel);
-    const m = mesure(); tour = { ciel, v, m, an: trajet(m, v), fusee: 0 }; if (reste) tour.an.currentTime = reste * tour.an.effect.getTiming().duration; v.lastChild.onclick = decoller;
+    /* computers, top of the page: she tows the children's sledge (js/luge.js; owner, 1 Jan 2027); otherwise her usual way */
+    const m = mesure(), Z = window.MBLuge?.plan(false, largeur(m[0])), tire = Z && window.MBLuge.lancer(Z, v, ciel); tour = { ciel, v, m, an: tire || trajet(m, v), luge: tire ? Z.cle : '', n: 0, fusee: 0 }; if (reste && !tire) tour.an.currentTime = reste * tour.an.effect.getTiming().duration; v.lastChild.onclick = decoller;
     tour.eclats = setInterval(() => { /* phones: she flies while the videos or the panel are in sight; further down the page she fades out and waits */
       const c = hero && cadre().getBoundingClientRect(), ici = !!c && c.bottom > 0 && sommet().getBoundingClientRect().top < innerHeight, vu = !!c && !D.hidden && (ici || H.clientWidth >= 1000), { an } = tour; ciel.classList.toggle('th-loin', !vu); ciel.classList.toggle('th-suit', vu && !ici); /* computers: she goes on while the page scrolls (owner, 27 Dec 2026), and takes no click over the dishes */ if (!vu) { if (an.playState === 'running') an.pause(); tour.p = null; return; } if (an.playState === 'paused') an.play();
+      if (!tour.change) { const Z = window.MBLuge?.plan(!!tour.luge, largeur(H.clientWidth)), k = Z ? Z.cle : ''; if (k === tour.luge || (k && tour.refus === k)) tour.n = 0; else if (++tour.n > (k ? 6 : 1)) changer(k); }
       /* the rocket: six times faster, then back to her usual speed little by little */
       const encore = tour.fusee - performance.now(), vise = encore > 0 ? 1 + 5 * Math.min(1, encore / 1000) : 1, allure = an.playbackRate + (vise - an.playbackRate) * .5; if (allure !== 1) an.playbackRate = Math.abs(allure - 1) < .03 ? 1 : allure;
       const q = v.getBoundingClientRect(), W = H.clientWidth, x = q.left + q.width / 2, y = q.top + q.height / 2, p = tour.p; tour.p = [x, y]; if (!p) return; const dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy); if (d < .5 || d > Math.min(W, innerHeight) * .5 || q.right < 0 || q.left > W || q.bottom < 0 || q.top > innerHeight) return; /* still, just jumped to the other edge, or out of sight */
       const l = v.offsetWidth, vite = an.playbackRate > 1.5, nb = (W < 700 ? 2 : 3) * (vite ? 4 : 1); for (let i = 0; i < nb; i++) { const k = l * (.24 + Math.random() * .24) + d * Math.random(), e = (Math.random() - .35) * l * .22; etoile(x - dx / d * k, y - dy / d * k + e, (9 + Math.random() * 13) * (vite ? 1.35 : 1)); } }, 90);
   }
+  /* from the sledge to her usual way, or back: the page was scrolled, or its blocks moved */
+  function changer(k) { const x = tour; x.change = true; x.ciel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }).onfinish = () => { if (tour !== x) return; arreter(true); voler(); if (!tour) return; if (!tour.luge) tour.refus = k; tour.ciel.animate([{ opacity: 0 }, { opacity: 1 }], 400); }; }
   /* the window changed size: same place on the way, new line (a phone's address bar comes and goes: no change for so little) */
-  function recaler() { if (!tour || !hero) return; const m = mesure(), t = tour.m; if (Math.abs(m[0] - t[0]) < 3 && Math.abs(m[1] - t[1]) < (m[0] < 700 ? 130 : 3)) return; const p = part(), { playState, playbackRate } = tour.an; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v); tour.an.currentTime = p * tour.an.effect.getTiming().duration; tour.an.playbackRate = playbackRate; if (playState === 'paused') tour.an.pause(); }
+  function recaler() { if (!tour || !hero || tour.luge) return; const m = mesure(), t = tour.m; if (Math.abs(m[0] - t[0]) < 3 && Math.abs(m[1] - t[1]) < (m[0] < 700 ? 130 : 3)) return; const p = part(), { playState, playbackRate } = tour.an; tour.an.cancel(); tour.m = m; tour.an = trajet(m, tour.v); tour.an.currentTime = p * tour.an.effect.getTiming().duration; tour.an.playbackRate = playbackRate; if (playState === 'paused') tour.an.pause(); }
 
   /* ── the home page is drawn again when the shop or the language changes: put everything back, before the picture is painted ── */
   const taille = window.ResizeObserver ? new ResizeObserver(() => placer()) : null;

@@ -50,6 +50,10 @@ html[data-theme=tet] .th-coin img:nth-child(2){-webkit-mask-image:linear-gradien
 .th-ciel{position:fixed;inset:0;height:auto;z-index:44;transition:opacity .4s}.th-loin{opacity:0;visibility:hidden}
 .th-prise{position:absolute;inset:6% 3%;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .th-vol{position:absolute;top:0;left:0;will-change:transform;transform-style:preserve-3d}
+/* the children's sledge behind her (js/luge.js): a rope like the one in the drawing, light with a dark edge so that it shows on any picture; powder snow */
+.th-corde{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.th-corde path{fill:none;stroke:#6b3f16;stroke-width:5.5;stroke-linecap:round;filter:drop-shadow(0 2px 2px #0004)}.th-corde path+path{stroke:#f0d6a0;stroke-width:3;stroke-dasharray:6 2.5;filter:none}
+.th-poudre{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0 35%,#e6f2fc 60%,#cfe4f500 100%)}[data-theme=tet] .th-poudre{border-radius:70% 20% 70% 30%;background:linear-gradient(135deg,#ffe3ec,#ff8fb1)}
+.bn.bn-tire{transform-origin:50% 100%!important;transition:none}
 /* two sides: facing right, and facing left with the sign still readable */
 .th-face{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}.th-face+.th-face{position:absolute;inset:0;transform:rotateY(180deg)}
 .th-vol img{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 8px #0005);animation:th-flotte 1.1s ease-in-out infinite alternate}

@@ -1,5 +1,7 @@
 /* English of the admin, [French, English]; {0} {1} = parts that change. Used by js/admin-langue.js */
 window.MB_ADMIN_MOTS = [
+["Bonhomme de neige et enfants en luge, avec tous les thèmes","Snowman and children on a sledge, with every theme"],
+["Mama tire la luge des enfants, qui cogne le bonhomme de neige (ordinateur, en haut de l’accueil)","Mama tows the children’s sledge, which bumps into the snowman (computers, top of the home page)"],
 ["Menu du haut","Top menu"],
 ["Aperçu du menu du haut","Preview of the top menu"],
 ["Sur ordinateur, c’est la rangée sous le logo. Sur téléphone, les mêmes liens sont dans le menu ☰.","On computers, it is the row under the logo. On phones, the same links are in the ☰ menu."],
@@ -1861,7 +1863,7 @@ window.MB_ADMIN_MOTS = [
 ["Musique de Noël sur l’accueil : elle démarre au premier clic du visiteur, le bouton ♪ la coupe","Christmas music on the home page: it starts at the visitor’s first click, the ♪ button turns it off"],
 ["Petit projecteur et son faisceau de lumière sur la vidéo du haut de l’accueil (ordinateurs)","Small projector and its beam of light on the video at the top of the home page (computers)"],
 ["❄ Neige, bonhomme de neige et enfants en luge","❄ Snow, snowman and sledging children"],
-["Sur l’accueil, avec les thèmes Noël et Nouvel An.","On the home page, with the Christmas and New Year themes."],
+["Sur l’accueil. La neige : Noël et Nouvel An. Le bonhomme et les enfants : tous les thèmes, sur ordinateur.","On the home page. The snow: Christmas and New Year. The snowman and the children: every theme, on computers."],
 ["Il neige sur l’accueil","It snows on the home page"],
 ["Force au départ","Strength at the start"],
 ["Curseur pour les visiteurs (thème Noël seulement) : aucune, légère, forte, tempête","Slider for visitors (Christmas theme only): none, light, heavy, storm"],

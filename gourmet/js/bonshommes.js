@@ -30,7 +30,7 @@
     <g class="bn-d" transform="translate(${(n ? 200 - BOL[0] : BOL[0]) - 100} ${BOL[1] - 160})"></g></g></svg>`;
   /* the children: 251.4 x 200 frame; the dish, drawn round (100, 160), sits before the girl's mittens */
   const LUGE = 251.4, enfants = p => `<svg viewBox="0 0 ${LUGE} 200" aria-hidden="true" focusable="false">${teintes(p)}<g class="bn-s"><image href="assets/themes/enfants-luge.webp" width="${LUGE}" height="200"/><g class="bn-d" transform="translate(-2 -7) scale(.8)"></g></g></svg>`;
-  if (!window.MB_THEME?.bonshommes || !/^\/(index\.html)?$/.test(location.pathname)) return;
+  if (!window.MB_THEME?.bonshommes || (window.MB_UI4 && window.MB_THEME.id === 'tet') /* with Tet too since V5 (owner, 1 Jan 2027); the V4 backup stays as it was */ || !/^\/(index\.html)?$/.test(location.pathname)) return;
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div><div class="bn bn-luge${CONTE ? ' bn-faim' : ''}" hidden>${enfants('b1')}</div>`;
   const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
@@ -47,7 +47,7 @@
       const l = h / 1.2, milieu = sur ? (sur.left + sur.right) / 2 : Math.min(libre * .5, libre - l / 2 - 4), x = Math.max(4, milieu - l / 2); place[0] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;left:${Math.round(x)}px`; };
     /* the children: wider than high, at the same height as the snowman's feet */
     const glisser = (e, bijou) => {
-      const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, sol = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, /* both on one line (owner, 31 Dec 2026): when the ticket holds the snowman higher, the children go up with him */ pied = !g.hidden && place[0] && bijou ? place[0][2] - scrollY : 1e9, bas0 = pied < sol && pied - bijou.top >= 130 ? pied : sol, l0 = bijou ? Math.min(290, libre - 20, (bas0 - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l0 < 120; if (e.hidden) return;
+      const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, sol = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, /* both on one line (owner, 31 Dec 2026): when the ticket holds the snowman higher, the children go up with him */ pied = !g.hidden && place[0] && bijou ? place[0][2] - scrollY : 1e9, bas0 = pied < sol && pied - bijou.top >= 130 ? pied : sol, /* laptops: a little behind the garland's edge, so that Mama can come for them too (js/luge.js; owner, 1 Jan 2027) */ serre = libre >= 80 && window.MB_THEME.vol && window.MB_THEME.luge !== false && !window.MB_UI4 ? 130 : 0, l0 = bijou ? Math.min(290, Math.max(libre - 20, serre), (bas0 - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l0 < 120; if (e.hidden) return;
       const [h, bas] = taille('tailleLuge', l0 * 200 / LUGE, LUGE / 200, bas0, null, 1), l = h * LUGE / 200, x = Math.max(6, Math.min(libre * .54, libre - l / 2 - 4) - l / 2); place[1] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;right:${Math.round(x)}px`; };
     poser(g, bg, bg ? bg.left : 0, carte); glisser(d, bd); ajuster(); }
   /* while the page scrolls: x = distance to the edge of the screen, l = width, pied = their feet, as at the top of the page */
@@ -56,6 +56,8 @@
     [g, d].forEach((e, i) => { if (e.hidden || !place[i]) return; const [x, l, pied] = place[i], pres = une && une.top < pied, s = pres ? Math.min(1, (bord[i] - 14) / l) : 1, vu = s * Math.max(1, (window.MB_THEME[i ? 'tailleLuge' : 'tailleBonhomme'] || 100) / 100) > .4 && fin > pied - 30, dx = pres && x + l > bord[i] - 7 ? (bord[i] - l * s) / 2 - x : 0;
       e.style.transform = s < 1 || dx ? `translateX(${((i ? -1 : 1) * dx).toFixed(1)}px) scale(${s.toFixed(3)})` : ''; e.style.opacity = vu ? '' : '0'; e.classList.toggle('bn-parti', !vu); }); }
   addEventListener('scroll', () => { defile ||= requestAnimationFrame(ajuster); }, { passive: true });
+  /* for js/luge.js: where they stand on the screen, or null */
+  window.mbFigures = () => { if (g.hidden || d.hidden || !place[0] || !place[1]) return null; const W = H.clientWidth, [x, l, b] = place[0], [y, m, k] = place[1]; return { c, g, d, S: { l: x, r: x + l, t: b - parseFloat(g.style.height), b }, K: { l: W - y - m, r: W - y, t: k - parseFloat(d.style.height), b: k } }; };
   const bientot = () => { prevu ||= requestAnimationFrame(placer); };
 
   /* ── the story ── */
