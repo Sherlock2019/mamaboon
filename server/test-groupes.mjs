@@ -23,7 +23,7 @@ t('states: no shortcut', permisEtat('OPEN', 'LOCKED') && !permisEtat('OPEN', 'CO
   t('nudge: no rule, no discount, no number', JSON.stringify(incitation(L(9000, 9000), 'p0', { ...R, remise: false })) === '{"remise":false}' && !incitation(L(1), 'p0', { ...R, bps: 0 }).remise && !incitation(L(1), 'p0', null).remise);
   const q = 15 * 6e4, d0 = Date.parse('2026-12-28T10:07:00Z'), l = limitesDe(d0, Date.parse('2026-12-28T11:30:00Z'));
   t('deadlines: quarters only, from the next one to the shop limit', l.length === 6 && new Date(l[0]).toISOString() === '2026-12-28T10:15:00.000Z' && l.every(x => x % q === 0) && new Date(l.at(-1)).toISOString() === '2026-12-28T11:30:00.000Z');
-  t('deadlines: the shop limit is offered even off the quarter, never after it; none when it is already past', limitesDe(d0, d0 + 20 * 6e4).at(-1) === d0 + 20 * 6e4 && limitesDe(d0, d0 + 20 * 6e4).length === 2 && limitesDe(d0, d0 - 1).length === 0 && limitesDe(0, 864e5 * 3).length === 96); }
+  t('deadlines: the shop limit is offered even off the quarter, never after it; none when it is already past', limitesDe(d0, d0 + 20 * 6e4).at(-1) === d0 + 20 * 6e4 && limitesDe(d0, d0 + 20 * 6e4).length === 2 && limitesDe(d0, d0 - 1).length === 0 && [1, 2, 3, 10, 200].every(j => { const x = limitesDe(d0, d0 + 864e5 * j); return x.length <= 96 && x.length > 40 && x.at(-1) === d0 + 864e5 * j && x.slice(0, -1).every((v, i) => v % q === 0 && v >= d0 && (!i || v > x[i - 1])); }), [1, 2, 3, 10, 200].map(j => limitesDe(d0, d0 + 864e5 * j).length)); }
 
 /* ── the group discount ── */
 { const R = { remise: true, bps: 1000, seuil: 10000, min: 2 }, L = (...c) => c.map((x, i) => ({ id: 'p' + i, member: 'm' + i, cents: x })), al = d => Object.values(d.allocations).join();

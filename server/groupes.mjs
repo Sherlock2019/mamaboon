@@ -46,7 +46,8 @@ export function incitation(rows, moi, rule) {
   return { remise: true, economie: 0, manque, gain: D2.bps ? D2.allocations[moi] || 0 : 0 };
 }
 /** Deadlines offered in the picker: every quarter of an hour from `debut` (rounded up) to `fin`, the shop's own limit, which is always offered. At most 96. */
-export function limitesDe(debut, fin) { const q = 15 * 6e4, l = []; for (let t = Math.ceil(debut / q) * q; t <= fin && l.length < 96; t += q) l.push(t); if (fin >= debut && l.at(-1) !== fin && l.length < 96) l.push(fin); return l; }
+/* 96 choices at most: every quarter for a day, wider steps when the slot is further (after a holiday), and always the shop's own limit last: it is the one chosen at first */
+export function limitesDe(debut, fin) { const m = 15 * 6e4, q = [1, 2, 4, 8, 16, 32, 96].map(n => n * m).find(x => (fin - debut) / x <= 94) || 96 * m, l = []; for (let t = Math.ceil(debut / q) * q; t < fin && l.length < 95; t += q) l.push(t); if (fin >= debut) l.push(fin); return l; }
 /** Owner, 24 Dec 2026: the group always pays the courier, split between the people (« partage »). « bareme » = the price bands of a single delivery. */
 export const tarifGroupe = (T, b, km, total, port) => { const t = tarifer(T, b, km, total); return t && port !== 'bareme' ? { ...t, frais: t.cout, aide: 0, prochain: null, offert: null } : t; };
 /** Equal shares to the cent: floor for everyone, the remaining cents one by one in the stable order given. */

@@ -542,3 +542,11 @@ body.g-bas-on .v2-idee{bottom:calc(128px + env(safe-area-inset-bottom))}@media(m
 .v2-caro.bs .bs-son{position:absolute;inset:10px 10px auto auto;transform:none;min-height:40px;padding:6px 14px;border:0;border-radius:99px;background:#032f17d9;color:#fff;font:700 14px/1.2 var(--texte);cursor:pointer}
 @media(max-width:999px){html[data-v3] .v2-caro.bs .bs-m{flex-basis:84vw}}
 @media(min-width:1000px){html[data-v3] .v2-caro.bs li{flex:0 0 calc((100% - 30px)/4)}html[data-v3] .v2-caro.bs .bs-l{flex-basis:calc((100% - 10px)/2)}.bs-tete{position:absolute;inset:auto 2px calc(100% + 32px);margin:0;pointer-events:none}.bs-tete h2{max-width:calc(50% - 250px)}.bs-tete button{pointer-events:auto}}
+/* « Commander » on a picture or video of the strip: bottom, on the side chosen in the admin */
+.v2-caro.bs .bs-cmd{position:absolute;inset:auto auto 4% 73%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 22px;border-radius:99px;background:var(--lime,#bcd80f);color:var(--bf,#032F17);font:800 17px/1.2 var(--texte);white-space:nowrap;box-shadow:0 3px 12px #0006}.bs-c a:hover .bs-cmd{background:#d2ef2c}.bs-c a:focus-visible .bs-cmd{outline:3px solid #fff;outline-offset:2px}
+.v2-caro.bs .bs-c-centre .bs-cmd{left:50%}.v2-caro.bs .bs-c-gauche .bs-cmd{left:27%}.v2-caro.bs .bs-c-droite .bs-t{padding-right:50%}.v2-caro.bs .bs-c-gauche .bs-t{padding-left:50%}.v2-caro.bs .bs-c-centre .bs-t{padding-bottom:62px;text-align:center}
+.v2-caro.bs .bs-m>.bs-v{position:absolute;inset:auto 0 0;height:30%;transform:none}.v2-caro.bs .bs-v .bs-cmd{bottom:14px}
+/* phones: a wide picture is small in its tall card, its button goes right under it */
+@media(max-width:999px){.v2-caro.bs .bs-l.bs-c>a:not(.bs-v){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-decoration:none}.v2-caro.bs .bs-l.bs-c>a:not(.bs-v) img{height:auto;min-height:0}.v2-caro.bs .bs-l.bs-c>a:not(.bs-v) .bs-cmd{position:static;transform:none;min-height:48px;padding:8px 30px;font-size:18px}.v2-caro.bs .bs-l.bs-c .bs-t{padding-inline:12px;text-align:center}}
+/* a section opened by a link: its title under the bar of categories, not behind it */
+@media(min-width:1000px){#v2-liste .v2-sec{scroll-margin-top:44px}}

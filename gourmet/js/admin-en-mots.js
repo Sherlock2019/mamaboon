@@ -1,5 +1,12 @@
 /* English of the admin, [French, English]; {0} {1} = parts that change. Used by js/admin-langue.js */
 window.MB_ADMIN_MOTS = [
+["Bouton « Commander » : mène à","“Order” button: leads to"],
+["Pas de bouton","No button"],
+["Toute la carte","The whole menu"],
+["Place du bouton, en bas","Place of the button, at the bottom"],
+["À droite","Right"],
+["Au centre","Centre"],
+["À gauche","Left"],
 ["Supprimés","Deleted"],
 ["Supprimer ce plat","Delete this dish"],
 ["Plus rien de ceci n’est sur le site, la borne ou la caisse. « Remettre » les rend avec leur prix, leur photo et leurs allergènes.","None of this is on the site, the kiosk or the till any more. “Put back” returns them with their price, photo and allergens."],
