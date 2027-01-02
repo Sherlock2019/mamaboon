@@ -29,7 +29,7 @@ TL=$(mktemp -d); PIDS=(); KO=0
 lancer() { MB_PARTIE="${2:-}" timeout 290 node "$1" > "$TL/$(basename "$1")${2:+-$2}.log" 2>&1 & PIDS+=($!); }
 # this one measures a speed (150,000 sales in under 3 s): alone, before the others, or it measures the 28 suites around it (31 Dec 2026)
 lancer "$ICI/server/test-classement.mjs"; wait "${PIDS[0]}" || KO=1
-for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*bande-page*|*test-plats*|*test-entete*|*test-luge*|*test-budget*|*test-calendrier*|*test-classement*) ;; *) lancer "$f";; esac; done
+for f in "$ICI"/server/test*.mjs; do case "$f" in *accueil-video*|*bande-page*|*test-plats*|*test-entete*|*test-luge*|*test-budget*|*test-calendrier*|*test-classement*) ;; *) while [ "$(jobs -rp | wc -l)" -ge 6 ]; do sleep .3; done; lancer "$f";; esac; done  # six at a time: all 30 at the same second, some servers were not up in 4 s on a busy PC (2 Jan 2027)
 # the suites that open a browser start once most of the others are over: all at once, its pages time out on a busy PC (29 Dec 2026)
 # (31 Dec 2026: 60 s was too short, three browsers were still open and the budget pages stayed empty: now all the others are over first, and these two before the video parts)
 for i in $(seq 1 175); do [ "$(jobs -rp | wc -l)" -eq 0 ] && break; sleep 1; done; lancer "$ICI/server/test-budget.mjs"; lancer "$ICI/server/test-calendrier.mjs"; wait "${PIDS[-1]}" || KO=1; wait "${PIDS[-2]}" || KO=1; lancer "$ICI/server/test-bande-page.mjs"; lancer "$ICI/server/test-plats.mjs"; wait "${PIDS[-1]}" || KO=1; wait "${PIDS[-2]}" || KO=1; lancer "$ICI/server/test-entete.mjs"; wait "${PIDS[-1]}" || KO=1; lancer "$ICI/server/test-luge.mjs"; wait "${PIDS[-1]}" || KO=1
