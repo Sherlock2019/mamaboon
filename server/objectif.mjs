@@ -2,6 +2,7 @@
    From the goal (net profit per year, at a date) back to what to do this week. Rules only, no AI.
    Every figure is the owner's: euros, without VAT, per month. A missing figure is null and is said to be missing; nothing is ever guessed in its place.
    Kept in its own private file (objectif.json), never in the settings nor in this code: debts and wages are nobody else's business. */
+import { plansParBut } from './objectif-plans.mjs';
 const CHARGES = ['loyer', 'salaires', 'matieres', 'energie', 'autres'], CHAMPS = ['ca', 'jours', 'panier', ...CHARGES];
 export const NOMS = { ca: 'ventes', jours: 'jours ouverts', panier: 'panier moyen', loyer: 'loyer', salaires: 'salaires', matieres: 'matières premières', energie: 'énergie', autres: 'autres charges' };
 const DETTES = ['', 'banque', 'fournisseurs', 'etat', 'proches', 'plusieurs'], ETATS = ['', 'encours', 'fait'];
@@ -99,7 +100,8 @@ export function calculer(D, { auj, boutiques, nom }) {
   /* keep a shop, or leave it */
   const q = D.quitter, Q = B.find(b => b.id === q.b), quitter = { b: q.b, resultat: Q ? Q.resultat : null, gain: null, mois: null }; if (Q && Q.resultat !== null && vu(q.remplacement)) { quitter.gain = -Q.resultat - q.remplacement; if (quitter.gain > 0 && vu(q.sortie)) quitter.mois = q.sortie / quitter.gain; }
   const M = MODELE.map(k => ({ id: k, ...D.modele[k], total: vu(D.modele[k].n) && vu(D.modele[k].net) ? D.modele[k].n * D.modele[k].net : null })), somme = M.reduce((t, m) => t + (m.total || 0), 0);
-  return { groupe: G, buts, conseils: C.slice(0, 8), boutiques: B.map(({ x, ...b }) => ({ ...b, couleurs: { loyer: couleur('loyer', b.loyer), matieres: couleur('matieres', b.matieres), salaires: couleur('salaires', b.salaires), resultat: b.resultat === null ? 'vide' : b.resultat >= 0 ? 'ok' : 'rouge', ca: b.caJour === null || b.seuilJour === null ? 'vide' : b.caJour >= b.seuilJour ? 'ok' : 'rouge' } })),
+  const { plans, chemin } = plansParBut({ B, buts: buts.map(g => ({ ...g, taux: taux / 100 })), P, dette: dt, caisse: D.caisse, fixes, etats: D.plan, noms: NOMS, auj, jalons: jalons(net, D.but.fin, auj), ventes: n => { const Z = lieu(''); return Z.marge > 0 && Z.fixes !== null ? (Z.fixes + n / (1 - taux / 100) / 12) / Z.marge : n * 10 / 12; } });
+  return { groupe: G, buts, plans, chemin, conseils: C.slice(0, 8), boutiques: B.map(({ x, ...b }) => ({ ...b, couleurs: { loyer: couleur('loyer', b.loyer), matieres: couleur('matieres', b.matieres), salaires: couleur('salaires', b.salaires), resultat: b.resultat === null ? 'vide' : b.resultat >= 0 ? 'ok' : 'rouge', ca: b.caJour === null || b.seuilJour === null ? 'vide' : b.caJour >= b.seuilJour ? 'ok' : 'rouge' } })),
     manque, donnes: total - manque.length, total, jalons: jalons(net, D.but.fin, auj).map(j => ({ ...j, atteint: netAn !== null && netAn >= j.net })), plan: P, quitter, modele: { lignes: M, total: somme, ecart: net > 0 ? net - somme : null }, reperes: REPERES };
 }
 
@@ -119,7 +121,7 @@ export function creerObjectif({ Err, lire, ecrire, boutiques, nom, ventes30, mai
   function noterBut(D, id, o) {
     if (id === 'principal') { if (o === null) { D.but.net = null; D.but.fin = ''; return; } if (!(D.but.net > 0) || objet(o).some(([c]) => c !== 'cible' && c !== 'fin')) inconnu(); const G = unBut(D, o, { quoi: 'net', cible: D.but.net, fin: D.but.fin }); D.but.net = G.cible; D.but.fin = G.fin; return; }
     if (id === 'nouveau') { const G = unBut(D, o, null); unique(D, G, ''); if (G.quoi === 'net' && !G.ou) { D.but.net = G.cible; D.but.fin = G.fin; return; } const n = Object.keys(D.buts).map(k => +k.slice(1)); if (n.length >= 30) throw new Err(400, 'Trente objectifs au plus. Retirez-en un.'); const nid = 'b' + (Math.max(0, ...n) + 1); D.buts[nid] = G; if (BUTS[G.quoi].s < 0) G.depart = calcul(D).buts.find(x => x.id === nid)?.actuel ?? null; /* where it started: for the bar */ return; }
-    if (!Object.hasOwn(D.buts, id)) throw new Err(400, 'Cet objectif n’existe plus.'); if (o === null) { delete D.buts[id]; return; } const G = unBut(D, o, D.buts[id]); unique(D, G, id); if (G.quoi === 'net' && !G.ou) throw new Err(400, 'Pour toutes les boutiques, ajoutez un nouvel objectif.'); if (BUTS[G.quoi].s < 0 && (G.ou !== D.buts[id].ou || !vu(G.depart))) { D.buts[id] = G; G.depart = calcul(D).buts.find(x => x.id === id)?.actuel ?? null; } D.buts[id] = G; }
+    if (!Object.hasOwn(D.buts, id)) throw new Err(400, 'Cet objectif n’existe plus.'); if (o === null) { delete D.buts[id]; for (const k of Object.keys(D.plan)) if (k.startsWith(id + '-')) delete D.plan[k]; return; } const G = unBut(D, o, D.buts[id]); unique(D, G, id); if (G.quoi === 'net' && !G.ou) throw new Err(400, 'Pour toutes les boutiques, ajoutez un nouvel objectif.'); if (BUTS[G.quoi].s < 0 && (G.ou !== D.buts[id].ou || !vu(G.depart))) { D.buts[id] = G; G.depart = calcul(D).buts.find(x => x.id === id)?.actuel ?? null; } D.buts[id] = G; }
   /** only the fields that changed are sent: two open screens do not erase each other */
   function noter(d) {
     const D = donnees(), B = boutiques(); if (!objet(d).length) throw new Err(400, 'Rien à enregistrer.');
