@@ -33,11 +33,11 @@ window.MBLuge = (() => {
     /* Mamaboon: q = index of the point where each part of the way starts */
     const Q = [], va = (x, y) => Q.push([borne(l / 2 + 6, x, W - l / 2 - 6), Math.max(yh, y)]), bas = x => aller(x) - Math.max(kh * .5, hc * .62), xs = kx - G, xt = S.r + l * 1.05;
     for (let i = 0; i <= 4; i++) { const x = xs + (xt - xs) * i / 4; va(x, bas(x)); } const q1 = Q.length - 1;
-    va(S.r + l * .42, S.t + sh * .36); va(S.r - sw * .12, S.t - sh * .02); va(S.r + l * .2, Math.min(S.t - hc * .75, yh + 24)); va(S.r + l * .95, Math.min(S.t - hc * .3, yh + 40)); const q2 = Q.length - 1;
+    va(S.r + l * .42, S.t + sh * .36); va(S.r - sw * .12, S.t - sh * .02); /* ht: beside the bigger video (2 Jan 2027) she climbs no higher above them than the rope allows */ const ht = (y, t, k) => Math.max(y, t - l * k); va(S.r + l * .2, ht(Math.min(S.t - hc * .75, yh + 24), S.t, .55)); va(S.r + l * .95, ht(Math.min(S.t - hc * .3, yh + 40), S.t, .45)); const q2 = Q.length - 1;
     const dessus = x => retour(x) - kh * .55, x2 = S.r + l * 1.7, x3 = K.l - l * .75; for (let i = 0; i <= 3; i++) { const x = x2 + (x3 - x2) * i / 3; va(x, dessus(x)); } const q3 = Q.length - 1;
-    va(K.l + kw * .25, K.t + kh * .1); va(K.r - kw * .05, K.t - hc * .35); va(kx + kw * .05, Math.min(K.t - hc * .9, yh + 14)); va(K.l - l * .3, Math.min(K.t - hc * .55, yh + 46)); va(xs - l * .02, K.t + kh * .12);
+    va(K.l + kw * .25, K.t + kh * .1); va(K.r - kw * .05, K.t - hc * .35); va(kx + kw * .05, ht(Math.min(K.t - hc * .9, yh + 14), K.t, .6)); va(K.l - l * .3, ht(Math.min(K.t - hc * .55, yh + 46), K.t, .45)); va(xs - l * .02, K.t + kh * .12);
     const L = boucle(Q), V = borne(150, W * .135, 290), n = Q.length, allure = q => q < q1 ? .55 + .45 * doux(q / .8) : q < q2 ? .92 : q < q3 ? 1 : lent + (1 - lent) * (q < q3 + 1 ? 1 - doux(q - q3) : 0) - (lent - .45) * doux(q - n + 1.5);
-    const C = []; for (let s = 0; s < L.long;) { const [x, y, q] = L.en(s); C.push([x, y, q]); s += V * Math.max(.3, allure(q)) * PAS; } const N = C.length;
+    const C = []; for (let s = 0; s < L.long;) { const [x, y, q] = L.en(s); C.push([borne(l / 2 - 6, x, W - l / 2 + 6) /* the smooth line may swing out past its points: never off the screen */, y, q]); s += V * Math.max(.3, allure(q)) * PAS; } const N = C.length;
 
     /* the sledge, moment by moment: it follows at the end of the rope, glides when she turns, bounces, and stops at home */
     const E = []; let x = kx, v = 0, phase = 0, tp = 0, iChoc = 0, x0 = 0, v0 = 0, duree = 0;

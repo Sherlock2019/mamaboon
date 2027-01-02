@@ -145,7 +145,7 @@
   }
   function garnir(W) {
     if (!cotes) { cotes = el('div', 'th-cotes', '<img alt=""><img alt="">'); cotes.setAttribute('aria-hidden', 'true'); D.body.append(cotes); }
-    const film = W < 700 ? null : dessus()?.querySelector('.ms-place'), r = (film || cadre()).getBoundingClientRect(), k = film ? Math.min(1, (r.height + 86) / 405) : 1, /* round the video on top, not lower than it */ y = haut(r), [g, d] = cotes.children, bordD = T.id === 'tet' ? 205 : 102, largD = T.id === 'tet' ? 470 : 473, m = Math.min(r.left, W - r.right), coin = m < 90;
+    const film = W < 700 ? null : dessus()?.querySelector('.ms-place'), r = (film || cadre()).getBoundingClientRect(), k = film ? Math.min(1, (r.height + 86) / 405, film.closest('.ms-grand') && W >= 1000 ? Math.max(.75, (r.left - 190) / 371) : 1) /* beside the bigger video (2 Jan 2027): a little smaller when the window is narrow, the snowman and the children keep their room */ : 1, /* round the video on top, not lower than it */ y = haut(r), [g, d] = cotes.children, bordD = T.id === 'tet' ? 205 : 102, largD = T.id === 'tet' ? 470 : 473, m = Math.min(r.left, W - r.right), coin = m < 90;
     /* round the smaller video: whole branches; the others have a rectangle cut out, made for a panel that fills it (owner, 26 Dec 2026: no square) */
     const entier = film && T.id !== 'tet' ? '-entier' : ''; for (const [i, c] of [[g, 'gauche'], [d, 'droite']]) { const s = `${A}${c}${entier}${H.dataset.ciel === 'nuit' ? '-nuit' : ''}.webp`; /* -nuit: without the shadow made for a cream page */ if (i.getAttribute('src') !== s) i.src = s; }
     const sg = coin ? .42 : Math.min(k, r.left / 290), sd = W < 700 ? .27 : coin ? .42 : Math.min(k, (W - r.right) / (largD - bordD - 30));
