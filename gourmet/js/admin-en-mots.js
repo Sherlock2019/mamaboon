@@ -7398,5 +7398,6 @@ window.MB_ADMIN_MOTS = [
 ["Trente objectifs au plus. Retirez-en un.","Thirty goals at most. Remove one."],
 ["Cet objectif n’existe plus.","This goal no longer exists."],
 ["Pour toutes les boutiques, ajoutez un nouvel objectif.","For all shops, add a new goal."],
-["Pour","For"]
+["Pour","For"],
+["Cible","Target"]
 ];
