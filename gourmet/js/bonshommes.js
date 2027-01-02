@@ -34,10 +34,10 @@
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div><div class="bn bn-luge${CONTE ? ' bn-faim' : ''}" hidden>${enfants('b1')}</div>`;
   const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
-  /* a second sledge beside the green panel, with two childhood photos of the founders, shown as they are (owner, 2 Jan 2027, red box). The towed children slide past it; it goes as soon as the page scrolls. Same switch as the children; not in the V4 backup */
-  const s2 = window.MB_UI4 ? null : Object.assign(D.createElement('img'), { className: 'lg2', src: 'assets/themes/luge-photos.webp', alt: '', width: 560, height: 380, hidden: true });
+  /* a second sledge beside the green panel, with the two brothers who founded MamaBoon, drawn as storybook children like the others: bow tie on the nose for Dzien, a big smile for his brother (owner, 2 Jan 2027; the drawing took the place of their two photos). The towed children slide past it; it goes as soon as the page scrolls. Same switch as the children; not in the V4 backup */
+  const s2 = window.MB_UI4 ? null : Object.assign(D.createElement('img'), { className: 'lg2', src: 'assets/themes/luge-freres.webp', alt: '', width: 704, height: 560, hidden: true });
   const garer = () => { if (!s2) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = d.hidden || l < 120; if (s2.hidden) return;
-    s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 380 / 560)}px`; };
+    s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 560 / 704)}px`; };
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));

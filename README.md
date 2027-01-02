@@ -29,7 +29,7 @@ The middle column describes how such assistants typically behave without access 
 | **Counter app** | Today's orders, mixed payments, order number for the customer |
 | **Kitchen app** | Every order from every channel, moved from received to ready |
 | **Pickup screen** | Order numbers being prepared and ready |
-| **Boon OS (back office)** | Boon Objectif (profit goal, KPIs and a plan worked out backwards from it), Boon Brain (alerts and results), orders, stock and recipes, central kitchen (Atelier), club, accounts, site settings, architecture page |
+| **Boon OS (back office)** | My Boon Plan (goals per shop or for all, realistic goals suggested from the figures, KPIs and a plan worked out backwards), Boon Brain (alerts and results), orders, stock and recipes, central kitchen (Atelier), club, accounts, site settings, architecture page |
 | **Ticket printing** | Kitchen and customer tickets on a network printer in the shop |
 
 A separate, private project, MamaBoon Team, adds eight AI team members who read the shop's data without customer contact
