@@ -36,11 +36,11 @@
   const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
   /* a second sledge beside the green panel, with the two brothers who founded MamaBoon, drawn as storybook children like the others: bow tie on the nose for Dzien, a big smile for his brother (owner, 2 Jan 2027; the drawing took the place of their two photos). The towed children slide past it; it goes as soon as the page scrolls. Same switch as the children; not in the V4 backup */
   const s2 = window.MB_UI4 ? null : Object.assign(D.createElement('img'), { className: 'lg2', src: 'assets/themes/luge-freres.webp', alt: '', width: 704, height: 560, hidden: true });
-  /* their real photo, held up on a stick behind the brother at the back (owner, 2 Jan 2027, red box above their heads) */
-  const s3 = s2 && Object.assign(D.createElement('img'), { className: 'lg2f', src: 'assets/themes/freres-photo.webp', alt: '', width: 492, height: 474, hidden: true });
-  const garer = () => { if (!s2) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = s3.hidden = d.hidden || l < 120; if (s2.hidden) return;
+  /* their real photo, sitting on their heads (owner, 2 Jan 2027, red box and arrow) */
+  const s3 = s2 && Object.assign(D.createElement('img'), { className: 'lg2f', src: 'assets/themes/freres-carte.webp', alt: '', width: 492, height: 336, hidden: true });
+  const garer = () => { if (!s2 || s2.closest('.lg2-tire') /* towed: js/luge.js places them */) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = s3.hidden = d.hidden || l < 120; if (s2.hidden) return;
     s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 560 / 704)}px`;
-    /* same foot as the sledge, so that both sway together */ const f = l * .68, hf = f * 474 / 492, y = p.top + scrollY + 46 - l * 560 / 704 - f * 324 / 492 - l * .04 /* a little of the stick shows */; s3.style.cssText = `width:${Math.round(f)}px;left:${Math.round(p.right + 10 + l * .27)}px;top:${Math.round(y)}px;transform-origin:${Math.round(l * .23)}px ${Math.round(hf + l * .4)}px`; };
+    /* same foot as the sledge, so that both sway together */ const f = l * .68, hf = f * 336 / 492, y = p.top + scrollY + 46 - l * 560 / 704 - hf + l * .05; s3.style.cssText = `width:${Math.round(f)}px;left:${Math.round(p.right + 10 + l * .27)}px;top:${Math.round(y)}px;transform-origin:${Math.round(l * .23)}px ${Math.round(hf + l * .7)}px`; };
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
@@ -64,7 +64,7 @@
       e.style.transform = s < 1 || dx ? `translateX(${((i ? -1 : 1) * dx).toFixed(1)}px) scale(${s.toFixed(3)})` : ''; e.style.opacity = vu ? '' : '0'; e.classList.toggle('bn-parti', !vu); }); }
   addEventListener('scroll', () => { defile ||= requestAnimationFrame(ajuster); }, { passive: true });
   /* for js/luge.js: where they stand on the screen, or null */
-  window.mbFigures = () => { if (g.hidden || d.hidden || !place[0] || !place[1]) return null; const W = H.clientWidth, [x, l, b] = place[0], [y, m, k] = place[1]; return { c, g, d, S: { l: x, r: x + l, t: b - parseFloat(g.style.height), b }, K: { l: W - y - m, r: W - y, t: k - parseFloat(d.style.height), b: k } }; };
+  window.mbFigures = () => { if (g.hidden || d.hidden || !place[0] || !place[1]) return null; const W = H.clientWidth, [x, l, b] = place[0], [y, m, k] = place[1]; return { c, g, d, freres: s2 && [s2, s3], garer, S: { l: x, r: x + l, t: b - parseFloat(g.style.height), b }, K: { l: W - y - m, r: W - y, t: k - parseFloat(d.style.height), b: k } }; };
   const bientot = () => { prevu ||= requestAnimationFrame(placer); };
 
   /* ── the story ── */
@@ -80,6 +80,6 @@
       if (s.etat === 'faim') { const r = s.e.getBoundingClientRect(), d = q && r.bottom > 120 && r.top < innerHeight - 80 ? ecart(q, r) : 1e9; s.e.classList.toggle('bn-vite', d < 260); /* he sees her coming */ if (d < 12 && age > 1500) servir(s, t); }
       else if (s.etat === 'mange' && age > REPAS) humeur(s, 'joie', t);
       else if (s.etat === 'joie' && age > ADIEU) humeur(s, 'faim', t); } }
-  const partir = () => { D.body.append(c); if (s2) { for (const s of [s3, s2]) s.setAttribute('aria-hidden', 'true'); D.body.append(s3, s2); /* the stick goes behind them */ } bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
+  const partir = () => { D.body.append(c); if (s2) { for (const s of [s2, s3]) s.setAttribute('aria-hidden', 'true'); D.body.append(s2, s3); } bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
 })();
