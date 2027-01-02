@@ -36,8 +36,11 @@
   const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
   /* a second sledge beside the green panel, with the two brothers who founded MamaBoon, drawn as storybook children like the others: bow tie on the nose for Dzien, a big smile for his brother (owner, 2 Jan 2027; the drawing took the place of their two photos). The towed children slide past it; it goes as soon as the page scrolls. Same switch as the children; not in the V4 backup */
   const s2 = window.MB_UI4 ? null : Object.assign(D.createElement('img'), { className: 'lg2', src: 'assets/themes/luge-freres.webp', alt: '', width: 704, height: 560, hidden: true });
-  const garer = () => { if (!s2) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = d.hidden || l < 120; if (s2.hidden) return;
-    s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 560 / 704)}px`; };
+  /* their real photo, held up on a stick behind the brother at the back (owner, 2 Jan 2027, red box above their heads) */
+  const s3 = s2 && Object.assign(D.createElement('img'), { className: 'lg2f', src: 'assets/themes/freres-photo.webp', alt: '', width: 492, height: 474, hidden: true });
+  const garer = () => { if (!s2) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = s3.hidden = d.hidden || l < 120; if (s2.hidden) return;
+    s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 560 / 704)}px`;
+    /* same foot as the sledge, so that both sway together */ const f = l * .68, hf = f * 474 / 492, y = p.top + scrollY + 46 - l * 560 / 704 - f * 324 / 492 - l * .04 /* a little of the stick shows */; s3.style.cssText = `width:${Math.round(f)}px;left:${Math.round(p.right + 10 + l * .27)}px;top:${Math.round(y)}px;transform-origin:${Math.round(l * .23)}px ${Math.round(hf + l * .4)}px`; };
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
@@ -56,7 +59,7 @@
     poser(g, bg, bg ? bg.left : 0, carte); glisser(d, bd); garer(); ajuster(); }
   /* while the page scrolls: x = distance to the edge of the screen, l = width, pied = their feet, as at the top of the page */
   function ajuster() {
-    defile = 0; s2?.classList.toggle('lg2-parti', scrollY > 40); const W = H.clientWidth, une = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), fin = D.querySelector('#pied')?.getBoundingClientRect().top ?? 1e9, L = D.querySelector('#la-carte')?.getBoundingClientRect(), bord = [Math.min(une?.left ?? 1e9, L?.left ?? 1e9), W - Math.max(une?.right ?? 0, L?.right ?? 0)];
+    defile = 0; for (const s of [s2, s3]) s?.classList.toggle('lg2-parti', scrollY > 40); const W = H.clientWidth, une = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), fin = D.querySelector('#pied')?.getBoundingClientRect().top ?? 1e9, L = D.querySelector('#la-carte')?.getBoundingClientRect(), bord = [Math.min(une?.left ?? 1e9, L?.left ?? 1e9), W - Math.max(une?.right ?? 0, L?.right ?? 0)];
     [g, d].forEach((e, i) => { if (e.hidden || !place[i]) return; const [x, l, pied] = place[i], pres = une && une.top < pied, s = pres ? Math.min(1, (bord[i] - 14) / l) : 1, vu = s * Math.max(1, (window.MB_THEME[i ? 'tailleLuge' : 'tailleBonhomme'] || 100) / 100) > .4 && fin > pied - 30, dx = pres && x + l > bord[i] - 7 ? (bord[i] - l * s) / 2 - x : 0;
       e.style.transform = s < 1 || dx ? `translateX(${((i ? -1 : 1) * dx).toFixed(1)}px) scale(${s.toFixed(3)})` : ''; e.style.opacity = vu ? '' : '0'; e.classList.toggle('bn-parti', !vu); }); }
   addEventListener('scroll', () => { defile ||= requestAnimationFrame(ajuster); }, { passive: true });
@@ -77,6 +80,6 @@
       if (s.etat === 'faim') { const r = s.e.getBoundingClientRect(), d = q && r.bottom > 120 && r.top < innerHeight - 80 ? ecart(q, r) : 1e9; s.e.classList.toggle('bn-vite', d < 260); /* he sees her coming */ if (d < 12 && age > 1500) servir(s, t); }
       else if (s.etat === 'mange' && age > REPAS) humeur(s, 'joie', t);
       else if (s.etat === 'joie' && age > ADIEU) humeur(s, 'faim', t); } }
-  const partir = () => { D.body.append(c); if (s2) { s2.setAttribute('aria-hidden', 'true'); D.body.append(s2); } bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
+  const partir = () => { D.body.append(c); if (s2) { for (const s of [s3, s2]) s.setAttribute('aria-hidden', 'true'); D.body.append(s3, s2); /* the stick goes behind them */ } bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
 })();
