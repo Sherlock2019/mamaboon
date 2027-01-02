@@ -34,6 +34,10 @@
   const CONTE = !!window.MB_THEME.vol && !matchMedia('(prefers-reduced-motion:reduce)').matches, c = D.createElement('div'); c.className = 'bn-c'; c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<div class="bn ${CONTE ? 'bn-faim' : 'bn-mange bn-soupe bn-fixe'}" hidden>${window.mbBonhomme(0, 'b0')}</div><div class="bn bn-luge${CONTE ? ' bn-faim' : ''}" hidden>${enfants('b1')}</div>`;
   const [g, d] = c.children; let prevu = 0, defile = 0; const place = [null, null];
+  /* a second sledge beside the green panel, with two childhood photos of the founders, shown as they are (owner, 2 Jan 2027, red box). The towed children slide past it; it goes as soon as the page scrolls. Same switch as the children; not in the V4 backup */
+  const s2 = window.MB_UI4 ? null : Object.assign(D.createElement('img'), { className: 'lg2', src: 'assets/themes/luge-photos.webp', alt: '', width: 560, height: 380, hidden: true });
+  const garer = () => { if (!s2) return; const p = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), W = H.clientWidth, l = p ? Math.min(250, W - p.right - 20) : 0; s2.hidden = d.hidden || l < 120; if (s2.hidden) return;
+    s2.style.cssText = `width:${Math.round(l)}px;left:${Math.round(p.right + 10)}px;top:${Math.round(p.top + scrollY + 46 - l * 380 / 560)}px`; };
   /* in the free space between the edge of the screen and the garland, standing a little above the panel; on the last orders card when it is there */
   function placer() {
     prevu = 0; const r = e => { const q = e?.getBoundingClientRect(); return q && q.height > 60 ? q : null; }, [bg, bd] = [...D.querySelectorAll('.th-cotes:not(.th-coin) img')].map(r), haut = r(D.querySelector('.ms-haut')), carte = r(D.querySelector('.dc-bande:not(.dc-petit) .dc:not(.dc-coin):not([hidden])'));
@@ -49,10 +53,10 @@
     const glisser = (e, bijou) => {
       const W = H.clientWidth, libre = bijou ? W - bijou.right : 0, sol = haut ? haut.bottom - 44 : bijou ? bijou.bottom : 0, /* both on one line (owner, 31 Dec 2026): when the ticket holds the snowman higher, the children go up with him */ pied = !g.hidden && place[0] && bijou ? place[0][2] - scrollY : 1e9, bas0 = pied < sol && pied - bijou.top >= 130 ? pied : sol, /* laptops: a little behind the garland's edge, so that Mama can come for them too (js/luge.js; owner, 1 Jan 2027) */ serre = libre >= 80 && window.MB_THEME.vol && window.MB_THEME.luge !== false && !window.MB_UI4 ? 130 : 0, l0 = bijou ? Math.min(290, Math.max(libre - 20, serre), (bas0 - bijou.top - 6) * LUGE / 200) : 0; e.hidden = W < 1000 || l0 < 120; if (e.hidden) return;
       const [h, bas] = taille('tailleLuge', l0 * 200 / LUGE, LUGE / 200, bas0, null, 1), l = h * LUGE / 200, x = Math.max(6, Math.min(libre * .54, libre - l / 2 - 4) - l / 2); place[1] = [x, l, bas + scrollY]; e.style.cssText = `width:${Math.round(l)}px;height:${Math.round(h)}px;top:${Math.round(bas + scrollY - h)}px;right:${Math.round(x)}px`; };
-    poser(g, bg, bg ? bg.left : 0, carte); glisser(d, bd); ajuster(); }
+    poser(g, bg, bg ? bg.left : 0, carte); glisser(d, bd); garer(); ajuster(); }
   /* while the page scrolls: x = distance to the edge of the screen, l = width, pied = their feet, as at the top of the page */
   function ajuster() {
-    defile = 0; const W = H.clientWidth, une = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), fin = D.querySelector('#pied')?.getBoundingClientRect().top ?? 1e9, L = D.querySelector('#la-carte')?.getBoundingClientRect(), bord = [Math.min(une?.left ?? 1e9, L?.left ?? 1e9), W - Math.max(une?.right ?? 0, L?.right ?? 0)];
+    defile = 0; s2?.classList.toggle('lg2-parti', scrollY > 40); const W = H.clientWidth, une = [...D.querySelectorAll('.th-diapo:not(.th-hors),.v2-une:not(.th-hors),#intro-v3:not(.th-hors)')].find(e => e.offsetHeight)?.getBoundingClientRect(), fin = D.querySelector('#pied')?.getBoundingClientRect().top ?? 1e9, L = D.querySelector('#la-carte')?.getBoundingClientRect(), bord = [Math.min(une?.left ?? 1e9, L?.left ?? 1e9), W - Math.max(une?.right ?? 0, L?.right ?? 0)];
     [g, d].forEach((e, i) => { if (e.hidden || !place[i]) return; const [x, l, pied] = place[i], pres = une && une.top < pied, s = pres ? Math.min(1, (bord[i] - 14) / l) : 1, vu = s * Math.max(1, (window.MB_THEME[i ? 'tailleLuge' : 'tailleBonhomme'] || 100) / 100) > .4 && fin > pied - 30, dx = pres && x + l > bord[i] - 7 ? (bord[i] - l * s) / 2 - x : 0;
       e.style.transform = s < 1 || dx ? `translateX(${((i ? -1 : 1) * dx).toFixed(1)}px) scale(${s.toFixed(3)})` : ''; e.style.opacity = vu ? '' : '0'; e.classList.toggle('bn-parti', !vu); }); }
   addEventListener('scroll', () => { defile ||= requestAnimationFrame(ajuster); }, { passive: true });
@@ -73,6 +77,6 @@
       if (s.etat === 'faim') { const r = s.e.getBoundingClientRect(), d = q && r.bottom > 120 && r.top < innerHeight - 80 ? ecart(q, r) : 1e9; s.e.classList.toggle('bn-vite', d < 260); /* he sees her coming */ if (d < 12 && age > 1500) servir(s, t); }
       else if (s.etat === 'mange' && age > REPAS) humeur(s, 'joie', t);
       else if (s.etat === 'joie' && age > ADIEU) humeur(s, 'faim', t); } }
-  const partir = () => { D.body.append(c); bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
+  const partir = () => { D.body.append(c); if (s2) { s2.setAttribute('aria-hidden', 'true'); D.body.append(s2); } bientot(); for (const e of ['mb-place', 'mb-carte', 'resize', 'load']) addEventListener(e, bientot); D.addEventListener('mb-vue', bientot); if (window.ResizeObserver) new ResizeObserver(bientot).observe(D.body); if (CONTE) setInterval(conter, 250); };
   D.body ? partir() : D.addEventListener('DOMContentLoaded', partir);
 })();
